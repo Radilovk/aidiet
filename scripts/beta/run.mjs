@@ -44,9 +44,36 @@ async function runPersona(browser, stack, p) {
     const client = clients.find((c) => c && (c.answers?.email || '').toLowerCase() === p.answers.email);
     step('Планът е създаден (чака одобрение)', !!client?.plan, client ? `статус ${client.planStatus}` : 'няма запис');
     if (!client) return { p, steps, log, shots, checks };
+    // Клиентът затваря приложението, преди планът да е одобрен (обичайният случай) — профил не е създавал.
+    await page.goto('about:blank');
     const act = await stack.admin('/api/admin/activate-client-plan', { clientId: client.id });
-    step('Одобрение от админа', act.status === 200 && act.data?.success, act.data?.emailError ? 'писмото не е пратено (локално няма имейл)' : '');
+    step('Одобрение от админа', act.status === 200 && act.data?.success, act.data?.emailError || '');
     await stack.idle();
+
+    // Без парола не се влиза: измислена парола трябва да е отказана (иначе тестът лъже).
+    await page.goto(stack.base + '/index.html?stay=1&login=1');
+    await page.waitForFunction(() => typeof window.indexOpenLoginModal === 'function', null, { timeout: 20000 });
+    await page.waitForTimeout(1200);
+    await page.evaluate(() => window.indexOpenLoginModal());
+    await page.fill('#loginEmailInput', p.answers.email);
+    await page.fill('#loginPasswordInput', 'wrong-pass-999');
+    await page.click('#loginPasswordBtn');
+    await page.waitForTimeout(1500);
+    const refused = await page.$eval('#loginModalError', (e) => e.innerText.trim()).catch(() => '');
+    step('Измислена парола е отказана (с подсказка)', !!refused && !/tab=plan/.test(page.url()), refused.slice(0, 120));
+
+    // Писмото „планът е готов“ трябва да носи връзка за избор на парола.
+    const mails = stack.mailTo(p.answers.email);
+    const setup = mails.flatMap((m) => stack.linksIn(m)).find((u) => u.includes('/__beta/reset'));
+    step('Писмо с връзка за парола', !!setup, `${mails.length} писма: ${mails.map((m) => m.subject).join(' | ').slice(0, 160)}`);
+    if (!setup) return { p, steps, log, shots, checks };
+    const resetPage = await ctx.newPage();
+    await resetPage.goto(setup);
+    await resetPage.fill('#newPassword', PASS);
+    await resetPage.click('#resetSave');
+    const resetText = await resetPage.textContent('#resetResult').catch(() => '');
+    step('Избор на парола от писмото', /сменена/.test(resetText || ''), resetText || '');
+    await resetPage.close();
 
     await page.goto(stack.base + '/index.html?stay=1&login=1');
     await page.waitForFunction(() => typeof window.indexOpenLoginModal === 'function', null, { timeout: 20000 });

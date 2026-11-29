@@ -21,14 +21,22 @@ const auth = { currentUser: makeUser(load()), languageCode: 'bg', onAuthStateCha
 function emit() { listeners.forEach((cb) => { try { cb(auth.currentUser); } catch (e) { console.error(e); } }); }
 export function getAuth() { return auth; }
 export function onAuthStateChanged(_a, cb) { listeners.add(cb); setTimeout(() => cb(auth.currentUser), 0); return () => listeners.delete(cb); }
-function uidOf(email) { return 'beta_' + String(email).toLowerCase().replace(/[^a-z0-9]/g, '_'); }
+// Профилите са в локалния стек (/__beta/auth/*): вход само с регистриран имейл и вярна парола —
+// като истинския Firebase. Иначе тестът не вижда клиент, на когото никой не е създал профил.
+async function authCall(op, email, password) {
+  const r = await fetch('/__beta/auth/' + op, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ email, password }) });
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) { const e = new Error(d.code || 'auth/internal-error'); e.code = d.code || 'auth/internal-error'; throw e; }
+  return d;
+}
+async function signInAs(d) { localStorage.setItem(KEY, JSON.stringify(d)); auth.currentUser = makeUser(d); emit(); return { user: auth.currentUser }; }
 export async function signInWithEmailAndPassword(_a, email, password) {
   if (!email || !password) { const e = new Error('auth/invalid-credential'); e.code = 'auth/invalid-credential'; throw e; }
-  const d = { uid: uidOf(email), email };
-  localStorage.setItem(KEY, JSON.stringify(d)); auth.currentUser = makeUser(d); emit();
-  return { user: auth.currentUser };
+  return signInAs(await authCall('signin', email, password));
 }
-export const createUserWithEmailAndPassword = signInWithEmailAndPassword;
+export async function createUserWithEmailAndPassword(_a, email, password) {
+  return signInAs(await authCall('signup', email, password));
+}
 export async function signOut() { localStorage.removeItem(KEY); auth.currentUser = null; emit(); }
 export async function deleteUser() { return signOut(); }
 export async function sendPasswordResetEmail() {}

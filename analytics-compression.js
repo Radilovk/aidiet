@@ -2,8 +2,16 @@
  * Server-side gamification analytics compression for admin client card (#AX v1).
  * Mirrors game-scoring.js logic (plan.html / game-analytics.html).
  */
-import DayAdh from './day-adherence.js';
-import GoalFocus from './goal-focus.js';
+// day-adherence.js е обикновен скрипт (и в браузъра): внася се заради глобалния NutriPlanDayAdherence —
+// default import чупи модула в браузъра (client-card.js → контекстът на чата в plan.html).
+import './day-adherence.js';
+const DayAdh = { compute: (...a) => globalThis.NutriPlanDayAdherence.compute(...a) };
+import './goal-focus.js';   // обикновен скрипт → глобалният NutriPlanGoalFocus (виж day-adherence.js по-горе)
+const GoalFocus = {
+  adherenceWeights: (...a) => globalThis.NutriPlanGoalFocus.adherenceWeights(...a),
+  activityPolicy: (...a) => globalThis.NutriPlanGoalFocus.activityPolicy(...a),
+  profileOf: (...a) => globalThis.NutriPlanGoalFocus.profileOf(...a),
+};
 
 const HEALTH_WEIGHTS = {
   engagement: 0.30,

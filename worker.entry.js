@@ -4500,6 +4500,40 @@ async function deleteFirebaseAuthUser(uid, env, adminToken) {
 }
 
 /**
+ * POST /api/auth/claim-account { clientId, email, password }
+ * Първата парола за профил, създаден от сървъра при активирането (ensureClientAccount): само с clientId
+ * от устройството, което попълни въпросника, само веднъж и до 72 часа след създаването.
+ */
+const ACCOUNT_CLAIM_WINDOW_MS = 72 * 60 * 60 * 1000;
+async function handleClaimAccount(request, env) {
+  try {
+    const { clientId, email: rawEmail, password } = await request.json().catch(() => ({}));
+    const email = normalizeEmail(rawEmail);
+    if (!clientId || !email || typeof password !== 'string' || password.length < 6) {
+      return jsonResponse({ error: 'Невалидни данни.' }, 400);
+    }
+    const clientData = await kvGetJSON(env, `client:${clientId}`);
+    const createdAt = Date.parse(clientData?.accountAutoCreatedAt || '');
+    if (!clientData || normalizeEmail(clientData.answers?.email) !== email || !clientData.userId?.startsWith(FIREBASE_USER_ID_PREFIX)
+      || !createdAt || clientData.accountClaimedAt || Date.now() - createdAt > ACCOUNT_CLAIM_WINDOW_MS) {
+      return jsonResponse({ error: 'not_claimable' }, 403);
+    }
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/accounts:update`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${await getFirebaseAdminToken(env)}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localId: clientData.userId.slice(FIREBASE_USER_ID_PREFIX.length), password }),
+    });
+    if (!res.ok) throw new Error(`Firebase update ${res.status}: ${await res.text().catch(() => '')}`);
+    clientData.accountClaimedAt = new Date().toISOString();
+    await env.page_content.put(`client:${clientId}`, JSON.stringify(clientData));
+    return jsonResponse({ success: true });
+  } catch (error) {
+    console.error('[Account] claim:', error.message);
+    return jsonResponse({ error: 'Паролата не можа да се запише. Опитай „Забравена парола?“.' }, 500);
+  }
+}
+
+/**
  * POST /api/auth/forgot-password
  *
  * Generates a Firebase password-reset link and delivers it to the user via
@@ -5810,6 +5844,9 @@ async function ensureClientAccount(env, clientData, clientId, { knownMissing = f
     if (!uid) return none;
 
     clientData.userId = `${FIREBASE_USER_ID_PREFIX}${uid}`;
+    // Профилът е създаден от сървъра: устройството, което попълни въпросника, може еднократно да зададе
+    // паролата направо от страницата за чакане (handleClaimAccount) — без да ходи до пощата.
+    clientData.accountAutoCreatedAt = new Date().toISOString();
     await env.page_content.put(`client:${clientId}`, JSON.stringify(clientData));
     await setEmailIndex(env, email, { userId: clientData.userId, clientId });
 
@@ -18986,6 +19023,8 @@ export default {
         return await handleReviewApply(request, env, { respond: jsonResponse });
       } else if (url.pathname === '/api/admin/activate-client-plan' && request.method === 'POST') {
         return await handleActivateClientPlan(request, env, ctx);
+      } else if (url.pathname === '/api/auth/claim-account' && request.method === 'POST') {
+        return await handleClaimAccount(request, env);
       } else if (url.pathname === '/api/admin/client-password-link' && request.method === 'POST') {
         return await handleAdminClientPasswordLink(request, env);
       } else if (url.pathname === '/api/admin/client-card' && request.method === 'GET') {

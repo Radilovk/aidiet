@@ -601,6 +601,7 @@
             }
         }
 
+        let activatedClientId = '';
         async function checkPlanStatus() {
             // Cancel auto-check if it's still pending
             if (autoCheckTimeout) clearTimeout(autoCheckTimeout);
@@ -623,6 +624,7 @@
                         localStorage.setItem('planUpdatedAt', data.activatedAt);
                     }
                     localStorage.removeItem('planSource');
+                    activatedClientId = clientId;   // за първата парола (claim-account), след като заявката е изчистена
                     localStorage.removeItem('pendingClientId');
                     localStorage.removeItem('planJobId');
                     localStorage.removeItem('planReplacePending');
@@ -733,7 +735,7 @@
 
             try {
                 const { initializeApp, getApps, getApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
-                const { getAuth, createUserWithEmailAndPassword } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+                const { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
                 const _cfg = {
                     apiKey: 'AIzaSyAZvIAAzP-6CBzQlQvoJTy-Iq24fBAPrJY',
                     authDomain: 'nutriplan-c460a.firebaseapp.com',
@@ -743,7 +745,21 @@
                     appId: '1:556207268794:web:4fa968491413abd4873383'
                 };
                 const auth = getAuth(getApps().length ? getApp() : initializeApp(_cfg));
-                const cred = await createUserWithEmailAndPassword(auth, email, password);
+                let cred;
+                try {
+                    cred = await createUserWithEmailAndPassword(auth, email, password);
+                } catch (createErr) {
+                    // Сървърът вече е създал профила при активирането — първата парола се задава оттук
+                    // (само устройството с тази заявка, еднократно); после — обичаен вход.
+                    if (createErr.code !== 'auth/email-already-in-use') throw createErr;
+                    const claim = await fetch('https://aidiet.radilov-k.workers.dev/api/auth/claim-account', {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ clientId: activatedClientId || localStorage.getItem('pendingClientId') || '', email, password })
+                    }).catch(() => null);
+                    if (!claim || !claim.ok) throw createErr;
+                    cred = await signInWithEmailAndPassword(auth, email, password);
+                }
                 const userId = 'fb_' + cred.user.uid;
                 localStorage.setItem('userId', userId);
                 localStorage.removeItem('planSource');
@@ -753,7 +769,7 @@
                 // the shell plan tab, otherwise a fresh APK/PWA login would not find it.
                 const plan = JSON.parse(localStorage.getItem('dietPlan') || 'null');
                 const userData = JSON.parse(localStorage.getItem('userData') || '{}');
-                const clientId = localStorage.getItem('pendingClientId');
+                const clientId = localStorage.getItem('pendingClientId') || activatedClientId;
                 if (plan) {
                     await fetch('https://aidiet.radilov-k.workers.dev/api/user/save-profile', {
                         method: 'POST',
