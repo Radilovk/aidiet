@@ -38,12 +38,30 @@ export function memoryKV() {
   };
 }
 
+/** Служебен акаунт само за теста: истински RSA ключ, за да мине подписването в getFirebaseAdminToken. */
+async function betaServiceAccount() {
+  const k = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const der = Buffer.from(await crypto.subtle.exportKey('pkcs8', k.privateKey)).toString('base64').match(/.{1,64}/g).join('\n');
+  return JSON.stringify({ client_email: 'beta@beta.iam.gserviceaccount.com', private_key: `-----BEGIN PRIVATE KEY-----\n${der}\n-----END PRIVATE KEY-----\n` });
+}
+
 function b64url(buf) { return Buffer.from(buf).toString('base64').replace(/=/g, '').replace(/\+/g, '-').replace(/\//g, '_'); }
 
 export async function startStack({ port = 0 } = {}) {
   const keys = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
   const jwk = { ...(await crypto.subtle.exportKey('jwk', keys.publicKey)), kid: KID, alg: 'RS256', use: 'sig' };
   const blocked = [];
+  const fakeAI = { on: false, calls: [] };
+  // Профилите (като Firebase Auth) и пощата (като Resend) — в паметта, общи за браузъра и сървъра.
+  const accounts = new Map();          // email → { uid, password }
+  const oobCodes = new Map();          // код → email (връзка за парола)
+  const mailbox = [];                  // { to, subject, html, at }
+  const uidOf = (email) => 'beta_' + String(email).toLowerCase().replace(/[^a-z0-9]/g, '_');
+  let base = '';
+  const newOob = (email) => { const c = Math.random().toString(36).slice(2) + Date.now().toString(36); oobCodes.set(c, email); return `${base}/__beta/reset?oobCode=${c}`; };
+  const json = (d, status = 200) => new Response(JSON.stringify(d), { status, headers: { 'content-type': 'application/json' } });
+  const fbError = (message, status = 400) => json({ error: { code: status, message } }, status);
+  async function bodyOf(input, init) { try { return JSON.parse(init?.body ?? (typeof input === 'string' ? '{}' : await input.clone().text())); } catch { return {}; } }
 
   // Сървърът не излиза навън: JWKS → нашият ключ, всичко друго → 503 (записва се за отчета).
   const realFetch = globalThis.fetch;
@@ -53,6 +71,53 @@ export async function startStack({ port = 0 } = {}) {
       return new Response(JSON.stringify({ keys: [jwk] }), { headers: { 'content-type': 'application/json' } });
     }
     if (url.startsWith('http://127.0.0.1') || url.startsWith('http://localhost')) return realFetch(input, init);
+    if (url.startsWith('https://oauth2.googleapis.com/token')) return json({ access_token: 'beta-admin-token', expires_in: 3600 });
+    if (url.startsWith('https://identitytoolkit.googleapis.com/')) {
+      const b = await bodyOf(input, init);
+      const email = String(b.email && !Array.isArray(b.email) ? b.email : '').toLowerCase();
+      if (/\/accounts:sendOobCode/.test(url)) {
+        if (!accounts.has(email)) return fbError('EMAIL_NOT_FOUND');
+        const link = newOob(email);
+        if (b.returnOobLink) return json({ email, oobLink: link });
+        mailbox.push({ to: email, subject: 'Firebase: reset password', html: `<a href="${link}">reset</a>`, at: Date.now(), from: 'firebase' });
+        return json({ email });
+      }
+      if (/\/accounts:lookup/.test(url)) {
+        const users = (b.email || []).map((e) => String(e).toLowerCase()).filter((e) => accounts.has(e)).map((e) => ({ localId: accounts.get(e).uid, email: e }));
+        return json(users.length ? { users } : {});
+      }
+      if (/\/accounts:update/.test(url)) {
+        for (const a of accounts.values()) if (a.uid === b.localId && b.password) a.password = b.password;
+        return json({ localId: b.localId });
+      }
+      if (/\/accounts:delete/.test(url)) {
+        for (const [e, a] of accounts) if (a.uid === b.localId) accounts.delete(e);
+        return json({});
+      }
+      if (/\/projects\/[^/]+\/accounts$/.test(url)) {
+        if (!email) return fbError('MISSING_EMAIL');
+        if (accounts.has(email)) return fbError('EMAIL_EXISTS');
+        accounts.set(email, { uid: uidOf(email), password: b.password || null });
+        return json({ localId: uidOf(email), email });
+      }
+    }
+    // Заместител на AI (stack.fakeAI = true): чат, снимка на храна/меню — без истински модел.
+    if (fakeAI.on && url.startsWith('https://generativelanguage.googleapis.com/') && /:generateContent/.test(url)) {
+      const b = await bodyOf(input, init);
+      const prompt = JSON.stringify(b.contents || b).slice(0, 20000);
+      fakeAI.calls.push(prompt.slice(0, 160));
+      const text = /\\"foods\\"|"foods"/.test(prompt)
+        ? JSON.stringify({ foods: [{ name: 'Пилешко филе', estimatedWeight: '150г', calories: 248, protein: 46, carbs: 0, fats: 5 }, { name: 'Ориз', estimatedWeight: '120г', calories: 156, protein: 3, carbs: 34, fats: 0 }],
+            totalCalories: 404, totalProtein: 49, totalCarbs: 34, totalFats: 5, totalWeight: '270г',
+            dietSuitability: { score: 4, verdict: 'Подходяща', explanation: 'Добре балансирано хранене.' }, suggestions: 'Добави зеленчуци.', confidence: 'high' })
+        : 'Разбрах те. Това е тестов отговор на асистента: пий вода и следвай плана.';
+      return json({ candidates: [{ content: { parts: [{ text }], role: 'model' }, finishReason: 'STOP' }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 10 } });
+    }
+    if (url.startsWith('https://api.resend.com/emails')) {
+      const b = await bodyOf(input, init);
+      for (const to of [].concat(b.to || [])) mailbox.push({ to: String(to).toLowerCase(), subject: b.subject || '', html: b.html || '', at: Date.now(), from: 'resend' });
+      return json({ id: 'beta-mail-' + mailbox.length });
+    }
     blocked.push(url.split('?')[0]);
     return new Response(JSON.stringify({ error: 'beta: външните заявки са спрени' }), { status: 503, headers: { 'content-type': 'application/json' } });
   };
@@ -71,6 +136,7 @@ export async function startStack({ port = 0 } = {}) {
   const pending = [];
   const env = {
     page_content: kv, FIREBASE_PROJECT_ID: PROJECT_ID, ADMIN_SECRET,
+    FIREBASE_SERVICE_ACCOUNT: await betaServiceAccount(), FIREBASE_WEB_API_KEY: 'beta-web-key', RESEND_API_KEY: 'beta-resend-key',
     PLAN_QUEUE: {
       async send(body) {
         // Опашката: задачата тръгва веднага след отговора, както в Cloudflare.
@@ -101,6 +167,36 @@ export async function startStack({ port = 0 } = {}) {
         const tok = await signToken({ uid: url.searchParams.get('uid'), email: url.searchParams.get('email') });
         res.writeHead(200, { 'content-type': 'text/plain', 'access-control-allow-origin': '*' }); res.end(tok); return;
       }
+      if (url.pathname.startsWith('/__beta/auth/')) {
+        const chunks = []; for await (const c of req) chunks.push(c);
+        const { email: rawEmail, password } = JSON.parse(Buffer.concat(chunks).toString() || '{}');
+        const email = String(rawEmail || '').toLowerCase();
+        const send = (st, d) => { res.writeHead(st, { 'content-type': 'application/json' }); res.end(JSON.stringify(d)); };
+        const acc = accounts.get(email);
+        if (url.pathname.endsWith('/signup')) {
+          if (acc) return send(400, { code: 'auth/email-already-in-use' });
+          if (!password || password.length < 6) return send(400, { code: 'auth/weak-password' });
+          accounts.set(email, { uid: uidOf(email), password });
+          return send(200, { uid: uidOf(email), email });
+        }
+        if (!acc || !acc.password || acc.password !== password) return send(400, { code: 'auth/invalid-credential' });
+        return send(200, { uid: acc.uid, email });
+      }
+      if (url.pathname === '/__beta/reset') {
+        // Страницата на Firebase за нова парола (action handler): GET — формата, POST — запис.
+        const code = url.searchParams.get('oobCode') || '';
+        const email = oobCodes.get(code);
+        if (req.method === 'POST') {
+          const chunks = []; for await (const c of req) chunks.push(c);
+          const pw = new URLSearchParams(Buffer.concat(chunks).toString()).get('newPassword') || '';
+          if (!email || pw.length < 6) { res.writeHead(400, { 'content-type': 'text/html; charset=utf-8' }); res.end('<p id="resetResult">Грешка</p>'); return; }
+          accounts.get(email).password = pw; oobCodes.delete(code);
+          res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); res.end('<p id="resetResult">Паролата е сменена</p>'); return;
+        }
+        res.writeHead(email ? 200 : 400, { 'content-type': 'text/html; charset=utf-8' });
+        res.end(email ? `<form method="post"><p>${email}</p><input type="password" name="newPassword" id="newPassword"><button id="resetSave">Запази</button></form>` : '<p id="resetResult">Невалидна или използвана връзка</p>');
+        return;
+      }
       if (url.pathname.startsWith('/__worker/')) {
         const chunks = []; for await (const c of req) chunks.push(c);
         const target = 'https://aidiet.radilov-k.workers.dev/' + url.pathname.slice('/__worker/'.length) + url.search;
@@ -125,9 +221,15 @@ export async function startStack({ port = 0 } = {}) {
     }
   });
   await new Promise((r) => server.listen(port, '127.0.0.1', r));
-  const base = `http://127.0.0.1:${server.address().port}`;
+  base = `http://127.0.0.1:${server.address().port}`;
   return {
-    base, env, kv, worker, blocked, signToken,
+    base, env, kv, worker, blocked, signToken, accounts, mailbox, fakeAI,
+    /** Писмата до адреса (най-новото последно); връзките в тях — без кодиране на HTML. */
+    /** Включва заместителя на AI (ключът се появява чак тогава — генерирането на плана остава без AI). */
+    enableFakeAI() { fakeAI.on = true; env.GEMINI_API_KEY = 'beta-gemini-key'; },
+    disableFakeAI() { fakeAI.on = false; delete env.GEMINI_API_KEY; },
+    mailTo(email) { return mailbox.filter((m) => m.to === String(email).toLowerCase()); },
+    linksIn(mail) { return [...String(mail?.html || '').matchAll(/href="([^"]+)"/g)].map((m) => m[1].replace(/&amp;/g, '&')); },
     async idle() { while (pending.length) await pending.shift(); },
     async admin(pathname, body) {
       const r = await worker.fetch(new Request('https://aidiet.radilov-k.workers.dev' + pathname, {
