@@ -383,6 +383,8 @@ try {
     const arg = String(process.argv[3] || '').trim().toUpperCase();
     const fix = arg === 'FIX';
     const only = !fix && /^[A-Z]{3}(,[A-Z]{3})*$/.test(arg) ? arg.split(',') : null;
+    // -CHN (или -CHN,RUS) — всички държави без тези (Китай иска държавни регистрации за AI и сигурност)
+    const except = !fix && /^-[A-Z]{3}(,[A-Z]{3})*$/.test(arg) ? arg.slice(1).split(',') : null;
     let av = null;
     try { av = (await api('GET', `/v1/apps/${app.id}/appAvailabilityV2`)).data; } catch (e) { if (e.status !== 404) throw e; }
     let ta = [];
@@ -396,6 +398,18 @@ try {
     const terrOf = (t) => (t.relationships && t.relationships.territory && t.relationships.territory.data && t.relationships.territory.data.id) || '';
     const on = ta.filter((t) => t.attributes.available).length;
     console.log(av ? `Наличност: в ${on} от ${ta.length} държави (${ta.filter((t) => t.attributes.available).map(terrOf).slice(0, 12).join(', ') || 'никъде'}); нови държави автоматично: ${av.attributes.availableInNewTerritories ? 'да' : 'не'}` : 'Наличност: не е зададена (приложението не се продава никъде).');
+    if (except) {
+      if (!av) fail('Първо пусни availability с fix (за да се създаде наличността).');
+      let n = 0;
+      for (const t of ta) {
+        const id = terrOf(t);
+        if (!id) fail('Не се чете държавата на запис за наличност — нищо повече не е променено.');
+        const want = !except.includes(id);
+        if (t.attributes.available !== want) { await api('PATCH', `/v1/territoryAvailabilities/${t.id}`, { data: { type: 'territoryAvailabilities', id: t.id, attributes: { available: want } } }); n++; }
+      }
+      console.log(`✓ на продажба навсякъде без: ${except.join(', ')} (${n} промени)`);
+      process.exit(0);
+    }
     if (only) {
       if (!av) fail('Първо пусни availability с fix (за да се създаде наличността), после с кода на държавата.');
       let n = 0;
