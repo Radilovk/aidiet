@@ -10,7 +10,7 @@
     var PLAN_UPDATE_PENDING_KEY = 'np_plan_refresh_pending';
     var PLAN_VERSION_CHECK_DATE_KEY = 'np_plan_version_check_date';
     var PLAN_VERSION_CHECK_INTERVAL_MS = 15 * 60 * 1000;
-    var PLAN_EDITING_LOCK_ENABLED = true;
+    var PLAN_EDITING_LOCK_ENABLED = false; // заключването за редакция е свалено (включва се отново с true)
     var PLAN_EDITING_MESSAGE = 'Твоят хранителен план е в процес на редакция. Моля, опитай по-късно.';
     var PLAN_EDITING_ALLOWED = {
         clientIds: { 'client_1781138769382_8b8mu': true },

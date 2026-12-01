@@ -25,6 +25,59 @@ const { APPSTORE_KEY_ID: KEY_ID, APPSTORE_ISSUER_ID: ISSUER, APPSTORE_KEY_P8: P8
 const cfg = JSON.parse(readFileSync(new URL(`../${process.env.APP_CONFIG || 'studio-app/capacitor.config.json'}`, import.meta.url), 'utf8'));
 const BUNDLE = cfg.appId;
 const APP_NAME = cfg.appName;
+// Nutriin (APP_CONFIG=capacitor.config.json): клиентското приложение за iPhone — текстовете от ios-res/APP-STORE-SUBMISSION.md
+const IS_NUTRIIN = BUNDLE === 'com.biocode.nutriplan';
+const NUTRIIN = {
+  subtitle: 'Your meal plan, day by day',
+  promo: 'Your personal Nutriin plan in your pocket: today\'s meals, simple check-offs, gentle reminders and progress — synced with Apple Health.',
+  description: [
+    'Nutriin is the companion app for your Nutriin account. Sign in with your profile to follow your personal meal plan every day.',
+    '',
+    '• Today\'s meals with recipes, portions and easy swaps',
+    '• Check off meals, water and movement in a tap',
+    '• Gentle reminders for meals and your evening check-in (works offline)',
+    '• Progress over the weeks: consistency, weight trend and the changes that matter for your goal',
+    '• Rewards for consistency',
+    '• Apple Health: steps, sleep, weight and heart rate from your iPhone and Apple Watch keep your daily goals realistic (optional, read-only)',
+    '• Ask the assistant about your plan or snap a photo of your plate (with your permission; powered by AI)',
+    '• Save your plan as a PDF',
+    '',
+    'An account is required. Nutriin provides general nutrition and lifestyle guidance. It is not a medical service and does not diagnose or treat any condition — talk to your doctor before changing your diet if you have a health condition, are pregnant or take medication.',
+    '',
+    'The app is available in English, Bulgarian, German, Spanish and Russian.',
+  ].join('\n'),
+  keywords: 'meal plan,nutrition,healthy eating,habits,food diary,meal reminders,recipes,wellness,apple health',
+  support: 'https://nutriin.app/help.html',
+  marketing: 'https://nutriin.app/',
+  privacy: 'https://nutriin.app/privacy-policy.html',
+  secondaryCategory: 'FOOD_AND_DRINK',
+  screenshots: '../ios-res/store/',
+  notes: [
+    'Nutriin is the companion app for an existing Nutriin account. Accounts and personal meal plans are created on our',
+    'website; the app is where customers follow their plan day to day. No digital goods, subscriptions or upgrades are',
+    'sold or advertised in the app, and the app contains no links or calls to action to purchase elsewhere (Guidelines',
+    '3.1.1, 3.1.3(f)).',
+    '',
+    'Please sign in with the demo account from the Sign-In Information.',
+    '',
+    'How to test:',
+    '1. Sign in with the demo account. You land on today\'s plan.',
+    '2. Tap a meal to see the recipe; check it off. Use "Another dish" to change a meal.',
+    '3. Progress: weekly consistency and trend. Profile: account details, "Devices", "Delete account".',
+    '4. Apple Health (optional): Profile -> Devices -> "Connect Apple Health". Read-only: steps, sleep, weight, heart rate,',
+    '   workouts. The data adjusts daily activity and sleep guidance in the plan; it is never used for advertising, never',
+    '   written to Health and never stored in iCloud (Guideline 5.1.3).',
+    '5. AI features (assistant, plate photo): before any personal data is sent, the app shows "How Nutriin uses AI"',
+    '   naming the providers (Google Gemini, OpenAI, Anthropic) and asks for explicit permission; "Not now" keeps the rest',
+    '   of the app working (Guideline 5.1.2(i)).',
+    '6. Notifications are local reminders for the user\'s own meals and check-ins; the app works without them.',
+    '7. Account deletion: Profile -> "Delete account" (Guideline 5.1.1(v)).',
+    '',
+    'Nutriin provides general nutrition guidance, not medical advice; plans for people with health conditions are reviewed',
+    'by a nutritionist from our team before they are shown. The interface is in English, Bulgarian, German, Spanish and',
+    'Russian (the language switch is in the menu).',
+  ].join('\n'),
+};
 
 function fail(msg) { console.error(`::error::${msg}`); process.exit(1); }
 if (!KEY_ID || !ISSUER || !P8) fail('Липсват GitHub секрети: APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_KEY_P8 (виж studio-app/README.md, стъпка 3).');
@@ -107,7 +160,7 @@ try {
     if (!app) fail('Няма приложение в App Store Connect (направи „New App“).');
     const locale = app.attributes.primaryLocale || 'en-US';
     const step = async (name, fn) => { try { const r = await fn(); console.log(`✓ ${name}${r ? ` — ${r}` : ''}`); } catch (e) { console.log(`✗ ${name}: ${String(e.message).slice(0, 400)}`); } };
-    const T = {
+    const T = IS_NUTRIIN ? NUTRIIN : {
       subtitle: 'Appointments and reminders',
       promo: 'Book your studio appointment in seconds and get a reminder on your phone.',
       description: 'Book an appointment at your studio in seconds. Enter the code your studio gave you and you will see only your studio: its free days and hours — only really free hours are shown, your own and past appointments are marked in the calendar. The app reminds you a few hours before your appointment with a notification on your phone, and in “My profile” you can move or cancel it, see the studio’s address, hours and directions, and read its rules. Studios that use the XEMS training system also offer a training profile (so the trainer can set up your sessions safely), your progress from the studio’s scale and trainings, and daily nutrition guidance. The app is in Bulgarian. You can delete your data at any time.',
@@ -155,7 +208,7 @@ try {
     const infos = (await api('GET', `/v1/apps/${app.id}/appInfos`)).data;
     const info = infos.find((i) => !/READY_FOR_SALE|REMOVED/.test(i.attributes.appStoreState || '')) || infos[0];
     await step('категории', async () => { await api('PATCH', `/v1/appInfos/${info.id}`, { data: { type: 'appInfos', id: info.id, relationships: {
-      primaryCategory: { data: { type: 'appCategories', id: 'HEALTH_AND_FITNESS' } }, secondaryCategory: { data: { type: 'appCategories', id: 'LIFESTYLE' } } } } }); });
+      primaryCategory: { data: { type: 'appCategories', id: 'HEALTH_AND_FITNESS' } }, secondaryCategory: { data: { type: 'appCategories', id: T.secondaryCategory || 'LIFESTYLE' } } } } }); });
     await step('подзаглавие и политика за поверителност', async () => {
       const locs = (await api('GET', `/v1/appInfos/${info.id}/appInfoLocalizations`)).data;
       const loc = locs.find((l) => l.attributes.locale === locale) || locs[0];
@@ -167,6 +220,8 @@ try {
         'profanityOrCrudeHumor', 'sexualContentGraphicAndNudity', 'sexualContentOrNudity', 'violenceCartoonOrFantasy', 'violenceRealistic', 'violenceRealisticProlongedGraphicOrSadistic'];
       const no = ['gambling', 'unrestrictedWebAccess', 'lootBox', 'messagingAndChat', 'parentalControls', 'ageAssurance', 'advertising', 'userGeneratedContent', 'healthOrWellnessTopics'];
       const attributes = {}; none.forEach((k) => { attributes[k] = 'NONE'; }); no.forEach((k) => { attributes[k] = false; });
+      // Nutriin: общи хранителни насоки (не лечение) — „рядко/леко“ медицинска информация и уелнес теми
+      if (IS_NUTRIIN) { attributes.medicalOrTreatmentInformation = 'INFREQUENT_OR_MILD'; attributes.healthOrWellnessTopics = true; }
       // Apple adds required questions over time: whatever it reports as missing is answered "no"
       for (let i = 0; i < 12; i++) {
         try { await api('PATCH', `/v1/ageRatingDeclarations/${ar.id}`, { data: { type: 'ageRatingDeclarations', id: ar.id, attributes } }); return; }
@@ -175,7 +230,8 @@ try {
           if (!named.length) throw e;
           let changed = false;
           for (const k of named) {   // new question -> "no"; a question that wants a level instead of yes/no -> "NONE"
-            const next = k in attributes ? (typeof attributes[k] === 'boolean' ? 'NONE' : attributes[k]) : false;
+            const next = k === 'medicalOrTreatmentInformation' && attributes[k] === 'INFREQUENT_OR_MILD' ? 'INFREQUENT'   // новото име на нивото
+              : k in attributes ? (typeof attributes[k] === 'boolean' ? 'NONE' : attributes[k]) : false;
             if (next !== attributes[k]) { attributes[k] = next; changed = true; }
           }
           if (!changed) throw e;
@@ -199,7 +255,7 @@ try {
       const locs = (await api('GET', `/v1/appStoreVersions/${ver.id}/appStoreVersionLocalizations`)).data;
       const loc = locs.find((l) => l.attributes.locale === locale) || locs[0];
       await api('PATCH', `/v1/appStoreVersionLocalizations/${loc.id}`, { data: { type: 'appStoreVersionLocalizations', id: loc.id, attributes: {
-        description: T.description, keywords: T.keywords, promotionalText: T.promo, supportUrl: T.support, marketingUrl: 'https://biocode.website/studio-support.html',
+        description: T.description, keywords: T.keywords, promotionalText: T.promo, supportUrl: T.support, marketingUrl: T.marketing || 'https://biocode.website/studio-support.html',
         ...(vers.length > 1 ? { whatsNew: process.env.WHATS_NEW || 'Instant notice when the studio books or changes your appointment, a soft new reminder sound, studio links that open in the app, and an optional Sunday overview of your week.' } : {}) } } });
     });
     await step('най-новият готов build към версията', async () => {
@@ -215,11 +271,15 @@ try {
       const [cf, cl, cp, ce] = String(process.env.REVIEW_CONTACT || '').split('|').map((x) => x.trim());
       const contact = cf && cl && cp && ce ? { contactFirstName: cf, contactLastName: cl, contactPhone: cp, contactEmail: ce } : {};
       if (!contact.contactEmail && rd && !rd.attributes.contactEmail) throw new Error('липсва секрет REVIEW_CONTACT (Име|Фамилия|телефон|имейл)');
-      if (rd) await api('PATCH', `/v1/appStoreReviewDetails/${rd.id}`, { data: { type: 'appStoreReviewDetails', id: rd.id, attributes: { notes: T.notes, demoAccountRequired: false, ...contact } } });
-      else await api('POST', '/v1/appStoreReviewDetails', { data: { type: 'appStoreReviewDetails', attributes: { notes: T.notes, demoAccountRequired: false, ...contact },
+      // Nutriin иска вход: демо акаунтът (име и парола) се въвежда само в App Store Connect — тук не се пипа
+      const demo = { demoAccountRequired: IS_NUTRIIN };
+      if (rd) await api('PATCH', `/v1/appStoreReviewDetails/${rd.id}`, { data: { type: 'appStoreReviewDetails', id: rd.id, attributes: { notes: T.notes, ...demo, ...contact } } });
+      else await api('POST', '/v1/appStoreReviewDetails', { data: { type: 'appStoreReviewDetails', attributes: { notes: T.notes, ...demo, ...contact },
         relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: ver.id } } } } });
     });
-    console.log('\nОстава (само ти, в App Store Connect): App Privacy въпросник, DSA (не съм търговец), контакт за ревюто (име, телефон), скрийншоти.');
+    console.log(IS_NUTRIIN
+      ? '\nОстава (само ти, в App Store Connect): App Privacy въпросник; App Review → Sign-in required: демо акаунтът (имейл и парола).'
+      : '\nОстава (само ти, в App Store Connect): App Privacy въпросник, DSA (не съм търговец), контакт за ревюто (име, телефон), скрийншоти.');
   } else if (action === 'testflight') {
     // an internal TestFlight group with every team member who may test (their Apple ID gets the TestFlight invitation)
     const app = (await api('GET', `/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE)}`)).data[0];
@@ -253,7 +313,7 @@ try {
     if (!set) set = (await api('POST', '/v1/appScreenshotSets', { data: { type: 'appScreenshotSets', attributes: { screenshotDisplayType: type },
       relationships: { appStoreVersionLocalization: { data: { type: 'appStoreVersionLocalizations', id: loc.id } } } } })).data;
     for (const old of (await api('GET', `/v1/appScreenshotSets/${set.id}/appScreenshots`)).data) await api('DELETE', `/v1/appScreenshots/${old.id}`);
-    const dir = new URL('../studio-app/store/', import.meta.url);
+    const dir = new URL(IS_NUTRIIN ? NUTRIIN.screenshots : '../studio-app/store/', import.meta.url);
     const files = readdirSync(dir).filter((f) => /^\d.*\.png$/.test(f)).sort();
     for (const f of files) {
       const buf = readFileSync(new URL(f, dir));
@@ -285,6 +345,7 @@ try {
     if (!shots) problems.push('няма скрийншоти');
     const rd = (await api('GET', `/v1/appStoreVersions/${ver.id}/appStoreReviewDetail`).catch(() => ({ data: null }))).data;
     if (!rd || !rd.attributes.contactEmail || !rd.attributes.contactPhone || !rd.attributes.notes) problems.push('липсва контакт или бележки за ревюиращия');
+    if (IS_NUTRIIN && rd && (!rd.attributes.demoAccountName || !rd.attributes.demoAccountPassword)) problems.push('липсва демо акаунтът (App Review → Sign-in required: имейл и парола)');
     if (problems.length) fail(`Не е готово за подаване: ${problems.join('; ')}.`);
     console.log(`✓ проверките минаха: build ${b.attributes.version}, ${shots} скрийншота, контакт и бележки`);
     await api('PATCH', `/v1/appStoreVersions/${ver.id}`, { data: { type: 'appStoreVersions', id: ver.id, attributes: { releaseType: 'AFTER_APPROVAL' } } })

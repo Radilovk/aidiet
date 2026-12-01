@@ -1492,8 +1492,8 @@ const CORS_HEADERS = {
   'Cross-Origin-Opener-Policy': 'same-origin-allow-popups'
 };
 
-// Temporary lock while admin edits client plans (remove when editing is complete).
-const PLAN_EDITING_LOCK_ENABLED = true;
+// Temporary lock while admin edits client plans — off (set true to lock again).
+const PLAN_EDITING_LOCK_ENABLED = false;
 const PLAN_EDITING_ALLOWED_CLIENT_IDS = new Set(['client_1781138769382_8b8mu']);
 const PLAN_EDITING_ALLOWED_USER_IDS = new Set(['fb_Os1kJ6EpeCcQwelBVp5UdVeK8kq1']);
 const PLAN_EDITING_ALLOWED_EMAILS = new Set(['radilov.k@gmail.com']);
