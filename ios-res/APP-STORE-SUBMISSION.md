@@ -42,20 +42,34 @@ The app is available in English, Bulgarian, German, Spanish and Russian.
 - **Version / What's New:** `First version.`
 - Без цени, „premium“, „plan for 4/12 weeks“, Android/Google Play, имена на заболявания, „detox“, „clinical“.
 
-## 3. App Privacy (въпросникът)
-*Do you or your third-party partners collect data from this app?* **Yes.** За всеки тип: **App Functionality**, **Linked to
-the user: Yes**, **Used for tracking: No**.
+## 3. App Privacy (въпросникът) — App Store Connect → Nutriin → App Privacy
+Отговорите се сменят по всяко време без нова версия и без ревю. Изборът по-долу покрива и това, което е в плана
+(анализ на изследвания, снимки, асистент, статистика на наградите).
 
-| Категория → тип | Защо |
+*Do you or your third-party partners collect data from this app?* → **Yes, we collect data from this app.**
+За всеки отметнат тип: **App Functionality** (+ **Analytics** само при Product Interaction) · **Linked to the user's
+identity: Yes** · **Used for tracking: No**.
+
+| Група → тип | Защо |
 |---|---|
-| Contact Info → Name, Email Address | профилът и входът |
-| Health & Fitness → Health, Fitness | профилът за плана; Apple Health (по избор) |
-| User Content → Photos or Videos | снимка на чинията (по избор) |
-| User Content → Other User Content | въпросите към асистента, отметките, дневника |
-| Identifiers → User ID | профилът |
+| Contact Info → **Name**, **Email Address** | профилът и входът |
+| Health & Fitness → **Health** | въпросникът (заболявания, лекарства), изследванията, Apple Health |
+| Health & Fitness → **Fitness** | активност, крачки, тренировки, сън |
+| Sensitive Info → **Sensitive Info** | бременност и кърмене от въпросника |
+| Location → **Coarse Location** | държавата по мрежата — храни от региона |
+| User Content → **Photos or Videos** | снимка на чинията/менюто, на изследване, аватар |
+| User Content → **Customer Support** | съобщения за контакт и за проблем |
+| User Content → **Other User Content** | въпросите към асистента, отметките, вечерните отговори |
+| Identifiers → **User ID** | профилът |
+| Usage Data → **Product Interaction** (App Functionality + Analytics) | отметките и наградите; обобщеният отчет в админа |
 
-Не се събират: местоположение, контакти, история на браузване/търсене, покупки, финансови данни, диагностика,
-реклама. **Tracking: No** (няма реклама и проследяване; не е нужен App Tracking Transparency).
+Не се отмятат: Financial Info, Contacts, Phone Number, Physical Address, Precise Location, Emails or Text Messages,
+Audio, Gameplay, Browsing/Search History, Purchases, Device ID, Advertising Data, Diagnostics, Other Data.
+Отметни по-късно: **Purchases** — ако има покупка в приложението; **Diagnostics** — ако се добави отчет за сривове.
+Наличност: всички държави **без Китай** (`availability -CHN`) — Китай иска държавни регистрации за AI и сигурност.
+
+## 3а. Медицинско изделие — App Information (или App Compliance) → App Store Regulations & Permits
+**Declare Regulated Medical Device → No** (общи хранителни насоки, не диагностика и лечение).
 
 ## 4. Възрастова оценка (въпросникът от 2025 г.)
 Отговори честно: насилие, хазарт, секс, нецензурни думи — **None**. *Medical or Treatment Information* — **Infrequent**
