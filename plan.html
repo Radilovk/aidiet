@@ -9774,6 +9774,9 @@
 
         /** Банерът за известия идва след първия ден с плана, не при първото отваряне. */
         function notifPromptDayPassed() {
+            // iPhone: клиентско приложение — хората вече имат профил от сайта, банерът „Разреши“ е веднага
+            // (системният въпрос на iOS излиза чак при натискане на „Разреши“).
+            if (document.documentElement.classList.contains('platform-ios')) return true;
             try {
                 var first = Number(localStorage.getItem('np_first_open_at') || 0);
                 if (!first) { localStorage.setItem('np_first_open_at', String(Date.now())); return false; }

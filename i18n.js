@@ -137,7 +137,7 @@
     // модулите са само на сайта. Пренасочването е тук — преди страницата да се нарисува.
     if (ios) {
         var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
-        if (/^(questionnaire2|analysis|analysis-loading|warning|features|pricing|emoeat[\w-]*|protocol[\w-]*|protocols|irismap[\w-]*)\.html$/.test(page)) {
+        if (/^(questionnaire2|analysis|analysis-loading|warning|pricing|emoeat[\w-]*|protocol[\w-]*|protocols|irismap[\w-]*)\.html$/.test(page)) {
             var ls = null;
             try { ls = window.localStorage; } catch (_) {}
             var user = ls && String(ls.getItem('userId') || '').indexOf('fb_') === 0;
