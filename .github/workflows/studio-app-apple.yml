@@ -1,4 +1,4 @@
-name: Студио приложение — Apple (App Store Connect)
+name: Apple — App Store Connect (XB-Studio и Nutriin)
 
 # Работи с акаунта в App Store Connect чрез API ключа от GitHub секретите (без Apple парола и без кодове за вход).
 #  * check     — работи ли ключът; какви приложения има акаунтът
@@ -11,6 +11,12 @@ name: Студио приложение — Apple (App Store Connect)
 on:
   workflow_dispatch:
     inputs:
+      app:
+        description: 'Приложението: studio (XB-Studio) или nutriin (Nutriin)'
+        required: false
+        type: choice
+        default: studio
+        options: [studio, nutriin]
       action:
         description: 'check | bundle-id | status | certs | metadata | testflight | screenshots | submit | cancel | availability | new-version | capability | delete-cert'
         required: true
@@ -43,6 +49,8 @@ jobs:
           ACTION: ${{ inputs.action }}
           CERT_ID: ${{ inputs.id }}
           REVIEW_CONTACT: ${{ secrets.REVIEW_CONTACT }}
+          APP_CONFIG: ${{ inputs.app == 'nutriin' && 'capacitor.config.json' || 'studio-app/capacitor.config.json' }}
+          APP_CAPABILITIES: ${{ inputs.app == 'nutriin' && 'PUSH_NOTIFICATIONS,ASSOCIATED_DOMAINS,HEALTHKIT' || 'PUSH_NOTIFICATIONS,ASSOCIATED_DOMAINS' }}
         run: |
           node scripts/apple-connect.mjs "$ACTION" "$CERT_ID" | tee -a "$GITHUB_STEP_SUMMARY"
           exit ${PIPESTATUS[0]}
