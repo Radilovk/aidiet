@@ -4367,6 +4367,12 @@ function estimateTokenCount(text2) {
 // analytics-compression.js
 var import_day_adherence = __toESM(require_day_adherence());
 var import_goal_focus = __toESM(require_goal_focus());
+var DayAdh = { compute: (...a) => globalThis.NutriPlanDayAdherence.compute(...a) };
+var GoalFocus = {
+  adherenceWeights: (...a) => globalThis.NutriPlanGoalFocus.adherenceWeights(...a),
+  activityPolicy: (...a) => globalThis.NutriPlanGoalFocus.activityPolicy(...a),
+  profileOf: (...a) => globalThis.NutriPlanGoalFocus.profileOf(...a)
+};
 var HEALTH_WEIGHTS = {
   engagement: 0.3,
   sleep: 0.22,
@@ -4574,7 +4580,7 @@ function compactDayLine(d, todayKey) {
 function adherenceOptions(userData, gameData = null, todayKey = dateKey()) {
   if (!userData || typeof userData !== "object") return {};
   try {
-    return { weights: import_goal_focus.default.adherenceWeights(userData, gameData, todayKey).weights, policy: import_goal_focus.default.activityPolicy(userData), group: import_goal_focus.default.profileOf(userData).group };
+    return { weights: GoalFocus.adherenceWeights(userData, gameData, todayKey).weights, policy: GoalFocus.activityPolicy(userData), group: GoalFocus.profileOf(userData).group };
   } catch (_) {
     return {};
   }
@@ -4589,7 +4595,7 @@ function weekPlanAdherence(gameData = {}, opts = {}, todayKey = dateKey()) {
   const endKey = closed ? todayKey : dateKey(y);
   const days = buildLast7Days(gameData, endKey).filter((d) => d.key >= keys[0]);
   if (!days.length) return null;
-  const sum = days.reduce((s, d) => s + (d.rec ? import_day_adherence.default.compute(d.rec, { todayKey, key: d.key, ...opts })?.pct || 0 : 0), 0);
+  const sum = days.reduce((s, d) => s + (d.rec ? DayAdh.compute(d.rec, { todayKey, key: d.key, ...opts })?.pct || 0 : 0), 0);
   return Math.round(sum / days.length);
 }
 function buildAnalyticsSummary(gameData = {}, gameWeeklyAI = {}, opts = {}) {
@@ -94262,7 +94268,7 @@ var DEFAULT_PLAN_UPDATED_EMAIL_TEMPLATE = {
   buttonText: "\u0417\u0430\u0440\u0435\u0434\u0438 \u043E\u0431\u043D\u043E\u0432\u0435\u043D\u0438\u044F \u043F\u043B\u0430\u043D \u2192",
   contactEmail: "info@nutriin.app"
 };
-function buildPlanReadyEmailHtml(clientName, tpl, buttonUrl) {
+function buildPlanReadyEmailHtml(clientName, tpl, buttonUrl, setupUrl = "") {
   const t = Object.assign({}, DEFAULT_EMAIL_TEMPLATE, tpl || {});
   const safeName = escapeHtml(clientName);
   const safeGreeting = escapeHtml(t.greeting.replace("{name}", clientName));
@@ -94306,6 +94312,16 @@ function buildPlanReadyEmailHtml(clientName, tpl, buttonUrl) {
                   </td>
                 </tr>
               </table>
+              ${setupUrl ? `<table width="100%" cellpadding="0" cellspacing="0" style="background:#fffbea;border:1px solid #f3e3a3;border-radius:8px;margin-bottom:30px;">
+                <tr>
+                  <td style="padding:20px;">
+                    <p style="color:#333;font-size:15px;margin:0 0 8px;font-weight:600;">\u041F\u0440\u043E\u0444\u0438\u043B\u044A\u0442 \u0442\u0438 \u0435 \u0430\u043A\u0442\u0438\u0432\u0435\u043D \u2705</p>
+                    <p style="color:#555;font-size:15px;line-height:1.6;margin:0 0 12px;">\u0412\u043B\u0438\u0437\u0430\u0448 \u0441 \u0442\u043E\u0437\u0438 \u0438\u043C\u0435\u0439\u043B \u0430\u0434\u0440\u0435\u0441. \u0418\u0437\u0431\u0435\u0440\u0438 \u0441\u0438 \u043F\u0430\u0440\u043E\u043B\u0430 \u043E\u0442 \u0431\u0443\u0442\u043E\u043D\u0430 \u043F\u043E-\u0434\u043E\u043B\u0443 \u0438 \u043F\u043E\u0441\u043B\u0435 \u0432\u043B\u0435\u0437 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435\u0442\u043E.</p>
+                    <a href="${escapeHtml(setupUrl)}" style="display:inline-block;padding:10px 24px;background:#05737D;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">\u0418\u0437\u0431\u0435\u0440\u0438 \u043F\u0430\u0440\u043E\u043B\u0430 \u2192</a>
+                    <p style="color:#777;font-size:13px;line-height:1.5;margin:12px 0 0;">\u0412\u0440\u044A\u0437\u043A\u0430\u0442\u0430 \u0432\u0430\u0436\u0438 \u043E\u043A\u043E\u043B\u043E \u0447\u0430\u0441. \u0410\u043A\u043E \u0435 \u0438\u0437\u0442\u0435\u043A\u043B\u0430 \u2014 \u043D\u0430 \u0432\u0445\u043E\u0434\u0430 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435\u0442\u043E \u043D\u0430\u0442\u0438\u0441\u043D\u0438 \u201E\u0417\u0430\u0431\u0440\u0430\u0432\u0435\u043D\u0430 \u043F\u0430\u0440\u043E\u043B\u0430?\u201C \u0438 \u0432\u044A\u0432\u0435\u0434\u0438 \u0441\u044A\u0449\u0438\u044F \u0438\u043C\u0435\u0439\u043B.</p>
+                  </td>
+                </tr>
+              </table>` : `<p style="color:#555;font-size:14px;line-height:1.6;margin:0 0 30px;">\u0412\u043B\u0438\u0437\u0430\u0448 \u0432 \u043F\u0440\u0438\u043B\u043E\u0436\u0435\u043D\u0438\u0435\u0442\u043E \u0441 \u0442\u043E\u0437\u0438 \u0438\u043C\u0435\u0439\u043B. \u0410\u043A\u043E \u043E\u0449\u0435 \u043D\u044F\u043C\u0430\u0448 \u043F\u0430\u0440\u043E\u043B\u0430 \u2014 \u043D\u0430 \u0432\u0445\u043E\u0434\u0430 \u043D\u0430\u0442\u0438\u0441\u043D\u0438 \u201E\u0417\u0430\u0431\u0440\u0430\u0432\u0435\u043D\u0430 \u043F\u0430\u0440\u043E\u043B\u0430?\u201C \u0438 \u0449\u0435 \u043F\u043E\u043B\u0443\u0447\u0438\u0448 \u0432\u0440\u044A\u0437\u043A\u0430, \u043E\u0442 \u043A\u043E\u044F\u0442\u043E \u0434\u0430 \u0441\u0438 \u0438\u0437\u0431\u0435\u0440\u0435\u0448.</p>`}
               <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fffe;border:1px solid #e0f2e9;border-radius:8px;margin-bottom:30px;">
                 <tr>
                   <td style="padding:20px;">
@@ -94527,6 +94543,33 @@ async function deleteFirebaseAuthUser(uid, env, adminToken) {
   }
   throw new Error(`Firebase delete failed (${response.status}): ${errorText2 || "unknown error"}`);
 }
+var ACCOUNT_CLAIM_WINDOW_MS = 72 * 60 * 60 * 1e3;
+async function handleClaimAccount(request, env) {
+  try {
+    const { clientId, email: rawEmail, password } = await request.json().catch(() => ({}));
+    const email = normalizeEmail(rawEmail);
+    if (!clientId || !email || typeof password !== "string" || password.length < 6) {
+      return jsonResponse2({ error: "\u041D\u0435\u0432\u0430\u043B\u0438\u0434\u043D\u0438 \u0434\u0430\u043D\u043D\u0438." }, 400);
+    }
+    const clientData = await kvGetJSON(env, `client:${clientId}`);
+    const createdAt = Date.parse(clientData?.accountAutoCreatedAt || "");
+    if (!clientData || normalizeEmail(clientData.answers?.email) !== email || !clientData.userId?.startsWith(FIREBASE_USER_ID_PREFIX) || !createdAt || clientData.accountClaimedAt || Date.now() - createdAt > ACCOUNT_CLAIM_WINDOW_MS) {
+      return jsonResponse2({ error: "not_claimable" }, 403);
+    }
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/accounts:update`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${await getFirebaseAdminToken(env)}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ localId: clientData.userId.slice(FIREBASE_USER_ID_PREFIX.length), password })
+    });
+    if (!res.ok) throw new Error(`Firebase update ${res.status}: ${await res.text().catch(() => "")}`);
+    clientData.accountClaimedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await env.page_content.put(`client:${clientId}`, JSON.stringify(clientData));
+    return jsonResponse2({ success: true });
+  } catch (error) {
+    console.error("[Account] claim:", error.message);
+    return jsonResponse2({ error: "\u041F\u0430\u0440\u043E\u043B\u0430\u0442\u0430 \u043D\u0435 \u043C\u043E\u0436\u0430 \u0434\u0430 \u0441\u0435 \u0437\u0430\u043F\u0438\u0448\u0435. \u041E\u043F\u0438\u0442\u0430\u0439 \u201E\u0417\u0430\u0431\u0440\u0430\u0432\u0435\u043D\u0430 \u043F\u0430\u0440\u043E\u043B\u0430?\u201C." }, 500);
+  }
+}
 async function handleForgotPassword(request, env) {
   try {
     const body = await request.json().catch(() => ({}));
@@ -94555,9 +94598,16 @@ async function handleForgotPassword(request, env) {
       } else {
         const errText = await fbRes.text().catch(() => "");
         if (errText.includes("EMAIL_NOT_FOUND")) {
-          return jsonResponse2({ success: true });
+          const found = await findClientByEmail(env, email);
+          if (found?.clientData?.plan) {
+            const account2 = await ensureClientAccount(env, found.clientData, found.clientId, { knownMissing: true });
+            oobLink = account2.setupUrl || null;
+            if (account2.created) await syncActivatedPlanToUserProfile(env, found.clientData, found.clientId);
+          }
+          if (!oobLink) return jsonResponse2({ success: true });
+        } else {
+          console.warn(`[ForgotPassword] Firebase Admin API ${fbRes.status}: ${errText}`);
         }
-        console.warn(`[ForgotPassword] Firebase Admin API ${fbRes.status}: ${errText}`);
       }
     } catch (adminErr) {
       console.warn("[ForgotPassword] Admin token error (will use fallback):", adminErr.message);
@@ -95459,6 +95509,49 @@ async function resolveActivatedClientUserId(env, clientData) {
   if (emailIndex?.userId?.startsWith("fb_")) return emailIndex.userId;
   return clientData?.userId || "";
 }
+async function ensureClientAccount(env, clientData, clientId, { knownMissing = false } = {}) {
+  const none = { setupUrl: "", created: false };
+  try {
+    const email = normalizeEmail(clientData?.answers?.email);
+    if (!email || !env.FIREBASE_PROJECT_ID || !env.FIREBASE_SERVICE_ACCOUNT) return none;
+    if (!knownMissing && (await resolveActivatedClientUserId(env, clientData)).startsWith("fb_")) return none;
+    const base = `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}`;
+    const adminToken = await getFirebaseAdminToken(env);
+    const call = (path3, body) => fetch(`${base}${path3}`, {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${adminToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const pw = new Uint8Array(18);
+    crypto.getRandomValues(pw);
+    const res = await call("/accounts", {
+      email,
+      password: Array.from(pw, (b) => b.toString(16).padStart(2, "0")).join("")
+    });
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      if (errText.includes("EMAIL_EXISTS")) return none;
+      throw new Error(`Firebase create ${res.status}: ${errText}`);
+    }
+    const uid = (await res.json()).localId || "";
+    if (!uid) return none;
+    clientData.userId = `${FIREBASE_USER_ID_PREFIX}${uid}`;
+    clientData.accountAutoCreatedAt = (/* @__PURE__ */ new Date()).toISOString();
+    await env.page_content.put(`client:${clientId}`, JSON.stringify(clientData));
+    await setEmailIndex(env, email, { userId: clientData.userId, clientId });
+    const oob = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${adminToken}`, "Content-Type": "application/json" },
+      body: JSON.stringify({ requestType: "PASSWORD_RESET", email, returnOobLink: true })
+    });
+    const setupUrl = oob.ok ? (await oob.json()).oobLink || "" : "";
+    console.log(`[Account] \u041F\u0440\u043E\u0444\u0438\u043B \u0437\u0430 ${clientId} \u0441\u044A\u0437\u0434\u0430\u0434\u0435\u043D \u043F\u0440\u0438 \u0430\u043A\u0442\u0438\u0432\u0438\u0440\u0430\u043D\u0435`);
+    return { setupUrl, created: true };
+  } catch (e) {
+    console.warn(`[Account] \u041F\u0440\u043E\u0444\u0438\u043B\u044A\u0442 \u0437\u0430 ${clientId} \u043D\u0435 \u0435 \u0441\u044A\u0437\u0434\u0430\u0434\u0435\u043D:`, e?.message);
+    return none;
+  }
+}
 function buildPlanClaimUrl(token) {
   return `${PLAN_APP_BASE_URL}/plan-update.html?t=${encodeURIComponent(token)}`;
 }
@@ -95494,6 +95587,8 @@ async function deliverPlanUpdateToClient(env, clientData, clientId, kind = "upda
   if (clientData.planStatus !== "activated" || !clientData.plan) {
     return { sent: false, reason: "skip" };
   }
+  const account2 = await ensureClientAccount(env, clientData, clientId);
+  if (account2.setupUrl) kind = "ready";
   await syncActivatedPlanToUserProfile(env, clientData, clientId);
   const clientEmail = normalizeEmail(clientData.answers?.email);
   const pushUserId = clientData.userId || await resolveActivatedClientUserId(env, clientData);
@@ -95519,7 +95614,7 @@ async function deliverPlanUpdateToClient(env, clientData, clientId, kind = "upda
           env,
           clientEmail,
           subject,
-          localizeEmailHtml(buildPlanReadyEmailHtml(clientName, tpl, claimUrl), emailLang)
+          localizeEmailHtml(buildPlanReadyEmailHtml(clientName, tpl, claimUrl, account2.setupUrl), emailLang)
         );
       } else {
         const kvTpl = await getPlanUpdatedEmailTemplate(env);
@@ -96825,6 +96920,68 @@ async function autoActivateReviewedPlan(env, clientId, review) {
   } catch (e) {
     console.warn(`[plan-review] ${clientId}: \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u043D\u043E\u0442\u043E \u0430\u043A\u0442\u0438\u0432\u0438\u0440\u0430\u043D\u0435 \u043D\u0435 \u043C\u0438\u043D\u0430:`, e?.message);
     return null;
+  }
+}
+async function handleAdminClientPasswordLink(request, env) {
+  try {
+    const { clientId } = await request.json().catch(() => ({}));
+    if (!clientId) return jsonResponse2({ error: "Missing clientId" }, 400);
+    const clientData = await kvGetJSON(env, `client:${clientId}`);
+    if (!clientData) return jsonResponse2({ error: "Client not found" }, 404);
+    const email = normalizeEmail(clientData.answers?.email);
+    if (!email) return jsonResponse2({ error: "\u041A\u043B\u0438\u0435\u043D\u0442\u044A\u0442 \u043D\u044F\u043C\u0430 \u0438\u043C\u0435\u0439\u043B" }, 400);
+    const adminToken = await getFirebaseAdminToken(env);
+    const auth = { "Authorization": `Bearer ${adminToken}`, "Content-Type": "application/json" };
+    let accountCreated = false;
+    let link = "";
+    const oob = await fetch("https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode", {
+      method: "POST",
+      headers: auth,
+      body: JSON.stringify({ requestType: "PASSWORD_RESET", email, returnOobLink: true })
+    });
+    if (oob.ok) {
+      link = (await oob.json()).oobLink || "";
+      const lookup2 = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/accounts:lookup`, {
+        method: "POST",
+        headers: auth,
+        body: JSON.stringify({ email: [email] })
+      });
+      const uid = ((await lookup2.json().catch(() => ({}))).users || [])[0]?.localId || "";
+      if (uid) {
+        clientData.userId = `${FIREBASE_USER_ID_PREFIX}${uid}`;
+        await env.page_content.put(`client:${clientId}`, JSON.stringify(clientData));
+        await setEmailIndex(env, email, { userId: clientData.userId, clientId });
+      }
+    } else {
+      const errText = await oob.text().catch(() => "");
+      if (!errText.includes("EMAIL_NOT_FOUND")) throw new Error(`Firebase ${oob.status}: ${errText}`);
+      const account2 = await ensureClientAccount(env, clientData, clientId, { knownMissing: true });
+      if (!account2.created) throw new Error("\u041F\u0440\u043E\u0444\u0438\u043B\u044A\u0442 \u043D\u0435 \u043C\u043E\u0436\u0430 \u0434\u0430 \u0441\u0435 \u0441\u044A\u0437\u0434\u0430\u0434\u0435 (\u0432\u0438\u0436 \u043B\u043E\u0433\u043E\u0432\u0435\u0442\u0435 [Account])");
+      accountCreated = true;
+      link = account2.setupUrl;
+    }
+    if (!link) throw new Error("Firebase \u043D\u0435 \u0432\u044A\u0440\u043D\u0430 \u0432\u0440\u044A\u0437\u043A\u0430");
+    await syncActivatedPlanToUserProfile(env, clientData, clientId);
+    let emailSent = false;
+    let emailError = null;
+    try {
+      const tpl = await getEmailTemplate(env);
+      const lang = String(clientData.answers?.lang || clientData.lang || "").toLowerCase();
+      await sendEmailViaSMTP(
+        env,
+        email,
+        RESET_SUBJECT[lang] || "\u0418\u0437\u0431\u0435\u0440\u0438 \u043F\u0430\u0440\u043E\u043B\u0430 \u0437\u0430 Nutriin \u{1F512}",
+        localizeEmailHtml(buildPasswordResetEmailHtml(link, tpl.contactEmail || DEFAULT_EMAIL_TEMPLATE.contactEmail), lang)
+      );
+      emailSent = true;
+    } catch (e) {
+      emailError = e.message;
+    }
+    console.log(`[Account] \u0410\u0434\u043C\u0438\u043D: \u0432\u0440\u044A\u0437\u043A\u0430 \u0437\u0430 \u043F\u0430\u0440\u043E\u043B\u0430 \u0437\u0430 ${clientId} (\u043D\u043E\u0432 \u043F\u0440\u043E\u0444\u0438\u043B: ${accountCreated}, \u043F\u0438\u0441\u043C\u043E: ${emailSent})`);
+    return jsonResponse2({ success: true, email, link, accountCreated, emailSent, emailError });
+  } catch (error) {
+    console.error("[Account] \u0410\u0434\u043C\u0438\u043D \u0432\u0440\u044A\u0437\u043A\u0430 \u0437\u0430 \u043F\u0430\u0440\u043E\u043B\u0430:", error.message);
+    return jsonResponse2({ error: error.message }, 500);
   }
 }
 async function handleActivateClientPlan(request, env, ctx) {
@@ -105706,6 +105863,10 @@ var worker_entry_default = {
         return await handleReviewApply(request, env, { respond: jsonResponse2 });
       } else if (url.pathname === "/api/admin/activate-client-plan" && request.method === "POST") {
         return await handleActivateClientPlan(request, env, ctx);
+      } else if (url.pathname === "/api/auth/claim-account" && request.method === "POST") {
+        return await handleClaimAccount(request, env);
+      } else if (url.pathname === "/api/admin/client-password-link" && request.method === "POST") {
+        return await handleAdminClientPasswordLink(request, env);
       } else if (url.pathname === "/api/admin/client-card" && request.method === "GET") {
         return await handleAdminClientCard(request, env);
       } else if (url.pathname === "/api/admin/client-assistant/session" && request.method === "POST") {
