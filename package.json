@@ -30,6 +30,7 @@
     "test:device-steps": "node scripts/test-device-steps.mjs",
     "test:email-domain": "node scripts/test-email-domain.mjs",
     "beta": "node scripts/beta/run.mjs",
+    "beta:features": "node scripts/beta/features.mjs",
     "test:metabolic": "node scripts/test-metabolic.mjs",
     "test:device-import": "node scripts/test-device-import.mjs",
     "test:device-links": "node scripts/test-device-links.mjs",

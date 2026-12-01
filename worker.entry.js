@@ -4179,7 +4179,7 @@ const DEFAULT_PLAN_UPDATED_EMAIL_TEMPLATE = {
  * Build the HTML body for the "plan ready" email notification.
  * Uses template fields (merged from KV or defaults).
  */
-function buildPlanReadyEmailHtml(clientName, tpl, buttonUrl) {
+function buildPlanReadyEmailHtml(clientName, tpl, buttonUrl, setupUrl = '') {
   const t = Object.assign({}, DEFAULT_EMAIL_TEMPLATE, tpl || {});
   const safeName = escapeHtml(clientName);
   const safeGreeting = escapeHtml(t.greeting.replace('{name}', clientName));
@@ -4224,6 +4224,16 @@ function buildPlanReadyEmailHtml(clientName, tpl, buttonUrl) {
                   </td>
                 </tr>
               </table>
+              ${setupUrl ? `<table width="100%" cellpadding="0" cellspacing="0" style="background:#fffbea;border:1px solid #f3e3a3;border-radius:8px;margin-bottom:30px;">
+                <tr>
+                  <td style="padding:20px;">
+                    <p style="color:#333;font-size:15px;margin:0 0 8px;font-weight:600;">Профилът ти е активен ✅</p>
+                    <p style="color:#555;font-size:15px;line-height:1.6;margin:0 0 12px;">Влизаш с този имейл адрес. Избери си парола от бутона по-долу и после влез в приложението.</p>
+                    <a href="${escapeHtml(setupUrl)}" style="display:inline-block;padding:10px 24px;background:#05737D;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none;border-radius:8px;">Избери парола →</a>
+                    <p style="color:#777;font-size:13px;line-height:1.5;margin:12px 0 0;">Връзката важи около час. Ако е изтекла — на входа в приложението натисни „Забравена парола?“ и въведи същия имейл.</p>
+                  </td>
+                </tr>
+              </table>` : `<p style="color:#555;font-size:14px;line-height:1.6;margin:0 0 30px;">Влизаш в приложението с този имейл. Ако още нямаш парола — на входа натисни „Забравена парола?“ и ще получиш връзка, от която да си избереш.</p>`}
               <table width="100%" cellpadding="0" cellspacing="0" style="background:#f8fffe;border:1px solid #e0f2e9;border-radius:8px;margin-bottom:30px;">
                 <tr>
                   <td style="padding:20px;">
@@ -4491,6 +4501,40 @@ async function deleteFirebaseAuthUser(uid, env, adminToken) {
 }
 
 /**
+ * POST /api/auth/claim-account { clientId, email, password }
+ * Първата парола за профил, създаден от сървъра при активирането (ensureClientAccount): само с clientId
+ * от устройството, което попълни въпросника, само веднъж и до 72 часа след създаването.
+ */
+const ACCOUNT_CLAIM_WINDOW_MS = 72 * 60 * 60 * 1000;
+async function handleClaimAccount(request, env) {
+  try {
+    const { clientId, email: rawEmail, password } = await request.json().catch(() => ({}));
+    const email = normalizeEmail(rawEmail);
+    if (!clientId || !email || typeof password !== 'string' || password.length < 6) {
+      return jsonResponse({ error: 'Невалидни данни.' }, 400);
+    }
+    const clientData = await kvGetJSON(env, `client:${clientId}`);
+    const createdAt = Date.parse(clientData?.accountAutoCreatedAt || '');
+    if (!clientData || normalizeEmail(clientData.answers?.email) !== email || !clientData.userId?.startsWith(FIREBASE_USER_ID_PREFIX)
+      || !createdAt || clientData.accountClaimedAt || Date.now() - createdAt > ACCOUNT_CLAIM_WINDOW_MS) {
+      return jsonResponse({ error: 'not_claimable' }, 403);
+    }
+    const res = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/accounts:update`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${await getFirebaseAdminToken(env)}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ localId: clientData.userId.slice(FIREBASE_USER_ID_PREFIX.length), password }),
+    });
+    if (!res.ok) throw new Error(`Firebase update ${res.status}: ${await res.text().catch(() => '')}`);
+    clientData.accountClaimedAt = new Date().toISOString();
+    await env.page_content.put(`client:${clientId}`, JSON.stringify(clientData));
+    return jsonResponse({ success: true });
+  } catch (error) {
+    console.error('[Account] claim:', error.message);
+    return jsonResponse({ error: 'Паролата не можа да се запише. Опитай „Забравена парола?“.' }, 500);
+  }
+}
+
+/**
  * POST /api/auth/forgot-password
  *
  * Generates a Firebase password-reset link and delivers it to the user via
@@ -4541,10 +4585,18 @@ async function handleForgotPassword(request, env) {
       } else {
         const errText = await fbRes.text().catch(() => '');
         if (errText.includes('EMAIL_NOT_FOUND')) {
-          // Do not reveal whether the email exists
-          return jsonResponse({ success: true });
+          // Клиент с план, но без профил (никога не е избирал парола): профилът се създава сега и
+          // връзката от него служи за избор на парола. Иначе — нищо (не разкриваме дали имейлът съществува).
+          const found = await findClientByEmail(env, email);
+          if (found?.clientData?.plan) {
+            const account = await ensureClientAccount(env, found.clientData, found.clientId, { knownMissing: true });
+            oobLink = account.setupUrl || null;
+            if (account.created) await syncActivatedPlanToUserProfile(env, found.clientData, found.clientId);
+          }
+          if (!oobLink) return jsonResponse({ success: true });
+        } else {
+          console.warn(`[ForgotPassword] Firebase Admin API ${fbRes.status}: ${errText}`);
         }
-        console.warn(`[ForgotPassword] Firebase Admin API ${fbRes.status}: ${errText}`);
       }
     } catch (adminErr) {
       console.warn('[ForgotPassword] Admin token error (will use fallback):', adminErr.message);
@@ -5755,6 +5807,64 @@ async function resolveActivatedClientUserId(env, clientData) {
   return clientData?.userId || '';
 }
 
+/**
+ * Гарантира профил (Firebase) за имейла на клиента. Ако няма — създава го със случайна парола и
+ * връща връзка за избор на парола (setupUrl); при вече съществуващ профил само го свързва с клиента.
+ * Не хвърля грешка: активирането на плана не бива да зависи от това.
+ */
+async function ensureClientAccount(env, clientData, clientId, { knownMissing = false } = {}) {
+  const none = { setupUrl: '', created: false };
+  try {
+    const email = normalizeEmail(clientData?.answers?.email);
+    if (!email || !env.FIREBASE_PROJECT_ID || !env.FIREBASE_SERVICE_ACCOUNT) return none;
+    // knownMissing: Firebase вече е казал, че профил няма — записаният fb_ userId е остарял.
+    if (!knownMissing && (await resolveActivatedClientUserId(env, clientData)).startsWith('fb_')) return none;
+
+    const base = `https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}`;
+    const adminToken = await getFirebaseAdminToken(env);
+    const call = (path, body) => fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+
+    const pw = new Uint8Array(18);
+    crypto.getRandomValues(pw);
+    const res = await call('/accounts', {
+      email,
+      password: Array.from(pw, b => b.toString(16).padStart(2, '0')).join(''),
+    });
+    // Съществуващ профил с този имейл не се пипа и не се свързва тук: иначе въпросник с чужд имейл
+    // би сменил плана в чуждия профил (подмяната минава през паролата — ensureReplacementAuth).
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      if (errText.includes('EMAIL_EXISTS')) return none;
+      throw new Error(`Firebase create ${res.status}: ${errText}`);
+    }
+    const uid = (await res.json()).localId || '';
+    if (!uid) return none;
+
+    clientData.userId = `${FIREBASE_USER_ID_PREFIX}${uid}`;
+    // Профилът е създаден от сървъра: устройството, което попълни въпросника, може еднократно да зададе
+    // паролата направо от страницата за чакане (handleClaimAccount) — без да ходи до пощата.
+    clientData.accountAutoCreatedAt = new Date().toISOString();
+    await env.page_content.put(`client:${clientId}`, JSON.stringify(clientData));
+    await setEmailIndex(env, email, { userId: clientData.userId, clientId });
+
+    const oob = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${adminToken}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ requestType: 'PASSWORD_RESET', email, returnOobLink: true }),
+    });
+    const setupUrl = oob.ok ? ((await oob.json()).oobLink || '') : '';
+    console.log(`[Account] Профил за ${clientId} създаден при активиране`);
+    return { setupUrl, created: true };
+  } catch (e) {
+    console.warn(`[Account] Профилът за ${clientId} не е създаден:`, e?.message);
+    return none;
+  }
+}
+
 function buildPlanClaimUrl(token) {
   return `${PLAN_APP_BASE_URL}/plan-update.html?t=${encodeURIComponent(token)}`;
 }
@@ -5799,6 +5909,11 @@ async function deliverPlanUpdateToClient(env, clientData, clientId, kind = 'upda
     return { sent: false, reason: 'skip' };
   }
 
+  // Клиент без профил (не е питан за парола във въпросника) получава профил при активирането
+  // и писмо с връзка за парола — иначе планът е активен, но няма как да се влезе.
+  const account = await ensureClientAccount(env, clientData, clientId);
+  if (account.setupUrl) kind = 'ready';
+
   await syncActivatedPlanToUserProfile(env, clientData, clientId);
 
   const clientEmail = normalizeEmail(clientData.answers?.email);
@@ -5828,7 +5943,7 @@ async function deliverPlanUpdateToClient(env, clientData, clientId, kind = 'upda
           env,
           clientEmail,
           subject,
-          localizeEmailHtml(buildPlanReadyEmailHtml(clientName, tpl, claimUrl), emailLang)
+          localizeEmailHtml(buildPlanReadyEmailHtml(clientName, tpl, claimUrl, account.setupUrl), emailLang)
         );
       } else {
         const kvTpl = await getPlanUpdatedEmailTemplate(env);
@@ -7434,6 +7549,71 @@ async function autoActivateReviewedPlan(env, clientId, review) {
   } catch (e) {
     console.warn(`[plan-review] ${clientId}: автоматичното активиране не мина:`, e?.message);
     return null;
+  }
+}
+
+// ─── Admin: Връзка за парола за клиент ───
+/**
+ * POST /api/admin/client-password-link { clientId }
+ * Профил няма → създава се; има → свързва се с клиента (действие на админа). Праща писмо с връзка за
+ * избор на парола и връща връзката на админа, за да я препрати сам, ако писмото не стигне.
+ */
+async function handleAdminClientPasswordLink(request, env) {
+  try {
+    const { clientId } = await request.json().catch(() => ({}));
+    if (!clientId) return jsonResponse({ error: 'Missing clientId' }, 400);
+    const clientData = await kvGetJSON(env, `client:${clientId}`);
+    if (!clientData) return jsonResponse({ error: 'Client not found' }, 404);
+    const email = normalizeEmail(clientData.answers?.email);
+    if (!email) return jsonResponse({ error: 'Клиентът няма имейл' }, 400);
+
+    const adminToken = await getFirebaseAdminToken(env);
+    const auth = { 'Authorization': `Bearer ${adminToken}`, 'Content-Type': 'application/json' };
+    let accountCreated = false;
+    let link = '';
+    const oob = await fetch('https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode', {
+      method: 'POST', headers: auth,
+      body: JSON.stringify({ requestType: 'PASSWORD_RESET', email, returnOobLink: true }),
+    });
+    if (oob.ok) {
+      link = (await oob.json()).oobLink || '';
+      // Профилът съществува — свързва се с клиента, за да намери плана при вход.
+      const lookup = await fetch(`https://identitytoolkit.googleapis.com/v1/projects/${encodeURIComponent(env.FIREBASE_PROJECT_ID)}/accounts:lookup`, {
+        method: 'POST', headers: auth, body: JSON.stringify({ email: [email] }),
+      });
+      const uid = ((await lookup.json().catch(() => ({}))).users || [])[0]?.localId || '';
+      if (uid) {
+        clientData.userId = `${FIREBASE_USER_ID_PREFIX}${uid}`;
+        await env.page_content.put(`client:${clientId}`, JSON.stringify(clientData));
+        await setEmailIndex(env, email, { userId: clientData.userId, clientId });
+      }
+    } else {
+      const errText = await oob.text().catch(() => '');
+      if (!errText.includes('EMAIL_NOT_FOUND')) throw new Error(`Firebase ${oob.status}: ${errText}`);
+      const account = await ensureClientAccount(env, clientData, clientId, { knownMissing: true });
+      if (!account.created) throw new Error('Профилът не можа да се създаде (виж логовете [Account])');
+      accountCreated = true;
+      link = account.setupUrl;
+    }
+    if (!link) throw new Error('Firebase не върна връзка');
+    await syncActivatedPlanToUserProfile(env, clientData, clientId);
+
+    let emailSent = false;
+    let emailError = null;
+    try {
+      const tpl = await getEmailTemplate(env);
+      const lang = String(clientData.answers?.lang || clientData.lang || '').toLowerCase();
+      await sendEmailViaSMTP(env, email, RESET_SUBJECT[lang] || 'Избери парола за Nutriin 🔒',
+        localizeEmailHtml(buildPasswordResetEmailHtml(link, tpl.contactEmail || DEFAULT_EMAIL_TEMPLATE.contactEmail), lang));
+      emailSent = true;
+    } catch (e) {
+      emailError = e.message;
+    }
+    console.log(`[Account] Админ: връзка за парола за ${clientId} (нов профил: ${accountCreated}, писмо: ${emailSent})`);
+    return jsonResponse({ success: true, email, link, accountCreated, emailSent, emailError });
+  } catch (error) {
+    console.error('[Account] Админ връзка за парола:', error.message);
+    return jsonResponse({ error: error.message }, 500);
   }
 }
 
@@ -18847,6 +19027,10 @@ export default {
         return await handleReviewApply(request, env, { respond: jsonResponse });
       } else if (url.pathname === '/api/admin/activate-client-plan' && request.method === 'POST') {
         return await handleActivateClientPlan(request, env, ctx);
+      } else if (url.pathname === '/api/auth/claim-account' && request.method === 'POST') {
+        return await handleClaimAccount(request, env);
+      } else if (url.pathname === '/api/admin/client-password-link' && request.method === 'POST') {
+        return await handleAdminClientPasswordLink(request, env);
       } else if (url.pathname === '/api/admin/client-card' && request.method === 'GET') {
         return await handleAdminClientCard(request, env);
       } else if (url.pathname === '/api/admin/client-assistant/session' && request.method === 'POST') {
