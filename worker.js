@@ -92301,7 +92301,7 @@ var CORS_HEADERS2 = {
   // window without being blocked by the browser's cross-origin opener policy.
   "Cross-Origin-Opener-Policy": "same-origin-allow-popups"
 };
-var PLAN_EDITING_LOCK_ENABLED = true;
+var PLAN_EDITING_LOCK_ENABLED = false;
 var PLAN_EDITING_ALLOWED_CLIENT_IDS = /* @__PURE__ */ new Set(["client_1781138769382_8b8mu"]);
 var PLAN_EDITING_ALLOWED_USER_IDS = /* @__PURE__ */ new Set(["fb_Os1kJ6EpeCcQwelBVp5UdVeK8kq1"]);
 var PLAN_EDITING_ALLOWED_EMAILS = /* @__PURE__ */ new Set(["radilov.k@gmail.com"]);
