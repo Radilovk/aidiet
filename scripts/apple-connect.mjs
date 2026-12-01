@@ -280,6 +280,20 @@ try {
     console.log(IS_NUTRIIN
       ? '\nОстава (само ти, в App Store Connect): App Privacy въпросник; App Review → Sign-in required: демо акаунтът (имейл и парола).'
       : '\nОстава (само ти, в App Store Connect): App Privacy въпросник, DSA (не съм търговец), контакт за ревюто (име, телефон), скрийншоти.');
+  } else if (action === 'demo') {
+    // Демо акаунтът за ревюто (scripts/ios-review-demo.mjs): имейл и парола в Sign-in information на версията
+    const { DEMO_EMAIL: name, DEMO_PASSWORD: password } = process.env;
+    if (!name || !password) fail('Липсват DEMO_EMAIL / DEMO_PASSWORD.');
+    const app = (await api('GET', `/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE)}`)).data[0];
+    if (!app) fail('Няма приложение в App Store Connect.');
+    const vers = (await api('GET', `/v1/apps/${app.id}/appStoreVersions?limit=10`)).data;
+    const ver = vers.find((v) => /PREPARE_FOR_SUBMISSION|DEVELOPER_REJECTED|REJECTED/.test(v.attributes.appStoreState || ''));
+    if (!ver) fail('Няма версия за подготвяне.');
+    let rd; try { rd = (await api('GET', `/v1/appStoreVersions/${ver.id}/appStoreReviewDetail`)).data; } catch (_) { rd = null; }
+    const attributes = { demoAccountRequired: true, demoAccountName: name, demoAccountPassword: password };
+    if (rd) await api('PATCH', `/v1/appStoreReviewDetails/${rd.id}`, { data: { type: 'appStoreReviewDetails', id: rd.id, attributes } });
+    else await api('POST', '/v1/appStoreReviewDetails', { data: { type: 'appStoreReviewDetails', attributes, relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: ver.id } } } } });
+    console.log(`✓ демо акаунтът е в App Store Connect (версия ${ver.attributes.versionString})`);
   } else if (action === 'testflight') {
     // an internal TestFlight group with every team member who may test (their Apple ID gets the TestFlight invitation)
     const app = (await api('GET', `/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE)}`)).data[0];

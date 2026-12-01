@@ -1,0 +1,40 @@
+name: Nutriin — демо акаунт за App Review
+
+# Прави демо акаунта за ревюто в App Store по истинския път на клиент и го записва в App Store Connect
+# (scripts/ios-review-demo.mjs). Паролата е случайна и не се печата — вижда се само в App Store Connect →
+# версията → App Review Information. Пуска се веднъж (втори път със същия имейл паролата не може да се зададе).
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: 'Имейл на демо акаунта'
+        required: false
+        type: string
+        default: 'appreview@nutriin.app'
+
+permissions:
+  contents: read
+
+concurrency: studio-app-apple
+
+jobs:
+  demo:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Демо акаунт
+        env:
+          DEMO_EMAIL: ${{ inputs.email }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          APPSTORE_KEY_ID: ${{ secrets.APPSTORE_KEY_ID }}
+          APPSTORE_ISSUER_ID: ${{ secrets.APPSTORE_ISSUER_ID }}
+          APPSTORE_KEY_P8: ${{ secrets.APPSTORE_KEY_P8 }}
+        run: |
+          node scripts/ios-review-demo.mjs | tee -a "$GITHUB_STEP_SUMMARY"
+          exit ${PIPESTATUS[0]}
