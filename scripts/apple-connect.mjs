@@ -260,6 +260,9 @@ try {
         description: T.description, keywords: T.keywords, promotionalText: T.promo, supportUrl: T.support, marketingUrl: T.marketing || 'https://biocode.website/studio-support.html',
         ...(vers.length > 1 ? { whatsNew: process.env.WHATS_NEW || 'Instant notice when the studio books or changes your appointment, a soft new reminder sound, studio links that open in the app, and an optional Sunday overview of your week.' } : {}) } } });
     });
+    await step('авторско право', async () => {
+      await api('PATCH', `/v1/appStoreVersions/${ver.id}`, { data: { type: 'appStoreVersions', id: ver.id, attributes: { copyright: `${new Date().getFullYear()} Biocode` } } });
+    });
     await step('най-новият готов build към версията', async () => {
       const builds = (await api('GET', `/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=5`)).data;
       const b = builds.find((x) => x.attributes.processingState === 'VALID' && !x.attributes.expired);
