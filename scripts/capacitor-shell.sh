@@ -48,6 +48,7 @@ rsync -a ./ capacitor-shell/ \
   --exclude 'spend.js' \
   --exclude 'gemini-models.js' \
   --exclude 'iris-gate.js' \
+  --exclude 'app-bundle.js' \
   --exclude 'turnstile.js' \
   --exclude 'plan-review.js' \
   --exclude 'email-domain.js' \
@@ -97,3 +98,33 @@ for f in Path('capacitor-shell').rglob('*.js'):
     f.write_text(n, encoding='utf-8')
     print('web-only removed:', f)
 PY_WEBONLY
+# Версията на пакета страници (обновяването отвътре на iPhone — web-updater.js, app-bundle.js): времето на комита.
+# Същото число е във вградения пакет (build-ios.yml) и в изданието (publish-ios-web.yml) от същия комит.
+V=$(git log -1 --format=%ct 2>/dev/null || date +%s)
+printf '{"version":"%s"}\n' "$V" > capacitor-shell/web-bundle.json
+# iPhone (IOS=1 — build-ios.yml и publish-ios-web.yml): без обновяването на APK-то.
+if [ "${IOS:-}" = "1" ]; then
+  rm -f capacitor-shell/app-update.js
+fi
+# iPhone: входът да се стартира с initializeAuth преди първия getAuth (firebase-ios.js) — първият модул на страниците с вход.
+if [ "${IOS:-}" = "1" ]; then
+  python3 - <<'PY_FIREBASE_IOS'
+import re
+from pathlib import Path
+TAG = '<script type="module" src="./firebase-ios.js"></script>'
+pages = ['index.html', 'plan.html', 'profile.html', 'plan-pending.html', 'guidelines.html', 'game-analytics.html',
+         'food-picker.html', 'plan-update.html', 'plan-book.html', 'quick-answer.html', 'delete-account.html']
+for name in pages:
+    f = Path('capacitor-shell') / name
+    if not f.exists():
+        continue
+    t = f.read_text(encoding='utf-8')
+    if TAG in t:
+        continue
+    m = re.search(r'<script[^>]*src="\.?/?i18n\.js[^"]*"[^>]*></script>', t)
+    if not m:
+        raise SystemExit(f'{name}: няма <script src="i18n.js"> — firebase-ios.js няма къде да влезе')
+    f.write_text(t[:m.end()] + '\n' + TAG + t[m.end():], encoding='utf-8')
+    print('firebase-ios.js →', name)
+PY_FIREBASE_IOS
+fi
