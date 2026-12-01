@@ -101,7 +101,9 @@ async function api(method, path, body) {
   let data = {};
   try { data = text ? JSON.parse(text) : {}; } catch (_) { data = { raw: text.slice(0, 300) }; }
   if (!resp.ok) {
-    const why = (data.errors || []).map((e) => `${e.code || ''} ${e.title || ''}: ${e.detail || ''}`.trim()).join(' | ') || data.raw || '';
+    const assoc = (data.errors || []).flatMap((e) => Object.values((e.meta && e.meta.associatedErrors) || {}).flat())
+      .map((a) => `${a.code || ''}: ${a.detail || a.title || ''}`);
+    const why = [...(data.errors || []).map((e) => `${e.code || ''} ${e.title || ''}: ${e.detail || ''}`.trim()), ...assoc].join(' | ') || data.raw || '';
     const err = new Error(`${method} ${path} → ${resp.status} ${why}`);
     err.status = resp.status;
     throw err;
