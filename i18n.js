@@ -119,8 +119,10 @@
 // Приложението от магазина (Capacitor — Android и iPhone). Тук, защото i18n.js е първият скрипт на всяка страница
 // на приложението: класовете са на <html> преди първото рисуване, без скритото да се мярка.
 //   html.is-native   — скрива .sf-web (цени, сваляне на APK, връзки към плащане) на всяка страница, не само в index.html
-//   html.platform-ios — App Store (IOS_APP_STORE_PLAN.md): без APK, без IrisMap (уеб модул, продава се извън
-//                       приложението); [data-ios-hide] — всичко друго само за уеб/Android; + ai-consent.js
+//   html.platform-ios — iPhone (технически: без APK, съгласие за AI, обновяване отвътре, вход)
+//   html.ios-store    — ограниченията за App Store (IOS_APP_STORE_PLAN.md): без IrisMap, EmoEat, протоколи, анализ;
+//                       [data-ios-hide]. Не се слага за тестовия профил (np_ios_full — ios-companion.js, /api/app/ios-flags):
+//                       там iPhone е като Android, за да се тества всичко.
 // На сайта не прави нищо.
 (function () {
     var cap = null;
@@ -133,9 +135,12 @@
     var root = document.documentElement;
     root.classList.add('is-native');
     if (ios) root.classList.add('platform-ios');
-    // iPhone — клиентско приложение (ios-companion.js): страниците, в които профилът се създава или променя, и
-    // модулите са само на сайта. Пренасочването е тук — преди страницата да се нарисува.
-    if (ios) {
+    var full = false;
+    try { full = ios && window.localStorage.getItem('np_ios_full') === '1'; } catch (_) {}
+    if (ios && !full) root.classList.add('ios-store');
+    // iPhone — клиентско приложение (ios-companion.js): страниците, в които профилът се създава, и модулите са само
+    // на сайта (без тестовия профил). Пренасочването е тук — преди страницата да се нарисува.
+    if (ios && !full) {
         var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
         if (/^(questionnaire2|analysis|analysis-loading|warning|pricing|emoeat[\w-]*|protocol[\w-]*|protocols|irismap[\w-]*)\.html$/.test(page)) {
             var ls = null;
@@ -149,10 +154,10 @@
     }
     var css = 'html.is-native .sf-web{display:none!important}';
     if (ios) {
-        css += 'html.platform-ios [data-ios-hide],' +
+        css += 'html.ios-store [data-ios-hide],' +
             'html.platform-ios #android-install,' +
-            'html.platform-ios a[href*="irismap.app"],' +
-            'html.platform-ios li:has(>a[href*="irismap.app"]),' +
+            'html.ios-store a[href*="irismap.app"],' +
+            'html.ios-store li:has(>a[href*="irismap.app"]),' +
             'html.platform-ios a[href$=".apk"],' +
             'html.platform-ios a[href*="/releases/latest/download/"]' +
             '{display:none!important}';

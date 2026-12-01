@@ -37,7 +37,7 @@
     /** iPhone (App Store): приложението-придружител не споменава покупка, план или сайта — правило 3.1.3(f).
      *  Класът го слага i18n.js (първият скрипт на страницата). */
     function isStoreRestricted() {
-        try { return document.documentElement.classList.contains('platform-ios'); } catch (_) { return false; }
+        try { return document.documentElement.classList.contains('ios-store'); } catch (_) { return false; }
     }
 
     function readCache() {

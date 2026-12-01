@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /** Обновяването отвътре на iPhone (app-bundle.js): избор на пакет по версия на приложението, спиране, кеш. Без мрежа. */
 import assert from 'node:assert/strict';
-import { handleWebBundle, bundlesFromReleases, versionAtLeast } from '../app-bundle.js';
+import { handleWebBundle, bundlesFromReleases, versionAtLeast, handleIosFlags, handleIosTestersAdmin } from '../app-bundle.js';
 
 const sha = 'a'.repeat(64);
 const rel = (v, min, extra = {}) => ({ tag_name: `ios-web-${v}`, prerelease: true, body: JSON.stringify({ version: String(v), sha256: sha, minAppVersion: min }), assets: [{ name: `nutriin-web-${v}.zip`, browser_download_url: `https://x/${v}.zip` }], ...extra });
@@ -34,5 +34,22 @@ await check('спрени обновявания (KV app_web_bundle_paused) → 
   kv.set('app_web_bundle_paused', '1');
   assert.deepEqual(await ask('platform=ios&app=1.0.0'), {});
   kv.delete('app_web_bundle_paused');
+});
+const kv2 = new Map();
+const env2 = { page_content: { get: async (k) => kv2.get(k) ?? null, put: async (k, v) => { kv2.set(k, v); } } };
+const post = (b) => new Request('https://w/x', { method: 'POST', body: JSON.stringify(b) });
+const verify = async (t) => { if (t === 'bad') throw new Error('bad'); return { uid: t.split(':')[0], email: t.split(':')[1] }; };
+const flags = async (b) => (await handleIosFlags(post(b), env2, { respond, verifyIdToken: verify })).json();
+await check('тестов профил: постоянният имейл → full; чужд → не; грешен токен/без вход → не', async () => {
+  assert.equal((await flags({ userId: 'fb_a', idToken: 'a:Radilov.K@gmail.com' })).full, true);
+  assert.equal((await flags({ userId: 'fb_b', idToken: 'b:someone@x.bg' })).full, false);
+  assert.equal((await flags({ userId: 'fb_a', idToken: 'bad' })).full, false);
+  assert.equal((await flags({ userId: 'fb_c', idToken: 'a:radilov.k@gmail.com' })).full, false);
+  assert.equal((await flags({ userId: 'anon', idToken: 'a:radilov.k@gmail.com' })).full, false);
+});
+await check('админ: списъкът се записва (с проверка на имейлите) и важи веднага', async () => {
+  const r = await (await handleIosTestersAdmin(post({ emails: ['Team@Nutriin.app', 'не-имейл', 'team@nutriin.app'] }), env2, { respond })).json();
+  assert.deepEqual(r.emails.sort(), ['radilov.k@gmail.com', 'team@nutriin.app']);
+  assert.equal((await flags({ userId: 'fb_t', idToken: 't:team@nutriin.app' })).full, true);
 });
 console.log(`\nВсички ${ok} проверки минаха (заявки към GitHub: ${fetched})`);

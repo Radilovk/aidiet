@@ -3017,7 +3017,7 @@
             const loggedIn = !!(window.NutriPlanEnrichment && window.NutriPlanEnrichment.hasPlanProfile());
             // iPhone (App Store): без IrisMap и EmoEat — уеб модули, които се плащат извън приложението;
             // процентът е спрямо останалите.
-            const iosApp = document.documentElement.classList.contains('platform-ios');
+            const iosApp = document.documentElement.classList.contains('ios-store');
             const mods = cardModules(_cardData && _cardData.derived, _cardData && _cardData.moduleSources)
                 .filter(m => !(iosApp && (m.id === 'iris' || m.id === 'emoeat')));
             const totalWeight = mods.reduce((sum, m) => sum + m.weight, 0) || 100;
