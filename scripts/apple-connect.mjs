@@ -101,7 +101,9 @@ async function api(method, path, body) {
   let data = {};
   try { data = text ? JSON.parse(text) : {}; } catch (_) { data = { raw: text.slice(0, 300) }; }
   if (!resp.ok) {
-    const why = (data.errors || []).map((e) => `${e.code || ''} ${e.title || ''}: ${e.detail || ''}`.trim()).join(' | ') || data.raw || '';
+    const assoc = (data.errors || []).flatMap((e) => Object.values((e.meta && e.meta.associatedErrors) || {}).flat())
+      .map((a) => `${a.code || ''}: ${a.detail || a.title || ''}`);
+    const why = [...(data.errors || []).map((e) => `${e.code || ''} ${e.title || ''}: ${e.detail || ''}`.trim()), ...assoc].join(' | ') || data.raw || '';
     const err = new Error(`${method} ${path} → ${resp.status} ${why}`);
     err.status = resp.status;
     throw err;
@@ -257,6 +259,9 @@ try {
       await api('PATCH', `/v1/appStoreVersionLocalizations/${loc.id}`, { data: { type: 'appStoreVersionLocalizations', id: loc.id, attributes: {
         description: T.description, keywords: T.keywords, promotionalText: T.promo, supportUrl: T.support, marketingUrl: T.marketing || 'https://biocode.website/studio-support.html',
         ...(vers.length > 1 ? { whatsNew: process.env.WHATS_NEW || 'Instant notice when the studio books or changes your appointment, a soft new reminder sound, studio links that open in the app, and an optional Sunday overview of your week.' } : {}) } } });
+    });
+    await step('авторско право', async () => {
+      await api('PATCH', `/v1/appStoreVersions/${ver.id}`, { data: { type: 'appStoreVersions', id: ver.id, attributes: { copyright: `${new Date().getFullYear()} Biocode` } } });
     });
     await step('най-новият готов build към версията', async () => {
       const builds = (await api('GET', `/v1/builds?filter[app]=${app.id}&sort=-uploadedDate&limit=5`)).data;
@@ -466,5 +471,6 @@ try {
     fail('действие: check | bundle-id | status | certs | metadata | testflight | screenshots | submit | cancel | availability | new-version | capability | delete-cert');
   }
 } catch (e) {
+  console.log(String(e.message).split(' | ').join('\n  • '));   // целият отказ, по ред (анотацията се реже)
   fail(String(e.message).slice(0, 600));
 }
