@@ -39,7 +39,7 @@
         { id: 'start', title: 'Упоритост', days: 14, need: 10, bonus: 100, image: 'persist', word: 'BRAVE', rewards: [{ kind: 'supplement', pct: 5 }],
           moment: 'Показа упоритост', text: '14 дни избираш плана си отново и отново — и в лесните, и в трудните дни.', share: 'Избирам себе си — ден след ден.' },
         { id: 'steady', title: 'Постоянство', days: 30, need: 24, bonus: 200, image: 'consistency', word: 'TRUE', rewards: [{ kind: 'supplement', pct: 10 }],
-          moment: 'Постоянството е твое', text: '30 дни. Това вече не е опит, а твоят ритъм.', share: 'Постоянството е мое.' },
+          moment: 'Създаде постоянство', text: '30 дни. Това вече не е опит, а твоят ритъм.', share: 'Създадох постоянство.' },
         { id: 'habit', title: 'Воля', days: 60, need: 50, bonus: 300, image: 'resolve', word: 'POWER', rewards: [{ kind: 'supplement', pct: 15 }, { kind: 'plan', pct: 10 }],
           moment: 'Волята ти издържа', text: '60 дни, в които удържа думата, дадена на себе си.', share: 'Дадох си дума — и я удържах.' },
         { id: 'lifestyle', title: 'Вътрешна сила', days: 90, need: 80, bonus: 500, image: 'inner', word: 'CORE', rewards: [{ kind: 'supplement', pct: 20 }, { kind: 'plan', pct: 20 }],

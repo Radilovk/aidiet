@@ -303,8 +303,6 @@
   "Планът ти още не е готов": "Il tuo piano non è ancora pronto",
   "Ще получиш имейл, когато е готов. Тогава го отвори тук.": "Riceverai un'e-mail quando sarà pronto. Poi aprilo qui.",
   "Провери пак": "Controlla di nuovo",
-  "Постоянството е твое": "La costanza è tua",
-  "Постоянството е мое.": "La costanza è mia.",
   "Волята ти издържа": "La tua volontà ha retto",
   "{0} дни, в които удържа думата, дадена на себе си.": "{0} giorni in cui la promessa fatta a te stessə ha retto.",
   "Ритъмът се заражда. Продължавай така.": "Sta nascendo un ritmo. Continua così.",
@@ -329,7 +327,9 @@
   "Десет дни този месец, в които спазваш плана над {0}%.": "Dieci giorni questo mese in cui segui più del {0}% del piano.",
   "{0} свежи сутрини": "{0} mattine riposate",
   "Десет сутрини, в които започваш деня с кратък отговор как е минала нощта.": "Dieci mattine in cui inizi la giornata dicendo in breve com'è andata la notte.",
-  "В обзор на {0} изследвания (Burke и колеги, {1}) редовното записване на храненето последователно е свързано с по-добър резултат.": "In una revisione di {0} studi (Burke e colleghi, {1}) la registrazione regolare dei pasti va costantemente di pari passo con un risultato migliore."
+  "В обзор на {0} изследвания (Burke и колеги, {1}) редовното записване на храненето последователно е свързано с по-добър резултат.": "In una revisione di {0} studi (Burke e colleghi, {1}) la registrazione regolare dei pasti va costantemente di pari passo con un risultato migliore.",
+  "Създаде постоянство": "Hai creato costanza",
+  "Създадох постоянство.": "Ho creato costanza."
  },
  "keys": {},
  "patterns": []

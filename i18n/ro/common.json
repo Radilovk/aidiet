@@ -303,8 +303,6 @@
   "Планът ти още не е готов": "Planul tău nu este încă gata",
   "Ще получиш имейл, когато е готов. Тогава го отвори тук.": "Vei primi un e-mail când este gata. Atunci deschide-l aici.",
   "Провери пак": "Verifică din nou",
-  "Постоянството е твое": "Constanța e a ta",
-  "Постоянството е мое.": "Constanța e a mea.",
   "Волята ти издържа": "Voința ta a rezistat",
   "{0} дни, в които удържа думата, дадена на себе си.": "{0} zile în care cuvântul dat ție în ți l-ai respectat.",
   "Ритъмът се заражда. Продължавай така.": "Se formează un ritm. Continuă așa.",
@@ -329,7 +327,9 @@
   "Десет дни този месец, в които спазваш плана над {0}%.": "Zece zile luna aceasta în care respecți peste {0}% din plan.",
   "{0} свежи сутрини": "{0} dimineți odihnite",
   "Десет сутрини, в които започваш деня с кратък отговор как е минала нощта.": "Zece dimineți în care începi ziua spunând pe scurt cum a fost noaptea.",
-  "В обзор на {0} изследвания (Burke и колеги, {1}) редовното записване на храненето последователно е свързано с по-добър резултат.": "Într-o sinteză a {0} studii (Burke și colegii, {1}), înregistrarea regulată a meselor merge mână în mână cu un rezultat mai bun."
+  "В обзор на {0} изследвания (Burke и колеги, {1}) редовното записване на храненето последователно е свързано с по-добър резултат.": "Într-o sinteză a {0} studii (Burke și colegii, {1}), înregistrarea regulată a meselor merge mână în mână cu un rezultat mai bun.",
+  "Създаде постоянство": "Ai creat consecvență",
+  "Създадох постоянство.": "Am creat consecvență."
  },
  "keys": {},
  "patterns": []

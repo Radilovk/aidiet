@@ -303,8 +303,6 @@
   "Планът ти още не е готов": "Planın henüz hazır değil",
   "Ще получиш имейл, когато е готов. Тогава го отвори тук.": "Hazır olduğunda e-posta alacaksın. O zaman burada aç.",
   "Провери пак": "Tekrar kontrol et",
-  "Постоянството е твое": "İstikrar artık senin",
-  "Постоянството е мое.": "İstikrar artık benim.",
   "Волята ти издържа": "İraden dayandı",
   "{0} дни, в които удържа думата, дадена на себе си.": "Kendine verdiğin sözü tuttuğun {0} gün.",
   "Ритъмът се заражда. Продължавай така.": "Bir ritim oluşuyor. Böyle devam et.",
@@ -329,7 +327,9 @@
   "Десет дни този месец, в които спазваш плана над {0}%.": "Bu ay planına %{0} oranından fazla uyduğun on gün.",
   "{0} свежи сутрини": "{0} dinç sabah",
   "Десет сутрини, в които започваш деня с кратък отговор как е минала нощта.": "Güne gecenin nasıl geçtiğini kısaca yanıtlayarak başladığın on sabah.",
-  "В обзор на {0} изследвания (Burke и колеги, {1}) редовното записване на храненето последователно е свързано с по-добър резултат.": "{0} araştırmanın derlemesinde (Burke ve diğerleri, {1}) beslenmeyi düzenli kaydetmek her zaman daha iyi sonuçla beraber gelir."
+  "В обзор на {0} изследвания (Burke и колеги, {1}) редовното записване на храненето последователно е свързано с по-добър резултат.": "{0} araştırmanın derlemesinde (Burke ve diğerleri, {1}) beslenmeyi düzenli kaydetmek her zaman daha iyi sonuçla beraber gelir.",
+  "Създаде постоянство": "İstikrar yarattın",
+  "Създадох постоянство.": "İstikrar yarattım."
  },
  "keys": {},
  "patterns": []

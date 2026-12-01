@@ -303,8 +303,6 @@
   "Планът ти още не е готов": "Dein Plan ist noch nicht fertig",
   "Ще получиш имейл, когато е готов. Тогава го отвори тук.": "Du bekommst eine E-Mail, sobald er fertig ist. Dann öffne ihn hier.",
   "Провери пак": "Erneut prüfen",
-  "Постоянството е твое": "Beständigkeit gehört dir",
-  "Постоянството е мое.": "Beständigkeit gehört mir.",
   "Волята ти издържа": "Dein Wille hat gehalten",
   "{0} дни, в които удържа думата, дадена на себе си.": "{0} Tage, an denen du das dir selbst gegebene Wort gehalten hast.",
   "Ритъмът се заражда. Продължавай така.": "Ein Rhythmus entsteht. Mach weiter so.",
@@ -329,7 +327,9 @@
   "Десет дни този месец, в които спазваш плана над {0}%.": "Zehn Tage in diesem Monat, an denen du mehr als {0} % deines Plans einhältst.",
   "{0} свежи сутрини": "{0} ausgeruhte Morgen",
   "Десет сутрини, в които започваш деня с кратък отговор как е минала нощта.": "Zehn Morgen, an denen du den Tag mit einer kurzen Antwort beginnst, wie die Nacht war.",
-  "В обзор на {0} изследвания (Burke и колеги, {1}) редовното записване на храненето последователно е свързано с по-добър резултат.": "In einem Übersichtsartikel von {0} Studien (Burke et al., {1}) geht das regelmäßige Aufschreiben der Ernährung konsequent mit einem besseren Ergebnis einher."
+  "В обзор на {0} изследвания (Burke и колеги, {1}) редовното записване на храненето последователно е свързано с по-добър резултат.": "In einem Übersichtsartikel von {0} Studien (Burke et al., {1}) geht das regelmäßige Aufschreiben der Ernährung konsequent mit einem besseren Ergebnis einher.",
+  "Създаде постоянство": "Du hast Beständigkeit geschaffen",
+  "Създадох постоянство.": "Ich habe Beständigkeit geschaffen."
  },
  "keys": {},
  "patterns": []
