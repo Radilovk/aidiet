@@ -2850,6 +2850,24 @@
                 <p id="accessResult" style="margin-top:10px;color:var(--text-gray);"></p>
             </div>
 
+            <!-- iPhone: тестовите профили (app-bundle.js → /api/admin/ios-testers) -->
+            <div class="card" id="iosTestersCard">
+                <h2><i class="fab fa-apple"></i> Тестови профили за iPhone</h2>
+                <div class="info-box">
+                    Тези профили виждат в приложението за iPhone всичко като на Android (въпросника, анализа, модулите), за да
+                    тествате преди ревю. Всички останали и ревюиращият в Apple виждат одобрения набор. Само за екипа —
+                    функция за всички минава през ревю в App Store (правило 2.3.1). Промяната стига до телефона до 10 минути
+                    (или при ново отваряне след изход и вход).
+                </div>
+                <label for="iosTestersList" style="display:block;font-weight:600;margin:12px 0 6px;">Имейли (по един на ред)</label>
+                <textarea id="iosTestersList" rows="4" style="width:100%;padding:10px;border:2px solid #d1d5db;border-radius:8px;font:inherit;"></textarea>
+                <div style="display:flex;gap:10px;margin-top:10px;flex-wrap:wrap;">
+                    <button class="btn" type="button" onclick="loadIosTesters()"><i class="fas fa-rotate"></i> Зареди</button>
+                    <button class="btn" type="button" onclick="saveIosTesters()"><i class="fas fa-save"></i> Запази</button>
+                </div>
+                <p id="iosTestersResult" style="margin-top:10px;color:var(--text-gray);"></p>
+            </div>
+
             <!-- Client Questionnaires Section -->
             <div class="card">
                 <h2><i class="fas fa-users"></i> Клиентски Въпросници</h2>
@@ -10455,6 +10473,27 @@ JSON ФОРМАТ (КРИТИЧНО - използвай САМО числа з�
             });
             const d = await r.json().catch(() => ({}));
             out.textContent = r.ok ? 'Запазено. ' + (d.record ? accessText({ tier: d.record.tier, until: d.record.until, record: d.record }) : 'Ниво: Start') : (d.error || 'Грешка');
+        }
+
+        // iPhone: тестовите профили (виждат всичко като Android). Постоянните са в app-bundle.js (IOS_TESTERS).
+        async function loadIosTesters() {
+            const out = document.getElementById('iosTestersResult');
+            const r = await fetch(WORKER_URL + '/api/admin/ios-testers');
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) { out.textContent = d.error || 'Грешка'; return; }
+            document.getElementById('iosTestersList').value = (d.emails || []).join('\n');
+            out.textContent = 'Постоянни (от кода): ' + (d.fixed || []).join(', ');
+        }
+        async function saveIosTesters() {
+            const out = document.getElementById('iosTestersResult');
+            const emails = document.getElementById('iosTestersList').value.split(/[\s,;]+/).filter(Boolean);
+            const r = await fetch(WORKER_URL + '/api/admin/ios-testers', {
+                method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ emails })
+            });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) { out.textContent = d.error || 'Грешка'; return; }
+            document.getElementById('iosTestersList').value = (d.emails || []).join('\n');
+            out.textContent = 'Запазено: ' + (d.emails || []).length + ' профила.';
         }
 
         async function loadClientsList(forceRefresh = false) {

@@ -65,3 +65,39 @@ export async function handleWebBundle(request, env, { respond }) {
   const best = bundlesFromReleases(releases).find((b) => versionAtLeast(app, b.minAppVersion));
   return respond(best || {});
 }
+
+/**
+ * Тестовите профили на приложението за iPhone: на тях iPhone показва всичко като Android (въпросника, анализа,
+ * модулите), за да се тества преди ревю. Само за екипа — ревюиращият и клиентите виждат одобрения набор
+ * (App Store 2.3.1: функциите за всички минават през ревю). Списъкът: KV app_ios_testers (имейли) + IOS_TESTERS.
+ *
+ * POST /api/app/ios-flags { userId, idToken } → { full } — по входа (Firebase), имейлът е от токена.
+ * GET/POST /api/admin/ios-testers { emails: [...] } — админ (централният guard на /api/admin/*).
+ */
+export const IOS_TESTERS = ['radilov.k@gmail.com'];
+const TESTERS_KEY = 'app_ios_testers';
+const normEmail = (e) => String(e || '').trim().toLowerCase();
+
+export async function iosTesters(env) {
+  let list = [];
+  try { list = JSON.parse((await env.page_content.get(TESTERS_KEY)) || '[]') || []; } catch (_) { list = []; }
+  return [...new Set([...IOS_TESTERS, ...list].map(normEmail).filter(Boolean))];
+}
+
+export async function handleIosFlags(request, env, { respond, verifyIdToken }) {
+  const { userId, idToken } = await request.json().catch(() => ({}));
+  if (!idToken || !String(userId || '').startsWith('fb_')) return respond({ full: false });
+  let user;
+  try { user = await verifyIdToken(idToken, env); } catch (_) { return respond({ full: false }); }
+  if (`fb_${user.uid}` !== userId || !user.email) return respond({ full: false });
+  return respond({ full: (await iosTesters(env)).includes(normEmail(user.email)) });
+}
+
+export async function handleIosTestersAdmin(request, env, { respond }) {
+  if (request.method === 'POST') {
+    const { emails } = await request.json().catch(() => ({}));
+    const list = [...new Set((Array.isArray(emails) ? emails : []).map(normEmail).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
+    await env.page_content.put(TESTERS_KEY, JSON.stringify(list));
+  }
+  return respond({ emails: await iosTesters(env), fixed: IOS_TESTERS });
+}

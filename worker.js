@@ -63965,6 +63965,38 @@ async function handleWebBundle(request, env, { respond }) {
   const best = bundlesFromReleases(releases).find((b) => versionAtLeast(app, b.minAppVersion));
   return respond(best || {});
 }
+var IOS_TESTERS = ["radilov.k@gmail.com"];
+var TESTERS_KEY = "app_ios_testers";
+var normEmail = (e) => String(e || "").trim().toLowerCase();
+async function iosTesters(env) {
+  let list4 = [];
+  try {
+    list4 = JSON.parse(await env.page_content.get(TESTERS_KEY) || "[]") || [];
+  } catch (_) {
+    list4 = [];
+  }
+  return [...new Set([...IOS_TESTERS, ...list4].map(normEmail).filter(Boolean))];
+}
+async function handleIosFlags(request, env, { respond, verifyIdToken }) {
+  const { userId, idToken } = await request.json().catch(() => ({}));
+  if (!idToken || !String(userId || "").startsWith("fb_")) return respond({ full: false });
+  let user;
+  try {
+    user = await verifyIdToken(idToken, env);
+  } catch (_) {
+    return respond({ full: false });
+  }
+  if (`fb_${user.uid}` !== userId || !user.email) return respond({ full: false });
+  return respond({ full: (await iosTesters(env)).includes(normEmail(user.email)) });
+}
+async function handleIosTestersAdmin(request, env, { respond }) {
+  if (request.method === "POST") {
+    const { emails } = await request.json().catch(() => ({}));
+    const list4 = [...new Set((Array.isArray(emails) ? emails : []).map(normEmail).filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)))];
+    await env.page_content.put(TESTERS_KEY, JSON.stringify(list4));
+  }
+  return respond({ emails: await iosTesters(env), fixed: IOS_TESTERS });
+}
 
 // node_modules/@anthropic-ai/sdk/internal/tslib.mjs
 function __classPrivateFieldSet(receiver, state, value, kind, f) {
@@ -105673,6 +105705,10 @@ var worker_entry_default = {
         return await handleSaveUserNotificationPreferences(request, env);
       } else if (url.pathname === "/api/user/save-profile" && request.method === "POST") {
         return await handleSaveUserProfile(request, env);
+      } else if (url.pathname === "/api/app/ios-flags" && request.method === "POST") {
+        return await handleIosFlags(request, env, { respond: jsonResponse2, verifyIdToken: verifyFirebaseIdToken });
+      } else if (url.pathname === "/api/admin/ios-testers" && (request.method === "GET" || request.method === "POST")) {
+        return await handleIosTestersAdmin(request, env, { respond: jsonResponse2 });
       } else if (url.pathname === "/api/app/web-bundle" && request.method === "GET") {
         return await handleWebBundle(request, env, { respond: jsonResponse2 });
       } else if (url.pathname === "/api/user/access" && request.method === "GET") {

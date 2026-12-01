@@ -15,15 +15,19 @@
     global.__nutriinCompanion = true;
     var doc = global.document;
 
-    var css =
+    // Ограниченията за App Store — само при html.ios-store (без тестовия профил, i18n.js)
+    var HIDE = [
         // Връзки към страниците само за сайта и към началната страница за посетители
-        'a[href*="questionnaire2.html"],a[href*="analysis.html"],a[href*="pricing.html"],' +
-        'a[href*="index.html?stay=1"]:not([href*="#contact"]):not([href*="#how-it-works"]),#loginSwitchBtn,#startNowBtn,#heroCTABtn,' +
+        'a[href*="questionnaire2.html"]', 'a[href*="analysis.html"]', 'a[href*="pricing.html"]',
+        'a[href*="index.html?stay=1"]:not([href*="#contact"]):not([href*="#how-it-works"])', '#loginSwitchBtn', '#startNowBtn', '#heroCTABtn',
         // Бутони към въпросника („Нямаш профил? Попълни въпросника“, при грешка) — профилът се създава в сайта
-        '[onclick*="questionnaire2.html"],p:has(>button[onclick*="questionnaire2.html"]),' +
+        '[onclick*="questionnaire2.html"]', 'p:has(>button[onclick*="questionnaire2.html"])',
         // Профил: само анализът (оценка на здравето, рискове, прогноза) е в сайта. Картонът, изследванията,
         // документите и редакцията остават — данни за плана, добавени от човека (без редовете за EmoEat/IrisMap).
-        '#analysisSection' +
+        '#analysisSection'
+    ];
+    var css =
+        HIDE.map(function (sel) { return 'html.ios-store ' + sel; }).join(',') +
         '{display:none!important}' +
         '#npCompanion{position:fixed;inset:0;z-index:9000;display:flex;flex-direction:column;align-items:center;justify-content:center;' +
         'gap:14px;padding:max(24px,env(safe-area-inset-top)) 28px max(28px,env(safe-area-inset-bottom));text-align:center;' +
@@ -88,7 +92,8 @@
         if (params.has('app')) return;                                 // обвивката на приложението (табовете)
         var user = (get('userId') || '').indexOf('fb_') === 0;
         var plan = !!get('dietPlan');
-        if (params.get('companion') === 'noplan' || (user && !plan && !params.has('login'))) return screen('noplan');
+        var store = doc.documentElement.classList.contains('ios-store');
+        if (params.get('companion') === 'noplan' || (store && user && !plan && !params.has('login'))) return screen('noplan');
         if (!user) return screen('guest');
     }
     if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', onIndex, { once: true }); else onIndex();
@@ -109,6 +114,35 @@
                 global.location.href = page + u.search + u.hash;
             } catch (_) {}
         });
+    })();
+
+    // Тестовият профил (сървърът — /api/app/ios-flags по входа): на iPhone всичко като на Android, за да се тества.
+    // Само за профилите в списъка (админ → тестови профили за iPhone); ревюиращият и клиентите — одобреният набор.
+    // При промяна страницата се презарежда веднъж, за да вземе новия режим (i18n.js чете np_ios_full).
+    (function testerFlags() {
+        try { if (global.top !== global) return; } catch (_) { return; }
+        var uid = get('userId') || '';
+        var was = get('np_ios_full') === '1';
+        if (uid.indexOf('fb_') !== 0) { if (was) { try { global.localStorage.removeItem('np_ios_full'); } catch (_) {} } return; }
+        var last = Number(get('np_ios_full_at') || 0);
+        if (Date.now() - last < 10 * 60 * 1000) return;
+        setTimeout(function () {
+            var sync = global.NutriPlanPlanSync;
+            var tok = sync && typeof sync.getFirebaseIdToken === 'function' ? sync.getFirebaseIdToken(uid) : Promise.resolve(null);
+            Promise.resolve(tok).then(function (idToken) {
+                if (!idToken) return null;
+                return fetch('https://aidiet.radilov-k.workers.dev/api/app/ios-flags', {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid, idToken: idToken })
+                }).then(function (r) { return r.ok ? r.json() : null; });
+            }).then(function (f) {
+                if (!f) return;
+                try {
+                    global.localStorage.setItem('np_ios_full_at', String(Date.now()));
+                    if (f.full) global.localStorage.setItem('np_ios_full', '1'); else global.localStorage.removeItem('np_ios_full');
+                } catch (_) {}
+                if (!!f.full !== was) global.location.reload();
+            }).catch(function () { /* следващия път */ });
+        }, 3000);
     })();
 
     global.NutriinCompanion = { screen: screen };
