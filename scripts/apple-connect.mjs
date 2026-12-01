@@ -468,5 +468,6 @@ try {
     fail('действие: check | bundle-id | status | certs | metadata | testflight | screenshots | submit | cancel | availability | new-version | capability | delete-cert');
   }
 } catch (e) {
+  console.log(String(e.message).split(' | ').join('\n  • '));   // целият отказ, по ред (анотацията се реже)
   fail(String(e.message).slice(0, 600));
 }
