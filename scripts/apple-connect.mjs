@@ -299,6 +299,32 @@ try {
     if (rd) await api('PATCH', `/v1/appStoreReviewDetails/${rd.id}`, { data: { type: 'appStoreReviewDetails', id: rd.id, attributes } });
     else await api('POST', '/v1/appStoreReviewDetails', { data: { type: 'appStoreReviewDetails', attributes, relationships: { appStoreVersion: { data: { type: 'appStoreVersions', id: ver.id } } } } });
     console.log(`✓ демо акаунтът е в App Store Connect (версия ${ver.attributes.versionString})`);
+  } else if (action === 'demo-check') {
+    // Работи ли демо акаунтът от App Store Connect: вход с имейла и паролата оттам (Firebase) и планът в профила.
+    // Паролата не се печата.
+    const app = (await api('GET', `/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE)}`)).data[0];
+    if (!app) fail('Няма приложение в App Store Connect.');
+    const vers = (await api('GET', `/v1/apps/${app.id}/appStoreVersions?limit=10`)).data;
+    const ver = vers[0];
+    const rd = (await api('GET', `/v1/appStoreVersions/${ver.id}/appStoreReviewDetail`)).data;
+    const { demoAccountName: email, demoAccountPassword: password } = rd.attributes;
+    if (!email || !password) fail('В App Store Connect няма демо акаунт.');
+    console.log(`Версия ${ver.attributes.versionString} (${ver.attributes.appStoreState}) · демо акаунт ${email.replace(/^(.).*(@.*)$/, '$1***$2')}`);
+    const FIREBASE_WEB_KEY = 'AIzaSyAZvIAAzP-6CBzQlQvoJTy-Iq24fBAPrJY';   // публичният ключ на сайта (firebase config)
+    const si = await fetch(`https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${FIREBASE_WEB_KEY}`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', Referer: 'https://nutriin.app/' },
+      body: JSON.stringify({ email, password, returnSecureToken: true }) });
+    const sj = await si.json().catch(() => ({}));
+    if (!si.ok) fail(`Входът НЕ работи: ${(sj.error && sj.error.message) || si.status} — паролата в App Store Connect не е вярна.`);
+    console.log('✓ входът работи (имейлът и паролата от App Store Connect)');
+    const userId = `fb_${sj.localId}`;
+    const pr = await fetch(`https://aidiet.radilov-k.workers.dev/api/user/profile?userId=${encodeURIComponent(userId)}&email=${encodeURIComponent(email)}`, {
+      headers: { Authorization: `Bearer ${sj.idToken}` } });
+    const pj = await pr.json().catch(() => ({}));
+    const plan = pj.plan || pj.profile?.plan || pj.dietPlan || null;
+    const days = plan && plan.weekPlan ? Object.keys(plan.weekPlan).length : 0;
+    if (!pr.ok || !days) fail(`Профилът няма план (${pr.status}, ключове: ${Object.keys(pj).slice(0, 12).join(', ')}).`);
+    console.log(`✓ планът е в профила: ${days} дни`);
   } else if (action === 'testflight') {
     // an internal TestFlight group with every team member who may test (their Apple ID gets the TestFlight invitation)
     const app = (await api('GET', `/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE)}`)).data[0];
