@@ -73,7 +73,7 @@
             '<div style="flex:1"><div style="font-weight:600;margin-bottom:6px">Снимка: ' + esc(THEME_LABEL[theme]) + (custom ? ' · твоя' : ' · по подразбиране') + '</div>' +
             '<input type="file" accept="image/png,image/jpeg,image/webp" data-theme="' + theme + '" style="max-width:100%">' +
             (custom ? '<button type="button" class="btn" data-reset-image="' + theme + '" style="margin-top:8px">Върни по подразбиране</button>' : '') +
-            '<div style="font-size:12px;color:#666;margin-top:6px">Изрязва се 4:5 от центъра (1080×1350). Сменя се веднага, без нова версия.</div></div></div>';
+            '<div style="font-size:12px;color:#666;margin-top:6px">Отваря се редактор: позиция, мащаб и кроп 4:5 (1080×1350), после се компресира. Сменя се веднага, без нова версия.</div></div></div>';
     }
 
     function render() {
@@ -243,7 +243,12 @@
     }
 
     async function upload(theme, file) {
-        try { await sendImage(theme, await shrink(file)); } catch (e) { fail(e.message); }
+        try {
+            if (window.AdminImageEditor) {
+                var r = await AdminImageEditor.open(file, { width: 1080, height: 1350, maxBytes: 300 * 1024, title: 'Снимка: ' + (THEME_LABEL[theme] || theme) });
+                if (r) await sendImage(theme, r.dataUrl);
+            } else await sendImage(theme, await shrink(file));
+        } catch (e) { fail(e.message); }
     }
 
     window.NutriinRewardsAdmin = { load: load, save: save };
