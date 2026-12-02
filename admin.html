@@ -1568,6 +1568,7 @@
 <script src="./gn-actions-ui.js"></script>
 <script src="./local-scheduler.js"></script>
 <script src="./rewards-engine.js"></script>
+<script src="./admin-image-editor.js"></script>
 <script src="./admin-rewards.js"></script>
 </head>
 <body>
@@ -1615,12 +1616,16 @@
     <div id="loginScreen" class="login-container">
         <div class="login-card">
             <h1><i class="fas fa-shield-alt"></i> Админ Вход</h1>
-            <div class="form-group">
-                <input type="password" id="adminPassword" placeholder="Парола" onkeypress="if(event.key==='Enter') login()">
-            </div>
-            <button class="btn" onclick="login()">
-                <i class="fas fa-sign-in-alt"></i> Вход
-            </button>
+            <form id="adminLoginForm" method="post" action="#" autocomplete="on" onsubmit="event.preventDefault(); login(); return false;">
+                <!-- Скрито потребителско име — трябва на браузъра, за да запомни и попълва паролата -->
+                <input type="text" name="username" id="adminUsername" value="admin" autocomplete="username" readonly tabindex="-1" aria-hidden="true" style="position:absolute;left:-9999px;width:1px;height:1px;opacity:0;">
+                <div class="form-group">
+                    <input type="password" name="password" id="adminPassword" placeholder="Парола" autocomplete="current-password">
+                </div>
+                <button class="btn" type="submit">
+                    <i class="fas fa-sign-in-alt"></i> Вход
+                </button>
+            </form>
             <div id="loginError" class="error-message" style="margin-top: 20px;"></div>
         </div>
     </div>
@@ -3540,7 +3545,7 @@
                     <label for="protocolImageFile">Качете ново изображение:</label>
                     <input type="file" id="protocolImageFile" accept="image/png,image/jpeg,image/webp" style="padding: 15px; border: 2px dashed var(--primary-red); border-radius: 12px; width: 100%; cursor: pointer;">
                     <small style="color: var(--text-gray); display: block; margin-top: 5px;">
-                        Максимален размер: 500KB. Препоръчителен формат: WebP или PNG с прозрачен фон.
+                        Всеки размер — след избора се отваря редактор (позиция, мащаб, кроп) и снимката се компресира автоматично до WebP.
                     </small>
                 </div>
                 
@@ -7009,7 +7014,20 @@ JSON ФОРМАТ (КРИТИЧНО - използвай САМО числа з�
         function checkAuth() {
             if (getAdminSecret()) {
                 showDashboard();
+                return;
             }
+            // Запомнена парола → попълва се и влиза само
+            try {
+                if (window.PasswordCredential && navigator.credentials && navigator.credentials.get) {
+                    navigator.credentials.get({ password: true, mediation: 'optional' }).then(function (cred) {
+                        if (cred && cred.password && !getAdminSecret()) {
+                            var inp = document.getElementById('adminPassword');
+                            if (inp) inp.value = cred.password;
+                            login();
+                        }
+                    }).catch(function () {});
+                }
+            } catch (_) { /* ръчно */ }
         }
 
         // Login — тайната се проверява от worker-а, не в браузъра.
@@ -7034,6 +7052,12 @@ JSON ФОРМАТ (КРИТИЧНО - използвай САМО числа з�
 
                 if (response.ok) {
                     setAdminSecret(password);
+                    // Запомняне от браузъра при първо въвеждане (Credential Management API; иначе — предложението на браузъра при изпращане на формата)
+                    try {
+                        if (window.PasswordCredential && navigator.credentials && navigator.credentials.store) {
+                            navigator.credentials.store(new PasswordCredential({ id: 'admin', name: 'Nutriin Admin', password: password }));
+                        }
+                    } catch (_) { /* не е критично */ }
                     errorDiv.style.display = 'none';
                     showDashboard();
                     return;
@@ -9602,53 +9626,38 @@ JSON ФОРМАТ (КРИТИЧНО - използвай САМО числа з�
                 return;
             }
             
-            // Validate file size (max 500KB)
-            if (file.size > 500 * 1024) {
-                showError('Файлът е твърде голям. Максимален размер: 500KB.');
-                return;
-            }
-            
-            // Validate file type
-            const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
-            if (!allowedTypes.includes(file.type)) {
+            if (!/^image\//.test(file.type)) {
                 showError('Невалиден формат. Позволени: PNG, JPG, WebP.');
                 return;
             }
-            
-            // Convert to base64
-            const reader = new FileReader();
-            reader.onload = async function(e) {
-                const base64Data = e.target.result;
-                
-                try {
-                    showSuccess('Качване на изображението...', 5000);
-                    
-                    const response = await fetch(WORKER_URL + '/api/admin/upload-protocol-image', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            protocolId: protocolId,
-                            imageData: base64Data,
-                            mimeType: file.type
-                        })
-                    });
-                    
-                    const result = await response.json();
-                    
-                    if (result.success) {
-                        showSuccess('Изображението е качено успешно!');
-                        protocolImagesCache[protocolId] = result.imageUrl;
-                        fileInput.value = '';
-                        loadProtocolImage();
-                    } else {
-                        showError(result.error || 'Грешка при качване на изображението.');
-                    }
-                } catch (error) {
-                    console.error('Error uploading protocol image:', error);
-                    showError('Не може да се качи изображението. Моля, опитайте отново.');
+
+            // Редактор: позиция, мащаб, кроп → компресиран WebP (≤ 500KB)
+            let edited;
+            try {
+                edited = await AdminImageEditor.open(file, { title: 'Изображение на протокола', maxBytes: 450 * 1024, maxSide: 1000 });
+            } catch (err) { showError(err.message || 'Файлът не е снимка.'); return; }
+            if (!edited) return;
+
+            try {
+                showSuccess('Качване на изображението...', 5000);
+                const response = await fetch(WORKER_URL + '/api/admin/upload-protocol-image', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ protocolId: protocolId, imageData: edited.dataUrl, mimeType: edited.mime })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showSuccess('Изображението е качено успешно! (' + Math.round(edited.bytes / 1024) + ' KB)');
+                    protocolImagesCache[protocolId] = result.imageUrl;
+                    fileInput.value = '';
+                    loadProtocolImage();
+                } else {
+                    showError(result.error || 'Грешка при качване на изображението.');
                 }
-            };
-            reader.readAsDataURL(file);
+            } catch (error) {
+                console.error('Error uploading protocol image:', error);
+                showError('Не може да се качи изображението. Моля, опитайте отново.');
+            }
         }
         
         async function deleteProtocolImage() {
@@ -9958,7 +9967,7 @@ JSON ФОРМАТ (КРИТИЧНО - използвай САМО числа з�
                         <label style="font-size:0.85rem; font-weight:600; display:block; margin-bottom:6px;">Качи ново изображение:</label>
                         <input type="file" id="uiImageFile_${safeId}" accept="image/png,image/jpeg,image/webp"
                                style="padding:10px; border:2px dashed var(--primary-red); border-radius:10px; width:100%; cursor:pointer; font-size:0.82rem;">
-                        <small style="color:var(--text-gray); display:block; margin-top:4px;">Макс. 1MB · PNG / JPG / WebP</small>
+                        <small style="color:var(--text-gray); display:block; margin-top:4px;">Всеки размер · редактор за кроп · автоматично в WebP</small>
                     </div>
 
                     <div style="display:flex; gap:8px; flex-wrap:wrap;">
@@ -9985,41 +9994,38 @@ JSON ФОРМАТ (КРИТИЧНО - използвай САМО числа з�
                 return;
             }
             const file = fileInput.files[0];
-            if (file.size > 1024 * 1024) {
-                showError('Файлът е твърде голям. Максимален размер: 1MB.');
-                return;
-            }
-            const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
-            if (!allowedTypes.includes(file.type)) {
+            if (!/^image\//.test(file.type)) {
                 showError('Невалиден формат. Позволени: PNG, JPG, WebP.');
                 return;
             }
+            const zone = UI_IMAGE_ZONE_DEFS.find(z => z.id === zoneId) || {};
+            const size = AdminImageEditor.parseSize(zone.recommendedSize);
+            let edited;
+            try {
+                edited = await AdminImageEditor.open(file, Object.assign({ title: zone.label || 'Изображение', maxBytes: 600 * 1024 }, size || {}));
+            } catch (err) { showError(err.message || 'Файлът не е снимка.'); return; }
+            if (!edited) return;
 
-            const reader = new FileReader();
-            reader.onload = async function(e) {
-                const base64Data = e.target.result;
-                try {
-                    showSuccess('Качване на изображението...', 5000);
-                    const response = await fetch(WORKER_URL + '/api/admin/upload-ui-image', {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ zoneId, imageData: base64Data, mimeType: file.type })
-                    });
-                    const result = await response.json();
-                    if (result.success) {
-                        showSuccess('Изображението е качено успешно!');
-                        uiImagesCache[zoneId] = base64Data;
-                        fileInput.value = '';
-                        renderUIImageGrid();
-                    } else {
-                        showError(result.error || 'Грешка при качване.');
-                    }
-                } catch (err) {
-                    console.error('Error uploading UI image:', err);
-                    showError('Неуспешно качване. Опитайте отново.');
+            try {
+                showSuccess('Качване на изображението...', 5000);
+                const response = await fetch(WORKER_URL + '/api/admin/upload-ui-image', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ zoneId, imageData: edited.dataUrl, mimeType: edited.mime })
+                });
+                const result = await response.json();
+                if (result.success) {
+                    showSuccess('Изображението е качено успешно! (' + Math.round(edited.bytes / 1024) + ' KB)');
+                    uiImagesCache[zoneId] = edited.dataUrl;
+                    fileInput.value = '';
+                    renderUIImageGrid();
+                } else {
+                    showError(result.error || 'Грешка при качване.');
                 }
-            };
-            reader.readAsDataURL(file);
+            } catch (err) {
+                console.error('Error uploading UI image:', err);
+                showError('Неуспешно качване. Опитайте отново.');
+            }
         }
 
         async function deleteUIImage(zoneId) {
