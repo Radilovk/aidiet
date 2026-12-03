@@ -67,7 +67,6 @@
   "EmoEat — начало": "EmoEat — strona główna",
   "© 2026 EmoEat · emoeat.app · част от Nutriin": "© 2026 EmoEat · emoeat.app · część Nutriin",
   "Език": "Język",
-  "Кога храната поема чувствата.": "Kiedy jedzenie przejmuje emocje.",
   "Кратък тест за емоционално хранене и план за седмицата. Модул на платформата Nutriin — работи и самостоятелно.": "Krótki test jedzenia emocjonalnego i plan na tydzień. Moduł platformy Nutriin — działa też samodzielnie.",
   "Платформата": "Platforma",
   "Поверителност на отговорите": "Prywatność twoich odpowiedzi",
@@ -79,7 +78,6 @@
   "Без писане и обмисляне. Първото, което ти идва, е най-точно.": "Bez pisania i zastanawiania się. Pierwsza myśl jest najdokładniejsza.",
   "Само в твоето устройство": "Tylko na Twoim urządzeniu",
   "Не го мисли. Отговаряй, както ти дойде.": "Nie zastanawiaj się. Odpowiadaj tak, jak pierwsze przyjdzie Ci do głowy.",
-  "Без повърхностни или неудобни въпроси.": "Bez powierzchownych ani krępujących pytań.",
   "По валидирани скали и изследвания": "Oparte na zwalidowanych skalach i badaniach",
   "Тук няма въпроси за храна. Питаме как минават обикновените ти дни — и от това разбираме какво прави храната за теб.": "Nie ma tu pytań o jedzenie. Pytamy, jak mijają twoje zwykłe dni, i na tej podstawie rozumiemy, co jedzenie dla ciebie robi.",
   "Сцени от обикновени дни": "Sceny ze zwykłych dni",
@@ -105,6 +103,8 @@
   "Само подходи с доказан ефект: редовно хранене и без компенсиране (КПТ), пауза между чувството и действието (DBT), назоваване на чувството, по-мек вътрешен глас, планове „ако… тогава…“ вместо забрани. Действията се избират според причината, не еднакво за всички.": "Tylko podejścia o udowodnionej skuteczności: regularne posiłki i żadnego kompensowania (CBT), przerwa między uczuciem a działaniem (DBT), nazywanie uczucia, łagodniejszy wewnętrzny głos, plany „jeśli… to…” zamiast zakazów. Działania dobiera się według przyczyny, a nie jednakowo dla wszystkich.",
   "Грижа": "Troska",
   "Когато отговорите показват силна строгост към себе си и мислене „всичко или нищо“, резултатът спокойно предлага разговор със специалист.": "Gdy odpowiedzi pokazują silną surowość wobec siebie i myślenie „wszystko albo nic”, wynik spokojnie proponuje rozmowę ze specjalistą.",
-  "Публикации": "Publikacje"
+  "Публикации": "Publikacje",
+  "Кога храната замества чувствата.": "Kiedy jedzenie zastępuje emocje.",
+  "Без лични и неудобни въпроси.": "Bez osobistych i krępujących pytań."
  }
 }

@@ -67,7 +67,6 @@
   "EmoEat — начало": "EmoEat — acasă",
   "© 2026 EmoEat · emoeat.app · част от Nutriin": "© 2026 EmoEat · emoeat.app · parte din Nutriin",
   "Език": "Limbă",
-  "Кога храната поема чувствата.": "Când mâncarea preia emoțiile.",
   "Кратък тест за емоционално хранене и план за седмицата. Модул на платформата Nutriin — работи и самостоятелно.": "Un test scurt despre mâncatul emoțional și un plan pentru săptămână. Un modul al platformei Nutriin — funcționează și independent.",
   "Платформата": "Platforma",
   "Поверителност на отговорите": "Confidențialitatea răspunsurilor tale",
@@ -79,7 +78,6 @@
   "Без писане и обмисляне. Първото, което ти идва, е най-точно.": "Fără scris și fără să stai pe gânduri. Primul lucru care îți vine în minte este cel mai exact.",
   "Само в твоето устройство": "Doar pe dispozitivul tău",
   "Не го мисли. Отговаряй, както ти дойде.": "Nu sta pe gânduri. Răspunde așa cum îți vine.",
-  "Без повърхностни или неудобни въпроси.": "Fără întrebări superficiale sau inconfortabile.",
   "По валидирани скали и изследвания": "Construit pe scale validate și cercetări",
   "Тук няма въпроси за храна. Питаме как минават обикновените ти дни — и от това разбираме какво прави храната за теб.": "Aici nu sunt întrebări despre mâncare. Te întrebăm cum trec zilele tale obișnuite și de aici înțelegem ce face mâncarea pentru tine.",
   "Сцени от обикновени дни": "Scene din zile obișnuite",
@@ -105,6 +103,8 @@
   "Само подходи с доказан ефект: редовно хранене и без компенсиране (КПТ), пауза между чувството и действието (DBT), назоваване на чувството, по-мек вътрешен глас, планове „ако… тогава…“ вместо забрани. Действията се избират според причината, не еднакво за всички.": "Doar abordări cu eficiență dovedită: mese regulate și fără compensări (TCC), o pauză între sentiment și acțiune (DBT), numirea sentimentului, o voce interioară mai blândă, planuri „dacă… atunci…” în loc de interdicții. Acțiunile se aleg după cauză, nu la fel pentru toți.",
   "Грижа": "Grijă",
   "Когато отговорите показват силна строгост към себе си и мислене „всичко или нищо“, резултатът спокойно предлага разговор със специалист.": "Când răspunsurile arată o mare asprime față de tine și gândire „totul sau nimic”, rezultatul propune calm o discuție cu un specialist.",
-  "Публикации": "Publicații"
+  "Публикации": "Publicații",
+  "Кога храната замества чувствата.": "Când mâncarea înlocuiește emoțiile.",
+  "Без лични и неудобни въпроси.": "Fără întrebări personale și inconfortabile."
  }
 }

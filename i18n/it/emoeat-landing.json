@@ -67,7 +67,6 @@
   "EmoEat — начало": "EmoEat — home",
   "© 2026 EmoEat · emoeat.app · част от Nutriin": "© 2026 EmoEat · emoeat.app · parte di Nutriin",
   "Език": "Lingua",
-  "Кога храната поема чувствата.": "Quando il cibo prende il posto delle emozioni.",
   "Кратък тест за емоционално хранене и план за седмицата. Модул на платформата Nutriin — работи и самостоятелно.": "Un breve test sulla fame emotiva e un piano per la settimana. Un modulo della piattaforma Nutriin — funziona anche da solo.",
   "Платформата": "La piattaforma",
   "Поверителност на отговорите": "Privacy delle tue risposte",
@@ -79,7 +78,6 @@
   "Без писане и обмисляне. Първото, което ти идва, е най-точно.": "Senza digitare e senza pensarci. La prima cosa che ti viene in mente è la più precisa.",
   "Само в твоето устройство": "Solo sul tuo dispositivo",
   "Не го мисли. Отговаряй, както ти дойде.": "Non pensarci troppo. Rispondi come ti viene.",
-  "Без повърхностни или неудобни въпроси.": "Niente domande superficiali o imbarazzanti.",
   "По валидирани скали и изследвания": "Basato su scale validate e ricerca",
   "Тук няма въпроси за храна. Питаме как минават обикновените ти дни — и от това разбираме какво прави храната за теб.": "Qui non ci sono domande sul cibo. Ti chiediamo come vanno le tue giornate normali, e da lì capiamo cosa fa il cibo per te.",
   "Сцени от обикновени дни": "Scene di giornate normali",
@@ -105,6 +103,8 @@
   "Само подходи с доказан ефект: редовно хранене и без компенсиране (КПТ), пауза между чувството и действието (DBT), назоваване на чувството, по-мек вътрешен глас, планове „ако… тогава…“ вместо забрани. Действията се избират според причината, не еднакво за всички.": "Solo approcci di efficacia dimostrata: pasti regolari e niente compensazioni (CBT), una pausa tra l’emozione e l’azione (DBT), dare un nome all’emozione, una voce interiore più gentile, piani «se… allora…» invece dei divieti. Le azioni si scelgono in base alla causa, non uguali per tutti.",
   "Грижа": "Attenzione",
   "Когато отговорите показват силна строгост към себе си и мислене „всичко или нищо“, резултатът спокойно предлага разговор със специалист.": "Quando le risposte mostrano una forte autocritica e un pensiero tutto o niente, il risultato suggerisce con calma di parlarne con uno specialista.",
-  "Публикации": "Pubblicazioni"
+  "Публикации": "Pubblicazioni",
+  "Кога храната замества чувствата.": "Quando il cibo sostituisce le emozioni.",
+  "Без лични и неудобни въпроси.": "Niente domande personali o imbarazzanti."
  }
 }

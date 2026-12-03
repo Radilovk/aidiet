@@ -67,7 +67,6 @@
   "EmoEat — начало": "EmoEat — Startseite",
   "© 2026 EmoEat · emoeat.app · част от Nutriin": "© 2026 EmoEat · emoeat.app · Teil von Nutriin",
   "Език": "Sprache",
-  "Кога храната поема чувствата.": "Wenn das Essen die Gefühle übernimmt.",
   "Кратък тест за емоционално хранене и план за седмицата. Модул на платформата Nutriin — работи и самостоятелно.": "Ein kurzer Test zum emotionalen Essen und ein Plan für die Woche. Ein Modul der Nutriin-Plattform — funktioniert auch eigenständig.",
   "Платформата": "Die Plattform",
   "Поверителност на отговорите": "Datenschutz deiner Antworten",
@@ -79,7 +78,6 @@
   "Без писане и обмисляне. Първото, което ти идва, е най-точно.": "Ohne Tippen und Nachdenken. Das Erste, was dir einfällt, ist am genauesten.",
   "Само в твоето устройство": "Nur auf deinem Gerät",
   "Не го мисли. Отговаряй, както ти дойде.": "Denk nicht lange nach. Antworte, wie es dir in den Sinn kommt.",
-  "Без повърхностни или неудобни въпроси.": "Keine oberflächlichen oder unangenehmen Fragen.",
   "По валидирани скали и изследвания": "Auf validierten Skalen und Studien aufgebaut",
   "Тук няма въпроси за храна. Питаме как минават обикновените ти дни — и от това разбираме какво прави храната за теб.": "Hier gibt es keine Fragen zum Essen. Wir fragen, wie deine ganz normalen Tage laufen, und erkennen daran, was das Essen für dich tut.",
   "Сцени от обикновени дни": "Szenen aus ganz normalen Tagen",
@@ -105,6 +103,8 @@
   "Само подходи с доказан ефект: редовно хранене и без компенсиране (КПТ), пауза между чувството и действието (DBT), назоваване на чувството, по-мек вътрешен глас, планове „ако… тогава…“ вместо забрани. Действията се избират според причината, не еднакво за всички.": "Nur Ansätze mit nachgewiesener Wirkung: regelmäßige Mahlzeiten und kein Ausgleichen (KVT), eine Pause zwischen Gefühl und Handlung (DBT), das Gefühl benennen, eine mildere innere Stimme, „Wenn… dann…“-Pläne statt Verbote. Die Schritte werden nach der Ursache gewählt, nicht für alle gleich.",
   "Грижа": "Fürsorge",
   "Когато отговорите показват силна строгост към себе си и мислене „всичко или нищо“, резултатът спокойно предлага разговор със специалист.": "Zeigen die Antworten starke Selbstkritik und Alles-oder-nichts-Denken, schlägt das Ergebnis ruhig ein Gespräch mit einer Fachperson vor.",
-  "Публикации": "Publikationen"
+  "Публикации": "Publikationen",
+  "Кога храната замества чувствата.": "Wenn das Essen Gefühle ersetzt.",
+  "Без лични и неудобни въпроси.": "Keine persönlichen oder unangenehmen Fragen."
  }
 }

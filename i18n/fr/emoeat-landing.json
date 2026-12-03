@@ -67,7 +67,6 @@
   "EmoEat — начало": "EmoEat — accueil",
   "© 2026 EmoEat · emoeat.app · част от Nutriin": "© 2026 EmoEat · emoeat.app · fait partie d’Nutriin",
   "Език": "Langue",
-  "Кога храната поема чувствата.": "Quand la nourriture prend le relais des émotions.",
   "Кратък тест за емоционално хранене и план за седмицата. Модул на платформата Nutriin — работи и самостоятелно.": "Un court test sur l’alimentation émotionnelle et un plan pour la semaine. Un module de la plateforme Nutriin — il fonctionne aussi de façon autonome.",
   "Платформата": "La plateforme",
   "Поверителност на отговорите": "Confidentialité de tes réponses",
@@ -79,7 +78,6 @@
   "Без писане и обмисляне. Първото, което ти идва, е най-точно.": "Sans écrire ni trop réfléchir. La première idée qui te vient est la plus juste.",
   "Само в твоето устройство": "Uniquement sur ton appareil",
   "Не го мисли. Отговаряй, както ти дойде.": "Ne réfléchis pas trop. Réponds comme cela te vient.",
-  "Без повърхностни или неудобни въпроси.": "Pas de questions superficielles ou gênantes.",
   "По валидирани скали и изследвания": "Fondé sur des échelles validées et la recherche",
   "Тук няма въпроси за храна. Питаме как минават обикновените ти дни — и от това разбираме какво прави храната за теб.": "Ici, aucune question sur la nourriture. On te demande comment se passent tes journées ordinaires, et on en déduit ce que la nourriture fait pour toi.",
   "Сцени от обикновени дни": "Des scènes de journées ordinaires",
@@ -105,6 +103,8 @@
   "Само подходи с доказан ефект: редовно хранене и без компенсиране (КПТ), пауза между чувството и действието (DBT), назоваване на чувството, по-мек вътрешен глас, планове „ако… тогава…“ вместо забрани. Действията се избират според причината, не еднакво за всички.": "Uniquement des approches à l’efficacité démontrée : des repas réguliers et pas de compensation (TCC), une pause entre l’émotion et l’action (DBT), nommer l’émotion, une voix intérieure plus douce, des plans « si… alors… » plutôt que des interdits. Les actions sont choisies selon la cause, pas les mêmes pour tout le monde.",
   "Грижа": "Bienveillance",
   "Когато отговорите показват силна строгост към себе си и мислене „всичко или нищо“, резултатът спокойно предлага разговор със специалист.": "Quand les réponses montrent une forte autocritique et une pensée du tout ou rien, le résultat propose calmement d’en parler à un spécialiste.",
-  "Публикации": "Publications"
+  "Публикации": "Publications",
+  "Кога храната замества чувствата.": "Quand la nourriture remplace les émotions.",
+  "Без лични и неудобни въпроси.": "Pas de questions personnelles ou gênantes."
  }
 }
