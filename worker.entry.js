@@ -1411,6 +1411,8 @@ const RATE_LIMIT = {
   HANDOFF_READ: { maxRequests: 30, windowSec: 600 },   // преглед и прибиране на пратка
   SESSION_MOVE: { maxRequests: 20, windowSec: 600 },   // biocode.website / eatologix.com → nutriin.app: пренасяне на паметта на браузъра
   PROTOCOL_AI: { maxRequests: 5, windowSec: 3600 },    // AI протокол без плащане (protocols.html)
+  LONGEVITY_AI: { maxRequests: 5, windowSec: 3600 },   // longevity протокол (longevity.html) — публичен
+
 };
 
 /**
@@ -18720,6 +18722,12 @@ export default {
         if (!emoHuman.ok) return jsonResponse({ error: 'bot', reason: emoHuman.reason, message: BOT_MESSAGE }, 403);
         return await gatedRun(request, env, 'emoeat_ai', () => handleGenerateEmoeatAnalysis(request, env));
       } else if (url.pathname === '/api/generate-longevity-protocol' && request.method === 'POST') {
+        // Публичен и приема свободен prompt: лимит на IP + общият дневен таван, иначе е отворен AI прокси.
+        const rlErr = await checkRateLimit(env, request, 'LONGEVITY_AI');
+        if (rlErr) return rlErr;
+        if (!(await budgetOk(env, 'free'))) {
+          return jsonResponse({ error: 'budget', message: 'AI функциите са временно претоварени. Опитай отново след няколко часа.' }, 503);
+        }
         return await handleGenerateLongevityProtocol(request, env);
       } else if (url.pathname === '/api/admin/get-config' && request.method === 'GET') {
         return await handleGetConfig(request, env);
@@ -18935,7 +18943,9 @@ export default {
         return await handleI18nTranslate(request, env, {
           callGemini,
           model: lite && lite !== 'off' ? lite : DEFAULT_GEMINI_PLAN_MODEL,
-          rateLimit: () => checkRateLimit(env, request, 'I18N_TRANSLATE'),
+          // Над дневния таван — само кешираните преводи (страницата остава на български за липсващите)
+          rateLimit: async () => (await checkRateLimit(env, request, 'I18N_TRANSLATE'))
+            || (!(await budgetOk(env, 'free')) ? new Response(null, { status: 503 }) : null),
           cors: CORS_HEADERS
         });
       } else if (url.pathname === '/api/enrichment' && request.method === 'POST') {

@@ -92247,8 +92247,10 @@ var RATE_LIMIT = {
   // преглед и прибиране на пратка
   SESSION_MOVE: { maxRequests: 20, windowSec: 600 },
   // biocode.website / eatologix.com → nutriin.app: пренасяне на паметта на браузъра
-  PROTOCOL_AI: { maxRequests: 5, windowSec: 3600 }
+  PROTOCOL_AI: { maxRequests: 5, windowSec: 3600 },
   // AI протокол без плащане (protocols.html)
+  LONGEVITY_AI: { maxRequests: 5, windowSec: 3600 }
+  // longevity протокол (longevity.html) — публичен
 };
 var KV_RATE_LIMITED = /* @__PURE__ */ new Set(["GENERATE_PLAN", "FOOD_ANALYSIS", "SOCIAL_AUTH", "FORGOT_PASSWORD", "STUDIO_VERIFY", "STUDIO_LOGIN"]);
 var memoryRateCounters = /* @__PURE__ */ new Map();
@@ -105590,6 +105592,11 @@ var worker_entry_default = {
         if (!emoHuman.ok) return jsonResponse2({ error: "bot", reason: emoHuman.reason, message: BOT_MESSAGE }, 403);
         return await gatedRun(request, env, "emoeat_ai", () => handleGenerateEmoeatAnalysis(request, env));
       } else if (url.pathname === "/api/generate-longevity-protocol" && request.method === "POST") {
+        const rlErr = await checkRateLimit(env, request, "LONGEVITY_AI");
+        if (rlErr) return rlErr;
+        if (!await budgetOk(env, "free")) {
+          return jsonResponse2({ error: "budget", message: "AI \u0444\u0443\u043D\u043A\u0446\u0438\u0438\u0442\u0435 \u0441\u0430 \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E \u043F\u0440\u0435\u0442\u043E\u0432\u0430\u0440\u0435\u043D\u0438. \u041E\u043F\u0438\u0442\u0430\u0439 \u043E\u0442\u043D\u043E\u0432\u043E \u0441\u043B\u0435\u0434 \u043D\u044F\u043A\u043E\u043B\u043A\u043E \u0447\u0430\u0441\u0430." }, 503);
+        }
         return await handleGenerateLongevityProtocol(request, env);
       } else if (url.pathname === "/api/admin/get-config" && request.method === "GET") {
         return await handleGetConfig(request, env);
@@ -105802,7 +105809,8 @@ var worker_entry_default = {
         return await handleI18nTranslate(request, env, {
           callGemini: callGemini2,
           model: lite && lite !== "off" ? lite : DEFAULT_GEMINI_PLAN_MODEL,
-          rateLimit: () => checkRateLimit(env, request, "I18N_TRANSLATE"),
+          // Над дневния таван — само кешираните преводи (страницата остава на български за липсващите)
+          rateLimit: async () => await checkRateLimit(env, request, "I18N_TRANSLATE") || (!await budgetOk(env, "free") ? new Response(null, { status: 503 }) : null),
           cors: CORS_HEADERS2
         });
       } else if (url.pathname === "/api/enrichment" && request.method === "POST") {
