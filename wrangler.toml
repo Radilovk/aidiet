@@ -16,6 +16,11 @@ name = "aidiet-staging"
 [env.staging.vars]
 FIREBASE_PROJECT_ID = "nutriplan-c460a"
 
+# Staging е на production KV: без задачи по разписание. Без този ред стар */15 cron оставаше
+# след всеки deploy и въртеше седмичните прегледи/връзките на истинските клиенти.
+[env.staging.triggers]
+crons = []
+
 [[env.staging.kv_namespaces]]
 binding = "page_content"
 id = "81fc0991b2764918b682f9ca170abd4b"
