@@ -35,12 +35,15 @@ jobs:
           T="$RUNNER_TEMP"; mkdir -p "$T/img"
           kv() { curl -sf -H "Authorization: Bearer $CF_TOKEN" "$KV/$1"; }
           kv "keys?prefix=wording%3A" | jq -r '.result[].name' > "$T/keys.txt"
-          n=$(grep -c . "$T/keys.txt" || true); echo "n=$n" >> "$GITHUB_OUTPUT"
-          [ "$n" = 0 ] && { echo "Няма нови редакции."; exit 0; }
+          n=$(grep -c . "$T/keys.txt" || true)
+          [ "$n" = 0 ] && { echo "n=0" >> "$GITHUB_OUTPUT"; echo "Няма нови редакции."; exit 0; }
           export -f kv; export T
           # стойностите — паралелно
           cat "$T/keys.txt" | xargs -P 8 -I{} bash -c 'kv "values/$(jq -rn --arg k "{}" "\$k|@uri")" > "$T/rec-$(echo {} | tr ":" "-").json"'
-          jq -s '.' "$T"/rec-*.json > "$T/recs.json"
+          # само записите за това репо (KV е общо за aidiet и airis1.0) — чуждите не пускат цялото прилагане
+          jq -s '[.[] | select(((.site // "") | test("irismap|airis"; "i")) | not)]' "$T"/rec-*.json > "$T/recs.json"
+          n=$(jq length "$T/recs.json"); echo "n=$n" >> "$GITHUB_OUTPUT"
+          [ "$n" = 0 ] && { echo "Няма нови редакции за това репо."; exit 0; }
           jq -r '.[].slots[]?.items[]?.key // empty' "$T/recs.json" > "$T/imgkeys.txt"
           echo "img=$(grep -c . "$T/imgkeys.txt" || true)" >> "$GITHUB_OUTPUT"
           cat "$T/imgkeys.txt" | xargs -P 8 -I{} bash -c 'kv "values/$(jq -rn --arg k "{}" "\$k|@uri")" > "$T/img/$(echo {} | sed "s/^wording-img://; s/:/-/g").b64"'

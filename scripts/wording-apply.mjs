@@ -173,8 +173,17 @@ for (const r of recs) {
 
 const recOk = Object.fromEntries(recs.filter((r) => CFG.route(r)).map((r) => [r.id, true]));
 
-// правописът на всички нови текстове — с една заявка
-const allNew = [...new Set(recs.filter((r) => CFG.route(r)).flatMap((r) => (r.edits || []).map((e) => norm(e.new)).filter(Boolean)))];
+// правописът на всички нови текстове — с една заявка; само за редакциите, които наистина ще се приложат
+// (стар текст = цял текстов възел): заседналите „за ръчно“ не викат Gemini при всяко пускане
+const hasNode = (file, old) => {
+  if (!file || !fs.existsSync(file)) return false;
+  let hit = false;
+  open(file).html.replace(/>([^<>]+)</g, (m, txt) => { if (!hit && norm(decode(txt)) === old) hit = true; return m; });
+  return hit;
+};
+const allNew = [...new Set(recs.flatMap((r) => { const file = CFG.route(r); return (r.edits || [])
+  .filter((e) => norm(e.old) && norm(e.old) !== norm(e.new) && hasNode(file, norm(e.old)))
+  .map((e) => norm(e.new)).filter(Boolean); }))];
 const proofed = new Map(allNew.map((t, i, a) => [t, t]));
 { const out = await proofread(allNew); allNew.forEach((t, i) => proofed.set(t, out[i])); }
 
