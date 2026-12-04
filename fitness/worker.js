@@ -37,6 +37,9 @@
  * Bindings / vars (wrangler.toml + secrets):
  *   FITNESS_KV            — KV namespace (кеш на индекса, планове, rate limits)
  *   GEMINI_API_KEY        — secret, основен доставчик
+ *   DEEPSEEK_API_KEY      — secret, DeepSeek (deepseek-flash): първи за плана (сглобяване по каталога в JSON —
+ *                           ~5–6× по-евтин изход), резерва за чата; виж callAI
+ *   DEEPSEEK_MODEL        — по избор (default deepseek-flash)
  *   OPENAI_API_KEY        — secret, fallback
  *   GEMINI_MODEL          — по избор (default gemini-3.6-flash; важи и за превода/класификацията)
  *   OPENAI_MODEL          — по избор (default gpt-4o-mini)
@@ -49,6 +52,7 @@
 import { localizeExerciseDisplayName, sanitizeBgText, sanitizePlanBulgarian } from './exercise-labels-bg.js';
 import { buildTrainingProgram, ENGINE_VERSION } from './program-engine.js';
 import { resolveGeminiModel, noThinking } from '../gemini-models.js';
+import { resolveDeepSeekModel } from '../deepseek-models.js';
 import { QUESTIONNAIRE_EQUIPMENT_MAP, EQUIPMENT_PICKER_OPTION } from './equipment-groups.js';
 import { expandApparatusIds, passesApparatusFilter } from './equipment-apparatus.js';
 import {
@@ -734,11 +738,59 @@ async function callOpenAI(env, { system, user, temperature = 0.4, maxOutputToken
   return text;
 }
 
-/** Един AI call с fallback между доставчиците. */
+/**
+ * DeepSeek (формат OpenAI, api-docs.deepseek.com). Без мислене (то е включено по подразбиране) — бърз JSON.
+ * JSON режимът иска думата „json“ в заявката; иначе връща само интервали.
+ */
+async function callDeepSeek(env, { system, user, temperature = 0.4, maxOutputTokens = 8192, jsonMode = true }) {
+  const model = resolveDeepSeekModel(env.DEEPSEEK_MODEL);
+  const sys = jsonMode && !/json/i.test(system + user) ? `${system}\n\nОтговори само с валиден JSON.` : system;
+  const res = await fetch('https://api.deepseek.com/chat/completions', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
+    body: JSON.stringify({
+      model,
+      temperature,
+      max_tokens: maxOutputTokens,
+      thinking: { type: 'disabled' },
+      ...(jsonMode ? { response_format: { type: 'json_object' } } : {}),
+      messages: [
+        { role: 'system', content: sys },
+        { role: 'user', content: user },
+      ],
+    }),
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`DeepSeek ${res.status}: ${errText.slice(0, 300)}`);
+  }
+  const data = await res.json();
+  const choice = data.choices?.[0];
+  const text = String(choice?.message?.content || '');
+  if (!text.trim()) throw new Error('DeepSeek: празен отговор');
+  if (choice?.finish_reason === 'length') {
+    const err = /** @type {WorkerError} */ (new Error('DeepSeek: отговорът е отрязан (length)'));
+    err.truncated = true;
+    throw err;
+  }
+  return text;
+}
+
+/**
+ * Един AI call с fallback между доставчиците.
+ * opts.prefer: 'deepseek' — DeepSeek първи (само за задачи без текст към клиента на български);
+ * иначе Gemini първи (всичко, което клиентът чете — Gemini 3.6 Flash е по-силен на български по EuroEval).
+ */
 async function callAI(env, opts) {
   const errors = [];
-  if (env.GEMINI_API_KEY) {
-    try { return await callGemini(env, opts); } catch (e) { errors.push(e.message); }
+  const order = opts.prefer === 'deepseek' ? ['deepseek', 'gemini'] : ['gemini', 'deepseek'];
+  for (const p of order) {
+    if (p === 'deepseek' && env.DEEPSEEK_API_KEY) {
+      try { return await callDeepSeek(env, opts); } catch (e) { errors.push(e.message); }
+    }
+    if (p === 'gemini' && env.GEMINI_API_KEY) {
+      try { return await callGemini(env, opts); } catch (e) { errors.push(e.message); }
+    }
   }
   if (env.OPENAI_API_KEY) {
     try { return await callOpenAI(env, opts); } catch (e) { errors.push(e.message); }
@@ -1153,6 +1205,8 @@ async function executePlanGeneration(env, ctx, {
       temperature: attempt === 0 ? 0.4 : 0.25,
       maxOutputTokens: 8192,
       jsonMode: true,
+      // Gemini първи: планът носи текстове към клиента на български (Gemini 3.6 Flash е по-силен на български);
+      // DeepSeek — резерва.
     };
     try {
       rawText = await callAI(env, aiOpts);
@@ -2451,7 +2505,7 @@ export default {
           success: true,
           service: 'aidiet-fitness',
           version: 1,
-          providers: { gemini: Boolean(env.GEMINI_API_KEY), openai: Boolean(env.OPENAI_API_KEY) },
+          providers: { gemini: Boolean(env.GEMINI_API_KEY), deepseek: Boolean(env.DEEPSEEK_API_KEY), openai: Boolean(env.OPENAI_API_KEY) },
           kv: Boolean(env.FITNESS_KV),
         });
       }

@@ -3111,6 +3111,7 @@
                     <select id="aiProvider">
                         <option value="openai">OpenAI</option>
                         <option value="google">Google</option>
+                        <option value="deepseek">DeepSeek (най-евтин)</option>
                         <option value="mock">Mock (За тестване без API)</option>
                     </select>
                 </div>
@@ -3119,7 +3120,8 @@
                     <input type="text" id="aiModelName" placeholder="напр. gemini-3.6-flash, gemini-3.5-flash-lite">
                     <small style="display: block; margin-top: 5px; color: var(--text-gray);">
                         OpenAI примери: gpt-4o, gpt-4o-mini, gpt-4-turbo<br>
-                        Google примери: gemini-3.6-flash (основен), gemini-3.8-flash, gemini-3.5-flash-lite (най-евтин)
+                        Google примери: gemini-3.6-flash (основен), gemini-3.8-flash, gemini-3.5-flash-lite (най-евтин)<br>
+                        DeepSeek: deepseek-flash (евтин, вижда снимки), deepseek-v4-pro (не се препоръчва: по-слаб от flash по Artificial Analysis — 23 срещу 32, ~4× по-скъп, без снимки). Ако DeepSeek откаже — поема Gemini.
                     </small>
                 </div>
                 <!-- Thinking configuration (Gemini 2.5+ / Anthropic Claude 3.7+) -->
@@ -3185,6 +3187,7 @@
                         <option value="openai">OpenAI</option>
                         <option value="google">Google Gemini</option>
                         <option value="anthropic">Anthropic Claude</option>
+                        <option value="deepseek">DeepSeek (най-евтин)</option>
                         <option value="mock">Mock (За тестване без API)</option>
                     </select>
                 </div>
@@ -3261,6 +3264,7 @@
                         <option value="openai">OpenAI</option>
                         <option value="google">Google Gemini</option>
                         <option value="anthropic">Anthropic Claude</option>
+                        <option value="deepseek">DeepSeek (най-евтин)</option>
                     </select>
                 </div>
                 <div class="form-group">
@@ -3425,6 +3429,7 @@
                         <option value="openai">OpenAI</option>
                         <option value="google">Google Gemini</option>
                         <option value="anthropic">Anthropic Claude</option>
+                        <option value="deepseek">DeepSeek (най-евтин)</option>
                     </select>
                 </div>
 

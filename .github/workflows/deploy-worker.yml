@@ -66,6 +66,7 @@ on:
       - 'spend.js'
       - 'document-reader.js'
       - 'gemini-models.js'
+      - 'deepseek-models.js'
       - 'handoff.js'
       - 'drug-interactions.js'
       - 'analysis-reanalysis.js'
@@ -135,6 +136,7 @@ on:
       - 'spend.js'
       - 'document-reader.js'
       - 'gemini-models.js'
+      - 'deepseek-models.js'
       - 'handoff.js'
       - 'drug-interactions.js'
       - 'analysis-reanalysis.js'
@@ -211,7 +213,8 @@ jobs:
           # push of the studio app (studio-platform/push.js): Apple's APNs key from the GitHub secrets of the same name,
           # put once (a new key: delete the worker secret first, or cf-bridge secret-put … overwrite). Values never printed.
           have=$(npx wrangler secret list --env production --format json 2>/dev/null || echo '[]')
-          for n in APNS_KEY_P8 APNS_KEY_ID APNS_TEAM_ID; do
+          # DeepSeek (deepseek-models.js): GitHub secret Deepseek_api → worker secret DEEPSEEK_API_KEY, put once.
+          for n in APNS_KEY_P8 APNS_KEY_ID APNS_TEAM_ID DEEPSEEK_API_KEY; do
             v="${!n:-}"
             if [ -n "$v" ] && ! echo "$have" | grep -q "\"$n\""; then
               printf '%s' "$v" | npx wrangler secret put "$n" --env production > /dev/null && echo "Записан секрет $n" || echo "::warning::$n не се записа"
@@ -224,6 +227,7 @@ jobs:
           APNS_KEY_P8: ${{ secrets.APNS_KEY_P8 }}
           APNS_KEY_ID: ${{ secrets.APNS_KEY_ID }}
           APNS_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API }}
 
       - name: Deploy worker
         run: |

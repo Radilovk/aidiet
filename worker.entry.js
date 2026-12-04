@@ -147,6 +147,7 @@ import { handleReviewGet, handleReviewApply, maybeFireReview, reviewOnPending, r
 import { budgetOk, dailySpend, budgetLimit, noteSpend, addSpend, BUDGET_KEY } from './spend.js';
 import { claudeReaderAvailable, readLabsWithClaude, assessDocumentWithClaude } from './document-reader.js';
 import { resolveGeminiModel } from './gemini-models.js';
+import { resolveDeepSeekModel, isDeepSeekModel, deepseekThinking, DEEPSEEK_VISION_MODEL } from './deepseek-models.js';
 
 /** Известие до админа при 50% / 100% от дневния AI таван (push в админ панела). */
 const adminSpendNotify = (env) => async (text) => {
@@ -2877,8 +2878,18 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = 'unknown', 
 
   // Chat steps use chat-specific model settings when configured; otherwise fall back to plan settings.
   const isChatStep = stepKey === 'chat';
-  const preferredProvider = (isChatStep && config.chatProvider) ? config.chatProvider : config.provider;
-  const modelName = (isChatStep && config.chatModelName) ? config.chatModelName : config.modelName;
+  // Текстовете на плана (числата и храните са от алгоритъма) — на модела за плана: по подразбиране DeepSeek Flash
+  // с мислене high, щом има ключ (AA: 29 при high ≈ Gemini Flash, 3–6× по-евтин; работи върху готови данни).
+  const isPlanTextTask = PLAN_TEXT_TASKS.has(String(stepName || '')) && !!config.planProvider;
+  // Текст към клиента на български: ако общият доставчик е DeepSeek — Gemini (виж CLIENT_TEXT_TASKS).
+  const isClientText = CLIENT_TEXT_TASKS.has(String(stepName || ''));
+  const clientTextToGemini = isClientText && config.provider === 'deepseek' && !!env.GEMINI_API_KEY;
+  const preferredProvider = isPlanTextTask ? config.planProvider
+    : clientTextToGemini ? 'google'
+    : (isChatStep && config.chatProvider) ? config.chatProvider : config.provider;
+  const modelName = isPlanTextTask ? (config.planModelName || config.modelName)
+    : clientTextToGemini ? DEFAULT_GEMINI_PLAN_MODEL
+    : (isChatStep && config.chatModelName) ? config.chatModelName : config.modelName;
 
   const isPlanStep = stepKey && ['step1', 'step2', 'step3', 'step4', 'step6'].includes(stepKey);
 
@@ -2896,9 +2907,10 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = 'unknown', 
     : isChatStep ? (config.chatThinkingBudget !== undefined ? config.chatThinkingBudget : config.thinkingBudget)
     : config.thinkingBudget;
   // Бюджет от админа печели; иначе нивото на задачата.
-  const effectiveThinkingBudget = adminThinkingBudget !== undefined ? adminThinkingBudget : task?.thinking;
+  const effectiveThinkingBudget = isPlanTextTask && config.planProvider === 'deepseek' ? 'high'
+    : adminThinkingBudget !== undefined ? adminThinkingBudget : task?.thinking;
   // Кратките служебни задачи — на евтиния модел (само Gemini; изричен модел за чата печели).
-  const geminiModel = task?.tier === 'lite' && config.liteModelName && !(isChatStep && config.chatModelName)
+  const geminiModel = task?.tier === 'lite' && config.liteModelName && !(isChatStep && config.chatModelName) && !isClientText
     ? config.liteModelName
     : modelName;
 
@@ -2937,6 +2949,22 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = 'unknown', 
       planResponseSchema, planSystemInstruction
     );
     if (geminiModel === modelName) return run(modelName);
+    // Евтиният модел е DeepSeek (liteModelName = deepseek-flash): по EuroEval за български е над Flash-Lite
+    // (1.44 срещу 1.75; по-малкото е по-добро) и изходът му е ~2× по-евтин. Без ключ или при отказ — основният Gemini.
+    if (isDeepSeekModel(geminiModel)) {
+      if (!env.DEEPSEEK_API_KEY) return run(modelName);
+      try {
+        requestData.modelName = resolveDeepSeekModel(geminiModel);
+        return await callDeepSeek(
+          env, enforcedPrompt, geminiModel, maxTokens, !skipJSONEnforcement,
+          effectiveThinkingBudget, effectiveTemp, effectiveTopP, planSystemInstruction
+        );
+      } catch (err) {
+        console.warn(`[AI] ${stepName}: DeepSeek failed (${err.message}) — falling back to ${modelName}`);
+        requestData.modelName = modelName;
+        return run(modelName);
+      }
+    }
     try {
       return await run(geminiModel);
     } catch (err) {
@@ -2993,6 +3021,27 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = 'unknown', 
     } else if (preferredProvider === 'google' && env.GEMINI_API_KEY) {
       response = await callGeminiForTask();
       success = true;
+    } else if (preferredProvider === 'deepseek' && env.DEEPSEEK_API_KEY) {
+      // Кратките служебни задачи — на deepseek-flash и когато основният е v4-pro.
+      const dsModel = task?.tier === 'lite' ? 'deepseek-flash' : resolveDeepSeekModel(modelName);
+      requestData.modelName = dsModel;
+      try {
+        response = await callDeepSeek(
+          env, enforcedPrompt, dsModel, maxTokens, !skipJSONEnforcement,
+          effectiveThinkingBudget, effectiveTemp, effectiveTopP, planSystemInstruction
+        );
+      } catch (err) {
+        // DeepSeek недостъпен (претоварване, лимит) — задачата не пада: поема Gemini.
+        if (!env.GEMINI_API_KEY) throw err;
+        console.warn(`[AI] ${stepName}: DeepSeek failed (${err.message}) — falling back to Gemini`);
+        requestData.modelName = DEFAULT_GEMINI_PLAN_MODEL;
+        response = await callGemini(
+          env, enforcedPrompt, DEFAULT_GEMINI_PLAN_MODEL, maxTokens, !skipJSONEnforcement,
+          effectiveThinkingBudget, undefined, undefined, undefined,
+          planResponseSchema, planSystemInstruction
+        );
+      }
+      success = true;
     } else {
       // Fallback hierarchy if preferred not available
       if (env.OPENAI_API_KEY) {
@@ -3006,7 +3055,7 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = 'unknown', 
       } else if (env.GEMINI_API_KEY) {
         console.warn('Preferred provider not available. Falling back to Google Gemini.');
         response = await callGemini(
-          env, enforcedPrompt, modelName, maxTokens, !skipJSONEnforcement,
+          env, enforcedPrompt, isDeepSeekModel(modelName) ? DEFAULT_GEMINI_PLAN_MODEL : modelName, maxTokens, !skipJSONEnforcement,
           effectiveThinkingBudget, effectiveTemp, effectiveTopP, cfgTopK,
           planResponseSchema, planSystemInstruction
         );
@@ -9721,7 +9770,8 @@ async function getAdminConfig(env) {
       savedChatTemperature,
       savedChatTopP,
       savedChatTopK,
-      savedLiteModelName
+      savedLiteModelName,
+      savedPlanTextProvider
     ] = await Promise.all([
       env.page_content.get('admin_ai_provider'),
       env.page_content.get('admin_ai_model_name'),
@@ -9740,7 +9790,8 @@ async function getAdminConfig(env) {
       env.page_content.get('admin_chat_ai_temperature'),
       env.page_content.get('admin_chat_ai_top_p'),
       env.page_content.get('admin_chat_ai_top_k'),
-      env.page_content.get('admin_ai_model_lite')
+      env.page_content.get('admin_ai_model_lite'),
+      env.page_content.get('admin_plan_text_ai_provider')
     ]);
 
     const provider = trimKv(savedProvider);
@@ -9760,7 +9811,15 @@ async function getAdminConfig(env) {
     if (visionProvider) config.visionProvider = visionProvider;
     if (visionModelName) config.visionModelName = visionModelName;
     const liteModelName = trimKv(savedLiteModelName);
+    // Без изричен избор и с ключ за DeepSeek — кратките задачи на deepseek-flash (виж callAIModel).
+    if (!liteModelName && env.DEEPSEEK_API_KEY) config.liteModelName = 'deepseek-flash';
     if (liteModelName) config.liteModelName = /^(off|none|0)$/i.test(liteModelName) ? null : liteModelName;
+    // Моделът за текстовете на плана: KV admin_plan_text_ai_provider ('deepseek' | 'same' = общият).
+    // Без изричен избор и с ключ — DeepSeek Flash.
+    const planTextProvider = trimKv(savedPlanTextProvider);
+    if (!planTextProvider && env.DEEPSEEK_API_KEY) config.planProvider = 'deepseek';
+    else if (planTextProvider === 'deepseek' && env.DEEPSEEK_API_KEY) config.planProvider = 'deepseek';
+    if (config.planProvider === 'deepseek') config.planModelName = 'deepseek-flash';
     config.thinkingBudget = parseThinkingBudget(savedThinkingBudget);
     config.visionThinkingBudget = parseThinkingBudget(savedVisionThinkingBudget);
     config.planThinkingBudget = parseThinkingBudget(savedPlanThinkingBudget);
@@ -10073,6 +10132,82 @@ async function callOpenAI(env, prompt, modelName = 'gpt-4o-mini', maxTokens = nu
 }
 
 /**
+ * DeepSeek (формат OpenAI) — виж deepseek-models.js.
+ * thinking: ниво на задачата ('minimal'|'low'|'medium'|'high') или бюджет от админа (число);
+ *   без мислене температурата важи, с мислене — не (API-то я пренебрегва).
+ * jsonMode: response_format json_object — API-то иска думата „json“ в заявката и при
+ *   неуспех връща само интервали → празният отговор се опитва още веднъж.
+ * systemInstruction върви като system съобщение: неизменното начало се кешира (~50× по-евтин вход).
+ * content: низ или масив (текст + снимка) за зрението.
+ */
+async function callDeepSeek(env, content, modelName, maxTokens = null, jsonMode = false, thinkingLevel = undefined, temperature = undefined, topP = undefined, systemInstruction = null) {
+  const model = resolveDeepSeekModel(modelName);
+  const think = deepseekThinking(thinkingLevel);
+  let userContent = content;
+  if (jsonMode && typeof content === 'string' && !/json/i.test(content) && !/json/i.test(systemInstruction || '')) {
+    userContent = `${content}\n\nОтговори само с валиден JSON.`;
+  }
+  const messages = [];
+  if (systemInstruction) messages.push({ role: 'system', content: systemInstruction });
+  messages.push({ role: 'user', content: userContent });
+
+  const once = () => retryWithBackoff(async () => {
+    const body = { model, messages, thinking: think.thinking };
+    if (think.effort) body.reasoning_effort = think.effort;
+    else {
+      if (temperature !== undefined) body.temperature = temperature;
+      if (topP !== undefined) body.top_p = topP;
+    }
+    if (maxTokens) body.max_tokens = maxTokens + think.reserve;
+    if (jsonMode) body.response_format = { type: 'json_object' };
+
+    const response = await fetch('https://api.deepseek.com/chat/completions', {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${env.DEEPSEEK_API_KEY}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!response.ok) {
+      const detail = (await response.text().catch(() => '')).slice(0, 200);
+      throw new Error(`DeepSeek API error: ${response.status} ${detail}`);
+    }
+    const data = await response.json();
+    await noteSpend(env, model, data.usage, { notify: adminSpendNotify(env) });
+    if (data.error) throw new Error(`DeepSeek API грешка: ${data.error.message || JSON.stringify(data.error)}`);
+    const choice = data.choices?.[0];
+    if (!choice?.message) throw new Error('DeepSeek API върна невалиден формат на отговор');
+    const text = String(choice.message.content || '');
+    if (choice.finish_reason === 'length') {
+      if (text.trim()) {
+        console.warn('[DeepSeek] Token limit reached (finish_reason: length). Logging partial response.');
+        return text;
+      }
+      throw new Error('DeepSeek AI достигна лимита на дължина.');
+    }
+    if (choice.finish_reason === 'content_filter') throw new Error('DeepSeek AI отказа отговор (филтър за съдържание).');
+    if (choice.finish_reason === 'insufficient_system_resource') throw new Error('DeepSeek API error: 503 insufficient_system_resource');
+    return text;
+  });
+
+  try {
+    let text = await once();
+    if (!text.trim()) text = await once(); // JSON режимът връща интервали при неуспех — още един опит
+    if (!text.trim()) throw new Error('DeepSeek върна празен отговор');
+    return text;
+  } catch (error) {
+    console.error('DeepSeek API call failed:', error);
+    throw new Error(`DeepSeek API failed: ${error.message}`);
+  }
+}
+
+/** DeepSeek със снимка (само deepseek-flash вижда снимки). */
+function callDeepSeekVision(env, textPrompt, base64Image, mimeType, maxTokens, thinkingLevel) {
+  return callDeepSeek(env, [
+    { type: 'text', text: textPrompt },
+    { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Image}` } },
+  ], DEEPSEEK_VISION_MODEL, maxTokens, false, thinkingLevel);
+}
+
+/**
  * Helper function to retry API calls with exponential backoff
  * Handles transient errors like 502, 503, 504, 429
  * @param {Function} fn - Async function to retry
@@ -10242,6 +10377,14 @@ const AI_TASKS = {
   lab_extraction: { thinking: 'low' },
   document_image: { thinking: 'medium' },
 };
+
+/** Вътрешните задачи на плана (JSON с кодове и храни, клиентът не ги чете): на модела за плана (config.planProvider). */
+const PLAN_TEXT_TASKS = new Set(['intake_hints', 'menu_review']);
+/**
+ * Текст, който клиентът чете на български: винаги на най-силния на български модел (Gemini Flash; EuroEval 1.36 срещу
+ * 1.44 за DeepSeek и 1.75 за Flash-Lite) — нито на евтиния модел, нито на DeepSeek. DeepSeek е само резерва при отказ.
+ */
+const CLIENT_TEXT_TASKS = new Set(['plan_voice', 'plan_voice_repair', 'health_digest']);
 
 function aiTaskOf(stepName) {
   const name = String(stepName || '');
@@ -10426,7 +10569,8 @@ async function callAIModelWithVision(env, textPrompt, base64Image, mimeType, max
   const defaultVisionModels = {
     openai: 'gpt-4o-mini',
     anthropic: 'claude-3-5-sonnet-20241022',
-    google: DEFAULT_GEMINI_PLAN_MODEL
+    google: DEFAULT_GEMINI_PLAN_MODEL,
+    deepseek: DEEPSEEK_VISION_MODEL
   };
 
   // Use vision-specific model name if set, otherwise use the default for the provider
@@ -10442,6 +10586,14 @@ async function callAIModelWithVision(env, textPrompt, base64Image, mimeType, max
       response = await callClaudeVision(env, textPrompt, base64Image, mimeType, visionModelName, maxTokens);
     } else if (preferredProvider === 'google' && env.GEMINI_API_KEY) {
       response = await callGeminiVision(env, textPrompt, base64Image, mimeType, visionModelName, maxTokens, visionThinking);
+    } else if (preferredProvider === 'deepseek' && env.DEEPSEEK_API_KEY) {
+      try {
+        response = await callDeepSeekVision(env, textPrompt, base64Image, mimeType, maxTokens, visionThinking);
+      } catch (err) {
+        if (!env.GEMINI_API_KEY) throw err;
+        console.warn(`[Vision] DeepSeek failed (${err.message}) — falling back to Gemini`);
+        response = await callGeminiVision(env, textPrompt, base64Image, mimeType, defaultVisionModels.google, maxTokens, visionThinking);
+      }
     } else if (env.OPENAI_API_KEY) {
       response = await callOpenAIVision(env, textPrompt, base64Image, mimeType, defaultVisionModels.openai, maxTokens);
     } else if (env.ANTHROPIC_API_KEY) {
@@ -11896,7 +12048,7 @@ async function handleSaveModel(request, env) {
       return jsonResponse({ error: 'Missing provider or modelName' }, 400);
     }
 
-    if (!['openai', 'google', 'anthropic', 'mock'].includes(provider)) {
+    if (!['openai', 'google', 'anthropic', 'deepseek', 'mock'].includes(provider)) {
       return jsonResponse({ error: 'Invalid provider type' }, 400);
     }
 
@@ -11949,7 +12101,7 @@ async function handleSaveChatModel(request, env) {
       return jsonResponse({ error: 'Missing provider' }, 400);
     }
 
-    if (!['openai', 'google', 'anthropic', 'mock'].includes(provider)) {
+    if (!['openai', 'google', 'anthropic', 'deepseek', 'mock'].includes(provider)) {
       return jsonResponse({ error: 'Invalid provider type' }, 400);
     }
 
@@ -12056,7 +12208,7 @@ async function handleSaveProtocolConfig(request, env) {
       return jsonResponse({ error: 'Missing provider' }, 400);
     }
 
-    if (!['openai', 'google', 'anthropic'].includes(provider)) {
+    if (!['openai', 'google', 'anthropic', 'deepseek'].includes(provider)) {
       return jsonResponse({ error: 'Invalid provider type' }, 400);
     }
 
@@ -12093,7 +12245,7 @@ async function handleSaveVisionConfig(request, env) {
       return jsonResponse({ error: 'Missing provider' }, 400);
     }
 
-    if (!['openai', 'google', 'anthropic'].includes(provider)) {
+    if (!['openai', 'google', 'anthropic', 'deepseek'].includes(provider)) {
       return jsonResponse({ error: 'Invalid provider type' }, 400);
     }
 
@@ -12186,6 +12338,8 @@ async function handleGenerateProtocol(request, env) {
       response = await callGemini(env, prompt, modelName || DEFAULT_GEMINI_PLAN_MODEL, 4000, false, protocolThinkingBudget);
     } else if (provider === 'anthropic' && env.ANTHROPIC_API_KEY) {
       response = await callClaude(env, prompt, modelName || 'claude-3-5-sonnet-20241022', 4000, false);
+    } else if (provider === 'deepseek' && env.DEEPSEEK_API_KEY) {
+      response = await callDeepSeek(env, prompt, modelName, 4000, false, protocolThinkingBudget);
     } else {
       return jsonResponse({ error: 'AI provider not configured or API key missing' }, 503);
     }
@@ -12446,6 +12600,8 @@ async function handleGenerateLongevityProtocol(request, env) {
       aiResponse = await callGemini(env, prompt, modelName || DEFAULT_GEMINI_PLAN_MODEL, LONGEVITY_TOKEN_LIMIT, true, protocolThinkingBudget);
     } else if (provider === 'anthropic' && env.ANTHROPIC_API_KEY) {
       aiResponse = await callClaude(env, prompt, modelName || 'claude-3-5-sonnet-20241022', LONGEVITY_TOKEN_LIMIT, true);
+    } else if (provider === 'deepseek' && env.DEEPSEEK_API_KEY) {
+      aiResponse = await callDeepSeek(env, prompt, modelName, LONGEVITY_TOKEN_LIMIT, true, protocolThinkingBudget);
     } else {
       return jsonResponse({ error: 'AI provider not configured' }, 503);
     }
@@ -18932,9 +19088,17 @@ export default {
         return await handleWordingList(request, env);
       } else if (url.pathname === '/api/i18n/translate' && request.method === 'POST') {
         const lite = (await getAdminConfig(env)).liteModelName;
+        const geminiModel = lite && lite !== 'off' && !isDeepSeekModel(lite) ? lite : DEFAULT_GEMINI_PLAN_MODEL;
         return await handleI18nTranslate(request, env, {
-          callGemini,
-          model: lite && lite !== 'off' ? lite : DEFAULT_GEMINI_PLAN_MODEL,
+          // Преводът (кеширан за всички) — на DeepSeek, щом има ключ: ~4× по-евтин изход; при отказ — Gemini.
+          callGemini: env.DEEPSEEK_API_KEY
+            ? (e, prompt, _model, maxTokens, jsonMode) => callDeepSeek(e, prompt, 'deepseek-flash', maxTokens, jsonMode, 'minimal')
+              .catch((err) => {
+                console.warn(`[i18n] DeepSeek failed (${err.message}) — Gemini`);
+                return callGemini(e, prompt, geminiModel, maxTokens, jsonMode);
+              })
+            : callGemini,
+          model: geminiModel,
           rateLimit: () => checkRateLimit(env, request, 'I18N_TRANSLATE'),
           cors: CORS_HEADERS
         });

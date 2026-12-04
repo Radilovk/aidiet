@@ -8326,6 +8326,58 @@ function noThinking(modelName) {
   return { thinkingConfig: { thinkingBudget: 0 }, reserve: 0 };
 }
 
+// deepseek-models.js
+var DEEPSEEK_DEFAULT_MODEL = "deepseek-flash";
+var DEEPSEEK_VISION_MODEL = "deepseek-flash";
+var REROUTES = {
+  "deepseek-chat": "deepseek-flash",
+  "deepseek-reasoner": "deepseek-flash",
+  "deepseek-v4-flash": "deepseek-flash",
+  "deepseek-v4-flash-vision-exp": "deepseek-flash",
+  "deepseek-v4.1-flash": "deepseek-flash"
+};
+function isDeepSeekModel(name) {
+  return /^deepseek/i.test(String(name || "").trim());
+}
+function resolveDeepSeekModel(name) {
+  const n = String(name || "").trim().toLowerCase();
+  if (!isDeepSeekModel(n)) return DEEPSEEK_DEFAULT_MODEL;
+  return REROUTES[n] || n;
+}
+function isDeepSeekPeak(now = Date.now()) {
+  const d = new Date(now);
+  const day2 = d.getUTCDay();
+  if (day2 === 0 || day2 === 6) return false;
+  const h = d.getUTCHours();
+  return h >= 1 && h < 4 || h >= 6 && h < 10;
+}
+var PEAK = {
+  "deepseek-flash": [0.3, 1.2, 6e-3],
+  "deepseek-v4-pro": [1.32, 3.96, 0.044]
+};
+function deepseekPrice(model, now = Date.now()) {
+  const p = PEAK[resolveDeepSeekModel(model)] || PEAK["deepseek-v4-pro"];
+  return isDeepSeekPeak(now) ? p : p.map((v) => v / 2);
+}
+function deepseekCostUsd(model, usage, now = Date.now()) {
+  if (!usage) return 0;
+  const [pin, pout, pcached] = deepseekPrice(model, now);
+  const hit = Number(usage.prompt_cache_hit_tokens) || 0;
+  const miss = usage.prompt_cache_miss_tokens != null ? Number(usage.prompt_cache_miss_tokens) || 0 : Math.max(0, (Number(usage.prompt_tokens) || 0) - hit);
+  const out = Number(usage.completion_tokens) || 0;
+  return (miss * pin + hit * pcached + out * pout) / 1e6;
+}
+var RESERVE = { low: 2048, high: 6144, max: 16384 };
+function deepseekThinking(level) {
+  let effort = null;
+  if (typeof level === "number") effort = level <= 0 ? null : level <= 1024 ? "low" : level <= 8192 ? "high" : "max";
+  else if (level === "low") effort = "low";
+  else if (level === "medium" || level === "high" || level === "xhigh") effort = "high";
+  else if (level === "max") effort = "max";
+  if (!effort) return { thinking: { type: "disabled" }, effort: null, reserve: 0 };
+  return { thinking: { type: "enabled" }, effort, reserve: RESERVE[effort] };
+}
+
 // fitness/plan-prompts.js
 var PLAN_SYSTEM_CORE = `\u0411\u044A\u043B\u0433\u0430\u0440\u0441\u043A\u0438 S&C \u0442\u0440\u0435\u043D\u044C\u043E\u0440 \u2192 \u0441\u0435\u0434\u043C\u0438\u0447\u0435\u043D \u043F\u043B\u0430\u043D (7 \u0434\u043D\u0438) JSON.
 
@@ -11137,13 +11189,61 @@ async function callOpenAI(env, { system, user, temperature = 0.4, maxOutputToken
   }
   return text2;
 }
+async function callDeepSeek(env, { system, user, temperature = 0.4, maxOutputTokens = 8192, jsonMode = true }) {
+  const model = resolveDeepSeekModel(env.DEEPSEEK_MODEL);
+  const sys = jsonMode && !/json/i.test(system + user) ? `${system}
+
+\u041E\u0442\u0433\u043E\u0432\u043E\u0440\u0438 \u0441\u0430\u043C\u043E \u0441 \u0432\u0430\u043B\u0438\u0434\u0435\u043D JSON.` : system;
+  const res = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
+    body: JSON.stringify({
+      model,
+      temperature,
+      max_tokens: maxOutputTokens,
+      thinking: { type: "disabled" },
+      ...jsonMode ? { response_format: { type: "json_object" } } : {},
+      messages: [
+        { role: "system", content: sys },
+        { role: "user", content: user }
+      ]
+    })
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`DeepSeek ${res.status}: ${errText.slice(0, 300)}`);
+  }
+  const data = await res.json();
+  const choice = data.choices?.[0];
+  const text2 = String(choice?.message?.content || "");
+  if (!text2.trim()) throw new Error("DeepSeek: \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
+  if (choice?.finish_reason === "length") {
+    const err2 = (
+      /** @type {WorkerError} */
+      new Error("DeepSeek: \u043E\u0442\u0433\u043E\u0432\u043E\u0440\u044A\u0442 \u0435 \u043E\u0442\u0440\u044F\u0437\u0430\u043D (length)")
+    );
+    err2.truncated = true;
+    throw err2;
+  }
+  return text2;
+}
 async function callAI(env, opts) {
   const errors = [];
-  if (env.GEMINI_API_KEY) {
-    try {
-      return await callGemini(env, opts);
-    } catch (e) {
-      errors.push(e.message);
+  const order = opts.prefer === "deepseek" ? ["deepseek", "gemini"] : ["gemini", "deepseek"];
+  for (const p of order) {
+    if (p === "deepseek" && env.DEEPSEEK_API_KEY) {
+      try {
+        return await callDeepSeek(env, opts);
+      } catch (e) {
+        errors.push(e.message);
+      }
+    }
+    if (p === "gemini" && env.GEMINI_API_KEY) {
+      try {
+        return await callGemini(env, opts);
+      } catch (e) {
+        errors.push(e.message);
+      }
     }
   }
   if (env.OPENAI_API_KEY) {
@@ -11562,6 +11662,8 @@ ${catalogBlock}` : userPrompt;
       temperature: attempt === 0 ? 0.4 : 0.25,
       maxOutputTokens: 8192,
       jsonMode: true
+      // Gemini първи: планът носи текстове към клиента на български (Gemini 3.6 Flash е по-силен на български);
+      // DeepSeek — резерва.
     };
     try {
       rawText = await callAI(env, aiOpts);
@@ -12680,7 +12782,7 @@ var worker_default = {
           success: true,
           service: "aidiet-fitness",
           version: 1,
-          providers: { gemini: Boolean(env.GEMINI_API_KEY), openai: Boolean(env.OPENAI_API_KEY) },
+          providers: { gemini: Boolean(env.GEMINI_API_KEY), deepseek: Boolean(env.DEEPSEEK_API_KEY), openai: Boolean(env.OPENAI_API_KEY) },
           kv: Boolean(env.FITNESS_KV)
         });
       }
@@ -63667,6 +63769,7 @@ var BUDGET_KEY = "admin_daily_budget_usd";
 var today = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 function costUsd(model, usage, now = Date.now()) {
   if (!usage) return 0;
+  if (isDeepSeekModel(model)) return deepseekCostUsd(model, usage, now);
   const [pin, pout, pcached] = geminiPrice(model, now);
   const input = Number(usage.promptTokenCount) || 0;
   const cached = Math.min(input, Number(usage.cachedContentTokenCount) || 0);
@@ -93352,13 +93455,16 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = "unknown", 
     maxTokens = maxTokens != null ? Math.max(maxTokens, adminLimit) : adminLimit;
   }
   const isChatStep = stepKey === "chat";
-  const preferredProvider = isChatStep && config.chatProvider ? config.chatProvider : config.provider;
-  const modelName = isChatStep && config.chatModelName ? config.chatModelName : config.modelName;
+  const isPlanTextTask = PLAN_TEXT_TASKS.has(String(stepName || "")) && !!config.planProvider;
+  const isClientText = CLIENT_TEXT_TASKS.has(String(stepName || ""));
+  const clientTextToGemini = isClientText && config.provider === "deepseek" && !!env.GEMINI_API_KEY;
+  const preferredProvider = isPlanTextTask ? config.planProvider : clientTextToGemini ? "google" : isChatStep && config.chatProvider ? config.chatProvider : config.provider;
+  const modelName = isPlanTextTask ? config.planModelName || config.modelName : clientTextToGemini ? DEFAULT_GEMINI_PLAN_MODEL : isChatStep && config.chatModelName ? config.chatModelName : config.modelName;
   const isPlanStep = stepKey && ["step1", "step2", "step3", "step4", "step6"].includes(stepKey);
   const planThinkingBudget = stepKey === "step3" ? 0 : config.planThinkingBudget !== void 0 ? config.planThinkingBudget : PLAN_STEP_DEFAULT_THINKING_BUDGET;
   const adminThinkingBudget = isPlanStep ? planThinkingBudget : isChatStep ? config.chatThinkingBudget !== void 0 ? config.chatThinkingBudget : config.thinkingBudget : config.thinkingBudget;
-  const effectiveThinkingBudget = adminThinkingBudget !== void 0 ? adminThinkingBudget : task?.thinking;
-  const geminiModel = task?.tier === "lite" && config.liteModelName && !(isChatStep && config.chatModelName) ? config.liteModelName : modelName;
+  const effectiveThinkingBudget = isPlanTextTask && config.planProvider === "deepseek" ? "high" : adminThinkingBudget !== void 0 ? adminThinkingBudget : task?.thinking;
+  const geminiModel = task?.tier === "lite" && config.liteModelName && !(isChatStep && config.chatModelName) && !isClientText ? config.liteModelName : modelName;
   const cfgTemp = isChatStep ? config.chatTemperature !== void 0 ? config.chatTemperature : config.temperature : config.temperature;
   const cfgTopP = isChatStep ? config.chatTopP !== void 0 ? config.chatTopP : config.topP : config.topP;
   const cfgTopK = isChatStep ? config.chatTopK !== void 0 ? config.chatTopK : config.topK : config.topK;
@@ -93384,6 +93490,27 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = "unknown", 
       planSystemInstruction
     );
     if (geminiModel === modelName) return run(modelName);
+    if (isDeepSeekModel(geminiModel)) {
+      if (!env.DEEPSEEK_API_KEY) return run(modelName);
+      try {
+        requestData.modelName = resolveDeepSeekModel(geminiModel);
+        return await callDeepSeek2(
+          env,
+          enforcedPrompt,
+          geminiModel,
+          maxTokens,
+          !skipJSONEnforcement,
+          effectiveThinkingBudget,
+          effectiveTemp,
+          effectiveTopP,
+          planSystemInstruction
+        );
+      } catch (err2) {
+        console.warn(`[AI] ${stepName}: DeepSeek failed (${err2.message}) \u2014 falling back to ${modelName}`);
+        requestData.modelName = modelName;
+        return run(modelName);
+      }
+    }
     try {
       return await run(geminiModel);
     } catch (err2) {
@@ -93425,6 +93552,40 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = "unknown", 
     } else if (preferredProvider === "google" && env.GEMINI_API_KEY) {
       response = await callGeminiForTask();
       success = true;
+    } else if (preferredProvider === "deepseek" && env.DEEPSEEK_API_KEY) {
+      const dsModel = task?.tier === "lite" ? "deepseek-flash" : resolveDeepSeekModel(modelName);
+      requestData.modelName = dsModel;
+      try {
+        response = await callDeepSeek2(
+          env,
+          enforcedPrompt,
+          dsModel,
+          maxTokens,
+          !skipJSONEnforcement,
+          effectiveThinkingBudget,
+          effectiveTemp,
+          effectiveTopP,
+          planSystemInstruction
+        );
+      } catch (err2) {
+        if (!env.GEMINI_API_KEY) throw err2;
+        console.warn(`[AI] ${stepName}: DeepSeek failed (${err2.message}) \u2014 falling back to Gemini`);
+        requestData.modelName = DEFAULT_GEMINI_PLAN_MODEL;
+        response = await callGemini2(
+          env,
+          enforcedPrompt,
+          DEFAULT_GEMINI_PLAN_MODEL,
+          maxTokens,
+          !skipJSONEnforcement,
+          effectiveThinkingBudget,
+          void 0,
+          void 0,
+          void 0,
+          planResponseSchema,
+          planSystemInstruction
+        );
+      }
+      success = true;
     } else {
       if (env.OPENAI_API_KEY) {
         console.warn("Preferred provider not available. Falling back to OpenAI.");
@@ -93439,7 +93600,7 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = "unknown", 
         response = await callGemini2(
           env,
           enforcedPrompt,
-          modelName,
+          isDeepSeekModel(modelName) ? DEFAULT_GEMINI_PLAN_MODEL : modelName,
           maxTokens,
           !skipJSONEnforcement,
           effectiveThinkingBudget,
@@ -98698,7 +98859,8 @@ async function getAdminConfig(env) {
       savedChatTemperature,
       savedChatTopP,
       savedChatTopK,
-      savedLiteModelName
+      savedLiteModelName,
+      savedPlanTextProvider
     ] = await Promise.all([
       env.page_content.get("admin_ai_provider"),
       env.page_content.get("admin_ai_model_name"),
@@ -98717,7 +98879,8 @@ async function getAdminConfig(env) {
       env.page_content.get("admin_chat_ai_temperature"),
       env.page_content.get("admin_chat_ai_top_p"),
       env.page_content.get("admin_chat_ai_top_k"),
-      env.page_content.get("admin_ai_model_lite")
+      env.page_content.get("admin_ai_model_lite"),
+      env.page_content.get("admin_plan_text_ai_provider")
     ]);
     const provider = trimKv(savedProvider);
     const modelName = trimKv(savedModelName);
@@ -98735,7 +98898,12 @@ async function getAdminConfig(env) {
     if (visionProvider) config.visionProvider = visionProvider;
     if (visionModelName) config.visionModelName = visionModelName;
     const liteModelName = trimKv(savedLiteModelName);
+    if (!liteModelName && env.DEEPSEEK_API_KEY) config.liteModelName = "deepseek-flash";
     if (liteModelName) config.liteModelName = /^(off|none|0)$/i.test(liteModelName) ? null : liteModelName;
+    const planTextProvider = trimKv(savedPlanTextProvider);
+    if (!planTextProvider && env.DEEPSEEK_API_KEY) config.planProvider = "deepseek";
+    else if (planTextProvider === "deepseek" && env.DEEPSEEK_API_KEY) config.planProvider = "deepseek";
+    if (config.planProvider === "deepseek") config.planModelName = "deepseek-flash";
     config.thinkingBudget = parseThinkingBudget(savedThinkingBudget);
     config.visionThinkingBudget = parseThinkingBudget(savedVisionThinkingBudget);
     config.planThinkingBudget = parseThinkingBudget(savedPlanThinkingBudget);
@@ -98992,6 +99160,69 @@ async function callOpenAI2(env, prompt, modelName = "gpt-4o-mini", maxTokens = n
     throw new Error(`OpenAI API failed: ${error.message}`);
   }
 }
+async function callDeepSeek2(env, content, modelName, maxTokens = null, jsonMode = false, thinkingLevel = void 0, temperature = void 0, topP = void 0, systemInstruction = null) {
+  const model = resolveDeepSeekModel(modelName);
+  const think = deepseekThinking(thinkingLevel);
+  let userContent = content;
+  if (jsonMode && typeof content === "string" && !/json/i.test(content) && !/json/i.test(systemInstruction || "")) {
+    userContent = `${content}
+
+\u041E\u0442\u0433\u043E\u0432\u043E\u0440\u0438 \u0441\u0430\u043C\u043E \u0441 \u0432\u0430\u043B\u0438\u0434\u0435\u043D JSON.`;
+  }
+  const messages = [];
+  if (systemInstruction) messages.push({ role: "system", content: systemInstruction });
+  messages.push({ role: "user", content: userContent });
+  const once = () => retryWithBackoff(async () => {
+    const body = { model, messages, thinking: think.thinking };
+    if (think.effort) body.reasoning_effort = think.effort;
+    else {
+      if (temperature !== void 0) body.temperature = temperature;
+      if (topP !== void 0) body.top_p = topP;
+    }
+    if (maxTokens) body.max_tokens = maxTokens + think.reserve;
+    if (jsonMode) body.response_format = { type: "json_object" };
+    const response = await fetch("https://api.deepseek.com/chat/completions", {
+      method: "POST",
+      headers: { "Authorization": `Bearer ${env.DEEPSEEK_API_KEY}`, "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    if (!response.ok) {
+      const detail = (await response.text().catch(() => "")).slice(0, 200);
+      throw new Error(`DeepSeek API error: ${response.status} ${detail}`);
+    }
+    const data = await response.json();
+    await noteSpend(env, model, data.usage, { notify: adminSpendNotify(env) });
+    if (data.error) throw new Error(`DeepSeek API \u0433\u0440\u0435\u0448\u043A\u0430: ${data.error.message || JSON.stringify(data.error)}`);
+    const choice = data.choices?.[0];
+    if (!choice?.message) throw new Error("DeepSeek API \u0432\u044A\u0440\u043D\u0430 \u043D\u0435\u0432\u0430\u043B\u0438\u0434\u0435\u043D \u0444\u043E\u0440\u043C\u0430\u0442 \u043D\u0430 \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
+    const text2 = String(choice.message.content || "");
+    if (choice.finish_reason === "length") {
+      if (text2.trim()) {
+        console.warn("[DeepSeek] Token limit reached (finish_reason: length). Logging partial response.");
+        return text2;
+      }
+      throw new Error("DeepSeek AI \u0434\u043E\u0441\u0442\u0438\u0433\u043D\u0430 \u043B\u0438\u043C\u0438\u0442\u0430 \u043D\u0430 \u0434\u044A\u043B\u0436\u0438\u043D\u0430.");
+    }
+    if (choice.finish_reason === "content_filter") throw new Error("DeepSeek AI \u043E\u0442\u043A\u0430\u0437\u0430 \u043E\u0442\u0433\u043E\u0432\u043E\u0440 (\u0444\u0438\u043B\u0442\u044A\u0440 \u0437\u0430 \u0441\u044A\u0434\u044A\u0440\u0436\u0430\u043D\u0438\u0435).");
+    if (choice.finish_reason === "insufficient_system_resource") throw new Error("DeepSeek API error: 503 insufficient_system_resource");
+    return text2;
+  });
+  try {
+    let text2 = await once();
+    if (!text2.trim()) text2 = await once();
+    if (!text2.trim()) throw new Error("DeepSeek \u0432\u044A\u0440\u043D\u0430 \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
+    return text2;
+  } catch (error) {
+    console.error("DeepSeek API call failed:", error);
+    throw new Error(`DeepSeek API failed: ${error.message}`);
+  }
+}
+function callDeepSeekVision(env, textPrompt, base64Image, mimeType, maxTokens, thinkingLevel) {
+  return callDeepSeek2(env, [
+    { type: "text", text: textPrompt },
+    { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64Image}` } }
+  ], DEEPSEEK_VISION_MODEL, maxTokens, false, thinkingLevel);
+}
 async function retryWithBackoff(fn, maxRetries = 3, initialDelay = 1e3) {
   let lastError;
   for (let attempt = 0; attempt < maxRetries; attempt++) {
@@ -99095,6 +99326,8 @@ var AI_TASKS = {
   lab_extraction: { thinking: "low" },
   document_image: { thinking: "medium" }
 };
+var PLAN_TEXT_TASKS = /* @__PURE__ */ new Set(["intake_hints", "menu_review"]);
+var CLIENT_TEXT_TASKS = /* @__PURE__ */ new Set(["plan_voice", "plan_voice_repair", "health_digest"]);
 function aiTaskOf(stepName) {
   const name = String(stepName || "");
   if (name === "chat_consultation") return AI_TASKS.chat_consultation;
@@ -99214,7 +99447,8 @@ async function callAIModelWithVision(env, textPrompt, base64Image, mimeType, max
   const defaultVisionModels = {
     openai: "gpt-4o-mini",
     anthropic: "claude-3-5-sonnet-20241022",
-    google: DEFAULT_GEMINI_PLAN_MODEL
+    google: DEFAULT_GEMINI_PLAN_MODEL,
+    deepseek: DEEPSEEK_VISION_MODEL
   };
   const visionModelName = config.visionModelName || defaultVisionModels[preferredProvider] || defaultVisionModels.openai;
   const startTime = Date.now();
@@ -99226,6 +99460,14 @@ async function callAIModelWithVision(env, textPrompt, base64Image, mimeType, max
       response = await callClaudeVision(env, textPrompt, base64Image, mimeType, visionModelName, maxTokens);
     } else if (preferredProvider === "google" && env.GEMINI_API_KEY) {
       response = await callGeminiVision(env, textPrompt, base64Image, mimeType, visionModelName, maxTokens, visionThinking);
+    } else if (preferredProvider === "deepseek" && env.DEEPSEEK_API_KEY) {
+      try {
+        response = await callDeepSeekVision(env, textPrompt, base64Image, mimeType, maxTokens, visionThinking);
+      } catch (err2) {
+        if (!env.GEMINI_API_KEY) throw err2;
+        console.warn(`[Vision] DeepSeek failed (${err2.message}) \u2014 falling back to Gemini`);
+        response = await callGeminiVision(env, textPrompt, base64Image, mimeType, defaultVisionModels.google, maxTokens, visionThinking);
+      }
     } else if (env.OPENAI_API_KEY) {
       response = await callOpenAIVision(env, textPrompt, base64Image, mimeType, defaultVisionModels.openai, maxTokens);
     } else if (env.ANTHROPIC_API_KEY) {
@@ -100372,7 +100614,7 @@ async function handleSaveModel(request, env) {
     if (!provider || !modelName) {
       return jsonResponse2({ error: "Missing provider or modelName" }, 400);
     }
-    if (!["openai", "google", "anthropic", "mock"].includes(provider)) {
+    if (!["openai", "google", "anthropic", "deepseek", "mock"].includes(provider)) {
       return jsonResponse2({ error: "Invalid provider type" }, 400);
     }
     if (!env.page_content) {
@@ -100415,7 +100657,7 @@ async function handleSaveChatModel(request, env) {
     if (!provider) {
       return jsonResponse2({ error: "Missing provider" }, 400);
     }
-    if (!["openai", "google", "anthropic", "mock"].includes(provider)) {
+    if (!["openai", "google", "anthropic", "deepseek", "mock"].includes(provider)) {
       return jsonResponse2({ error: "Invalid provider type" }, 400);
     }
     if (!env.page_content) {
@@ -100501,7 +100743,7 @@ async function handleSaveProtocolConfig(request, env) {
     if (!provider) {
       return jsonResponse2({ error: "Missing provider" }, 400);
     }
-    if (!["openai", "google", "anthropic"].includes(provider)) {
+    if (!["openai", "google", "anthropic", "deepseek"].includes(provider)) {
       return jsonResponse2({ error: "Invalid provider type" }, 400);
     }
     if (!env.page_content) {
@@ -100529,7 +100771,7 @@ async function handleSaveVisionConfig(request, env) {
     if (!provider) {
       return jsonResponse2({ error: "Missing provider" }, 400);
     }
-    if (!["openai", "google", "anthropic"].includes(provider)) {
+    if (!["openai", "google", "anthropic", "deepseek"].includes(provider)) {
       return jsonResponse2({ error: "Invalid provider type" }, 400);
     }
     if (!env.page_content) {
@@ -100598,6 +100840,8 @@ async function handleGenerateProtocol(request, env) {
       response = await callGemini2(env, prompt, modelName || DEFAULT_GEMINI_PLAN_MODEL, 4e3, false, protocolThinkingBudget);
     } else if (provider === "anthropic" && env.ANTHROPIC_API_KEY) {
       response = await callClaude(env, prompt, modelName || "claude-3-5-sonnet-20241022", 4e3, false);
+    } else if (provider === "deepseek" && env.DEEPSEEK_API_KEY) {
+      response = await callDeepSeek2(env, prompt, modelName, 4e3, false, protocolThinkingBudget);
     } else {
       return jsonResponse2({ error: "AI provider not configured or API key missing" }, 503);
     }
@@ -100793,6 +101037,8 @@ async function handleGenerateLongevityProtocol(request, env) {
       aiResponse = await callGemini2(env, prompt, modelName || DEFAULT_GEMINI_PLAN_MODEL, LONGEVITY_TOKEN_LIMIT, true, protocolThinkingBudget);
     } else if (provider === "anthropic" && env.ANTHROPIC_API_KEY) {
       aiResponse = await callClaude(env, prompt, modelName || "claude-3-5-sonnet-20241022", LONGEVITY_TOKEN_LIMIT, true);
+    } else if (provider === "deepseek" && env.DEEPSEEK_API_KEY) {
+      aiResponse = await callDeepSeek2(env, prompt, modelName, LONGEVITY_TOKEN_LIMIT, true, protocolThinkingBudget);
     } else {
       return jsonResponse2({ error: "AI provider not configured" }, 503);
     }
@@ -105799,9 +106045,14 @@ var worker_entry_default = {
         return await handleWordingList(request, env);
       } else if (url.pathname === "/api/i18n/translate" && request.method === "POST") {
         const lite = (await getAdminConfig(env)).liteModelName;
+        const geminiModel = lite && lite !== "off" && !isDeepSeekModel(lite) ? lite : DEFAULT_GEMINI_PLAN_MODEL;
         return await handleI18nTranslate(request, env, {
-          callGemini: callGemini2,
-          model: lite && lite !== "off" ? lite : DEFAULT_GEMINI_PLAN_MODEL,
+          // Преводът (кеширан за всички) — на DeepSeek, щом има ключ: ~4× по-евтин изход; при отказ — Gemini.
+          callGemini: env.DEEPSEEK_API_KEY ? (e, prompt, _model, maxTokens, jsonMode) => callDeepSeek2(e, prompt, "deepseek-flash", maxTokens, jsonMode, "minimal").catch((err2) => {
+            console.warn(`[i18n] DeepSeek failed (${err2.message}) \u2014 Gemini`);
+            return callGemini2(e, prompt, geminiModel, maxTokens, jsonMode);
+          }) : callGemini2,
+          model: geminiModel,
           rateLimit: () => checkRateLimit(env, request, "I18N_TRANSLATE"),
           cors: CORS_HEADERS2
         });
