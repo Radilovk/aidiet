@@ -39,5 +39,8 @@ assert.equal(deepseekThinking('low').effort, 'low');
 assert.equal(deepseekThinking('medium').effort, 'high');
 assert.equal(deepseekThinking(4096).effort, 'high');
 assert.ok(deepseekThinking('low').reserve > 0);
+assert.equal(deepseekThinking(16384).effort, 'max');
+assert.equal(deepseekThinking('max').effort, 'max');
+assert.equal(deepseekThinking(8192).effort, 'high');
 
 console.log('deepseek: OK');

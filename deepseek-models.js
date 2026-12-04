@@ -73,18 +73,21 @@ export function deepseekCostUsd(model, usage, now = Date.now()) {
 }
 
 // Колко токена се оставят отгоре за мисленето (max_tokens ги брои заедно с отговора).
-const RESERVE = { low: 2048, high: 6144 };
+const RESERVE = { low: 2048, high: 6144, max: 16384 };
 
 /**
- * Мисленето за заявката по нивото на задачата (minimal/low/medium/high) или бюджета от админа (число).
+ * Мисленето за заявката по нивото на задачата (minimal/low/medium/high/max) или бюджета от админа (число).
+ * DeepSeek има три нива: low, high, max (medium/xhigh → high). Бюджетът от админа: 0 → без мислене,
+ * до 1024 → low, до 8192 → high, над 8192 → max.
  * minimal / 0 / празно → без мислене (по-бързо и по-евтино; температурата важи само тогава).
  * @returns {{ thinking: {type:string}, effort: string|null, reserve: number }}
  */
 export function deepseekThinking(level) {
   let effort = null;
-  if (typeof level === 'number') effort = level <= 0 ? null : level <= 1024 ? 'low' : 'high';
+  if (typeof level === 'number') effort = level <= 0 ? null : level <= 1024 ? 'low' : level <= 8192 ? 'high' : 'max';
   else if (level === 'low') effort = 'low';
-  else if (level === 'medium' || level === 'high') effort = 'high';
+  else if (level === 'medium' || level === 'high' || level === 'xhigh') effort = 'high';
+  else if (level === 'max') effort = 'max';
   if (!effort) return { thinking: { type: 'disabled' }, effort: null, reserve: 0 };
   return { thinking: { type: 'enabled' }, effort, reserve: RESERVE[effort] };
 }

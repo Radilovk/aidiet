@@ -56,6 +56,8 @@ biocode.website (`PLAN_APP_BASE_URL`); при изпращане `email-domain.j
   ключ (KV `admin_ai_model_lite` го сменя). Фитнес: планът — DeepSeek първи, чатът — Gemini първи (`callAI`).
   Разходът се брои в `spend.js` и за двата. Тест: `test:deepseek`. Български по EuroEval (12.2026, по-малкото е по-добро):
   gemini-3.6-flash 1.36, deepseek-flash 1.44, gemini-3.5-flash-lite 1.75 — силен в граматика и четене, по-слаб в знания.
+  Сравнение на модели и нива на мислене: `scripts/ai-arena/` (истинският сървър в Node + проверките + сляпа оценка на
+  езика), workflow „AI arena“ (ръчно или промяна на `scripts/ai-arena/RUN`; харчи пари), отчетите — `reports/ai-arena/`.
 - Проверка: `npm run test:worker` (bundle + health); тематични тестове: `npm run test:*` (виж `package.json`, `scripts/`).
 
 ## Други проекти (отделни, не пипай при работа по Nutriin)

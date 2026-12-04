@@ -1,0 +1,126 @@
+# AI арена: сравнява модели и нива на мислене (Gemini, DeepSeek Flash/Pro × off/low/high/max) през истинския сървър
+# на Nutriin (scripts/ai-arena). Харчи пари — пуска се ръчно (Actions → AI arena → Run) или с промяна на
+# scripts/ai-arena/RUN (редове variants=… / profiles=… / judge=1). Отчетът се записва в reports/ai-arena/<време>/
+# в същия клон и в обобщението на workflow-а.
+name: AI arena
+
+on:
+  workflow_dispatch:
+    inputs:
+      variants:
+        description: 'Варианти през запетая (празно = по подразбиране, виж scripts/ai-arena/variants.mjs)'
+        required: false
+        default: ''
+      profiles:
+        description: 'Профили през запетая (празно = kamen_benchmark, diabetes_sweets_craving, lactation)'
+        required: false
+        default: ''
+      judge:
+        description: 'Сляпа оценка на езика от две съдии (1/0)'
+        required: false
+        default: '1'
+  push:
+    paths:
+      - 'scripts/ai-arena/RUN'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: ai-arena-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      variants: ${{ steps.cfg.outputs.variants }}
+      profiles: ${{ steps.cfg.outputs.profiles }}
+      judge: ${{ steps.cfg.outputs.judge }}
+      stamp: ${{ steps.cfg.outputs.stamp }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: cfg
+        run: |
+          node --input-type=module -e '
+            import { readFileSync, existsSync } from "node:fs";
+            import { DEFAULT_VARIANTS, DEFAULT_PROFILES, VARIANTS } from "./scripts/ai-arena/variants.mjs";
+            const file = existsSync("scripts/ai-arena/RUN") ? readFileSync("scripts/ai-arena/RUN", "utf8") : "";
+            const fromFile = Object.fromEntries(file.split(/\n/).map((l) => l.trim()).filter((l) => l && !l.startsWith("#") && l.includes("="))
+              .map((l) => [l.slice(0, l.indexOf("=")).trim(), l.slice(l.indexOf("=") + 1).trim()]));
+            const pick = (input, key, def) => (input || fromFile[key] || def);
+            const variants = pick(process.env.IN_VARIANTS, "variants", DEFAULT_VARIANTS.join(",")).split(",").map((s) => s.trim())
+              .filter((id) => VARIANTS.some((v) => v.id === id));
+            const profiles = pick(process.env.IN_PROFILES, "profiles", DEFAULT_PROFILES.join(","));
+            const judge = pick(process.env.IN_JUDGE, "judge", "1");
+            const out = [`variants=${JSON.stringify(variants)}`, `profiles=${profiles}`, `judge=${judge}`,
+              `stamp=${new Date().toISOString().slice(0, 16).replace(/[-:T]/g, "")}`].join("\n");
+            console.log(out);
+            import("node:fs").then((fs) => fs.appendFileSync(process.env.GITHUB_OUTPUT, out + "\n"));
+          '
+        env:
+          IN_VARIANTS: ${{ github.event.inputs.variants }}
+          IN_PROFILES: ${{ github.event.inputs.profiles }}
+          IN_JUDGE: ${{ github.event.inputs.judge }}
+
+  run:
+    needs: setup
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: ${{ fromJson(needs.setup.outputs.variants) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+      - run: npm ci
+      - name: Arena · ${{ matrix.variant }}
+        run: node scripts/ai-arena/run.mjs --variant=${{ matrix.variant }} --profiles=${{ needs.setup.outputs.profiles }} --out=arena-out > arena-${{ matrix.variant }}.log 2>&1 || (tail -60 arena-${{ matrix.variant }}.log; exit 1)
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API }}
+      - if: always()
+        run: grep -E "━━|план:|✗|→" arena-${{ matrix.variant }}.log || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena-${{ matrix.variant }}
+          path: arena-out/*.json
+          if-no-files-found: ignore
+
+  report:
+    needs: [setup, run]
+    if: always() && needs.setup.result == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: arena-*
+          merge-multiple: true
+          path: reports/ai-arena/${{ needs.setup.outputs.stamp }}
+      - name: Report
+        run: |
+          dir=reports/ai-arena/${{ needs.setup.outputs.stamp }}
+          judge=""; [ "${{ needs.setup.outputs.judge }}" = "1" ] && judge="--judge"
+          node scripts/ai-arena/report.mjs --in="$dir" $judge
+          cat "$dir/report.md" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API }}
+      - name: Save the report to the branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add reports/ai-arena
+          git commit -m "AI arena: отчет ${{ needs.setup.outputs.stamp }}" || exit 0
+          for i in 1 2 3; do git pull --rebase origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}" && break; sleep 5; done
