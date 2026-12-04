@@ -8367,12 +8367,13 @@ function deepseekCostUsd(model, usage, now = Date.now()) {
   const out = Number(usage.completion_tokens) || 0;
   return (miss * pin + hit * pcached + out * pout) / 1e6;
 }
-var RESERVE = { low: 2048, high: 6144 };
+var RESERVE = { low: 2048, high: 6144, max: 16384 };
 function deepseekThinking(level) {
   let effort = null;
-  if (typeof level === "number") effort = level <= 0 ? null : level <= 1024 ? "low" : "high";
+  if (typeof level === "number") effort = level <= 0 ? null : level <= 1024 ? "low" : level <= 8192 ? "high" : "max";
   else if (level === "low") effort = "low";
-  else if (level === "medium" || level === "high") effort = "high";
+  else if (level === "medium" || level === "high" || level === "xhigh") effort = "high";
+  else if (level === "max") effort = "max";
   if (!effort) return { thinking: { type: "disabled" }, effort: null, reserve: 0 };
   return { thinking: { type: "enabled" }, effort, reserve: RESERVE[effort] };
 }
@@ -93453,12 +93454,13 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = "unknown", 
     maxTokens = maxTokens != null ? Math.max(maxTokens, adminLimit) : adminLimit;
   }
   const isChatStep = stepKey === "chat";
-  const preferredProvider = isChatStep && config.chatProvider ? config.chatProvider : config.provider;
-  const modelName = isChatStep && config.chatModelName ? config.chatModelName : config.modelName;
+  const isPlanTextTask = PLAN_TEXT_TASKS.has(String(stepName || "")) && !!config.planProvider;
+  const preferredProvider = isPlanTextTask ? config.planProvider : isChatStep && config.chatProvider ? config.chatProvider : config.provider;
+  const modelName = isPlanTextTask ? config.planModelName || config.modelName : isChatStep && config.chatModelName ? config.chatModelName : config.modelName;
   const isPlanStep = stepKey && ["step1", "step2", "step3", "step4", "step6"].includes(stepKey);
   const planThinkingBudget = stepKey === "step3" ? 0 : config.planThinkingBudget !== void 0 ? config.planThinkingBudget : PLAN_STEP_DEFAULT_THINKING_BUDGET;
   const adminThinkingBudget = isPlanStep ? planThinkingBudget : isChatStep ? config.chatThinkingBudget !== void 0 ? config.chatThinkingBudget : config.thinkingBudget : config.thinkingBudget;
-  const effectiveThinkingBudget = adminThinkingBudget !== void 0 ? adminThinkingBudget : task?.thinking;
+  const effectiveThinkingBudget = isPlanTextTask && config.planProvider === "deepseek" ? "high" : adminThinkingBudget !== void 0 ? adminThinkingBudget : task?.thinking;
   const geminiModel = task?.tier === "lite" && config.liteModelName && !(isChatStep && config.chatModelName) ? config.liteModelName : modelName;
   const cfgTemp = isChatStep ? config.chatTemperature !== void 0 ? config.chatTemperature : config.temperature : config.temperature;
   const cfgTopP = isChatStep ? config.chatTopP !== void 0 ? config.chatTopP : config.topP : config.topP;
@@ -98854,7 +98856,8 @@ async function getAdminConfig(env) {
       savedChatTemperature,
       savedChatTopP,
       savedChatTopK,
-      savedLiteModelName
+      savedLiteModelName,
+      savedPlanTextProvider
     ] = await Promise.all([
       env.page_content.get("admin_ai_provider"),
       env.page_content.get("admin_ai_model_name"),
@@ -98873,7 +98876,8 @@ async function getAdminConfig(env) {
       env.page_content.get("admin_chat_ai_temperature"),
       env.page_content.get("admin_chat_ai_top_p"),
       env.page_content.get("admin_chat_ai_top_k"),
-      env.page_content.get("admin_ai_model_lite")
+      env.page_content.get("admin_ai_model_lite"),
+      env.page_content.get("admin_plan_text_ai_provider")
     ]);
     const provider = trimKv(savedProvider);
     const modelName = trimKv(savedModelName);
@@ -98893,6 +98897,10 @@ async function getAdminConfig(env) {
     const liteModelName = trimKv(savedLiteModelName);
     if (!liteModelName && env.DEEPSEEK_API_KEY) config.liteModelName = "deepseek-flash";
     if (liteModelName) config.liteModelName = /^(off|none|0)$/i.test(liteModelName) ? null : liteModelName;
+    const planTextProvider = trimKv(savedPlanTextProvider);
+    if (!planTextProvider && env.DEEPSEEK_API_KEY) config.planProvider = "deepseek";
+    else if (planTextProvider === "deepseek" && env.DEEPSEEK_API_KEY) config.planProvider = "deepseek";
+    if (config.planProvider === "deepseek") config.planModelName = "deepseek-flash";
     config.thinkingBudget = parseThinkingBudget(savedThinkingBudget);
     config.visionThinkingBudget = parseThinkingBudget(savedVisionThinkingBudget);
     config.planThinkingBudget = parseThinkingBudget(savedPlanThinkingBudget);
@@ -99315,6 +99323,7 @@ var AI_TASKS = {
   lab_extraction: { thinking: "low" },
   document_image: { thinking: "medium" }
 };
+var PLAN_TEXT_TASKS = /* @__PURE__ */ new Set(["plan_voice", "intake_hints", "menu_review"]);
 function aiTaskOf(stepName) {
   const name = String(stepName || "");
   if (name === "chat_consultation") return AI_TASKS.chat_consultation;

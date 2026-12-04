@@ -2878,8 +2878,13 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = 'unknown', 
 
   // Chat steps use chat-specific model settings when configured; otherwise fall back to plan settings.
   const isChatStep = stepKey === 'chat';
-  const preferredProvider = (isChatStep && config.chatProvider) ? config.chatProvider : config.provider;
-  const modelName = (isChatStep && config.chatModelName) ? config.chatModelName : config.modelName;
+  // Текстовете на плана (числата и храните са от алгоритъма) — на модела за плана: по подразбиране DeepSeek Flash
+  // с мислене high, щом има ключ (AA: 29 при high ≈ Gemini Flash, 3–6× по-евтин; работи върху готови данни).
+  const isPlanTextTask = PLAN_TEXT_TASKS.has(String(stepName || '')) && !!config.planProvider;
+  const preferredProvider = isPlanTextTask ? config.planProvider
+    : (isChatStep && config.chatProvider) ? config.chatProvider : config.provider;
+  const modelName = isPlanTextTask ? (config.planModelName || config.modelName)
+    : (isChatStep && config.chatModelName) ? config.chatModelName : config.modelName;
 
   const isPlanStep = stepKey && ['step1', 'step2', 'step3', 'step4', 'step6'].includes(stepKey);
 
@@ -2897,7 +2902,8 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = 'unknown', 
     : isChatStep ? (config.chatThinkingBudget !== undefined ? config.chatThinkingBudget : config.thinkingBudget)
     : config.thinkingBudget;
   // Бюджет от админа печели; иначе нивото на задачата.
-  const effectiveThinkingBudget = adminThinkingBudget !== undefined ? adminThinkingBudget : task?.thinking;
+  const effectiveThinkingBudget = isPlanTextTask && config.planProvider === 'deepseek' ? 'high'
+    : adminThinkingBudget !== undefined ? adminThinkingBudget : task?.thinking;
   // Кратките служебни задачи — на евтиния модел (само Gemini; изричен модел за чата печели).
   const geminiModel = task?.tier === 'lite' && config.liteModelName && !(isChatStep && config.chatModelName)
     ? config.liteModelName
@@ -9759,7 +9765,8 @@ async function getAdminConfig(env) {
       savedChatTemperature,
       savedChatTopP,
       savedChatTopK,
-      savedLiteModelName
+      savedLiteModelName,
+      savedPlanTextProvider
     ] = await Promise.all([
       env.page_content.get('admin_ai_provider'),
       env.page_content.get('admin_ai_model_name'),
@@ -9778,7 +9785,8 @@ async function getAdminConfig(env) {
       env.page_content.get('admin_chat_ai_temperature'),
       env.page_content.get('admin_chat_ai_top_p'),
       env.page_content.get('admin_chat_ai_top_k'),
-      env.page_content.get('admin_ai_model_lite')
+      env.page_content.get('admin_ai_model_lite'),
+      env.page_content.get('admin_plan_text_ai_provider')
     ]);
 
     const provider = trimKv(savedProvider);
@@ -9801,6 +9809,12 @@ async function getAdminConfig(env) {
     // Без изричен избор и с ключ за DeepSeek — кратките задачи на deepseek-flash (виж callAIModel).
     if (!liteModelName && env.DEEPSEEK_API_KEY) config.liteModelName = 'deepseek-flash';
     if (liteModelName) config.liteModelName = /^(off|none|0)$/i.test(liteModelName) ? null : liteModelName;
+    // Моделът за текстовете на плана: KV admin_plan_text_ai_provider ('deepseek' | 'same' = общият).
+    // Без изричен избор и с ключ — DeepSeek Flash.
+    const planTextProvider = trimKv(savedPlanTextProvider);
+    if (!planTextProvider && env.DEEPSEEK_API_KEY) config.planProvider = 'deepseek';
+    else if (planTextProvider === 'deepseek' && env.DEEPSEEK_API_KEY) config.planProvider = 'deepseek';
+    if (config.planProvider === 'deepseek') config.planModelName = 'deepseek-flash';
     config.thinkingBudget = parseThinkingBudget(savedThinkingBudget);
     config.visionThinkingBudget = parseThinkingBudget(savedVisionThinkingBudget);
     config.planThinkingBudget = parseThinkingBudget(savedPlanThinkingBudget);
@@ -10358,6 +10372,9 @@ const AI_TASKS = {
   lab_extraction: { thinking: 'low' },
   document_image: { thinking: 'medium' },
 };
+
+/** Текстовете на плана: отиват на модела за плана (config.planProvider), не на общия. */
+const PLAN_TEXT_TASKS = new Set(['plan_voice', 'intake_hints', 'menu_review']);
 
 function aiTaskOf(stepName) {
   const name = String(stepName || '');
