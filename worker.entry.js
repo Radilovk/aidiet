@@ -2881,9 +2881,14 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = 'unknown', 
   // Текстовете на плана (числата и храните са от алгоритъма) — на модела за плана: по подразбиране DeepSeek Flash
   // с мислене high, щом има ключ (AA: 29 при high ≈ Gemini Flash, 3–6× по-евтин; работи върху готови данни).
   const isPlanTextTask = PLAN_TEXT_TASKS.has(String(stepName || '')) && !!config.planProvider;
+  // Текст към клиента на български: ако общият доставчик е DeepSeek — Gemini (виж CLIENT_TEXT_TASKS).
+  const isClientText = CLIENT_TEXT_TASKS.has(String(stepName || ''));
+  const clientTextToGemini = isClientText && config.provider === 'deepseek' && !!env.GEMINI_API_KEY;
   const preferredProvider = isPlanTextTask ? config.planProvider
+    : clientTextToGemini ? 'google'
     : (isChatStep && config.chatProvider) ? config.chatProvider : config.provider;
   const modelName = isPlanTextTask ? (config.planModelName || config.modelName)
+    : clientTextToGemini ? DEFAULT_GEMINI_PLAN_MODEL
     : (isChatStep && config.chatModelName) ? config.chatModelName : config.modelName;
 
   const isPlanStep = stepKey && ['step1', 'step2', 'step3', 'step4', 'step6'].includes(stepKey);
@@ -2905,7 +2910,7 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = 'unknown', 
   const effectiveThinkingBudget = isPlanTextTask && config.planProvider === 'deepseek' ? 'high'
     : adminThinkingBudget !== undefined ? adminThinkingBudget : task?.thinking;
   // Кратките служебни задачи — на евтиния модел (само Gemini; изричен модел за чата печели).
-  const geminiModel = task?.tier === 'lite' && config.liteModelName && !(isChatStep && config.chatModelName)
+  const geminiModel = task?.tier === 'lite' && config.liteModelName && !(isChatStep && config.chatModelName) && !isClientText
     ? config.liteModelName
     : modelName;
 
@@ -10373,8 +10378,13 @@ const AI_TASKS = {
   document_image: { thinking: 'medium' },
 };
 
-/** Текстовете на плана: отиват на модела за плана (config.planProvider), не на общия. */
-const PLAN_TEXT_TASKS = new Set(['plan_voice', 'intake_hints', 'menu_review']);
+/** Вътрешните задачи на плана (JSON с кодове и храни, клиентът не ги чете): на модела за плана (config.planProvider). */
+const PLAN_TEXT_TASKS = new Set(['intake_hints', 'menu_review']);
+/**
+ * Текст, който клиентът чете на български: винаги на най-силния на български модел (Gemini Flash; EuroEval 1.36 срещу
+ * 1.44 за DeepSeek и 1.75 за Flash-Lite) — нито на евтиния модел, нито на DeepSeek. DeepSeek е само резерва при отказ.
+ */
+const CLIENT_TEXT_TASKS = new Set(['plan_voice', 'plan_voice_repair', 'health_digest']);
 
 function aiTaskOf(stepName) {
   const name = String(stepName || '');

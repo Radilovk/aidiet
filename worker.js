@@ -11661,8 +11661,9 @@ ${catalogBlock}` : userPrompt;
       user,
       temperature: attempt === 0 ? 0.4 : 0.25,
       maxOutputTokens: 8192,
-      jsonMode: true,
-      prefer: "deepseek"
+      jsonMode: true
+      // Gemini първи: планът носи текстове към клиента на български (Gemini 3.6 Flash е по-силен на български);
+      // DeepSeek — резерва.
     };
     try {
       rawText = await callAI(env, aiOpts);
@@ -93455,13 +93456,15 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = "unknown", 
   }
   const isChatStep = stepKey === "chat";
   const isPlanTextTask = PLAN_TEXT_TASKS.has(String(stepName || "")) && !!config.planProvider;
-  const preferredProvider = isPlanTextTask ? config.planProvider : isChatStep && config.chatProvider ? config.chatProvider : config.provider;
-  const modelName = isPlanTextTask ? config.planModelName || config.modelName : isChatStep && config.chatModelName ? config.chatModelName : config.modelName;
+  const isClientText = CLIENT_TEXT_TASKS.has(String(stepName || ""));
+  const clientTextToGemini = isClientText && config.provider === "deepseek" && !!env.GEMINI_API_KEY;
+  const preferredProvider = isPlanTextTask ? config.planProvider : clientTextToGemini ? "google" : isChatStep && config.chatProvider ? config.chatProvider : config.provider;
+  const modelName = isPlanTextTask ? config.planModelName || config.modelName : clientTextToGemini ? DEFAULT_GEMINI_PLAN_MODEL : isChatStep && config.chatModelName ? config.chatModelName : config.modelName;
   const isPlanStep = stepKey && ["step1", "step2", "step3", "step4", "step6"].includes(stepKey);
   const planThinkingBudget = stepKey === "step3" ? 0 : config.planThinkingBudget !== void 0 ? config.planThinkingBudget : PLAN_STEP_DEFAULT_THINKING_BUDGET;
   const adminThinkingBudget = isPlanStep ? planThinkingBudget : isChatStep ? config.chatThinkingBudget !== void 0 ? config.chatThinkingBudget : config.thinkingBudget : config.thinkingBudget;
   const effectiveThinkingBudget = isPlanTextTask && config.planProvider === "deepseek" ? "high" : adminThinkingBudget !== void 0 ? adminThinkingBudget : task?.thinking;
-  const geminiModel = task?.tier === "lite" && config.liteModelName && !(isChatStep && config.chatModelName) ? config.liteModelName : modelName;
+  const geminiModel = task?.tier === "lite" && config.liteModelName && !(isChatStep && config.chatModelName) && !isClientText ? config.liteModelName : modelName;
   const cfgTemp = isChatStep ? config.chatTemperature !== void 0 ? config.chatTemperature : config.temperature : config.temperature;
   const cfgTopP = isChatStep ? config.chatTopP !== void 0 ? config.chatTopP : config.topP : config.topP;
   const cfgTopK = isChatStep ? config.chatTopK !== void 0 ? config.chatTopK : config.topK : config.topK;
@@ -99323,7 +99326,8 @@ var AI_TASKS = {
   lab_extraction: { thinking: "low" },
   document_image: { thinking: "medium" }
 };
-var PLAN_TEXT_TASKS = /* @__PURE__ */ new Set(["plan_voice", "intake_hints", "menu_review"]);
+var PLAN_TEXT_TASKS = /* @__PURE__ */ new Set(["intake_hints", "menu_review"]);
+var CLIENT_TEXT_TASKS = /* @__PURE__ */ new Set(["plan_voice", "plan_voice_repair", "health_digest"]);
 function aiTaskOf(stepName) {
   const name = String(stepName || "");
   if (name === "chat_consultation") return AI_TASKS.chat_consultation;

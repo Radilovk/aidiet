@@ -778,8 +778,8 @@ async function callDeepSeek(env, { system, user, temperature = 0.4, maxOutputTok
 
 /**
  * Един AI call с fallback между доставчиците.
- * opts.prefer: 'deepseek' — DeepSeek първи (планът: сглобяване по даден каталог в JSON, там е по-евтин и не отстъпва);
- * иначе Gemini първи (чатът: свободен български текст — Gemini 3.6 Flash е по-силен на български по EuroEval).
+ * opts.prefer: 'deepseek' — DeepSeek първи (само за задачи без текст към клиента на български);
+ * иначе Gemini първи (всичко, което клиентът чете — Gemini 3.6 Flash е по-силен на български по EuroEval).
  */
 async function callAI(env, opts) {
   const errors = [];
@@ -1205,7 +1205,8 @@ async function executePlanGeneration(env, ctx, {
       temperature: attempt === 0 ? 0.4 : 0.25,
       maxOutputTokens: 8192,
       jsonMode: true,
-      prefer: 'deepseek',
+      // Gemini първи: планът носи текстове към клиента на български (Gemini 3.6 Flash е по-силен на български);
+      // DeepSeek — резерва.
     };
     try {
       rawText = await callAI(env, aiOpts);

@@ -53,8 +53,10 @@ biocode.website (`PLAN_APP_BASE_URL`); при изпращане `email-domain.j
 - AI доставчици: Gemini (`gemini-models.js`) и DeepSeek (`deepseek-models.js`, `callDeepSeek`; ключ `DEEPSEEK_API_KEY` от
   GitHub secret `Deepseek_api` при деплой). Изборът е в админа (план/чат/снимки/протоколи); DeepSeek откаже ли — поема Gemini.
   Преводът `/api/i18n/translate` и кратките задачи (AI_TASKS tier 'lite', вместо Flash-Lite) вървят на DeepSeek, щом има
-  ключ (KV `admin_ai_model_lite` го сменя). Текстовете на плана (`PLAN_TEXT_TASKS`: plan_voice, intake_hints, menu_review)
-  — DeepSeek Flash с мислене high по подразбиране (KV `admin_plan_text_ai_provider` = `same` ги връща на общия модел). Фитнес: планът — DeepSeek първи, чатът — Gemini първи (`callAI`).
+  ключ (KV `admin_ai_model_lite` го сменя). Вътрешните задачи на плана (`PLAN_TEXT_TASKS`: intake_hints, menu_review —
+  JSON с кодове) — DeepSeek Flash с мислене high (KV `admin_plan_text_ai_provider` = `same` ги връща на общия модел).
+  **Текст, който клиентът чете на български (`CLIENT_TEXT_TASKS`: plan_voice, plan_voice_repair, health_digest), е само
+  на Gemini Flash** — нито на евтиния модел, нито на DeepSeek (той е само резерва). Фитнес: планът и чатът — Gemini първи (`callAI`).
   Разходът се брои в `spend.js` и за двата. Тест: `test:deepseek`. Български по EuroEval (12.2026, по-малкото е по-добро):
   gemini-3.6-flash 1.36, deepseek-flash 1.44, gemini-3.5-flash-lite 1.75 — силен в граматика и четене, по-слаб в знания.
   Artificial Analysis (12.2026): deepseek-flash max 32 / high 29 / без мислене 19; gemini-3.8-flash high 31; v4-pro 23
