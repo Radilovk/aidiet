@@ -8,9 +8,10 @@
  * Таванът: KV `admin_daily_budget_usd` → променлива DAILY_AI_BUDGET_USD → 22 ($ ≈ 20 €).
  * Брояч: KV `spend:<ден>:<0-7>` — разделен на 8 ключа, защото KV приема около 1 запис в секунда
  * на ключ; при сблъсък броенето е приблизително (за предпазител е достатъчно).
- * Цените: gemini-models.js (по датата на заявката; кешираният вход — по кешираната цена).
+ * Цените: gemini-models.js, deepseek-models.js (по датата/часа на заявката; кешираният вход — по кешираната цена).
  */
 import { geminiPrice } from './gemini-models.js';
+import { isDeepSeekModel, deepseekCostUsd } from './deepseek-models.js';
 
 const SHARDS = 8;
 const TTL_SEC = 3 * 24 * 3600;
@@ -18,9 +19,10 @@ export const BUDGET_KEY = 'admin_daily_budget_usd';
 
 const today = (now = Date.now()) => new Date(now).toISOString().slice(0, 10);
 
-/** Оценка в USD от usageMetadata на Gemini (мисленето се таксува като изход, кешираното — по-евтино). */
+/** Оценка в USD от usageMetadata на Gemini (мисленето се таксува като изход, кешираното — по-евтино); DeepSeek — от usage. */
 export function costUsd(model, usage, now = Date.now()) {
   if (!usage) return 0;
+  if (isDeepSeekModel(model)) return deepseekCostUsd(model, usage, now);
   const [pin, pout, pcached] = geminiPrice(model, now);
   const input = Number(usage.promptTokenCount) || 0;
   const cached = Math.min(input, Number(usage.cachedContentTokenCount) || 0);
