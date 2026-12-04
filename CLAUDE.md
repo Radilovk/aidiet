@@ -52,7 +52,10 @@ biocode.website (`PLAN_APP_BASE_URL`); при изпращане `email-domain.j
 - Данни: `data/`, `data/engine/`, `nutrition-library/`, `*-data.js`. Промптове/KV: `KV/`.
 - AI доставчици: Gemini (`gemini-models.js`) и DeepSeek (`deepseek-models.js`, `callDeepSeek`; ключ `DEEPSEEK_API_KEY` от
   GitHub secret `Deepseek_api` при деплой). Изборът е в админа (план/чат/снимки/протоколи); DeepSeek откаже ли — поема Gemini.
-  Преводът `/api/i18n/translate` върви на DeepSeek, щом има ключ. Разходът се брои в `spend.js` и за двата. Тест: `test:deepseek`.
+  Преводът `/api/i18n/translate` и кратките задачи (AI_TASKS tier 'lite', вместо Flash-Lite) вървят на DeepSeek, щом има
+  ключ (KV `admin_ai_model_lite` го сменя). Фитнес: планът — DeepSeek първи, чатът — Gemini първи (`callAI`).
+  Разходът се брои в `spend.js` и за двата. Тест: `test:deepseek`. Български по EuroEval (12.2026, по-малкото е по-добро):
+  gemini-3.6-flash 1.36, deepseek-flash 1.44, gemini-3.5-flash-lite 1.75 — силен в граматика и четене, по-слаб в знания.
 - Проверка: `npm run test:worker` (bundle + health); тематични тестове: `npm run test:*` (виж `package.json`, `scripts/`).
 
 ## Други проекти (отделни, не пипай при работа по Nutriin)

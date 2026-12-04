@@ -8326,6 +8326,57 @@ function noThinking(modelName) {
   return { thinkingConfig: { thinkingBudget: 0 }, reserve: 0 };
 }
 
+// deepseek-models.js
+var DEEPSEEK_DEFAULT_MODEL = "deepseek-flash";
+var DEEPSEEK_VISION_MODEL = "deepseek-flash";
+var REROUTES = {
+  "deepseek-chat": "deepseek-flash",
+  "deepseek-reasoner": "deepseek-flash",
+  "deepseek-v4-flash": "deepseek-flash",
+  "deepseek-v4-flash-vision-exp": "deepseek-flash",
+  "deepseek-v4.1-flash": "deepseek-flash"
+};
+function isDeepSeekModel(name) {
+  return /^deepseek/i.test(String(name || "").trim());
+}
+function resolveDeepSeekModel(name) {
+  const n = String(name || "").trim().toLowerCase();
+  if (!isDeepSeekModel(n)) return DEEPSEEK_DEFAULT_MODEL;
+  return REROUTES[n] || n;
+}
+function isDeepSeekPeak(now = Date.now()) {
+  const d = new Date(now);
+  const day2 = d.getUTCDay();
+  if (day2 === 0 || day2 === 6) return false;
+  const h = d.getUTCHours();
+  return h >= 1 && h < 4 || h >= 6 && h < 10;
+}
+var PEAK = {
+  "deepseek-flash": [0.3, 1.2, 6e-3],
+  "deepseek-v4-pro": [1.32, 3.96, 0.044]
+};
+function deepseekPrice(model, now = Date.now()) {
+  const p = PEAK[resolveDeepSeekModel(model)] || PEAK["deepseek-v4-pro"];
+  return isDeepSeekPeak(now) ? p : p.map((v) => v / 2);
+}
+function deepseekCostUsd(model, usage, now = Date.now()) {
+  if (!usage) return 0;
+  const [pin, pout, pcached] = deepseekPrice(model, now);
+  const hit = Number(usage.prompt_cache_hit_tokens) || 0;
+  const miss = usage.prompt_cache_miss_tokens != null ? Number(usage.prompt_cache_miss_tokens) || 0 : Math.max(0, (Number(usage.prompt_tokens) || 0) - hit);
+  const out = Number(usage.completion_tokens) || 0;
+  return (miss * pin + hit * pcached + out * pout) / 1e6;
+}
+var RESERVE = { low: 2048, high: 6144 };
+function deepseekThinking(level) {
+  let effort = null;
+  if (typeof level === "number") effort = level <= 0 ? null : level <= 1024 ? "low" : "high";
+  else if (level === "low") effort = "low";
+  else if (level === "medium" || level === "high") effort = "high";
+  if (!effort) return { thinking: { type: "disabled" }, effort: null, reserve: 0 };
+  return { thinking: { type: "enabled" }, effort, reserve: RESERVE[effort] };
+}
+
 // fitness/plan-prompts.js
 var PLAN_SYSTEM_CORE = `\u0411\u044A\u043B\u0433\u0430\u0440\u0441\u043A\u0438 S&C \u0442\u0440\u0435\u043D\u044C\u043E\u0440 \u2192 \u0441\u0435\u0434\u043C\u0438\u0447\u0435\u043D \u043F\u043B\u0430\u043D (7 \u0434\u043D\u0438) JSON.
 
@@ -11137,13 +11188,61 @@ async function callOpenAI(env, { system, user, temperature = 0.4, maxOutputToken
   }
   return text2;
 }
+async function callDeepSeek(env, { system, user, temperature = 0.4, maxOutputTokens = 8192, jsonMode = true }) {
+  const model = resolveDeepSeekModel(env.DEEPSEEK_MODEL);
+  const sys = jsonMode && !/json/i.test(system + user) ? `${system}
+
+\u041E\u0442\u0433\u043E\u0432\u043E\u0440\u0438 \u0441\u0430\u043C\u043E \u0441 \u0432\u0430\u043B\u0438\u0434\u0435\u043D JSON.` : system;
+  const res = await fetch("https://api.deepseek.com/chat/completions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${env.DEEPSEEK_API_KEY}` },
+    body: JSON.stringify({
+      model,
+      temperature,
+      max_tokens: maxOutputTokens,
+      thinking: { type: "disabled" },
+      ...jsonMode ? { response_format: { type: "json_object" } } : {},
+      messages: [
+        { role: "system", content: sys },
+        { role: "user", content: user }
+      ]
+    })
+  });
+  if (!res.ok) {
+    const errText = await res.text().catch(() => "");
+    throw new Error(`DeepSeek ${res.status}: ${errText.slice(0, 300)}`);
+  }
+  const data = await res.json();
+  const choice = data.choices?.[0];
+  const text2 = String(choice?.message?.content || "");
+  if (!text2.trim()) throw new Error("DeepSeek: \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
+  if (choice?.finish_reason === "length") {
+    const err2 = (
+      /** @type {WorkerError} */
+      new Error("DeepSeek: \u043E\u0442\u0433\u043E\u0432\u043E\u0440\u044A\u0442 \u0435 \u043E\u0442\u0440\u044F\u0437\u0430\u043D (length)")
+    );
+    err2.truncated = true;
+    throw err2;
+  }
+  return text2;
+}
 async function callAI(env, opts) {
   const errors = [];
-  if (env.GEMINI_API_KEY) {
-    try {
-      return await callGemini(env, opts);
-    } catch (e) {
-      errors.push(e.message);
+  const order = opts.prefer === "deepseek" ? ["deepseek", "gemini"] : ["gemini", "deepseek"];
+  for (const p of order) {
+    if (p === "deepseek" && env.DEEPSEEK_API_KEY) {
+      try {
+        return await callDeepSeek(env, opts);
+      } catch (e) {
+        errors.push(e.message);
+      }
+    }
+    if (p === "gemini" && env.GEMINI_API_KEY) {
+      try {
+        return await callGemini(env, opts);
+      } catch (e) {
+        errors.push(e.message);
+      }
     }
   }
   if (env.OPENAI_API_KEY) {
@@ -11561,7 +11660,8 @@ ${catalogBlock}` : userPrompt;
       user,
       temperature: attempt === 0 ? 0.4 : 0.25,
       maxOutputTokens: 8192,
-      jsonMode: true
+      jsonMode: true,
+      prefer: "deepseek"
     };
     try {
       rawText = await callAI(env, aiOpts);
@@ -12680,7 +12780,7 @@ var worker_default = {
           success: true,
           service: "aidiet-fitness",
           version: 1,
-          providers: { gemini: Boolean(env.GEMINI_API_KEY), openai: Boolean(env.OPENAI_API_KEY) },
+          providers: { gemini: Boolean(env.GEMINI_API_KEY), deepseek: Boolean(env.DEEPSEEK_API_KEY), openai: Boolean(env.OPENAI_API_KEY) },
           kv: Boolean(env.FITNESS_KV)
         });
       }
@@ -63660,57 +63760,6 @@ async function useEmoeatCredit(env, holder) {
   if (n > 0) await env.page_content.put(`emoeat_credit:${holder}`, String(n - 1), { expirationTtl: 400 * 86400 });
 }
 
-// deepseek-models.js
-var DEEPSEEK_DEFAULT_MODEL = "deepseek-flash";
-var DEEPSEEK_VISION_MODEL = "deepseek-flash";
-var REROUTES = {
-  "deepseek-chat": "deepseek-flash",
-  "deepseek-reasoner": "deepseek-flash",
-  "deepseek-v4-flash": "deepseek-flash",
-  "deepseek-v4-flash-vision-exp": "deepseek-flash",
-  "deepseek-v4.1-flash": "deepseek-flash"
-};
-function isDeepSeekModel(name) {
-  return /^deepseek/i.test(String(name || "").trim());
-}
-function resolveDeepSeekModel(name) {
-  const n = String(name || "").trim().toLowerCase();
-  if (!isDeepSeekModel(n)) return DEEPSEEK_DEFAULT_MODEL;
-  return REROUTES[n] || n;
-}
-function isDeepSeekPeak(now = Date.now()) {
-  const d = new Date(now);
-  const day2 = d.getUTCDay();
-  if (day2 === 0 || day2 === 6) return false;
-  const h = d.getUTCHours();
-  return h >= 1 && h < 4 || h >= 6 && h < 10;
-}
-var PEAK = {
-  "deepseek-flash": [0.3, 1.2, 6e-3],
-  "deepseek-v4-pro": [1.32, 3.96, 0.044]
-};
-function deepseekPrice(model, now = Date.now()) {
-  const p = PEAK[resolveDeepSeekModel(model)] || PEAK["deepseek-v4-pro"];
-  return isDeepSeekPeak(now) ? p : p.map((v) => v / 2);
-}
-function deepseekCostUsd(model, usage, now = Date.now()) {
-  if (!usage) return 0;
-  const [pin, pout, pcached] = deepseekPrice(model, now);
-  const hit = Number(usage.prompt_cache_hit_tokens) || 0;
-  const miss = usage.prompt_cache_miss_tokens != null ? Number(usage.prompt_cache_miss_tokens) || 0 : Math.max(0, (Number(usage.prompt_tokens) || 0) - hit);
-  const out = Number(usage.completion_tokens) || 0;
-  return (miss * pin + hit * pcached + out * pout) / 1e6;
-}
-var RESERVE = { low: 2048, high: 6144 };
-function deepseekThinking(level) {
-  let effort = null;
-  if (typeof level === "number") effort = level <= 0 ? null : level <= 1024 ? "low" : "high";
-  else if (level === "low") effort = "low";
-  else if (level === "medium" || level === "high") effort = "high";
-  if (!effort) return { thinking: { type: "disabled" }, effort: null, reserve: 0 };
-  return { thinking: { type: "enabled" }, effort, reserve: RESERVE[effort] };
-}
-
 // spend.js
 var SHARDS = 8;
 var TTL_SEC = 3 * 24 * 3600;
@@ -93436,6 +93485,27 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = "unknown", 
       planSystemInstruction
     );
     if (geminiModel === modelName) return run(modelName);
+    if (isDeepSeekModel(geminiModel)) {
+      if (!env.DEEPSEEK_API_KEY) return run(modelName);
+      try {
+        requestData.modelName = resolveDeepSeekModel(geminiModel);
+        return await callDeepSeek2(
+          env,
+          enforcedPrompt,
+          geminiModel,
+          maxTokens,
+          !skipJSONEnforcement,
+          effectiveThinkingBudget,
+          effectiveTemp,
+          effectiveTopP,
+          planSystemInstruction
+        );
+      } catch (err2) {
+        console.warn(`[AI] ${stepName}: DeepSeek failed (${err2.message}) \u2014 falling back to ${modelName}`);
+        requestData.modelName = modelName;
+        return run(modelName);
+      }
+    }
     try {
       return await run(geminiModel);
     } catch (err2) {
@@ -93481,7 +93551,7 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = "unknown", 
       const dsModel = task?.tier === "lite" ? "deepseek-flash" : resolveDeepSeekModel(modelName);
       requestData.modelName = dsModel;
       try {
-        response = await callDeepSeek(
+        response = await callDeepSeek2(
           env,
           enforcedPrompt,
           dsModel,
@@ -98821,6 +98891,7 @@ async function getAdminConfig(env) {
     if (visionProvider) config.visionProvider = visionProvider;
     if (visionModelName) config.visionModelName = visionModelName;
     const liteModelName = trimKv(savedLiteModelName);
+    if (!liteModelName && env.DEEPSEEK_API_KEY) config.liteModelName = "deepseek-flash";
     if (liteModelName) config.liteModelName = /^(off|none|0)$/i.test(liteModelName) ? null : liteModelName;
     config.thinkingBudget = parseThinkingBudget(savedThinkingBudget);
     config.visionThinkingBudget = parseThinkingBudget(savedVisionThinkingBudget);
@@ -99078,7 +99149,7 @@ async function callOpenAI2(env, prompt, modelName = "gpt-4o-mini", maxTokens = n
     throw new Error(`OpenAI API failed: ${error.message}`);
   }
 }
-async function callDeepSeek(env, content, modelName, maxTokens = null, jsonMode = false, thinkingLevel = void 0, temperature = void 0, topP = void 0, systemInstruction = null) {
+async function callDeepSeek2(env, content, modelName, maxTokens = null, jsonMode = false, thinkingLevel = void 0, temperature = void 0, topP = void 0, systemInstruction = null) {
   const model = resolveDeepSeekModel(modelName);
   const think = deepseekThinking(thinkingLevel);
   let userContent = content;
@@ -99136,7 +99207,7 @@ async function callDeepSeek(env, content, modelName, maxTokens = null, jsonMode 
   }
 }
 function callDeepSeekVision(env, textPrompt, base64Image, mimeType, maxTokens, thinkingLevel) {
-  return callDeepSeek(env, [
+  return callDeepSeek2(env, [
     { type: "text", text: textPrompt },
     { type: "image_url", image_url: { url: `data:${mimeType};base64,${base64Image}` } }
   ], DEEPSEEK_VISION_MODEL, maxTokens, false, thinkingLevel);
@@ -100757,7 +100828,7 @@ async function handleGenerateProtocol(request, env) {
     } else if (provider === "anthropic" && env.ANTHROPIC_API_KEY) {
       response = await callClaude(env, prompt, modelName || "claude-3-5-sonnet-20241022", 4e3, false);
     } else if (provider === "deepseek" && env.DEEPSEEK_API_KEY) {
-      response = await callDeepSeek(env, prompt, modelName, 4e3, false, protocolThinkingBudget);
+      response = await callDeepSeek2(env, prompt, modelName, 4e3, false, protocolThinkingBudget);
     } else {
       return jsonResponse2({ error: "AI provider not configured or API key missing" }, 503);
     }
@@ -100954,7 +101025,7 @@ async function handleGenerateLongevityProtocol(request, env) {
     } else if (provider === "anthropic" && env.ANTHROPIC_API_KEY) {
       aiResponse = await callClaude(env, prompt, modelName || "claude-3-5-sonnet-20241022", LONGEVITY_TOKEN_LIMIT, true);
     } else if (provider === "deepseek" && env.DEEPSEEK_API_KEY) {
-      aiResponse = await callDeepSeek(env, prompt, modelName, LONGEVITY_TOKEN_LIMIT, true, protocolThinkingBudget);
+      aiResponse = await callDeepSeek2(env, prompt, modelName, LONGEVITY_TOKEN_LIMIT, true, protocolThinkingBudget);
     } else {
       return jsonResponse2({ error: "AI provider not configured" }, 503);
     }
@@ -105961,10 +106032,10 @@ var worker_entry_default = {
         return await handleWordingList(request, env);
       } else if (url.pathname === "/api/i18n/translate" && request.method === "POST") {
         const lite = (await getAdminConfig(env)).liteModelName;
-        const geminiModel = lite && lite !== "off" ? lite : DEFAULT_GEMINI_PLAN_MODEL;
+        const geminiModel = lite && lite !== "off" && !isDeepSeekModel(lite) ? lite : DEFAULT_GEMINI_PLAN_MODEL;
         return await handleI18nTranslate(request, env, {
           // Преводът (кеширан за всички) — на DeepSeek, щом има ключ: ~4× по-евтин изход; при отказ — Gemini.
-          callGemini: env.DEEPSEEK_API_KEY ? (e, prompt, _model, maxTokens, jsonMode) => callDeepSeek(e, prompt, "deepseek-flash", maxTokens, jsonMode, "minimal").catch((err2) => {
+          callGemini: env.DEEPSEEK_API_KEY ? (e, prompt, _model, maxTokens, jsonMode) => callDeepSeek2(e, prompt, "deepseek-flash", maxTokens, jsonMode, "minimal").catch((err2) => {
             console.warn(`[i18n] DeepSeek failed (${err2.message}) \u2014 Gemini`);
             return callGemini2(e, prompt, geminiModel, maxTokens, jsonMode);
           }) : callGemini2,

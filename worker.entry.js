@@ -2938,6 +2938,22 @@ async function callAIModel(env, prompt, maxTokens = null, stepName = 'unknown', 
       planResponseSchema, planSystemInstruction
     );
     if (geminiModel === modelName) return run(modelName);
+    // Евтиният модел е DeepSeek (liteModelName = deepseek-flash): по EuroEval за български е над Flash-Lite
+    // (1.44 срещу 1.75; по-малкото е по-добро) и изходът му е ~2× по-евтин. Без ключ или при отказ — основният Gemini.
+    if (isDeepSeekModel(geminiModel)) {
+      if (!env.DEEPSEEK_API_KEY) return run(modelName);
+      try {
+        requestData.modelName = resolveDeepSeekModel(geminiModel);
+        return await callDeepSeek(
+          env, enforcedPrompt, geminiModel, maxTokens, !skipJSONEnforcement,
+          effectiveThinkingBudget, effectiveTemp, effectiveTopP, planSystemInstruction
+        );
+      } catch (err) {
+        console.warn(`[AI] ${stepName}: DeepSeek failed (${err.message}) — falling back to ${modelName}`);
+        requestData.modelName = modelName;
+        return run(modelName);
+      }
+    }
     try {
       return await run(geminiModel);
     } catch (err) {
@@ -9782,6 +9798,8 @@ async function getAdminConfig(env) {
     if (visionProvider) config.visionProvider = visionProvider;
     if (visionModelName) config.visionModelName = visionModelName;
     const liteModelName = trimKv(savedLiteModelName);
+    // Без изричен избор и с ключ за DeepSeek — кратките задачи на deepseek-flash (виж callAIModel).
+    if (!liteModelName && env.DEEPSEEK_API_KEY) config.liteModelName = 'deepseek-flash';
     if (liteModelName) config.liteModelName = /^(off|none|0)$/i.test(liteModelName) ? null : liteModelName;
     config.thinkingBudget = parseThinkingBudget(savedThinkingBudget);
     config.visionThinkingBudget = parseThinkingBudget(savedVisionThinkingBudget);
@@ -19043,7 +19061,7 @@ export default {
         return await handleWordingList(request, env);
       } else if (url.pathname === '/api/i18n/translate' && request.method === 'POST') {
         const lite = (await getAdminConfig(env)).liteModelName;
-        const geminiModel = lite && lite !== 'off' ? lite : DEFAULT_GEMINI_PLAN_MODEL;
+        const geminiModel = lite && lite !== 'off' && !isDeepSeekModel(lite) ? lite : DEFAULT_GEMINI_PLAN_MODEL;
         return await handleI18nTranslate(request, env, {
           // Преводът (кеширан за всички) — на DeepSeek, щом има ключ: ~4× по-евтин изход; при отказ — Gemini.
           callGemini: env.DEEPSEEK_API_KEY

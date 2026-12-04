@@ -47,6 +47,7 @@ rsync -a ./ capacitor-shell/ \
   --exclude 'review/' \
   --exclude 'spend.js' \
   --exclude 'gemini-models.js' \
+  --exclude 'deepseek-models.js' \
   --exclude 'iris-gate.js' \
   --exclude 'app-bundle.js' \
   --exclude 'turnstile.js' \

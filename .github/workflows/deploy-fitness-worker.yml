@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - 'fitness/*.js'
+      - 'deepseek-models.js'
       - 'fitness/wrangler.toml'
       - 'fitness/package.json'
       - 'fitness/package-lock.json'
@@ -29,6 +30,7 @@ on:
       - main
     paths:
       - 'fitness/*.js'
+      - 'deepseek-models.js'
       - 'fitness/wrangler.toml'
       - 'fitness/package.json'
       - 'fitness/package-lock.json'
@@ -77,6 +79,10 @@ jobs:
             printf '%s' "$GEMINI_API_KEY" | npx wrangler secret put GEMINI_API_KEY --env production
             echo "GEMINI_API_KEY синхронизиран към aidiet-fitness (production)."
           fi
+          if [ -n "${DEEPSEEK_API_KEY:-}" ]; then
+            printf '%s' "$DEEPSEEK_API_KEY" | npx wrangler secret put DEEPSEEK_API_KEY --env production
+            echo "DEEPSEEK_API_KEY синхронизиран към aidiet-fitness (production)."
+          fi
           if [ -n "${OPENAI_API_KEY:-}" ]; then
             printf '%s' "$OPENAI_API_KEY" | npx wrangler secret put OPENAI_API_KEY --env production
             echo "OPENAI_API_KEY синхронизиран към aidiet-fitness (production)."
@@ -86,6 +92,7 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API }}
 
       - name: Deploy FitPlan worker
         working-directory: fitness
@@ -117,11 +124,13 @@ jobs:
           }
           sync_secret GEMINI_API_KEY "${GEMINI_API_KEY:-}"
           sync_secret OPENAI_API_KEY "${OPENAI_API_KEY:-}"
+          sync_secret DEEPSEEK_API_KEY "${DEEPSEEK_API_KEY:-}"
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          DEEPSEEK_API_KEY: ${{ secrets.DEEPSEEK_API }}
 
       - name: Verify health endpoint
         if: github.event_name != 'pull_request'
