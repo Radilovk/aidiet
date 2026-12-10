@@ -50,7 +50,7 @@ jobs:
           CERT_ID: ${{ inputs.id }}
           REVIEW_CONTACT: ${{ secrets.REVIEW_CONTACT }}
           APP_CONFIG: ${{ inputs.app == 'nutriin' && 'capacitor.config.json' || 'studio-app/capacitor.config.json' }}
-          APP_CAPABILITIES: ${{ inputs.app == 'nutriin' && 'PUSH_NOTIFICATIONS,ASSOCIATED_DOMAINS,HEALTHKIT' || 'PUSH_NOTIFICATIONS,ASSOCIATED_DOMAINS' }}
+          APP_CAPABILITIES: ${{ inputs.app == 'nutriin' && 'ASSOCIATED_DOMAINS,HEALTHKIT' || 'PUSH_NOTIFICATIONS,ASSOCIATED_DOMAINS' }}
         run: |
           node scripts/apple-connect.mjs "$ACTION" "$CERT_ID" | tee -a "$GITHUB_STEP_SUMMARY"
           exit ${PIPESTATUS[0]}
