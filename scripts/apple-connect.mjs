@@ -435,7 +435,21 @@ try {
     console.log(`✓ проверките минаха: build ${b.attributes.version}, ${shots} скрийншота, контакт и бележки`);
     await api('PATCH', `/v1/appStoreVersions/${ver.id}`, { data: { type: 'appStoreVersions', id: ver.id, attributes: { releaseType: 'AFTER_APPROVAL' } } })
       .then(() => console.log('✓ публикуване: веднага след одобрение'), (e) => console.log(`• releaseType: ${String(e.message).slice(0, 160)}`));
-    let sub = (await api('GET', `/v1/apps/${app.id}/reviewSubmissions?filter[platform]=IOS&filter[state]=READY_FOR_REVIEW&limit=5`).catch(() => ({ data: [] }))).data[0];
+    // След отказ: същото подаване (UNRESOLVED_ISSUES) — елементите се отбелязват като оправени и се подава отново
+    let sub = (await api('GET', `/v1/apps/${app.id}/reviewSubmissions?filter[platform]=IOS&filter[state]=UNRESOLVED_ISSUES&limit=5`).catch(() => ({ data: [] }))).data[0];
+    if (sub) {
+      const items = (await api('GET', `/v1/reviewSubmissions/${sub.id}/items?limit=20`)).data;
+      for (const it of items) {
+        if (it.attributes.state === 'REJECTED' || it.attributes.state === 'UNRESOLVED_ISSUES') {
+          await api('PATCH', `/v1/reviewSubmissionItems/${it.id}`, { data: { type: 'reviewSubmissionItems', id: it.id, attributes: { resolved: true } } })
+            .then(() => console.log(`✓ елемент ${it.id}: отбелязан като оправен`), (e) => console.log(`• елемент ${it.id}: ${String(e.message).slice(0, 200)}`));
+        }
+      }
+      const again = await api('PATCH', `/v1/reviewSubmissions/${sub.id}`, { data: { type: 'reviewSubmissions', id: sub.id, attributes: { submitted: true } } });
+      console.log(`✓ ПОДАДЕНО ОТНОВО за ревю (състояние: ${again.data.attributes.state}).`);
+      process.exit(0);
+    }
+    if (!sub) sub = (await api('GET', `/v1/apps/${app.id}/reviewSubmissions?filter[platform]=IOS&filter[state]=READY_FOR_REVIEW&limit=5`).catch(() => ({ data: [] }))).data[0];
     if (!sub) sub = (await api('POST', '/v1/reviewSubmissions', { data: { type: 'reviewSubmissions', attributes: { platform: 'IOS' }, relationships: { app: { data: { type: 'apps', id: app.id } } } } })).data;
     await api('POST', '/v1/reviewSubmissionItems', { data: { type: 'reviewSubmissionItems', relationships: {
       reviewSubmission: { data: { type: 'reviewSubmissions', id: sub.id } }, appStoreVersion: { data: { type: 'appStoreVersions', id: ver.id } } } } })
