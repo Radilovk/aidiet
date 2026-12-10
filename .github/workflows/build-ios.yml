@@ -85,7 +85,7 @@ jobs:
           npx cap sync ios
           # Плъгините само за Android (Google вход, навигационна лента) не влизат (ios.includePlugins).
           # App Store 2.5.19: без обновяване на кода/страниците извън App Store — такъв плъгин не бива да влиза.
-          if grep -Eiq 'updater|codepush|live-?update' ios/App/CapApp-SPM/Package.swift; then
+          if grep -Eiq 'updater|codepush|live-?update|push-notifications' ios/App/CapApp-SPM/Package.swift; then
             echo "::error::В iOS проекта има плъгин за обновяване отвътре (забранено — App Store 2.5.19)"; cat ios/App/CapApp-SPM/Package.swift; exit 1
           fi
           if grep -Eiq 'google-auth|navigation-bar' ios/App/CapApp-SPM/Package.swift; then
@@ -96,9 +96,9 @@ jobs:
         run: node scripts/apple-connect.mjs bundle-id
 
       # Разрешенията в ios-res/App.entitlements трябва да ги има и Bundle ID-то, преди да се направи профилът.
-      - name: Възможности на Bundle ID (Apple Health, връзки, push)
+      - name: Възможности на Bundle ID (Apple Health, връзки)
         env:
-          APP_CAPABILITIES: HEALTHKIT,ASSOCIATED_DOMAINS,PUSH_NOTIFICATIONS
+          APP_CAPABILITIES: HEALTHKIT,ASSOCIATED_DOMAINS
         run: node scripts/apple-connect.mjs capability
 
       - name: Ключ за App Store Connect (за качването)
@@ -135,7 +135,8 @@ jobs:
           [ -f "$APP/public/index.html" ] || { echo "::error::Няма страниците (public/index.html)"; exit 1; }
           [ ! -f "$APP/public/app-update.js" ] || { echo "::error::app-update.js (APK обновяване) е в iOS пакета"; exit 1; }
           # App Store 2.5.19: без обновяване отвътре и без скрити функции, отключвани от сървъра
-          if grep -rIlE 'CapacitorUpdater|capgo-updater|web-updater|web-bundle|ios-flags|np_ios_full|ios-testers|unlockme|gstatic.com/firebasejs' "$APP/public"; then
+          # vendor/ е вграденият Firebase (кодът на Google съдържа адреса си като текст — не тегли нищо)
+          if grep -rIlE --exclude-dir=vendor 'CapacitorUpdater|capgo-updater|web-updater|web-bundle|ios-flags|np_ios_full|ios-testers|unlockme|gstatic.com/firebasejs' "$APP/public"; then
             echo "::error::Следа от обновяване отвътре/тестов режим в страниците (App Store 2.5.19)"; exit 1
           fi
           if find "$APP" -iname '*updater*' | grep -q .; then
@@ -153,7 +154,8 @@ jobs:
           ents=$(codesign -d --entitlements :- "$APP" 2>/dev/null)
           echo "$ents" | grep -q 'com.apple.developer.healthkit' || { echo "::error::Подписаното приложение няма разрешение за Apple Health"; exit 1; }
           echo "$ents" | grep -q 'applinks:nutriin.app' || { echo "::error::Подписаното приложение няма връзките към nutriin.app"; exit 1; }
-          echo "$ents" | grep -q 'aps-environment' || { echo "::error::Подписаното приложение няма разрешение за push"; exit 1; }
+          # App Store 2.5.19: без неизползвани възможности — push не се ползва на iPhone
+          if echo "$ents" | grep -q 'aps-environment'; then echo "::error::Push разрешение без push функция"; exit 1; fi
           if /usr/libexec/PlistBuddy -c 'Print :NSAppTransportSecurity' "$APP/Info.plist" >/dev/null 2>&1; then
             echo "::error::Има изключения от ATS (NSAppTransportSecurity) — Apple иска обосновка"; exit 1
           fi

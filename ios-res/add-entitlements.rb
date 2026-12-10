@@ -1,6 +1,6 @@
 #!/usr/bin/env ruby
 # Разрешенията на Nutriin (ios-res/App.entitlements → ios/App/App/App.entitlements) за целта App: Apple Health,
-# връзките към nutriin.app / biocode.website и push. Bundle ID-то трябва да ги има (apple-connect.mjs capability —
+# връзките към nutriin.app / biocode.website (без push — App Store 2.5.19). Bundle ID-то трябва да ги има (apple-connect.mjs capability —
 # build-ios.yml го пуска преди подписването), за да ги носи профилът за App Store.
 # Пуска се от корена след `npx cap add ios`. Идемпотентно.
 require 'fileutils'
@@ -17,4 +17,4 @@ unless target.frameworks_build_phase.files_references.compact.any? { |f| f.path.
   target.add_system_framework('HealthKit')
 end
 project.save
-puts 'App.entitlements (HealthKit, associated domains, push) and HealthKit.framework set for the App target'
+puts 'App.entitlements (HealthKit, associated domains) and HealthKit.framework set for the App target'

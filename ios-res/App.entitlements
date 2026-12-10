@@ -13,8 +13,5 @@
 		<string>applinks:nutriin.app</string>
 		<string>applinks:biocode.website</string>
 	</array>
-	<!-- известия от сървъра: готовност (разрешението се иска едва когато сървърът започне да праща) -->
-	<key>aps-environment</key>
-	<string>production</string>
 </dict>
 </plist>

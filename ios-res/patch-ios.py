@@ -68,21 +68,4 @@ if new not in xml:
     board.write_text(xml.replace(old, new))
 print("Main.storyboard → NutriViewController")
 
-# push: токенът на устройството (или грешката) отива при @capacitor/push-notifications (двата метода от документацията)
-delegate = APP / "AppDelegate.swift"
-src = delegate.read_text()
-if "capacitorDidRegisterForRemoteNotifications" not in src:
-    methods = """
-    func application(_ application: UIApplication, didRegisterForRemoteNotificationsWithDeviceToken deviceToken: Data) {
-        NotificationCenter.default.post(name: .capacitorDidRegisterForRemoteNotifications, object: deviceToken)
-    }
-
-    func application(_ application: UIApplication, didFailToRegisterForRemoteNotificationsWithError error: Error) {
-        NotificationCenter.default.post(name: .capacitorDidFailToRegisterForRemoteNotifications, object: error)
-    }
-"""
-    end = src.rstrip().rfind("}")
-    if end < 0:
-        sys.exit("AppDelegate.swift: no class end found")
-    delegate.write_text(src[:end] + methods + src[end:])
-    print("AppDelegate.swift: push token methods")
+# Без push на iPhone (App Store 2.5.19: без неизползвани възможности) — само локалните напомняния.

@@ -113,6 +113,18 @@ if [ "${IOS:-}" = "1" ]; then
     capacitor-shell/questionnaire.html capacitor-shell/studio-support.html capacitor-shell/food-catalog.html \
     capacitor-shell/neworder capacitor-shell/research_notes capacitor-shell/ai-logs capacitor-shell/dist \
     capacitor-shell/typecheck-worker-report.txt capacitor-shell/test-*.mjs capacitor-shell/CNAME
+  # Страниците само за сайта (въпросникът, анализът, протоколите, EmoEat): на iPhone до тях не се стига (i18n.js
+  # пренасочва към плана). В пакета остава празна страница само с пренасочването — без кода им, а връзка от писмо
+  # пак отваря приложението, не грешка.
+  for f in capacitor-shell/questionnaire2.html capacitor-shell/analysis.html capacitor-shell/analysis-loading.html \
+    capacitor-shell/warning.html capacitor-shell/protocols.html capacitor-shell/protocol-*.html capacitor-shell/emoeat*.html; do
+    [ -f "$f" ] && printf '<!doctype html>\n<html lang="bg"><head><meta charset="utf-8"><title>Nutriin</title></head><body><script src="./i18n.js"></script></body></html>\n' > "$f"
+  done
+  rm -f capacitor-shell/emoeat-manifest.json capacitor-shell/emoeat-profile-*.json capacitor-shell/emoeat-site.css \
+    capacitor-shell/emoeat-v3.js capacitor-shell/module-landing.css capacitor-shell/module-landing.js \
+    capacitor-shell/protocol-states.js \
+    capacitor-shell/protocol-validate.js capacitor-shell/protocol-engine.js capacitor-shell/questionnaire-validation-bridge.js \
+    capacitor-shell/agingesence.json capacitor-shell/jsconfig.json capacitor-shell/tsconfig*.json
   python3 - <<'PY_IOS_STRIP'
 import re
 from pathlib import Path
@@ -124,6 +136,7 @@ for f in list(Path('capacitor-shell').rglob('*.js')) + list(Path('capacitor-shel
     n = re.sub(r'/\* ios-strip:start.*?/\* ios-strip:end \*/\n?', '', t, flags=re.S)
     n = re.sub(r'[ \t]*<!-- ios-strip:start.*?<!-- ios-strip:end -->\n?', '', n, flags=re.S)
     n = n.replace(FB, '/vendor/firebasejs/10.12.2/')
+    n = re.sub(r'[ \t]*<script src="\./app-update\.js[^"]*"></script>\n?', '', n)
     if n != t:
         f.write_text(n, encoding='utf-8')
         print('ios:', f)
