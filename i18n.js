@@ -121,8 +121,7 @@
 //   html.is-native   — скрива .sf-web (цени, сваляне на APK, връзки към плащане) на всяка страница, не само в index.html
 //   html.platform-ios — iPhone (технически: без APK, съгласие за AI, обновяване отвътре, вход)
 //   html.ios-store    — ограниченията за App Store (IOS_APP_STORE_PLAN.md): без IrisMap, EmoEat, протоколи, анализ;
-//                       [data-ios-hide]. Не се слага за тестовия профил (np_ios_full — ios-companion.js, /api/app/ios-flags):
-//                       там iPhone е като Android, за да се тества всичко.
+//                       [data-ios-hide]. Винаги на iPhone — без изключения по профил (App Store 2.5.19: без скрити функции).
 // На сайта не прави нищо.
 (function () {
     var cap = null;
@@ -135,12 +134,10 @@
     var root = document.documentElement;
     root.classList.add('is-native');
     if (ios) root.classList.add('platform-ios');
-    var full = false;
-    try { full = ios && window.localStorage.getItem('np_ios_full') === '1'; } catch (_) {}
-    if (ios && !full) root.classList.add('ios-store');
+    if (ios) root.classList.add('ios-store');
     // iPhone — клиентско приложение (ios-companion.js): страниците, в които профилът се създава, и модулите са само
-    // на сайта (без тестовия профил). Пренасочването е тук — преди страницата да се нарисува.
-    if (ios && !full) {
+    // на сайта. Пренасочването е тук — преди страницата да се нарисува.
+    if (ios) {
         var page = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
         if (/^(questionnaire2|analysis|analysis-loading|warning|pricing|emoeat[\w-]*|protocol[\w-]*|protocols|irismap[\w-]*)\.html$/.test(page)) {
             var ls = null;
@@ -177,21 +174,6 @@
         var s = document.createElement('script');
         s.src = './ai-consent.js?v=20261127a';
         (document.head || root).appendChild(s);
-    }
-    // iPhone: обновяването на страниците отвътре. Пакетът тръгна — веднага, преди всичко друго: иначе плъгинът
-    // го смята за повреден и след 10 секунди се връща на предишния. После web-updater.js проверява за нов пакет.
-    if (ios) {
-        try {
-            var upd = cap.Plugins && cap.Plugins.CapacitorUpdater;
-            if (upd && typeof upd.notifyAppReady === 'function') upd.notifyAppReady();
-        } catch (_) {}
-        try {
-            if (window.top === window && !window.__nutriinWebUpdater) {
-                var u = document.createElement('script');
-                u.src = './web-updater.js?v=20261127a';
-                (document.head || root).appendChild(u);
-            }
-        } catch (_) {}
     }
 })();
 

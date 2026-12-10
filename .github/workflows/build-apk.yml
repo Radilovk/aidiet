@@ -49,7 +49,6 @@ on:
       - '!gemini-models.js'
       - '!deepseek-models.js'
       - '!iris-gate.js'
-      - '!app-bundle.js'
       - '!turnstile.js'
       - '!plan-review.js'
       - '!pricing.html'

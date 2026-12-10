@@ -49,7 +49,6 @@ rsync -a ./ capacitor-shell/ \
   --exclude 'gemini-models.js' \
   --exclude 'deepseek-models.js' \
   --exclude 'iris-gate.js' \
-  --exclude 'app-bundle.js' \
   --exclude 'turnstile.js' \
   --exclude 'plan-review.js' \
   --exclude 'email-domain.js' \
@@ -99,13 +98,36 @@ for f in Path('capacitor-shell').rglob('*.js'):
     f.write_text(n, encoding='utf-8')
     print('web-only removed:', f)
 PY_WEBONLY
-# Версията на пакета страници (обновяването отвътре на iPhone — web-updater.js, app-bundle.js): времето на комита.
-# Същото число е във вградения пакет (build-ios.yml) и в изданието (publish-ios-web.yml) от същия комит.
-V=$(git log -1 --format=%ct 2>/dev/null || date +%s)
-printf '{"version":"%s"}\n' "$V" > capacitor-shell/web-bundle.json
-# iPhone (IOS=1 — build-ios.yml и publish-ios-web.yml): без обновяването на APK-то.
+# iPhone (IOS=1 — build-ios.yml): App Store 2.5.19 — без скрити функции и без код отвън.
+#  - без обновяването на APK-то;
+#  - без служебните команди (между маркерите ios-strip:start/end — напр. командите в чата на плана);
+#  - без страниците на другите проекти (недостъпни от приложението — не бива да са в пакета);
+#  - Firebase е вграден (vendor/firebasejs/), а не се зарежда от gstatic.com.
 if [ "${IOS:-}" = "1" ]; then
   rm -f capacitor-shell/app-update.js
+  rm -rf capacitor-shell/xbody.html capacitor-shell/xbody-* capacitor-shell/acuity capacitor-shell/aix.html capacitor-shell/AIX \
+    capacitor-shell/pep.html capacitor-shell/pep-portfolio.html "capacitor-shell/pep (1).html" capacitor-shell/reta.html \
+    capacitor-shell/kids.html capacitor-shell/longevity.html capacitor-shell/lqto2026.html capacitor-shell/vaprosnikhomeo.html \
+    capacitor-shell/dopamine-test.html capacitor-shell/health.html capacitor-shell/sili-i-apetit.html \
+    capacitor-shell/design_presentation.html capacitor-shell/pwa-test-simple.html capacitor-shell/notifications-test.html \
+    capacitor-shell/questionnaire.html capacitor-shell/studio-support.html capacitor-shell/food-catalog.html \
+    capacitor-shell/neworder capacitor-shell/research_notes capacitor-shell/ai-logs capacitor-shell/dist \
+    capacitor-shell/typecheck-worker-report.txt capacitor-shell/test-*.mjs capacitor-shell/CNAME
+  python3 - <<'PY_IOS_STRIP'
+import re
+from pathlib import Path
+FB = 'https://www.gstatic.com/firebasejs/10.12.2/'
+for f in list(Path('capacitor-shell').rglob('*.js')) + list(Path('capacitor-shell').rglob('*.html')):
+    if 'vendor' in f.parts:
+        continue
+    t = f.read_text(encoding='utf-8', errors='ignore')
+    n = re.sub(r'/\* ios-strip:start.*?/\* ios-strip:end \*/\n?', '', t, flags=re.S)
+    n = re.sub(r'[ \t]*<!-- ios-strip:start.*?<!-- ios-strip:end -->\n?', '', n, flags=re.S)
+    n = n.replace(FB, '/vendor/firebasejs/10.12.2/')
+    if n != t:
+        f.write_text(n, encoding='utf-8')
+        print('ios:', f)
+PY_IOS_STRIP
 fi
 # iPhone: входът да се стартира с initializeAuth преди първия getAuth (firebase-ios.js) — първият модул на страниците с вход.
 if [ "${IOS:-}" = "1" ]; then

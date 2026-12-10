@@ -9,7 +9,7 @@
  *
  * Env: DEMO_EMAIL (по подразбиране appreview@nutriin.app), CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID,
  *      APPSTORE_KEY_ID, APPSTORE_ISSUER_ID, APPSTORE_KEY_P8 (за apple-connect.mjs demo).
- * Демо акаунтът не е тестов профил (не е в IOS_TESTERS / app_ios_testers): вижда това, което виждат клиентите.
+ * Демо акаунтът е обикновен клиент: вижда точно това, което виждат всички клиенти.
  */
 import { randomBytes, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
