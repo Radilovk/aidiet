@@ -19,6 +19,9 @@
     var HIDE = [
         // Връзки към страниците само за сайта и към началната страница за посетители
         'a[href*="questionnaire2.html"]', 'a[href*="analysis.html"]', 'a[href*="pricing.html"]',
+        // Модулите (протоколи, EmoEat) и въпросникът за риска са в сайта — в пакета за iPhone ги няма
+        'a[href*="protocol"]', 'a[href*="emoeat"]', 'a[href*="warning.html"]',
+        'li:has(>a[href*="protocol"])', 'li:has(>a[href*="emoeat"])', 'li:has(>a[href*="questionnaire2.html"])', 'li:has(>a[href*="pricing.html"])',
         'a[href*="index.html?stay=1"]:not([href*="#contact"]):not([href*="#how-it-works"])', '#loginSwitchBtn', '#startNowBtn', '#heroCTABtn',
         // Бутони към въпросника („Нямаш профил? Попълни въпросника“, при грешка) — профилът се създава в сайта
         '[onclick*="questionnaire2.html"]', 'p:has(>button[onclick*="questionnaire2.html"])',
