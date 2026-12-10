@@ -17,7 +17,7 @@
  * Backend config sync:
  *   – При всяко отваряне: 1 лека GET ?v=N (~50 bytes ако няма промяна).
  *   – Пълен config + препланиране САМО при нова server version.
- *   – Локален APK/PWA график от *notifyme не прави backend заявки.
+ *   – Локален APK/PWA график от диагностиката на известията не прави backend заявки.
  */
 
 const GameNotifier = {

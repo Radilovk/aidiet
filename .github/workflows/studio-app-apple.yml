@@ -21,7 +21,7 @@ on:
         description: 'check | bundle-id | status | certs | metadata | testflight | screenshots | submit | cancel | availability | new-version | capability | delete-cert'
         required: true
         type: choice
-        options: [check, bundle-id, status, certs, metadata, testflight, screenshots, submit, cancel, availability, new-version, capability, delete-cert, demo-check]
+        options: [check, bundle-id, status, certs, metadata, testflight, screenshots, submit, cancel, availability, new-version, capability, delete-cert, demo-check, review]
       id:
         description: 'delete-cert: id на сертификата; availability: fix / BGR; new-version: номер, напр. 1.1'
         required: false

@@ -84,10 +84,10 @@ jobs:
           ruby ios-res/add-entitlements.rb
           npx cap sync ios
           # Плъгините само за Android (Google вход, навигационна лента) не влизат (ios.includePlugins).
-          grep -q 'capacitor-updater' ios/App/CapApp-SPM/Package.swift || { echo "::error::Няма плъгина за обновяване отвътре (@capgo/capacitor-updater)"; exit 1; }
-          MIN=$(node -p "require('./ios-res/live-update.json').minAppVersion")
-          node -e "const a='${{ inputs.version }}'.split('.').map(Number),b='$MIN'.split('.').map(Number);for(let i=0;i<3;i++){if((a[i]||0)!==(b[i]||0)){process.exit((a[i]||0)>(b[i]||0)?0:1)}}" \
-            || { echo "::error::Версията ${{ inputs.version }} е по-ниска от minAppVersion $MIN (ios-res/live-update.json)"; exit 1; }
+          # App Store 2.5.19: без обновяване на кода/страниците извън App Store — такъв плъгин не бива да влиза.
+          if grep -Eiq 'updater|codepush|live-?update' ios/App/CapApp-SPM/Package.swift; then
+            echo "::error::В iOS проекта има плъгин за обновяване отвътре (забранено — App Store 2.5.19)"; cat ios/App/CapApp-SPM/Package.swift; exit 1
+          fi
           if grep -Eiq 'google-auth|navigation-bar' ios/App/CapApp-SPM/Package.swift; then
             echo "::error::В iOS проекта има плъгин само за Android"; cat ios/App/CapApp-SPM/Package.swift; exit 1
           fi
@@ -134,7 +134,16 @@ jobs:
           [ -f "$APP/Assets.car" ] || { echo "::error::Няма икони/ресурси (Assets.car)"; exit 1; }
           [ -f "$APP/public/index.html" ] || { echo "::error::Няма страниците (public/index.html)"; exit 1; }
           [ ! -f "$APP/public/app-update.js" ] || { echo "::error::app-update.js (APK обновяване) е в iOS пакета"; exit 1; }
-          [ -f "$APP/public/web-bundle.json" ] || { echo "::error::Няма web-bundle.json (версията на пакета страници)"; exit 1; }
+          # App Store 2.5.19: без обновяване отвътре и без скрити функции, отключвани от сървъра
+          if grep -rIlE 'CapacitorUpdater|capgo-updater|web-updater|web-bundle|ios-flags|np_ios_full|ios-testers|unlockme|gstatic.com/firebasejs' "$APP/public"; then
+            echo "::error::Следа от обновяване отвътре/тестов режим в страниците (App Store 2.5.19)"; exit 1
+          fi
+          if find "$APP" -iname '*updater*' | grep -q .; then
+            echo "::error::Файл на updater в пакета"; find "$APP" -iname '*updater*'; exit 1
+          fi
+          if grep -rIl 'CapacitorUpdater' "$APP" 2>/dev/null | grep -q . || strings "$APP/App" | grep -q 'CapacitorUpdater'; then
+            echo "::error::CapacitorUpdater е в бинарния файл (App Store 2.5.19)"; exit 1
+          fi
           enc=$(/usr/libexec/PlistBuddy -c 'Print :ITSAppUsesNonExemptEncryption' "$APP/Info.plist")
           [ "$enc" = "false" ] || { echo "::error::ITSAppUsesNonExemptEncryption не е false"; exit 1; }
           family=$(/usr/libexec/PlistBuddy -c 'Print :UIDeviceFamily:0' "$APP/Info.plist")

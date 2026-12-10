@@ -7457,6 +7457,7 @@
             const starters = document.getElementById('chatStarters');
             if (starters) starters.remove();
 
+            /* ios-strip:start — служебните команди в чата не влизат в приложението за iPhone (App Store 2.5.19: без скрити функции) */
             if (message.toLowerCase() === '*log') {
                 input.value = '';
                 addMessageToChat('*log', 'user', false);
@@ -7533,6 +7534,7 @@
                 input.value = '';
                 return;
             }
+            /* ios-strip:end */
             
             // Check demo version daily limit
             if (!isDemoLimitUnlocked && getDailyChatCount() >= MAX_DAILY_CHAT_MESSAGES) {

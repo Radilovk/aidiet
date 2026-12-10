@@ -116,34 +116,5 @@
         });
     })();
 
-    // Тестовият профил (сървърът — /api/app/ios-flags по входа): на iPhone всичко като на Android, за да се тества.
-    // Само за профилите в списъка (админ → тестови профили за iPhone); ревюиращият и клиентите — одобреният набор.
-    // При промяна страницата се презарежда веднъж, за да вземе новия режим (i18n.js чете np_ios_full).
-    (function testerFlags() {
-        try { if (global.top !== global) return; } catch (_) { return; }
-        var uid = get('userId') || '';
-        var was = get('np_ios_full') === '1';
-        if (uid.indexOf('fb_') !== 0) { if (was) { try { global.localStorage.removeItem('np_ios_full'); } catch (_) {} } return; }
-        var last = Number(get('np_ios_full_at') || 0);
-        if (Date.now() - last < 10 * 60 * 1000) return;
-        setTimeout(function () {
-            var sync = global.NutriPlanPlanSync;
-            var tok = sync && typeof sync.getFirebaseIdToken === 'function' ? sync.getFirebaseIdToken(uid) : Promise.resolve(null);
-            Promise.resolve(tok).then(function (idToken) {
-                if (!idToken) return null;
-                return fetch('https://aidiet.radilov-k.workers.dev/api/app/ios-flags', {
-                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ userId: uid, idToken: idToken })
-                }).then(function (r) { return r.ok ? r.json() : null; });
-            }).then(function (f) {
-                if (!f) return;
-                try {
-                    global.localStorage.setItem('np_ios_full_at', String(Date.now()));
-                    if (f.full) global.localStorage.setItem('np_ios_full', '1'); else global.localStorage.removeItem('np_ios_full');
-                } catch (_) {}
-                if (!!f.full !== was) global.location.reload();
-            }).catch(function () { /* следващия път */ });
-        }, 3000);
-    })();
-
     global.NutriinCompanion = { screen: screen };
 })(window);

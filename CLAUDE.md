@@ -44,7 +44,8 @@ biocode.website (`PLAN_APP_BASE_URL`); при изпращане `email-domain.j
   Нов root файл влиза в APK автоматично, освен ако не е в изключенията на `scripts/capacitor-shell.sh` (общ за APK и iOS).
 - iOS (TestFlight, ръчно пускане): `.github/workflows/build-ios.yml` — същите страници, `ios-res/` (Info.plist, икона,
   манифест за поверителност; иконата — `node scripts/build-ios-assets.mjs`), плъгините за iOS — `ios.includePlugins` в
-  `capacitor.config.json`. Подписването — общите `scripts/apple-signing.mjs`/`apple-connect.mjs` (`APP_CONFIG`). План: `IOS_APP_STORE_PLAN.md`.
+  `capacitor.config.json`. **Без обновяване отвътре и без скрити/тестови режими на iPhone** (отказ по App Store 2.5.19 —
+  не ги връщай; проверката е в `build-ios.yml`). Подписването — общите `scripts/apple-signing.mjs`/`apple-connect.mjs` (`APP_CONFIG`). План: `IOS_APP_STORE_PLAN.md`.
 
 ## Бекенд (Cloudflare Worker, общ за Nutriin, fitness, studio)
 - Източник: `worker.entry.js` + импортираните модули в корена, `nutrition-engine/`, `fitness/worker.js`, `studio-platform/`.
