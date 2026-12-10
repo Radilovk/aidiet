@@ -325,6 +325,33 @@ try {
     const days = plan && plan.weekPlan ? Object.keys(plan.weekPlan).length : 0;
     if (!pr.ok || !days) fail(`Профилът няма план (${pr.status}, ключове: ${Object.keys(pj).slice(0, 12).join(', ')}).`);
     console.log(`✓ планът е в профила: ${days} дни`);
+  } else if (action === 'review') {
+    // Състоянието на ревюто и всичко, което API-то дава за отказа (връзките на ресурсите — за нови крайни точки)
+    const app = (await api('GET', `/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE)}`)).data[0];
+    if (!app) fail('Няма приложение в App Store Connect.');
+    const subs = (await api('GET', `/v1/apps/${app.id}/reviewSubmissions?limit=5&include=items`)).data;
+    for (const sub of subs) {
+      console.log(`подаване ${sub.id}: ${JSON.stringify(sub.attributes)}`);
+      console.log(`  връзки: ${Object.keys(sub.relationships || {}).join(', ')}`);
+      const items = await api('GET', `/v1/reviewSubmissions/${sub.id}/items`).catch((e) => ({ data: [], e: e.message }));
+      for (const it of items.data) {
+        console.log(`  елемент ${it.id}: ${JSON.stringify(it.attributes)} · връзки: ${Object.keys(it.relationships || {}).join(', ')}`);
+        for (const [rel, v] of Object.entries(it.relationships || {})) {
+          if (!/appStoreVersion$/.test(rel) && v.links && v.links.related) {
+            const r = await api('GET', v.links.related.replace('https://api.appstoreconnect.apple.com', '')).catch((e) => ({ e: e.message }));
+            console.log(`    ${rel}: ${JSON.stringify(r.data || r.e).slice(0, 1500)}`);
+          }
+        }
+      }
+      for (const [rel, v] of Object.entries(sub.relationships || {})) {
+        if (rel !== 'items' && rel !== 'app' && v.links && v.links.related) {
+          const r = await api('GET', v.links.related.replace('https://api.appstoreconnect.apple.com', '')).catch((e) => ({ e: e.message }));
+          console.log(`  ${rel}: ${JSON.stringify(r.data || r.e).slice(0, 1500)}`);
+        }
+      }
+    }
+    const vers = (await api('GET', `/v1/apps/${app.id}/appStoreVersions?limit=3`)).data;
+    for (const v of vers) console.log(`версия ${v.attributes.versionString}: ${v.attributes.appStoreState} / ${v.attributes.appVersionState || ''} · връзки: ${Object.keys(v.relationships || {}).join(', ')}`);
   } else if (action === 'testflight') {
     // an internal TestFlight group with every team member who may test (their Apple ID gets the TestFlight invitation)
     const app = (await api('GET', `/v1/apps?filter[bundleId]=${encodeURIComponent(BUNDLE)}`)).data[0];
