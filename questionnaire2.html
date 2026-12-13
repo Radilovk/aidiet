@@ -2230,7 +2230,9 @@
         // (вж. skipHandoffAnswered). Здравословните състояния, лекарствата и непоносимостите
         // остават (тук са по-подробни) — само попълнени.
         const HANDOFF_SKIP = ['name', 'email', 'gender', 'height', 'weight', 'sportActivity', 'stressLevel', 'sleepHours', 'waterIntake', 'dietPreference'];
-        const handoffSkipKeys = (handoff) => HANDOFF_SKIP.concat(handoff && handoff.source === 'daotslabna' ? ['goal'] : []);
+        // XB-Studio (приложението на студиата): целите и възрастта са дадени там — само попълнени, ако клиентът ги смени, се питат.
+        const handoffSkipKeys = (handoff) => HANDOFF_SKIP.concat(handoff && handoff.source === 'daotslabna' ? ['goal'] : [],
+            handoff && handoff.source === 'xbstudio' ? ['goal', 'age'] : []);
 
         // Попълване: празните отговори — от пратката. Отговорите, които няма да се питат,
         // се заменят с тези от пратката (по-новите), иначе стар отговор би останал скрит.

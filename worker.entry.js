@@ -15932,7 +15932,7 @@ async function handoffFactsForGeneration(env, token) {
   }
 }
 
-const HANDOFF_SOURCES = ['emoeat', 'airis', 'daotslabna', 'lifeprotocols'];
+const HANDOFF_SOURCES = ['emoeat', 'airis', 'daotslabna', 'lifeprotocols', 'xbstudio'];
 
 /** GET /api/admin/handoff-stats?months=12 — фунията по модул и месец + последните насочени клиенти. */
 async function handleAdminHandoffStats(request, env) {
@@ -18760,7 +18760,12 @@ export default {
           return r.status === 200 ? ((await r.json()).days || {}) : null;
         },
         // …and the client's own Acuity hours in "my hours" of the studio app (cancel / move through Acuity)
-        acuityClient: xbodyStudioClient(env) }));
+        acuityClient: xbodyStudioClient(env),
+        // "Хранене за целите" (studio-platform/nutrition.js): client text in Bulgarian → Gemini Flash; JSON; the daily budget
+        ai: async (prompt) => {
+          if (!(await budgetOk(env, 'free'))) throw new Error('budget');
+          return callGemini(env, prompt, DEFAULT_GEMINI_PLAN_MODEL, 2500, true, 'low', 0.4);
+        } }));
     if (studioResp) return studioResp;
 
     // Handle CORS preflight

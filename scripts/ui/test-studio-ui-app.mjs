@@ -473,6 +473,63 @@ await step('ПИН студио: първият екран иска ПИН (им
   await page.screenshot({ path: `${OUT}/app-pin-onb.png` });
 });
 
+await step('Хранене за целите (ergoline): до 3 съвместими цели, храни в три цвята, денят, добавки; Nutriin — на iPhone само App Store', async () => {
+  const et = (await call('POST', 'admin/login', { studio: 'ergoline', pin: '22222' })).token;
+  const cur = JSON.parse(db.prepare("SELECT settings FROM studios WHERE id='ergoline'").get().settings);
+  await call('POST', 'admin/settings', { studio: 'ergoline', settings: { ...cur, nutrition: true } }, { Authorization: 'Bearer ' + et });
+  store.set('studio:nutriin:ios', 'https://apps.apple.com/bg/app/nutriin/id1');
+  await page.reload(); await page.waitForSelector('.slot');
+  await page.click('#fab');
+  await page.waitForSelector('[data-p=xems-food]');
+  await page.click('[data-p=xems-card]');   // the week and the advice work from the bookings; no tablet report without XEMS
+  await page.waitForSelector('.sheet .xweek');
+  eq(await page.locator('.sheet [data-go=report]').count(), 0, 'the tablet report without XEMS');
+  await page.waitForSelector('.sheet [data-go=nutri]');
+  await page.click('.sheet [data-xb]');
+  await page.click('[data-p=xems-food]');   // no goals yet: the profile first
+  await page.waitForSelector('.xchip[data-g=fat]');
+  await page.click('.xchip[data-g=fat]'); await page.click('.xchip[data-g=cellulite]');
+  if (!(await page.locator('.xchip[data-g=muscle]').isDisabled())) throw new Error('muscle can go with weight loss');
+  if (!/не върви/.test(await page.locator('.xhint').textContent())) throw new Error('no hint why');
+  await page.click('.xchip[data-g=belly]');
+  if (!(await page.locator('.xchip[data-g=energy]').isDisabled())) throw new Error('a fourth goal');
+  await page.click('.xchip[data-k=sex][data-v=F]'); await page.fill('#x-by', '1990'); await page.fill('#x-h', '165'); await page.fill('#x-w', '68');
+  await page.click('.xchip[data-k=diet][data-v=vegetarian]'); await page.click('.xchip[data-k=intol][data-v=lactose]'); await page.click('.xchip[data-k=fcond][data-v=bp]');
+  await page.click('.xchip[data-h="0"]');
+  if (await page.locator('#x-consent').count()) throw new Error('the XEMS consent without XEMS');
+  await page.screenshot({ path: `${OUT}/app-n1-goals.png`, fullPage: true });
+  await page.click('[data-go=send]');
+  await page.waitForSelector('text=Профилът е запазен');
+  const p = await page.evaluate(() => Object.entries(localStorage).find(([k]) => /profile/.test(k) && /goals/.test(localStorage.getItem(k))));
+  if (!p || JSON.parse(p[1]).goals.join() !== 'fat,cellulite,belly') throw new Error('goals not kept: ' + (p && p[1]));
+  await page.evaluate(() => window.Xems.open('xems-food'));
+  await page.waitForSelector('.sheet .nf-card .nf-green li');
+  const green = await page.locator('.sheet .nf-green li b').allTextContents();
+  if (green.some((x) => /Кисело мляко|Пилешко|Риба/.test(x))) throw new Error('lactose/meat in green: ' + green);
+  eq(await page.locator('.sheet .nf-red li.own').count(), 1, 'their own "не за вас"');
+  await page.waitForSelector('.sheet .nf-day');
+  await page.screenshot({ path: `${OUT}/app-n2-food.png`, fullPage: true });
+  await page.click('.sheet [data-go=nutriin]');
+  await page.waitForSelector('.sheet .ni-list');
+  if (/лв|€|EUR|цена/i.test(await page.locator('.sheet').textContent())) throw new Error('a price in the app');
+  if (PLATFORM === 'ios') {
+    await page.waitForSelector('.sheet a.btn.ni[href="https://apps.apple.com/bg/app/nutriin/id1"]');
+    eq(await page.locator('[data-go=handoff]').count(), 0, 'a web link on iPhone');
+  } else {
+    let sent = null;
+    await page.route('https://aidiet.radilov-k.workers.dev/api/handoff', (r) => { sent = JSON.parse(r.request().postData());
+      return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, url: 'https://nutriin.app/handoff.html?t=abc' }) }); });
+    await page.route('https://nutriin.app/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Nutriin</h1>' }));
+    await page.click('[data-go=handoff]');
+    await page.waitForURL(/nutriin\.app\/handoff\.html\?t=abc&from=xbstudio/);
+    eq(sent.source, 'xbstudio', 'source'); eq(sent.profile.goals.join(), 'fat,cellulite,belly', 'goals'); eq(sent.profile.diet, 'vegetarian', 'diet');
+    if ('phone' in sent.profile) throw new Error('the phone goes to Nutriin');
+    await page.goto(PAGE + '?s=ergoline'); await page.waitForSelector('.slot');
+  }
+  await page.screenshot({ path: `${OUT}/app-n3-nutriin.png`, fullPage: true });
+  await page.evaluate(() => window.StudioApp.closeSheet());
+});
+
 console.log('page errors:', errors.length ? errors : 'none');
 await browser.close();
 server.close();

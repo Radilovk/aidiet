@@ -48,6 +48,25 @@ Settings → Secrets and variables → Actions. Workflow-ът го ползва 
   Създаване: GitHub секрет `STUDIO_PIN_ERGOLINE` (5 цифри) → Actions → „Студиа“ → `create`, id `ergoline` →
   `https://ergoline.xbody.online` (admin: `…/admin`). Връзка/QR за клиентите: `https://biocode.website/studio.html?s=ergoline`.
 
+## Хранене за целите + Nutriin (2026-12) — `settings.nutrition`, по подразбиране ИЗКЛЮЧЕНО
+Включва се от admin → „Вход и приложение“ → „Хранене за целите“ (ergoline — от `presets/ergoline.json`).
+Само страницата и worker-ът — **без ново ревю от Apple** (приложението зарежда `studio.html` от сайта).
+- **Профилът** („За тренировките и храненето“): до 3 цели (`GOALS`), несъвместимите се забраняват на място
+  (`GOAL_CONFLICTS`: мускулна маса ↔ отслабване / плосък корем / отводняване); първата е основната и само тя отива към
+  таблета (XEMS, `goal`). Състоянията са разширени с хранителни (`FCOND`), плюс режим (`DIET`) и непоносимости (`INTOL`).
+  Без XEMS профилът остава само на телефона.
+- **„Хранене за моите цели“**: `POST /api/s/nutrition` (`nutrition.js`). Към сървъра — само категории (цели, пол,
+  възрастова група, активност, режим, непоносимости, състояния), без име и телефон. Еднакви категории → един отговор от
+  KV (`studio:nutri:<sha>`, 30 дни), затова повечето клиенти не струват нищо. Текстът е от Gemini Flash (правилото за
+  текст, който клиентът чете), дневният бюджет се проверява (`budgetOk`). След модела пазачът `breaks()` маха от зелено и
+  жълто всичко, което противоречи на непоносимостите/режима, и слага „Не за вас“ начело в червено; дозите се махат.
+  Без модел — готов резервен отговор (не се кешира). При бременност или бъбречно заболяване — само „с лекар“.
+- **Nutriin**: банерът води към екран „Пълен персонален план“ (какво дава, без цени). На **iPhone** — само страницата в
+  App Store (`GET /api/s/nutriin` пита Apple по `com.biocode.nutriplan`; докато я няма — „скоро в App Store“), заради
+  App Store 3.1.1. В уеба и на Android — пратка `source: 'xbstudio'` към `/api/handoff` (`handoff.js`) → въпросникът на
+  Nutriin попълва дадените отговори и не пита отново за пол, възраст, ръст, тегло, цели, активност, режим
+  (`handoffSkipKeys`). Състоянията и непоносимостите идват отметнати — там списъкът е по-подробен.
+
 ## Менюто „Моят профил“ — 4 реда (2026-11)
 **Моите часове · Моят прогрес** (само студио с XEMS код) **· Профил · Студиото.** Всичко рядко е едно ниво надолу:
 - **Профил** = име, имейл, телефон · „За тренировките“ (XEMS профилът) · **Известия** („Преди всеки час“, „Седмицата и
@@ -97,6 +116,7 @@ Settings → Secrets and variables → Actions. Workflow-ът го ползва 
 ## API (накратко)
 Клиент: `GET config`, `GET availability?month=`, `GET logo`, `POST guarantee`, `POST book`, `POST code`,
 `POST mine`, `POST cancel`, `POST move`, `POST verify/start`, `POST verify/finish` (нов телефон: код по Viber).
+`POST nutrition` (хранене за целите), `GET nutriin` (къде е Nutriin).
 Admin (`Authorization: Bearer`): `POST admin/login`, `GET admin/state`, `POST admin/settings`, `admin/logo`,
 `admin/stripe`, `admin/pin`, `GET admin/bookings`, `POST admin/booking`, `admin/charge`, `admin/code`.
 
