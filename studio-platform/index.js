@@ -13,6 +13,7 @@ import { normalizeSettings, publicSettings } from './settings.js';
 import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, tzOffset } from './slots.js';
 import { pushTo, pushReady, savePushToken, forgetPushTokens } from './push.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
+import { normalizeNutriInput, nutritionFor } from './nutrition.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -175,6 +176,34 @@ async function upsertClient(env, studioId, phone, fields) {
     `INSERT INTO clients (studio_id, phone, name, email, created_at) VALUES (?, ?, ?, ?, ?)
      ON CONFLICT (studio_id, phone) DO UPDATE SET name = excluded.name, email = CASE WHEN excluded.email <> '' THEN excluded.email ELSE clients.email END`,
   ).bind(studioId, phone, fields.name || '', fields.email || '', Date.now()).run();
+}
+
+/* ── Хранене за целите (settings.nutrition): categories only, the answer cached for the same categories ── */
+async function handleNutrition(env, studio, b) {
+  if (!studio.settings.nutrition) return err('not_found', 404);
+  const input = normalizeNutriInput(b);
+  if (!input) return err('goals');
+  const out = await nutritionFor(env, input, aiHook);
+  return json({ ok: true, ...out });
+}
+/** GET /api/s/nutriin — where the Nutriin app is: its App Store page once it is out (Apple's lookup, a day in KV) */
+async function handleNutriinLinks(env) {
+  const web = 'https://nutriin.app/';
+  let ios = '';
+  const k = 'studio:nutriin:ios';
+  const kv = env.page_content;
+  const hit = kv ? await kv.get(k).catch(() => null) : null;
+  if (hit !== null && hit !== undefined) ios = hit;
+  else {
+    try {
+      const r = await fetch('https://itunes.apple.com/lookup?bundleId=com.biocode.nutriplan&country=bg');
+      const d = r.ok ? await r.json() : null;
+      const u = d && d.results && d.results[0] && d.results[0].trackViewUrl;
+      ios = typeof u === 'string' && /^https:\/\/apps\.apple\.com\//.test(u) ? u.split('?')[0] : '';
+      if (kv) await kv.put(k, ios, { expirationTtl: ios ? 7 * 86400 : 86400 }).catch(() => {});
+    } catch (_) { /* not known now: no App Store button */ }
+  }
+  return json({ ios, web }, 200, { 'Cache-Control': 'public, max-age=3600' });
 }
 
 /* ── services (settings.services; [] = the studio's one kind of hour) ── */
@@ -361,6 +390,7 @@ const acuOf = (studio) => ({ calendar: studio.settings.acuityCalendar || '', typ
    { list(email, phone, acu) → [{ id, datetime, canceled, canCancel, canMove }] | null, cancel(email, phone, id, acu),
      move(email, phone, id, iso, acu) } — acu: acuOf(studio) */
 let acuityClient = null;
+let aiHook = null;       // set per request by the worker: prompt → the model's text (Gemini Flash, the daily budget checked)
 async function busyForMonth(env, studio, ym) {
   const google = await googleBusy(env, studio, ym);
   return studio.settings.acuity ? google.concat(await acuityBusy(studio, ym)) : google;
@@ -1309,6 +1339,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS });
   if (!env.STUDIO_DB) return err('not_configured', 503);
   acuityFree = opts.acuityFree || null;
+  aiHook = opts.ai || null;
   acuityClient = opts.acuityClient || null;
   const path = url.pathname.slice('/api/s/'.length);
   const limit = (name) => (opts.rateLimit ? opts.rateLimit(name) : null);
@@ -1318,6 +1349,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
     if (path === 'master/studio' && request.method === 'POST') return await handleMaster(env, request, body);
 
     if (request.method === 'GET' && path === 'list') return await handleList(env);
+    if (request.method === 'GET' && path === 'nutriin') return await handleNutriinLinks(env);
     if (request.method === 'POST' && path === 'pin-login') return (await limit('STUDIO_VERIFY')) || (await handlePinLogin(env, body));
 
     const id = slugFrom(env, url, body);
@@ -1334,6 +1366,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       return new Response(bytes, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': v.type, 'Cache-Control': 'public, max-age=31536000, immutable' } });
     }
     if (request.method === 'GET' && path === 'availability') return await handleAvailability(env, ctx, studio, url);
+    if (request.method === 'POST' && path === 'nutrition') return (await limit('STUDIO_MANAGE')) || (await handleNutrition(env, studio, body));
 
     if (path.startsWith('admin/')) {
       const sub = path.slice(6);

@@ -137,6 +137,33 @@ function normalizeSiteQuiz(raw) {
   return { answers, protocol };
 }
 
+// Приложението на студиата XB-Studio (studio.html, „Хранене за моите цели“): профилът за тренировките и храненето.
+const XB_GOALS = ['fat', 'tone', 'belly', 'cellulite', 'drain', 'muscle', 'back', 'massage', 'energy', 'antiage'];
+const XB_COND = ['diabetes', 'bp', 'thyroid', 'gut', 'cholesterol', 'anemia', 'menopause', 'postpartum', 'stress', 'desk'];
+const XB_INTOL = ['lactose', 'gluten', 'nuts', 'eggs', 'fish'];
+const XB_FOCUS = ['abs', 'glutes', 'legs', 'arms', 'back', 'chest'];
+
+function normalizeXbStudio(raw) {
+  const p = raw.profile && typeof raw.profile === 'object' ? raw.profile : {};
+  const year = new Date().getUTCFullYear();
+  const profile = {
+    name: str(p.name, 60),
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str(p.email, 120)) ? str(p.email, 120).toLowerCase() : '',
+    sex: pick(p.sex, ['F', 'M']),
+    by: numIn(p.by, year - 100, year - 12),
+    h: numIn(p.h, 100, 230),
+    w: numIn(p.w, 30, 250),
+    goals: pickList(p.goals, XB_GOALS).slice(0, 3),
+    fit: pick(p.fit, ['low', 'mid', 'high']),
+    diet: pick(p.diet, ['omni', 'vegetarian', 'vegan']),
+    intol: pickList(p.intol, XB_INTOL),
+    cond: pickList(p.cond, XB_COND),
+    focus: pickList(p.focus, XB_FOCUS),
+  };
+  if (!profile.goals.length && !profile.w && !profile.sex) return null;
+  return { studio: str(raw.studio, 80), profile };
+}
+
 /**
  * Пратката от модул → нормализирана (само позволените полета) или null.
  * @param {any} raw
@@ -157,6 +184,10 @@ export function normalizeHandoff(raw, now = new Date()) {
     const body = normalizeSiteQuiz(raw);
     return body ? { v: 1, source: raw.source, at, ...body } : null;
   }
+  if (raw.source === 'xbstudio') {
+    const body = normalizeXbStudio(raw);
+    return body ? { v: 1, source: 'xbstudio', at, ...body } : null;
+  }
   return null;
 }
 
@@ -176,6 +207,13 @@ export function handoffToFacts(h) {
       },
       at: h.at, source: 'airis', status: 'confirmed',
     }];
+  }
+  if (h.source === 'xbstudio') {
+    const facts = [];
+    if (h.profile?.w) facts.push({ kind: 'weight', value: h.profile.w, unit: 'kg', at: h.at, source: 'xbstudio', status: 'confirmed' });
+    const lines = xbLines(h);
+    if (lines.length) facts.push({ kind: 'site_quiz', value: { site: `XB-Studio${h.studio ? ` (${h.studio})` : ''}`, lines, cautions: [] }, at: h.at, source: 'xbstudio', status: 'confirmed' });
+    return facts;
   }
   // Тест от сайт: теглото е измерване; останалото — контекст и бележки за безопасност
   // (нужно, когато профилът вече съществува и въпросникът не се отваря).
@@ -369,8 +407,68 @@ export function siteQuizSummary(h) {
   return { lines, cautions };
 }
 
+const XB_GOAL_TO = {
+  fat: 'Отслабване', belly: 'Изчистване на коремните мазнини', tone: 'Стягане и оформяне на тялото', muscle: 'Стягане и оформяне на тялото',
+  cellulite: 'Антицелулитна програма', drain: 'Детокс и прочистване', antiage: 'Антиейджинг', back: 'Подобряване на здравето',
+  massage: 'Подобряване на здравето', energy: 'Подобряване на здравето',
+};
+const XB_GOAL_TEXT = {
+  fat: 'отслабване', tone: 'стягане и тонус', belly: 'плосък корем', cellulite: 'антицелулитен ефект', drain: 'отводняване', muscle: 'мускулна маса и сила',
+  back: 'здрав гръб и стойка', massage: 'възстановяване', energy: 'енергия и по-малко стрес', antiage: 'стегната кожа и подмладяване',
+};
+const XB_HEALTH = {
+  diabetes: 'Диабет / Инсулинова резистентност', thyroid: 'Щитовидна жлеза (Хашимото и др.)', gut: 'Храносмилателни проблеми',
+  bp: 'Сърдечно-съдови заболявания', cholesterol: 'Метаболитни нарушения', anemia: 'Анемия', menopause: 'Менопауза', postpartum: 'След бременност',
+};
+const XB_INTOL_TEXT = { lactose: 'лактоза', gluten: 'глутен', nuts: 'ядки', eggs: 'яйца', fish: 'риба и морски дарове' };
+const XB_FIT = { low: 'Ниска (1–2 дни седмично)', mid: 'Ниска (1–2 дни седмично)', high: 'Средна (2–4 дни седмично)' };
+const XB_COND_TEXT = { stress: 'стрес или лош сън', desk: 'седяща работа' };
+
+/** Профилът от XB-Studio → попълнен въпросник на Nutriin (въпросите с еднозначен отговор не се задават отново). */
+export function xbPrefill(h) {
+  const p = h?.profile;
+  if (!p) return {};
+  const out = {};
+  if (p.name) out.name = p.name;
+  if (p.email) out.email = p.email;
+  if (p.sex) out.gender = p.sex === 'F' ? 'Жена' : 'Мъж';
+  if (p.by) out.age = String(new Date(h.at || Date.now()).getUTCFullYear() - p.by);
+  if (p.h) out.height = String(Math.round(p.h));
+  if (p.w) out.weight = String(p.w);
+  const goals = [...new Set(p.goals.map(g => XB_GOAL_TO[g]).filter(Boolean))];
+  if (p.cond.includes('postpartum')) goals.push('Възстановяване на тялото след бременност');
+  if (goals.length) out.goal = goals;
+  if (XB_FIT[p.fit]) out.sportActivity = XB_FIT[p.fit];
+  if (p.cond.includes('stress')) out.stressLevel = 'Високо';
+  if (p.diet) out.dietPreference = [{ omni: 'Нямам предпочитания', vegetarian: 'Вегетарианска', vegan: 'Веган' }[p.diet]];
+  if (p.intol.length) out.dietDislike = p.intol.map(x => XB_INTOL_TEXT[x]).join(', ');
+  const health = [...new Set(p.cond.map(c => XB_HEALTH[c]).filter(Boolean))];
+  if (p.intol.length) health.push('Алергии и хранителна непоносимост');
+  if (health.length) out.healthConditions = health;
+  if (p.cond.includes('bp')) out['healthConditions_Сърдечно-съдови заболявания'] = HYPERTENSION_OPTION;
+  if (p.cond.includes('cholesterol')) out['healthConditions_Метаболитни нарушения'] = 'Дислипидемия (висок холестерол или триглицериди)';
+  const notes = [
+    p.goals.length ? `цели: ${p.goals.map(g => XB_GOAL_TEXT[g]).join(', ')}` : '',
+    'тренира EMS (XBODY) в студио',
+    p.cond.includes('desk') ? 'седяща работа' : '',
+  ].filter(Boolean);
+  out.additionalNotes = `От студиото${h.studio ? ` ${h.studio}` : ''} (XB-Studio): ${notes.join('; ')}`.slice(0, 800);
+  return out;
+}
+function xbLines(h) {
+  const p = h.profile;
+  return [
+    p.goals.length ? `цели: ${p.goals.map(g => XB_GOAL_TEXT[g]).join(', ')}` : '',
+    'тренира EMS в студио' + (h.studio ? ` (${h.studio})` : ''),
+    p.diet && p.diet !== 'omni' ? `режим: ${p.diet === 'vegan' ? 'веганско' : 'вегетарианско'}` : '',
+    p.intol.length ? `непоносимости: ${p.intol.map(x => XB_INTOL_TEXT[x]).join(', ')}` : '',
+    p.cond.length ? `да се има предвид: ${p.cond.map(c => (XB_HEALTH[c] || XB_COND_TEXT[c] || c)).join(', ')}` : '',
+  ].filter(Boolean);
+}
+
 /** Попълване на въпросника според модула. */
 export function prefillFor(h) {
+  if (h?.source === 'xbstudio') return xbPrefill(h);
   if (h?.source === 'airis') return airisPrefill(h.questionnaire);
   if (SITE_SOURCES[h?.source]) return sitePrefill(h);
   return {};
@@ -384,6 +482,14 @@ export function handoffPreview(h) {
       source: 'emoeat',
       title: 'Емоционален профил (EmoEat)',
       lines: [h.profile.archetype?.name ? `Архетип: ${h.profile.archetype.name}` : '', h.profile.intensity ? `Интензитет: ${h.profile.intensity}` : '', h.profile.drivers.length ? `Двигатели: ${h.profile.drivers.join(', ')}` : ''].filter(Boolean),
+      at: h.at,
+    };
+  }
+  if (h.source === 'xbstudio') {
+    return {
+      source: 'xbstudio',
+      title: `Профил от студиото${h.studio ? ` ${h.studio}` : ''}`,
+      lines: [...xbLines(h).slice(0, 3), 'Нов профил: отговорите попълват въпросника — въпросите, на които вече си отговорил(а), не се задават отново.'],
       at: h.at,
     };
   }

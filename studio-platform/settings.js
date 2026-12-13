@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS = {
   pinLogin: false,                              // the client signs in with phone + their own 4-digit PIN (no code by Viber / e-mail)
   locked: false,                                // the app stays on this studio: no "Смени студио", no other studio's link moves it
   services: [],                                 // { id, name, minutes, price } chosen before the hour; [] = one kind (slot.minutes, price)
+  nutrition: true,                              // "Хранене за целите" (ON for every studio; the studio may turn it off): goals, foods / the day / supplements (AI) + Nutriin
 };
 
 /** the studio's services, checked: up to 12, unique ids, a length the schedule can hold */
@@ -116,6 +117,7 @@ export function normalizeSettings(raw) {
       .filter((l) => l.title && /^https:\/\//.test(l.url)).slice(0, 3),
     pinLogin: s.pinLogin === true,
     locked: s.locked === true,
+    nutrition: s.nutrition !== false,   // on unless the studio turned it off
     services: normalizeServices(s.services, int(sl.minutes, 10, 240, d.slot.minutes)),
     notice: {
       id: int(s.notice && s.notice.id, 0, 4e9, 0),

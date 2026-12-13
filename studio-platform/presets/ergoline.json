@@ -88,6 +88,7 @@
   ],
   "pinLogin": true,
   "locked": true,
+  "nutrition": true,
   "services": [
     {
       "id": "ems",

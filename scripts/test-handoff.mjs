@@ -117,5 +117,23 @@ const ah = normalizeHandoff({ source: 'airis', questionnaire: { healthStatus: ['
 const ap = airisPrefill(ah.questionnaire);
 ok(ap.healthConditions.includes('Сърдечно-съдови заболявания') && ap.healthConditions.includes('Диабет / Инсулинова резистентност') && /Бременност/.test(ap.additionalNotes), 'IrisMap: състоянията стигат до въпросника и бележките');
 ok(ap.dietDislike === 'лактоза' && !/умора\. умора/.test(ap.additionalNotes), 'IrisMap: без повторения');
+
+// ── XB-Studio (приложението на студиата) ───────────────────────────────
+const xb = normalizeHandoff({ source: 'xbstudio', completedAt: '2026-12-01T10:00:00Z', studio: 'Xbody Studio Ergoline', phone: '0888',
+  profile: { name: 'Ели', email: 'Eli@X.bg', sex: 'F', by: 1990, h: 165, w: 68, goals: ['fat', 'cellulite', 'belly', 'muscle', 'zzz'], fit: 'mid',
+    diet: 'vegetarian', intol: ['lactose', 'zz'], cond: ['bp', 'stress', 'thyroid', 'postpartum'], focus: ['abs'], pin: '1234' } });
+ok(xb && xb.source === 'xbstudio' && !('phone' in xb) && !('pin' in xb.profile) && xb.profile.goals.length === 3 && xb.profile.intol.join() === 'lactose' && xb.profile.email === 'eli@x.bg', 'XB-Studio: само позволените полета, до 3 цели');
+const xp = prefillFor(xb);
+ok(xp.gender === 'Жена' && xp.age === '36' && xp.height === '165' && xp.weight === '68' && xp.name === 'Ели' && xp.email === 'eli@x.bg', 'XB-Studio: лични данни → въпросника');
+ok(xp.goal.join() === 'Отслабване,Антицелулитна програма,Изчистване на коремните мазнини,Възстановяване на тялото след бременност', 'XB-Studio: целите → целите на Nutriin');
+ok(xp.dietPreference.join() === 'Вегетарианска' && xp.dietDislike === 'лактоза' && xp.stressLevel === 'Високо' && xp.sportActivity, 'XB-Studio: режим, непоносимост, стрес, активност');
+ok(xp.healthConditions.includes('Сърдечно-съдови заболявания') && xp.healthConditions.includes('Щитовидна жлеза (Хашимото и др.)') && xp.healthConditions.includes('След бременност')
+  && xp.healthConditions.includes('Алергии и хранителна непоносимост') && xp['healthConditions_Сърдечно-съдови заболявания'] === 'Хипертония (високо кръвно налягане)', 'XB-Studio: състоянията → въпросника');
+ok(/Ergoline/.test(xp.additionalNotes) && /EMS/.test(xp.additionalNotes), 'XB-Studio: бележка за студиото');
+const xf = handoffToFacts(xb).map(normalizeFact).filter(Boolean);
+ok(xf.length === 2 && xf[0].kind === 'weight' && xf[0].value === 68 && xf[1].kind === 'site_quiz', 'XB-Studio → тегло + профилът като контекст');
+ok(handoffPreview(xb).source === 'xbstudio' && /Ergoline/.test(handoffPreview(xb).title), 'XB-Studio: преглед');
+ok(normalizeHandoff({ source: 'xbstudio', profile: {} }) === null, 'XB-Studio: празен профил — отказ');
+ok(prefillFor(normalizeHandoff({ source: 'xbstudio', profile: { sex: 'M', goals: ['muscle', 'energy'], diet: 'omni' } })).goal.join() === 'Стягане и оформяне на тялото,Подобряване на здравето', 'XB-Studio: мускули и енергия');
 console.log(`\n=== handoff: ${pass} pass, ${fail} fail ===`);
 process.exit(fail ? 1 : 0);

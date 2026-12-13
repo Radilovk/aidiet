@@ -9,6 +9,7 @@ import { strict as assert } from 'node:assert';
 import { handleStudioApi, handleStudioSite } from '../studio-platform/index.js';
 import { slotsForMonth, zonedMs, zonedParts, tzOffset } from '../studio-platform/slots.js';
 import { normalizeSettings } from '../studio-platform/settings.js';
+import { normalizeNutriInput } from '../studio-platform/nutrition.js';
 
 /* ── D1 on node:sqlite ── */
 function d1(db) {
@@ -85,10 +86,12 @@ globalThis.fetch = async (input, init = {}) => {
 
 let acuityFreeMock = null;
 let acuityClientMock = null;   // the client's own Acuity hours (XBODY Burgas)   // the worker's Acuity hook (XBODY Burgas while Acuity still runs)
+let aiMock = null;   // the nutrition model: prompt → text
 async function api(method, path, body, headers = {}) {
   const r = await handleStudioApi(new Request(`https://w.test/api/s/${path}`, {
     method, headers: { 'Content-Type': 'application/json', ...headers }, body: method === 'GET' ? undefined : JSON.stringify(body || {}),
-  }), env, ctx, { ...(acuityFreeMock ? { acuityFree: acuityFreeMock } : {}), ...(acuityClientMock ? { acuityClient: acuityClientMock } : {}) });
+  }), env, ctx, { ...(acuityFreeMock ? { acuityFree: acuityFreeMock } : {}), ...(acuityClientMock ? { acuityClient: acuityClientMock } : {}),
+    ...(aiMock ? { ai: aiMock } : {}) });
   await Promise.all(waits.splice(0));
   return { status: r.status, d: await r.json().catch(() => null) };
 }
@@ -595,6 +598,64 @@ await t('PIN: 5 wrong tries lock that phone for 15 minutes', async () => {
   for (let i = 0; i < 5; i++) await api('POST', 'pin-login', { phone: '0888414999', pin: '9999' });
   assert.equal((await api('POST', 'pin-login', { phone: '0888414999', pin: '2468' })).status, 429);
   [...store.keys()].filter((k) => k.startsWith('studio:pinfail:c:')).forEach((k) => store.delete(k));
+});
+
+await t('nutrition: on for every studio unless it turns it off; goals that conflict never both; the guard, the cache, the fallback', async () => {
+  const ask = { studio: 'burgas', goals: ['muscle', 'fat', 'cellulite', 'energy'], sex: 'F', age: '35-44', diet: 'vegetarian', intol: ['lactose'], cond: ['bp', 'x'] };
+  assert.equal(normalizeSettings({}).nutrition, true); assert.equal(normalizeSettings({ nutrition: false }).nutrition, false);
+  const bl = (await api('POST', 'admin/login', { studio: 'burgas', pin: '12345' })).d.token;
+  const bs = JSON.parse(db.prepare("SELECT settings FROM studios WHERE id = 'burgas'").get().settings);
+  await api('POST', 'admin/settings', { studio: 'burgas', settings: { ...bs, nutrition: false } }, { Authorization: `Bearer ${bl}` });
+  assert.equal((await api('POST', 'nutrition', ask)).status, 404);   // the studio turned it off
+  assert.equal((await api('GET', 'config?studio=burgas')).d.nutrition, false);
+  await api('POST', 'admin/settings', { studio: 'burgas', settings: { ...bs } }, { Authorization: `Bearer ${bl}` });
+  assert.equal((await api('GET', 'config?studio=burgas')).d.nutrition, true);   // stored before the key existed → on
+  assert.deepEqual(normalizeNutriInput(ask).goals, ['muscle', 'cellulite']);   // fat dropped next to muscle; at most 3 kept
+  assert.equal(normalizeNutriInput({ goals: ['nope'] }), null);
+  const lg = await api('POST', 'admin/login', { studio: 'ergo', pin: '12345' });
+  await api('POST', 'admin/settings', { studio: 'ergo', settings: { nutrition: true } }, { Authorization: `Bearer ${lg.d.token}` });
+  assert.equal((await api('GET', 'config?studio=ergo')).d.nutrition, true);
+  let calls = 0;
+  aiMock = async (prompt) => {
+    calls++;
+    assert.match(prompt, /vegetarian/); assert.match(prompt, /lactose/); assert.ok(!/Иван|0888/.test(prompt));   // categories only
+    return '```json\n' + JSON.stringify({
+      summary: 'Протеин във всяко хранене.',
+      green: [{ name: 'Кисело мляко', why: 'протеин' }, { name: 'Безлактозно кисело мляко', why: 'протеин' }, { name: 'Леща', why: 'фибри' },
+        { name: 'Пилешко филе', why: 'постно' }, { name: 'Броколи', why: 'фибри' }, { name: 'Яйца', why: 'протеин' }],
+      yellow: [{ name: 'Сирене', why: 'сол' }, { name: 'Ориз', why: 'порция' }],
+      red: [{ name: 'Захар', why: 'празни калории' }, { name: 'Мляко', why: 'лактоза' }, { name: 'Колбаси', why: 'сол' }],
+      day: [{ title: 'Закуска', text: 'Яйца и зеленчуци.' }, { title: 'Обяд', text: 'Леща и салата.' }, { title: 'Вечеря', text: 'Тофу и зеленчуци.' }],
+      supplements: [{ name: 'Витамин D', why: '1000 IU дневно през зимата', caution: 'С лекар' }],
+    }) + '\n```';
+  };
+  const r1 = (await api('POST', 'nutrition', { ...ask, studio: 'ergo' })).d;
+  assert.equal(r1.ok, true);
+  assert.deepEqual(r1.green.map((x) => x.name), ['Безлактозно кисело мляко', 'Леща', 'Броколи', 'Яйца']);   // lactose and meat out
+  assert.deepEqual(r1.yellow.map((x) => x.name), ['Ориз']);
+  assert.equal(r1.red[0].own, true); assert.ok(!r1.red.some((x) => x.name === 'Мляко'));   // their own "не за вас" first, not twice
+  assert.ok(!/1000/.test(r1.supplements[0].why));   // no doses
+  const r2 = (await api('POST', 'nutrition', { ...ask, studio: 'ergo', cond: ['x', 'bp'] })).d;   // the same categories: from the cache
+  assert.equal(r2.cached, true); assert.equal(calls, 1);
+  aiMock = async () => { throw new Error('budget'); };
+  const r3 = (await api('POST', 'nutrition', { studio: 'ergo', goals: ['drain'], diet: 'vegan' })).d;
+  assert.equal(r3.fallback, true); assert.ok(r3.green.length >= 3);
+  assert.ok(!r3.green.some((x) => /Яйца|Пилешко|Риба|Кисело/.test(x.name)));   // the fallback goes through the same guard
+  assert.equal((await api('POST', 'nutrition', { studio: 'ergo', goals: ['drain'], diet: 'vegan' })).d.fallback, true);   // not cached
+  aiMock = null;
+  assert.equal((await api('POST', 'nutrition', { studio: 'ergo', goals: [] })).status, 400);
+});
+
+await t('nutriin: the App Store page once Apple knows the app; cached', async () => {
+  const prev = globalThis.fetch;
+  let looked = 0;
+  globalThis.fetch = async (u) => { looked++; assert.match(String(u), /itunes\.apple\.com\/lookup\?bundleId=com\.biocode\.nutriplan/);
+    return new Response(JSON.stringify({ results: [{ trackViewUrl: 'https://apps.apple.com/bg/app/nutriin/id123?uo=4' }] }), { status: 200 }); };
+  try {
+    assert.deepEqual((await api('GET', 'nutriin')).d, { ios: 'https://apps.apple.com/bg/app/nutriin/id123', web: 'https://nutriin.app/' });
+    await api('GET', 'nutriin');
+    assert.equal(looked, 1);
+  } finally { globalThis.fetch = prev; }
 });
 
 console.log(`\n${passed} проверки минаха`);
