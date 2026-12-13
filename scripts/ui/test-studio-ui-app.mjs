@@ -484,10 +484,20 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.click('[data-p=xems-card]');   // the week and the advice work from the bookings; no tablet report without XEMS
   await page.waitForSelector('.sheet .xweek');
   eq(await page.locator('.sheet [data-go=report]').count(), 0, 'the tablet report without XEMS');
+  await page.locator('.sheet .xfood').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/app-n-hub.png` });
   await page.waitForSelector('.sheet [data-go=nutri]');
   await page.click('.sheet [data-xb]');
-  await page.click('[data-p=xems-food]');   // no goals yet: the profile first
+  await page.click('[data-p=xems-food]');   // no goals yet: the profile first, then straight to the advice
   await page.waitForSelector('.xchip[data-g=fat]');
+  await page.waitForSelector('.sheet .xtip:has-text("Изберете целите си")');
+  if (await page.locator('.xchip[data-k=focus]').count() || await page.locator('.xchip[data-h]').count()) throw new Error('EMS questions without XEMS (they would go nowhere)');
+  await page.click('.sheet .xphone [data-info=phone]');   // an "i": its own window over the sheet
+  await page.waitForSelector('.imodal h4:has-text("Къде са данните")');
+  await page.screenshot({ path: `${OUT}/app-n0-info.png` });
+  await page.click('.imodal [data-ix]');
+  await page.waitForSelector('.imodal', { state: 'detached' });
+  await page.waitForSelector('.xchip[data-g=fat]');   // the sheet is still there
   await page.click('.xchip[data-g=fat]'); await page.click('.xchip[data-g=cellulite]');
   if (!(await page.locator('.xchip[data-g=muscle]').isDisabled())) throw new Error('muscle can go with weight loss');
   if (!/не върви/.test(await page.locator('.xhint').textContent())) throw new Error('no hint why');
@@ -497,15 +507,15 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   if (!(await page.locator('.xchip[data-g=energy]').isDisabled())) throw new Error('a fourth goal');
   await page.click('.xchip[data-k=sex][data-v=F]'); await page.fill('#x-by', '1990'); await page.fill('#x-h', '165'); await page.fill('#x-w', '68');
   await page.click('.xchip[data-k=diet][data-v=vegetarian]'); await page.click('.xchip[data-k=intol][data-v=lactose]'); await page.click('.xchip[data-k=fcond][data-v=bp]');
-  await page.click('.xchip[data-h="0"]');
   if (await page.locator('#x-consent').count()) throw new Error('the XEMS consent without XEMS');
   await page.screenshot({ path: `${OUT}/app-n1-goals.png`, fullPage: true });
   await page.click('[data-go=send]');
-  await page.waitForSelector('text=Профилът е запазен');
+  await page.waitForSelector('.sheet .nf-tl .nf-green .nf-f');   // saved → the advice, no detour
   const p = await page.evaluate(() => Object.entries(localStorage).find(([k]) => /profile/.test(k) && /goals/.test(localStorage.getItem(k))));
   if (!p || JSON.parse(p[1]).goals.join() !== 'fat,cellulite,belly') throw new Error('goals not kept: ' + (p && p[1]));
-  await page.evaluate(() => window.Xems.open('xems-food'));
-  await page.waitForSelector('.sheet .nf-tl .nf-green .nf-f');
+  await page.click('.sheet [data-info=tiles]');
+  await page.waitForSelector('.imodal h4:has-text("За деня")');
+  await page.click('.imodal [data-ix]');
   const green = await page.locator('.sheet .nf-green .nf-f').allTextContents();
   if (green.some((x) => /Кисело мляко|Пилешко|Скумрия/.test(x))) throw new Error('lactose/meat in green: ' + green);
   eq(await page.locator('.sheet .nf-red .nf-f.own').count(), 1, 'their own "не понасяте"');
@@ -529,6 +539,8 @@ await step('Хранене за целите (ergoline): до 3 съвмести
     await page.route('https://aidiet.radilov-k.workers.dev/api/handoff', (r) => { sent = JSON.parse(r.request().postData());
       return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ success: true, url: 'https://nutriin.app/handoff.html?t=abc' }) }); });
     await page.route('https://nutriin.app/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Nutriin</h1>' }));
+    await page.waitForSelector('[data-go=handoff]');
+    await page.screenshot({ path: `${OUT}/app-n3-nutriin-web.png` });
     await page.click('[data-go=handoff]');
     await page.waitForURL(/nutriin\.app\/handoff\.html\?t=abc&from=xbstudio/);
     eq(sent.source, 'xbstudio', 'source'); eq(sent.profile.goals.join(), 'fat,cellulite,belly', 'goals'); eq(sent.profile.diet, 'vegetarian', 'diet');

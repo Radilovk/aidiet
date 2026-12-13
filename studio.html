@@ -384,7 +384,7 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .xtiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .xchip:disabled { opacity: .38; cursor: default; }
 .xhint { font-size: 12px; color: var(--muted); margin: 6px 0 0; min-height: 16px; }
-.nf-goals { display: flex; flex-wrap: wrap; gap: 6px; margin: -2px 0 14px; }
+.nf-goals { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 4px; }
 .nf-goals span { padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--brand); background: color-mix(in srgb, var(--brand) 11%, transparent); }
 .nf-lead { font-size: 16px; line-height: 1.45; font-weight: 600; margin: 14px 2px 4px; letter-spacing: -.01em; }
 .nf-tl { display: grid; gap: 14px; padding: 14px; border-radius: 20px; background: var(--soft); }
@@ -412,16 +412,52 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .nf-note { font-size: 12px; color: var(--muted); text-align: center; margin: 14px 8px 0; }
 .nf-skel { height: 34px; border-radius: 12px; background: var(--soft); animation: nfPulse 1.2s ease-in-out infinite alternate; }
 @keyframes nfPulse { from { opacity: .55; } to { opacity: 1; } }
-.nf-banner { margin-top: 18px; border-radius: 20px; padding: 14px 16px; color: #fff; background: linear-gradient(135deg, #0a6a4e, #14a874); cursor: pointer; border: 0; width: 100%; text-align: left; display: flex; gap: 12px; align-items: center; font: inherit; box-shadow: 0 12px 26px -14px rgba(10,106,78,.7); }
-.nf-banner img { width: 42px; height: 42px; border-radius: 12px; background: #fff; padding: 5px; flex: none; }
-.nf-banner span { flex: 1; } .nf-banner b { display: block; font-size: 16px; } .nf-banner small { opacity: .88; font-size: 13px; }
-.nf-banner .i { opacity: .8; }
-.ni-hero { text-align: center; padding: 8px 0 0; } .ni-hero img { height: 44px; }
-.ni-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 16px 0 12px; }
-.ni-grid div { display: grid; justify-items: center; gap: 8px; padding: 14px 4px; border-radius: 16px; background: var(--soft); font-size: 13px; font-weight: 600; text-align: center; line-height: 1.2; }
-.ni-grid .i { width: 24px; height: 24px; color: #12a36f; }
-.ni-sub { text-align: center; font-size: 13px; color: var(--muted); margin: 0 0 4px; }
-.btn.ni, .btn.ni:not(.sec):not(.danger):not(.quiet) { background: linear-gradient(160deg, #19b57d, #0b7a55) !important; box-shadow: 0 10px 24px -10px rgba(18,163,111,.55) !important; color: #fff; }
+/* the "i" and its window */
+.ibtn { display: inline-grid; place-items: center; width: 30px; height: 30px; margin: -8px -4px -8px 2px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; vertical-align: middle; -webkit-tap-highlight-color: transparent; }
+.ibtn .i { width: 17px; height: 17px; }
+.sec-title .ibtn { margin-top: -10px; margin-bottom: -10px; }
+.imodal { position: fixed; inset: 0; z-index: 70; display: grid; place-items: center; padding: 24px; background: rgba(10,12,14,.42); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); animation: fade .18s ease both; }
+.imodal-card { width: 100%; max-width: 360px; padding: 22px 20px 16px; border-radius: 24px; background: var(--card); box-shadow: 0 24px 60px rgba(0,0,0,.28); animation: rise .26s var(--ease, ease) both; }
+.imodal-card h4 { margin: 0 0 10px; font-size: 18px; letter-spacing: -.01em; }
+.imodal-card p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; color: var(--text); }
+.imodal-card .btn { margin-top: 8px; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.nf-h { display: flex; align-items: center; justify-content: space-between; }
+.nf-edit { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; background: var(--soft); color: var(--muted); cursor: pointer; }
+.nf-edit .i { width: 16px; height: 16px; }
+.xphone { display: flex; align-items: center; gap: 2px; }
+/* "Моят прогрес": the food is one card */
+.xfood { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 18px; border: 0; background: var(--soft); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.xfood > span:nth-child(2) { flex: 1; min-width: 0; } .xfood b { display: block; font-size: 16px; } .xfood small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.xf-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; color: #fff; background: linear-gradient(145deg, #2fbf71, #118a4e); }
+.xf-dots { display: flex; gap: 4px; margin-top: 7px; } .xf-dots em { width: 18px; height: 5px; border-radius: 3px; background: var(--dot); }
+.xfood > .i { color: var(--muted); }
+/* Nutriin: its own world — deep teal glass, light in the corners, the apple in one line */
+.nb, .ni-hero { position: relative; overflow: hidden; isolation: isolate; color: #EAF6F2; border-radius: 26px;
+  background: radial-gradient(120% 90% at 100% 0%, rgba(0,224,220,.34), transparent 55%), radial-gradient(90% 90% at 0% 100%, rgba(16,204,80,.30), transparent 60%),
+    linear-gradient(150deg, #04303A 0%, #06424A 48%, #0A5141 100%);
+  box-shadow: 0 18px 40px -18px rgba(4,48,58,.75), inset 0 1px 0 rgba(255,255,255,.14), inset 0 0 0 1px rgba(255,255,255,.06); }
+.nb { display: block; width: 100%; margin-top: 22px; padding: 20px 18px 18px; border: 0; text-align: left; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.nb::after, .ni-hero::after { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(180deg, rgba(255,255,255,.07), transparent 40%); }
+.nb-mark { position: absolute; z-index: -1; right: -26px; bottom: -34px; width: 168px; opacity: .95; filter: drop-shadow(0 0 22px rgba(46,214,140,.35)); pointer-events: none; }
+.nb-body { display: block; max-width: 64%; }
+.nb-word { display: block; height: 22px; width: auto; margin-bottom: 14px; }
+.nb b, .ni-hero b { display: block; font-size: 22px; line-height: 1.18; letter-spacing: -.02em; font-weight: 750; color: #fff; }
+.nb small, .ni-hero small { display: block; margin-top: 8px; font-size: 14px; line-height: 1.4; color: rgba(234,246,242,.78); }
+.nb-cta { display: inline-flex; align-items: center; gap: 2px; margin-top: 16px; padding: 8px 10px 8px 16px; border-radius: 999px; font-size: 14px; font-weight: 650; color: #fff;
+  background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.22); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+.nb-cta .i { width: 16px; height: 16px; }
+.nb:active { transform: scale(.985); transition: transform .12s; }
+.ni-hero { padding: 24px 20px 26px; margin-top: 4px; }
+.ni-hero .nb-mark { width: 190px; right: -30px; bottom: -44px; }
+.ni-hero b, .ni-hero small { max-width: 66%; }
+.ni-hero .nb-word { margin-bottom: 18px; }
+.ni-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 10px; }
+.ni-grid div { display: grid; justify-items: center; gap: 8px; padding: 14px 4px 12px; border-radius: 18px; background: var(--soft); font-size: 13px; font-weight: 600; text-align: center; line-height: 1.2; }
+.ni-grid .i { width: 24px; height: 24px; color: #12935A; }
+@media (prefers-color-scheme: dark) { .ni-grid .i { color: #4ADE80; } }
+.ni-sub { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 13px; color: var(--muted); margin: 0 0 4px; }
+.btn.ni, .btn.ni:not(.sec):not(.danger):not(.quiet) { background: linear-gradient(120deg, #0A6B66 0%, #14935A 55%, #22B35E 100%) !important; box-shadow: 0 12px 26px -12px rgba(10,107,102,.7) !important; color: #fff; }
 .xtile { text-align: center; padding: 14px 6px; border-radius: 16px; background: var(--soft); }
 .xtile .i { color: var(--brand); width: 22px; height: 22px; }
 .xtile b { display: block; font-size: 22px; margin-top: 4px; }
@@ -770,6 +806,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     book: '<path d="M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>',
     camera: '<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8.5 7l1.5-2.5h4L15.5 7"/><circle cx="12" cy="13.5" r="3.5"/>',
     chat: '<path d="M4 5.5h16v11H9.5L5 20v-3.5H4z"/>',
+    pen: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M13.5 7l3 3"/>',
   };
   const ic = (n) => `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n]}</svg>`;
   const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -2718,6 +2755,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   /* the food side of the profile (studios with "Хранене за целите"): kept on the phone only */
   const FCOND = [['diabetes', 'Диабет или инсулинова резистентност'], ['bp', 'Високо кръвно'], ['thyroid', 'Щитовидна жлеза'], ['gut', 'Стомах, рефлукс или подуване'],
     ['cholesterol', 'Висок холестерол'], ['anemia', 'Анемия'], ['menopause', 'Менопауза']];
+  const FSTOP = [['pregnancy', 'Бременност или кърмене'], ['kidney', 'Бъбречно заболяване']];   // without XEMS (else: the EMS health answer)
+  const NCOND = [['desk', 'Седяща работа'], ['stress', 'Стрес или лош сън'], ['postpartum', 'Раждане през последната година']];   // without XEMS
   const DIET = [['omni', 'Ям всичко'], ['vegetarian', 'Вегетарианско'], ['vegan', 'Веганско']];
   const INTOL = [['lactose', 'Лактоза'], ['gluten', 'Глутен'], ['nuts', 'Ядки'], ['eggs', 'Яйца'], ['fish', 'Риба и морски дарове']];
   const FITNESS = [['low', 'Рядко'], ['mid', '1–2 пъти седмично'], ['high', 'Тренирам редовно']];
@@ -2770,6 +2809,11 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const prof = () => Object.assign({ focus: [], cond: [], contra: [], fcond: [], intol: [] }, load('profile', {}));
   const sent = () => load('sent', null);
   const labels = (list, vals) => list.filter((o) => (vals || []).includes(o[0])).map((o) => o[1]);
+  /* pregnancy or the kidneys: the food is for a doctor (the EMS health answer, or the food conditions without XEMS) */
+  function stopOf(p) {
+    const all = [...(p.contra || []), ...(p.fcond || [])];
+    return all.includes('pregnancy') ? 'бременност или кърмене' : all.includes('kidney') ? 'бъбречно заболяване' : '';
+  }
   function missing(p) {
     const out = [];
     const about = [['sex', 'пол'], ['by', 'година на раждане'], ['h', 'ръст'], ['w', 'тегло']].filter((f) => !p[f[0]]).map((f) => f[1]);
@@ -2777,6 +2821,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (!goalsOf(p).length) out.push('цел');
     if (nutri() && !p.diet) out.push('как се храните');
     if (!p.fit) out.push('колко често спортувате');
+    if (!xems()) return out;   // without the tablet: no zones and no EMS health answer (they would go nowhere)
     if (!(p.focus || []).length) out.push('зони');
     if (!(p.contra || []).length && !p.healthNo) out.push('въпросът за здравето');
     return out;
@@ -2821,7 +2866,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const thousands = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
   function foodPlan() {
     const p = prof();
-    if ((p.contra || []).includes('pregnancy') || (p.contra || []).includes('kidney')) return { stop: (p.contra || []).includes('pregnancy') ? 'бременност' : 'бъбречно заболяване' };
+    const stop = stopOf(p);
+    if (stop) return { stop };
     const f = load('food', null);
     const own = f && f.id === cardId() ? f : null;
     const fresh = own && own.w > 0 && Date.now() - own.t < 120 * 864e5;
@@ -3043,7 +3089,12 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     }
     const fp = foodPlan();
     html += '<p class="sec-title">Хранене</p>';
-    if (fp.stop) html += `<div class="policy">${ic('info')}<div>При ${fp.stop} храненето се определя заедно със специалист. Попитайте треньора си при следващата тренировка.</div></div>`;
+    if (nutri() && !fp.stop) {   // one card: everything about the food is behind it
+      const has = goalsOf(prof()).length;
+      html += `<button class="xfood" data-go="nutri"><span class="xf-ic">${ic('apple')}</span><span><b>Хранене за моите цели</b><small>${has && fp.kcal
+        ? `${thousands(fp.kcal)} kcal · ${fp.protein} г протеин · ${String(fp.water).replace('.', ',')} л вода` : has ? 'Храни, денят, добавки' : 'Изберете целите си'}</small>
+        <i class="xf-dots"><em class="nf-green"></em><em class="nf-yellow"></em><em class="nf-red"></em></i></span>${ic('chev')}</button>`;
+    } else if (fp.stop) html += `<div class="policy">${ic('info')}<div>При ${fp.stop} храненето се определя заедно със специалист. Попитайте треньора си при следващата тренировка.</div></div>`;
     else if (fp.kcal) {
       html += `<div class="xtiles"><div class="xtile">${ic('fire')}<b>${thousands(fp.kcal)}</b><small>kcal ${fp.cut > 0 ? (fp.goal === 'fat' ? 'за отслабване' : 'за стягане') : fp.cut < 0 ? 'за мускулна маса' : 'на ден'}</small></div>
         <div class="xtile">${ic('egg')}<b>${fp.protein}<em>г</em></b><small>протеин</small></div>
@@ -3053,7 +3104,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       if (fp.trend !== null && Math.abs(fp.trend) >= 0.1) src.push('теглото ' + (fp.trend < 0 ? '−' : '+') + Math.abs(fp.trend).toFixed(1).replace('.', ',') + ' кг седмично');
       html += `<p class="small muted" style="text-align:center;margin:8px 0 0">${esc(src.length ? src.join(' · ') : 'по данните в профила Ви')}. Ориентир за деня, не диета.</p>`;
     } else html += `<button class="next-btn" data-go="fill">${ic('fire')}<span><small>Нека сметнем калориите Ви</small><strong>Остава: ${esc((fp.miss || []).join(', '))}</strong></span><span class="go">${ic('chev')}</span></button>`;
-    html += `<details class="xadv xday"><summary>${ic('clock')}<span>В деня на тренировка</span>${ic('chev')}</summary><div class="xtips">` +
+    if (!nutri() || fp.stop) html += `<details class="xadv xday"><summary>${ic('clock')}<span>В деня на тренировка</span>${ic('chev')}</summary><div class="xtips">` +
       tip('clock', 'Хапнете леко 1–2 часа преди — не на гладно и не на пълен стомах.') +
       tip('drop', 'Половин литър вода в повече — чаша преди и след.') +
       tip('egg', 'До час след нея — протеин' + (fp.meal ? ', около ' + fp.meal + ' г' : '') + '.', 'Кисело мляко, яйца, извара, риба или пилешко.') +
@@ -3062,7 +3113,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     html += card && card.url
       ? `<button class="btn" data-go="report" style="margin-top:16px">${ic('chart')}${card.n === 0 ? 'Измерванията на кантара' : 'Отчетите от тренировките'}${news() ? ' · ново' : ''}</button>`
       : xems() ? '<p class="small muted" style="text-align:center;margin:14px 0 0">Отчетите се появяват тук след първата тренировка или измерване.</p>' : '';
-    if (nutri()) html = html.replace('<p class="sec-title">Хранене</p>', `<p class="sec-title">Хранене</p><button class="next-btn" data-go="nutri" style="margin-bottom:10px">${ic('apple')}<span><small>Храни, денят, добавки</small><strong>Хранене за моите цели</strong></span><span class="go">${ic('chev')}</span></button>`);
     A.sheet(html + back, (e) => {
       if (e.target.closest('[data-go=nutri]')) { openNutri(); return; }
       if (e.target.closest('[data-xb]')) A.openProfile();
@@ -3076,8 +3126,36 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const GOAL_TIP = { fat: 'Отслабването идва от по-малко захар и тестени, не от пропуснати хранения.', tone: 'Разделете протеина в 3–4 хранения — така мускулите го използват най-добре.',
     cellulite: 'По-малко сол и готови храни, повече вода и зеленчуци.', drain: 'По-малко сол, повече вода, зеленчуци и плодове.', massage: 'Вода и протеин и на следващия ден помагат на мускулите да се възстановят.',
     muscle: 'Протеин във всяко хранене и без пропуснати хранения — мускулите растат от достатъчно храна.' };
+  /* ── "i": a short explanation in its own window, over whatever is open ── */
+  const INFO = {
+    goals: ['Цели', 'Първата е основната — по нея се смятат калориите.\nНякои цели искат обратното: мускулната маса — повече храна, отслабването — по-малко. Затова не вървят заедно.'],
+    phone: ['Къде са данните', 'Профилът е на телефона Ви. За съветите към сървъра отиват само категории — цели, възраст, режим, непоносимости. Без име и телефон.\nКъм Nutriin — само ако го изберете Вие.'],
+    food: ['Как са направени', 'По целите, режима, непоносимостите и това, което сте отбелязали в профила. Промените ли профила — съветите се обновяват.\nОриентир за здравословно хранене, не лечение. При заболяване, лекарства, бременност или кърмене — първо с лекар.'],
+    colors: ['Цветовете', 'Зелено — често.\nЖълто — в малки порции.\nЧервено — рядко или никак, за тези цели.\n\nДокоснете храна — ще видите защо.'],
+    supps: ['Добавки', 'Само най-честите и безопасни. Дали Ви трябват и колко — с лекар или фармацевт, особено при заболяване, лекарства, бременност или кърмене.'],
+    transfer: ['Какво се пренася', 'Пол, възраст, ръст, тегло, целите, режимът, непоносимостите и състоянията. Във въпросника на Nutriin те са попълнени — остават само новите въпроси.\nТелефонът не се пренася.'],
+  };
+  const infoBtn = (k, label) => `<button type="button" class="ibtn" data-info="${k}" aria-label="${esc(label || 'Какво е това')}">${ic('info')}</button>`;
+  function showInfo(k) {
+    const t = typeof k === 'string' ? INFO[k] : k;
+    if (!t) return;
+    const w = document.createElement('div');
+    w.className = 'imodal';
+    w.innerHTML = `<div class="imodal-card" role="dialog" aria-modal="true"><h4>${esc(t[0])}</h4>${t[1].split('\n\n').map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join('')}<button class="btn" data-ix>Разбрах</button></div>`;
+    w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('[data-ix]')) w.remove(); });
+    document.body.appendChild(w);
+    w.querySelector('[data-ix]').focus();
+  }
+  let tilesInfo = null;
+  document.addEventListener('click', (e) => {   // before the sheet's own handler: an "i" only explains
+    const b = e.target.closest('[data-info]');
+    if (!b) return;
+    e.stopPropagation(); e.preventDefault();
+    showInfo(b.dataset.info === 'tiles' ? tilesInfo : b.dataset.info);
+  }, true);
+
   /* Профил за тренировките: view or edit; the health answer needs its own consent */
-  let st = null, health = null;
+  let st = null, health = null, thenFood = false;
   function chips(k, list, multi) {
     return `<div class="xchips">${list.map((o) => { const onn = multi ? (st[k] || []).includes(o[0]) : st[k] === o[0];
       return `<button type="button" class="xchip" data-k="${k}" data-v="${o[0]}"${multi ? ' data-m="1"' : ''} aria-pressed="${onn}">${o[1]}</button>`; }).join('')}</div>`;
@@ -3111,28 +3189,35 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (!edit) {
       html += `<ul class="list">${row('За Вас', [st.sex ? (st.sex === 'F' ? 'Жена' : 'Мъж') : '', st.by ? (new Date().getFullYear() - st.by) + ' г.' : '', st.h ? st.h + ' см' : '', st.w ? st.w + ' кг' : ''].filter(Boolean).join(' · '))}
         ${row(goalsOf(st).length > 1 ? 'Цели' : 'Цел', labels(GOALS, goalsOf(st)).join(', '))}${row('Спорт', labels(FITNESS, [st.fit])[0])}${row('Зони', labels(FOCUS, st.focus).join(', '))}
-        ${row('Да имаме предвид', [...labels(COND, st.cond), ...labels(FCOND, st.fcond)].join(', '))}
+        ${row('Да имаме предвид', [...labels(COND, st.cond), ...labels([...FCOND, ...FSTOP], st.fcond)].join(', '))}
         ${nutri() ? row('Хранене', [labels(DIET, [st.diet])[0], (st.intol || []).length ? 'без ' + labels(INTOL, st.intol).join(', ').toLowerCase() : ''].filter(Boolean).join(' · ')) : ''}${row('Здраве', (st.contra || []).length ? labels(CONTRA, st.contra).join(', ') : st.healthNo ? 'Няма медицинска причина' : '')}${row('Бележка', st.note)}</ul>
         <button class="btn" data-go="edit">Промени</button>${back}`;
     } else {
       if (!sent() && Date.now() - load('prefilled', 0) < 30 * 864e5) {
         html += `<div class="xtip" style="margin:0 0 10px">${ic('check')}<span>Попълнихме от предишния Ви профил<small>Проверете, отговорете за здравето и запазете.</small></span></div>`;
       }
-      html += `<p class="small muted" style="margin-top:0">${xems() ? `Помага на треньора да настрои интензитета, зоните и почивките спрямо Вас. Отива само в ${esc(A.cfg().brand.name)}.` : 'Остава на телефона Ви.'}</p>
-        <p class="sec-title">За Вас</p>${chips('sex', [['F', 'Жена'], ['M', 'Мъж']], false)}
+      if (thenFood) html += `<div class="xtip" style="margin:0 0 10px">${ic('apple')}<span>Изберете целите си<small>После съветите за храненето са готови.</small></span></div>`;
+      html += xems() ? `<p class="small muted" style="margin-top:0">Помага на треньора да настрои интензитета, зоните и почивките спрямо Вас. Отива само в ${esc(A.cfg().brand.name)}.</p>`
+        : `<p class="small muted xphone" style="margin-top:0">Остава на телефона Ви${infoBtn('phone')}</p>`;
+      html += `<p class="sec-title">За Вас</p>${chips('sex', [['F', 'Жена'], ['M', 'Мъж']], false)}
         <div class="xnums">${num('x-by', 'Година на раждане', '', st.by, 1920, 2016)}${num('x-h', 'Ръст', 'см', st.h, 100, 230)}${num('x-w', 'Тегло', 'кг', st.w, 30, 250)}</div>
-        <p class="sec-title">Цели <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· до ${MAX_GOALS}</span></p>${goalChips()}
-        <p class="sec-title">Колко често спортувате</p>${chips('fit', FITNESS, false)}
-        <p class="sec-title">Зони за акцент <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· няколко</span></p>${chips('focus', FOCUS, true)}
-        <p class="sec-title">Какво да имаме предвид <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· няколко</span></p>${chips('cond', COND, true)}${nutri() ? chips('fcond', FCOND, true) : ''}
-        ${nutri() ? `<p class="sec-title">Хранене</p>${chips('diet', DIET, false)}
-        <p class="sec-title">Не понасям</p>${chips('intol', INTOL, true)}
-` : ''}
-        <p class="sec-title">Има ли медицинска причина да не тренирате с EMS?</p>
+        <p class="sec-title">Цели <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· до ${MAX_GOALS}</span>${infoBtn('goals')}</p>${goalChips()}
+        <p class="sec-title">Колко често спортувате</p>${chips('fit', FITNESS, false)}`;
+      if (xems()) {
+        html += `<p class="sec-title">Зони за акцент <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· няколко</span></p>${chips('focus', FOCUS, true)}
+        <p class="sec-title">Какво да имаме предвид <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· няколко</span></p>${chips('cond', COND, true)}${nutri() ? chips('fcond', FCOND, true) : ''}`;
+      } else {
+        html += `<p class="sec-title">Какво да имаме предвид <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· ако има</span></p>${chips('cond', NCOND, true)}${chips('fcond', [...FCOND, ...FSTOP], true)}`;
+      }
+      if (nutri()) html += `<p class="sec-title">Хранене</p>${chips('diet', DIET, false)}<p class="sec-title">Не понасям</p>${chips('intol', INTOL, true)}`;
+      if (xems()) {
+        html += `<p class="sec-title">Има ли медицинска причина да не тренирате с EMS?</p>
         <div class="xchips"><button type="button" class="xchip" data-h="0" aria-pressed="${health === false}">Не</button><button type="button" class="xchip" data-h="1" aria-pressed="${health === true}">Да или не знам</button></div>
         ${health === true ? `${chips('contra', CONTRA, true)}<p class="small muted">Ще го обсъдим с Вас преди тренировката.</p>` : ''}
         <label class="f">Нещо друго, което да знаем<textarea id="x-note" maxlength="300" style="min-height:64px" placeholder="по желание">${esc(st.note || '')}</textarea></label>
-        ${health === true && xems() ? `<label class="tick"><input type="checkbox" id="x-consent"><span>Съгласен/на съм данните за здравето ми да се изпратят на ${esc(A.cfg().brand.name)}, само за безопасна тренировка.</span></label>` : ''}
+        ${health === true ? `<label class="tick"><input type="checkbox" id="x-consent"><span>Съгласен/на съм данните за здравето ми да се изпратят на ${esc(A.cfg().brand.name)}, само за безопасна тренировка.</span></label>` : ''}`;
+      }
+      html += `
         <p class="err" id="x-err"></p>
         <div class="acts"><button class="btn" data-go="send">Запази профила</button><button class="btn quiet" data-xb>Назад</button></div>`;
     }
@@ -3167,7 +3252,9 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (!xems()) {   // no tablet: the profile stays on the phone (the food advice gets only its categories)
       st.goal = xemsGoal(goalsOf(st));
       save('profile', st); save('sent', Date.now());
-      A.toast('Профилът е запазен'); openData(false); A.syncReminders();
+      A.syncReminders();
+      if (thenFood && goalsOf(st).length) { thenFood = false; openNutri(); return; }
+      A.toast('Профилът е запазен'); openData(false);
       return;
     }
     if (health === true && !(document.getElementById('x-consent') || {}).checked) { err.textContent = 'Моля, потвърдете съгласието за данните за здравето.'; return; }
@@ -3185,7 +3272,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       const r = await fetch(API + '/v1/profile', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ studio: A.cfg().xems, key: k, profile: Object.assign({ t: Math.floor(Date.now() / 1000) }, p) }) });
       const d = await r.json().catch(() => null);
-      if (d && d.ok) { save('sent', Date.now()); A.toast('Профилът е изпратен до студиото'); openData(false); A.syncReminders(); return; }
+      if (d && d.ok) { save('sent', Date.now()); A.syncReminders(); if (thenFood) { thenFood = false; openNutri(); return; } A.toast('Профилът е изпратен до студиото'); openData(false); return; }
       A.unbusy(go); err.textContent = ((r, d) => {   // why the studio's server did not take the profile — a clear line and its code (it says what to fix)
         const e = (d && d.error) || '', m = String((d && d.message) || '');
         if (r.status === 404 || e === 'unknown_studio') return 'Студиото още не приема профила онлайн — кажете на треньора. Данните са запазени на телефона. (studio)';
@@ -3212,28 +3299,37 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     `<button type="button" class="nf-f${x.own ? ' own' : ''}" data-why="${esc(x.why || '')}">${esc(x.name)}</button>`).join('')}</div><p class="nf-why"></p></div>` : '');
   const DAY_IC = [[/закуск/i, 'sun'], [/обяд/i, 'plate'], [/вечер/i, 'moon'], [/преди/i, 'bolt'], [/след/i, 'spark'], [/вода/i, 'drop'], [/междин|снак/i, 'apple']];
   const dayIc = (t) => (DAY_IC.find(([re]) => re.test(t)) || [0, 'clock'])[1];
+  /* the Nutriin card: its own world (the deep teal of its glass, the apple drawn in one line, its words) */
+  const NI_MARK = 'brand/nutriin-mark-dark.svg', NI_WORD = 'brand/nutriin-wordmark-dark.svg';
+  const niBanner = () => `<button class="nb" data-go="nutriin"><img class="nb-mark" src="${NI_MARK}" alt=""><span class="nb-body">
+    <img class="nb-word" src="${NI_WORD}" alt="Nutriin"><b>Започва отвътре.<br>Личи навън.</b><small>Пълен хранителен план — за всеки ден.</small>
+    <span class="nb-cta">Разгледай ${ic('chev')}</span></span></button>`;
   function nutriHtml(d) {
     const p = prof();
-    let html = `<h3>Хранене за моите цели</h3><div class="nf-goals">${labels(GOALS, goalsOf(p)).map((g) => `<span>${esc(g)}</span>`).join('')}</div>`;
+    let html = `<h3 class="nf-h">Хранене за моите цели${infoBtn('food')}</h3>
+      <div class="nf-goals">${labels(GOALS, goalsOf(p)).map((g) => `<span>${esc(g)}</span>`).join('')}<button type="button" class="nf-edit" data-go="goals" aria-label="Промени целите">${ic('pen')}</button></div>`;
     const fp = foodPlan();
-    if (fp.kcal) html += `<div class="xtiles"><div class="xtile">${ic('fire')}<b>${thousands(fp.kcal)}</b><small>kcal на ден</small></div>
+    if (fp.kcal) {
+      const src = fp.scaleAt ? 'По измерването на кантара от ' + new Date(fp.scaleAt).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' }) + '.' : 'По ръста, теглото, възрастта, движението и основната Ви цел.';
+      tilesInfo = ['За деня', `${src}\nПротеинът е около ${fp.goal === 'muscle' ? '1,8' : '1,6'} г на кг. Водата — около 33 мл на кг, повече в деня на тренировка.\nОриентир, не диета.`];
+      html += `<p class="sec-title">За деня${infoBtn('tiles', 'Как са сметнати')}</p><div class="xtiles"><div class="xtile">${ic('fire')}<b>${thousands(fp.kcal)}</b><small>kcal на ден</small></div>
       <div class="xtile">${ic('egg')}<b>${fp.protein}<em>г</em></b><small>протеин</small></div><div class="xtile">${ic('drop')}<b>${String(fp.water).replace('.', ',')}<em>л</em></b><small>вода</small></div></div>`;
+    }
     if (!d) return html + `<div class="nf-tl" style="margin-top:14px">${[70, 55, 62].map((w) => `<div class="nf-skel" style="width:${w}%"></div>`).join('')}</div>`;
     if (d.summary) html += `<p class="nf-lead">${esc(d.summary)}</p>`;
-    html += `<p class="sec-title">Храни</p><div class="nf-tl">${gList('nf-green', 'Препоръчани', d.green)}${gList('nf-yellow', 'С мярка', d.yellow)}${gList('nf-red', 'Избягвайте', d.red)}</div>`;
+    html += `<p class="sec-title">Храни${infoBtn('colors')}</p><div class="nf-tl">${gList('nf-green', 'Препоръчани', d.green)}${gList('nf-yellow', 'С мярка', d.yellow)}${gList('nf-red', 'Избягвайте', d.red)}</div>`;
     if ((d.day || []).length) html += `<p class="sec-title">Денят</p><div class="nf-day">${d.day.map((x) =>
       `<div><span class="ico">${ic(dayIc(x.title))}</span><span><b>${esc(x.title)}</b>${esc(x.text)}</span></div>`).join('')}</div>`;
-    if ((d.supplements || []).length) html += `<p class="sec-title">Добавки</p><div class="nf-sup">${d.supplements.map((x) =>
+    if ((d.supplements || []).length) html += `<p class="sec-title">Добавки${infoBtn('supps')}</p><div class="nf-sup">${d.supplements.map((x) =>
       `<div>${ic('pill')}<span><b>${esc(x.name)}</b>${x.why ? ` <small>· ${esc(x.why)}</small>` : ''}</span></div>`).join('')}</div>`;
-    html += '<p class="nf-note">Ориентир, не лечение. При заболяване, лекарства или бременност — първо с лекар.</p>';
-    html += `<button class="nf-banner" data-go="nutriin"><img src="brand/nutriin-icon.svg" alt=""><span><b>Пълен план с Nutriin</b><small>Меню · рецепти · пазаруване</small></span>${ic('chev')}</button>`;
-    return html;
+    return html + niBanner();
   }
   async function openNutri() {
     const p = prof();
-    if (!goalsOf(p).length) { openData(true); A.toast('Първо изберете целите си'); return; }
-    if ((p.contra || []).includes('pregnancy') || (p.contra || []).includes('kidney')) {
-      A.sheet(`<h3>Хранене за моите цели</h3><div class="policy">${ic('info')}<div>При ${(p.contra || []).includes('pregnancy') ? 'бременност' : 'бъбречно заболяване'} храненето се определя заедно с лекар или диетолог.</div></div>${back}`, (e) => { if (e.target.closest('[data-xb]')) A.openProfile(); });
+    if (!goalsOf(p).length) { thenFood = true; st = null; openData(true); return; }
+    const stop = stopOf(p);
+    if (stop) {
+      A.sheet(`<h3>Хранене за моите цели</h3><div class="policy">${ic('info')}<div>При ${stop} храненето се определя с лекар или диетолог.</div></div>${back}`, (e) => { if (e.target.closest('[data-xb]')) A.openProfile(); });
       return;
     }
     const input = nutriInput();
@@ -3249,6 +3345,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         if (!was) { f.classList.add('on'); f.closest('.nf-g').querySelector('.nf-why').textContent = f.dataset.why; }
         return;
       }
+      if (e.target.closest('[data-go=goals]')) { thenFood = true; st = null; openData(true); return; }
       if (e.target.closest('[data-xb]')) A.openProfile();
       else if (e.target.closest('[data-go=nutriin]')) openNutriin();
     });
@@ -3265,12 +3362,12 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         Store page, once it is out. On the web and on Android: Nutriin's questionnaire, with the answers given here. ── */
   const IOS = () => Boolean(A.app && window.Capacitor && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios');
   async function openNutriin() {
-    const feats = [['cal', 'Меню'], ['book', 'Рецепти'], ['cart', 'Пазаруване'], ['camera', 'Снимка на чинията'], ['chat', 'Асистент'], ['chart', 'Напредък']];
+    const feats = [['cal', 'Меню за деня'], ['book', 'Рецепти'], ['cart', 'Пазаруване'], ['camera', 'Снимка на чинията'], ['chat', 'Асистент'], ['chart', 'Напредък']];
     const ios = IOS();
-    const html = `<div class="ni-hero"><picture><source srcset="brand/nutriin-logo-dark.svg" media="(prefers-color-scheme: dark)"><img src="brand/nutriin-logo.svg" alt="Nutriin"></picture></div>
-      <h3 style="text-align:center;margin:10px 0 0">Вашият план за всеки ден</h3>
+    const html = `<div class="ni-hero"><img class="nb-mark" src="${NI_MARK}" alt=""><img class="nb-word" src="${NI_WORD}" alt="Nutriin">
+        <b>Храненето, видяно отвътре.</b><small>Планът се подрежда по Вас — и се променя с Вас.</small></div>
       <div class="ni-grid">${feats.map(([i, t]) => `<div>${ic(i)}<span>${t}</span></div>`).join('')}</div>
-      ${ios ? '' : '<p class="ni-sub">Отговорите от студиото са вече попълнени.</p>'}
+      ${ios ? '' : `<p class="ni-sub">Отговорите от студиото са вече попълнени${infoBtn('transfer')}</p>`}
       <div id="ni-go"></div><p class="err" id="ni-err"></p><button class="btn quiet" data-ni-back>Назад</button>`;
     A.sheet(html, async (e) => {
       if (e.target.closest('[data-ni-back]')) { openNutri(); return; }
