@@ -10,7 +10,7 @@ export const DEFAULT_SETTINGS = {
   address: '',
   phone: '',
   mapUrl: '',
-  texts: { hero: '', message: '', terms: '' },
+  texts: { hero: '', message: '', terms: '', about: '' },
   price: 0,
   currency: 'EUR',
   timezone: 'Europe/Sofia',
@@ -28,13 +28,30 @@ export const DEFAULT_SETTINGS = {
   acuityCalendar: '',                           // its Acuity calendar id ('' = XBODY Burgas, 4715375); stored also as acuity: { calendar, type }
   acuityType: '',                               // its Acuity appointment type id ('' = the calendar's own, see the worker)
   xems: '',                                     // the studio's XEMS code (Моят прогрес, Хранене, Профил за тренировките); '' = off
-  links: [],                                    // up to 3 buttons at the top of the page (e.g. Чести въпроси, Ефекти): { title, url }
+  links: [],                                    // up to 3 pages under „Информация“ at the foot of the page (e.g. Чести въпроси, Ефекти): { title, url }
+  social: { web: '', facebook: '', instagram: '' }, // the round buttons of the studio card at the foot of the page ('' = none)
   // — per studio, all OFF by default (the studios before them work exactly as they did) —
   pinLogin: false,                              // the client signs in with phone + their own 4-digit PIN (no code by Viber / e-mail)
   locked: false,                                // the app stays on this studio: no "Смени студио", no other studio's link moves it
   services: [],                                 // { id, name, minutes, price } chosen before the hour; [] = one kind (slot.minutes, price)
   nutrition: true,                              // "Хранене за целите" (ON for every studio; the studio may turn it off): goals, foods / the day / supplements (AI) + Nutriin
 };
+
+/** the studio's web page and social pages: https only, and Facebook / Instagram only on their own hosts */
+function socialOf(v) {
+  const o = v && typeof v === 'object' ? v : {};
+  const url = (x, host) => {
+    let u = String(x || '').trim();
+    if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u;
+    u = u.replace(/^http:\/\//i, 'https://');
+    try {
+      const p = new URL(u);
+      if (p.protocol !== 'https:' || (host && !host.test(p.hostname))) return '';
+      return p.href.slice(0, 300);
+    } catch (_) { return ''; }
+  };
+  return { web: url(o.web), facebook: url(o.facebook, /(^|\.)(facebook\.com|fb\.com)$/i), instagram: url(o.instagram, /(^|\.)instagram\.com$/i) };
+}
 
 /** the studio's services, checked: up to 12, unique ids, a length the schedule can hold */
 function normalizeServices(list, slotMinutes) {
@@ -85,7 +102,7 @@ export function normalizeSettings(raw) {
     address: str(s.address, 200),
     phone: str(s.phone, 40),
     mapUrl: /^https:\/\//.test(String(s.mapUrl || '')) ? str(s.mapUrl, 500) : '',
-    texts: { hero: str(t.hero, 600), message: str(t.message, 1200), terms: str(t.terms, 8000) },
+    texts: { hero: str(t.hero, 600), message: str(t.message, 1200), terms: str(t.terms, 8000), about: str(t.about, 600) },
     price: Math.max(0, Math.round(Number(s.price) * 100) / 100 || 0),
     currency: /^[A-Z]{3}$/.test(String(s.currency)) ? String(s.currency) : d.currency,
     timezone: tz,
@@ -115,6 +132,7 @@ export function normalizeSettings(raw) {
     xems: /^[a-z0-9][a-z0-9-]{3,23}$/.test(String(s.xems || '')) ? String(s.xems) : '',
     links: (Array.isArray(s.links) ? s.links : []).map((l) => ({ title: str(l && l.title, 30), url: str(l && l.url, 500) }))
       .filter((l) => l.title && /^https:\/\//.test(l.url)).slice(0, 3),
+    social: socialOf(s.social),
     pinLogin: s.pinLogin === true,
     locked: s.locked === true,
     nutrition: s.nutrition !== false,   // on unless the studio turned it off

@@ -19,7 +19,9 @@
  */
 import { execFileSync } from 'node:child_process';
 import { pbkdf2Sync, randomBytes, randomInt } from 'node:crypto';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const DB = 'studios';
 const KV_ID = '81fc0991b2764918b682f9ca170abd4b';   // page_content (production): the Viber outbox
@@ -38,12 +40,24 @@ function sql(command) {
 }
 const q = (s) => `'${String(s).replace(/'/g, "''")}'`;
 const fail = (msg) => { console.error(`::error::${msg}`); process.exit(1); };
-/** studio-platform/presets/<id>.json (the studio's settings, kept in the repo), or null */
+/** studio-platform/presets/<id>.json (the studio's settings, kept in the repo), or null. "logoFrom": another studio's
+    logo (e.g. "xbody" — the XBODY logo of Burgas), copied by copyLogo; not a setting itself */
 function presetOf(id) {
   const f = `studio-platform/presets/${id}.json`;
   if (!existsSync(f)) return null;
-  const { _note, ...st } = JSON.parse(readFileSync(f, 'utf8'));
+  const { _note, logoFrom, ...st } = JSON.parse(readFileSync(f, 'utf8'));
+  if (logoFrom) Object.defineProperty(st, 'logoFrom', { value: String(logoFrom), enumerable: false });
   return st;
+}
+/** the logo of studio <from> becomes the logo of <to> (KV studio:logo:<id>); → its version for brand.logo, or 0 */
+function copyLogo(from, to) {
+  if (!/^[a-z0-9-]{2,40}$/.test(from) || from === to) return 0;
+  const v = wrangler(['kv', 'key', 'get', `studio:logo:${from}`, `--namespace-id=${KV_ID}`, '--remote']).trim();
+  if (!v.startsWith('{') || !JSON.parse(v).b64) return 0;
+  const file = join(mkdtempSync(join(tmpdir(), 'logo-')), 'logo.json');
+  writeFileSync(file, v);
+  wrangler(['kv', 'key', 'put', `studio:logo:${to}`, `--path=${file}`, `--namespace-id=${KV_ID}`, '--remote']);
+  return Date.now() % 1e9;
 }
 
 function phoneOf(p) {
@@ -132,7 +146,9 @@ try {
       name = String(a2 || id).slice(0, 80);
       const preset = presetOf(id);
       if (preset && !a2) name = preset.brand.name;
-      const settings = JSON.stringify(preset ? { ...preset, brand: { ...preset.brand, name } } : { brand: { name }, ...(phone ? { phone } : {}) });
+      const logo = preset && preset.logoFrom ? copyLogo(preset.logoFrom, id) : 0;
+      if (logo) summary.push(`✓ логото на ${preset.logoFrom}`);
+      const settings = JSON.stringify(preset ? { ...preset, brand: { ...preset.brand, name, ...(logo ? { logo } : {}) } } : { brand: { name }, ...(phone ? { phone } : {}) });
       if (preset) summary.push(`✓ настройки от studio-platform/presets/${id}.json`);
       sql(`INSERT INTO studios (id, settings, secrets, pin_hash, version, created_at) VALUES (${q(id)}, ${q(settings)}, '{}', ${q(pinHash(pin))}, 1, ${Date.now()})`);
       summary.push(`✓ студио ${id} („${name}“)`);
@@ -166,7 +182,9 @@ try {
     const row = sql(`SELECT settings FROM studios WHERE id = ${q(id)}`)[0];
     if (!row) fail(`Няма студио ${id}. Първо create.`);
     const cur = JSON.parse(row.settings || '{}');
-    const next = { ...cur, ...preset, brand: { ...(cur.brand || {}), ...preset.brand } };
+    const logo = preset.logoFrom ? copyLogo(preset.logoFrom, id) : 0;
+    if (logo) summary.push(`✓ ${id}: логото на ${preset.logoFrom}`);
+    const next = { ...cur, ...preset, brand: { ...(cur.brand || {}), ...preset.brand, ...(logo ? { logo } : {}) } };
     sql(`UPDATE studios SET settings = ${q(JSON.stringify(next))}, version = version + 1 WHERE id = ${q(id)}`);
     summary.push(`✓ ${id}: настройките от studio-platform/presets/${id}.json (до минута се виждат в приложението)`);
   } else if (action === 'stripe-env') {
