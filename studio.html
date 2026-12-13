@@ -2908,8 +2908,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const w = facts();
     const prog = news() ? (card.n === 0 ? 'Ново измерване' : 'Нов анализ от тренировката') : w && w.known
       ? `Тази седмица ${w.now} от ${w.target}${w.rhythm >= 2 ? ` · ритъм ${w.rhythm} седм.` : ''}` : 'Седмицата, съветите и храненето';
-    return `<li><button data-p="xems-card">${ic('chart')}<span>Моят прогрес${news() ? ' <b style="color:var(--brand)">•</b>' : ''}<small>${esc(prog)}</small></span><span class="go">${ic('chev')}</span></button></li>` +
-      (nutri() ? `<li><button data-p="xems-food">${ic('apple')}<span>Хранене за моите цели<small>${esc(goalsOf(prof()).length ? 'Храни, денят, добавки' : 'Изберете целите си')}</small></span><span class="go">${ic('chev')}</span></button></li>` : '');
+    return `<li><button data-p="xems-card">${ic('chart')}<span>Моят прогрес${news() ? ' <b style="color:var(--brand)">•</b>' : ''}<small>${esc(prog)}</small></span><span class="go">${ic('chev')}</span></button></li>`;   // the food: one card inside
   }
   /* the training profile, as one row inside Профил */
   function dataItem() {
@@ -2994,7 +2993,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   /* the training profile not filled in (or not complete): one calm reminder at a good moment — the evening after a booked
      hour at 19:00, else in 2 days — at most once a week and three times in all, then never again; gone once it is sent */
   function profileNote(booked, now, slotMin) {
-    const miss = sent() ? missing(prof()) : null;
+    if (!xems()) return null;   // the reminder is for the trainer's profile; the food alone does not nag
+    const miss = sent() ? missing(prof()).filter((x) => x !== 'как се храните') : null;
     if (miss && !miss.length) return null;
     const st = load('pnudge', { n: 0, at: 0, last: 0 });
     if (st.at && st.at <= now) { st.n++; st.last = st.at; st.at = 0; save('pnudge', st); }   // the last one was shown

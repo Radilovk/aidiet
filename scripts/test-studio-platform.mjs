@@ -600,10 +600,16 @@ await t('PIN: 5 wrong tries lock that phone for 15 minutes', async () => {
   [...store.keys()].filter((k) => k.startsWith('studio:pinfail:c:')).forEach((k) => store.delete(k));
 });
 
-await t('nutrition: off by default; goals that conflict never both; the guard, the cache, the fallback', async () => {
+await t('nutrition: on for every studio unless it turns it off; goals that conflict never both; the guard, the cache, the fallback', async () => {
   const ask = { studio: 'burgas', goals: ['muscle', 'fat', 'cellulite', 'energy'], sex: 'F', age: '35-44', diet: 'vegetarian', intol: ['lactose'], cond: ['bp', 'x'] };
-  assert.equal((await api('POST', 'nutrition', ask)).status, 404);   // the studio has not turned it on
-  assert.equal(normalizeSettings({}).nutrition, false);
+  assert.equal(normalizeSettings({}).nutrition, true); assert.equal(normalizeSettings({ nutrition: false }).nutrition, false);
+  const bl = (await api('POST', 'admin/login', { studio: 'burgas', pin: '12345' })).d.token;
+  const bs = JSON.parse(db.prepare("SELECT settings FROM studios WHERE id = 'burgas'").get().settings);
+  await api('POST', 'admin/settings', { studio: 'burgas', settings: { ...bs, nutrition: false } }, { Authorization: `Bearer ${bl}` });
+  assert.equal((await api('POST', 'nutrition', ask)).status, 404);   // the studio turned it off
+  assert.equal((await api('GET', 'config?studio=burgas')).d.nutrition, false);
+  await api('POST', 'admin/settings', { studio: 'burgas', settings: { ...bs } }, { Authorization: `Bearer ${bl}` });
+  assert.equal((await api('GET', 'config?studio=burgas')).d.nutrition, true);   // stored before the key existed → on
   assert.deepEqual(normalizeNutriInput(ask).goals, ['muscle', 'cellulite']);   // fat dropped next to muscle; at most 3 kept
   assert.equal(normalizeNutriInput({ goals: ['nope'] }), null);
   const lg = await api('POST', 'admin/login', { studio: 'ergo', pin: '12345' });

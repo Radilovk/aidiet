@@ -258,7 +258,7 @@ await step('profile button bottom right: menu → studio (map link, hours) → b
   await page.click('#fab');
   await page.waitForSelector('.menu');
   await page.screenshot({ path: `${OUT}/app-5-menu.png` });
-  eq(await page.locator('.sheet .menu > li').count(), 3, 'menu rows (no XEMS): часове · профил · студиото');
+  eq(await page.locator('.sheet .menu > li').count(), 4, 'menu rows (no XEMS, the food on): часове · прогрес · профил · студиото');
   await page.click('[data-p=studio]');
   await page.waitForSelector('.hrs');
   if (!(await page.locator('.sheet a[href*="maps"]').count())) throw new Error('no navigation link');
@@ -285,7 +285,7 @@ await step('profile button bottom right: menu → studio (map link, hours) → b
 });
 await step('XEMS module: off by default; with the studio code — Моят прогрес (week, advice, food, report) and За тренировките in Профил (health only with its own consent)', async () => {
   await page.click('#fab');
-  if (await page.locator('[data-p=xems-card]').count()) throw new Error('the module shows without an XEMS code');
+  if (await page.locator('[data-p=xems-data]').count() && (await page.locator('[data-p=xems-data]').textContent()).includes('Профил за тренировките')) throw new Error('the trainer profile without an XEMS code');
   await page.click('.sheet [data-close]');
   const sent = [];
   await page.route('https://license.biocode-bg.com/**', async (route) => {
@@ -316,7 +316,7 @@ await step('XEMS module: off by default; with the studio code — Моят пр�
   await page.waitForSelector('.sheet .xadv summary:has-text("1,5–2 л вода")');   // the drain's "until the next one"
   await page.click('.sheet .xadvs .xadv summary');
   await page.waitForSelector('.sheet .xadvs .xadv[open] p');
-  await page.waitForSelector('.xtiles');
+  await page.waitForSelector('.sheet .xfood');   // the food is one card (on for every studio)
   await page.screenshot({ path: `${OUT}/app-x2-progress.png`, fullPage: true });
   await page.click('[data-go=report]');   // the report opens inside the app, not in another screen
   await page.waitForSelector('.viewer iframe[src*="license.biocode-bg.com/"]');
@@ -480,15 +480,13 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   store.set('studio:nutriin:ios', 'https://apps.apple.com/bg/app/nutriin/id1');
   await page.reload(); await page.waitForSelector('.slot');
   await page.click('#fab');
-  await page.waitForSelector('[data-p=xems-food]');
+  eq(await page.locator('[data-p=xems-food]').count(), 0, 'a second menu row for the food');
   await page.click('[data-p=xems-card]');   // the week and the advice work from the bookings; no tablet report without XEMS
   await page.waitForSelector('.sheet .xweek');
   eq(await page.locator('.sheet [data-go=report]').count(), 0, 'the tablet report without XEMS');
   await page.locator('.sheet .xfood').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/app-n-hub.png` });
-  await page.waitForSelector('.sheet [data-go=nutri]');
-  await page.click('.sheet [data-xb]');
-  await page.click('[data-p=xems-food]');   // no goals yet: the profile first, then straight to the advice
+  await page.click('.sheet .xfood');   // no goals yet: the profile first, then straight to the advice
   await page.waitForSelector('.xchip[data-g=fat]');
   await page.waitForSelector('.sheet .xtip:has-text("Изберете целите си")');
   if (await page.locator('.xchip[data-k=focus]').count() || await page.locator('.xchip[data-h]').count()) throw new Error('EMS questions without XEMS (they would go nowhere)');
