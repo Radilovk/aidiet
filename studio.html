@@ -170,10 +170,20 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .tabs button b .i { width: 23px; height: 23px; }
 .tabs { -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); background: var(--card-solid, #fff) !important; }
 .tabs button.on { color: var(--brand); font-weight: 700; }
-.svc-row { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; }
-.svc-row button { flex: none; border: 1px solid var(--line); background: var(--card); color: inherit; border-radius: 999px; padding: 8px 14px; font-size: 14px; cursor: pointer; text-align: left; }
-.svc-row button small { display: block; color: var(--muted); font-size: 12px; }
-.svc-row button.on { border-color: var(--brand); background: rgba(var(--brand-rgb, 211, 47, 47), .1); font-weight: 700; }
+/* the service, chosen before the hour: a card over the phone's own picker */
+.svc-pick { position: relative; display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 11px 14px; border-radius: 16px;
+  background: var(--soft, rgba(127,127,127,.08)); border: 1px solid transparent; cursor: pointer; }
+.svc-pick:focus-within { border-color: var(--brand); box-shadow: 0 0 0 4px rgba(var(--brand-rgb, 211, 47, 47), .16); }
+.svc-pick .svc-ic { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: #fff; background: var(--brand); }
+.svc-pick .svc-ic svg { width: 20px; height: 20px; }
+.svc-pick .svc-txt { flex: 1; min-width: 0; line-height: 1.25; }
+.svc-pick .svc-txt small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+.svc-pick .svc-txt b { display: block; font-size: 16px; }
+.svc-pick .svc-dd { flex: none; width: 18px; height: 18px; color: var(--muted); transform: rotate(90deg); }
+.svc-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+.svc-line { display: flex; align-items: center; gap: 8px; margin: -2px 0 10px; font-size: 14px; color: var(--muted); }
+.svc-line b { color: var(--text); }
+.svc-line svg { flex: none; width: 16px; height: 16px; color: var(--brand); }
 .svc-ed { display: grid; grid-template-columns: 1fr 72px 80px 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .svc-ed input { min-width: 0; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
@@ -725,7 +735,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   <div id="move-banner" class="alert hidden"></div>
 
   <section class="card" id="cal-card">
-    <div class="svc-row hidden" id="svc-row" role="radiogroup" aria-label="Услуга"></div>
+    <label class="svc-pick hidden" id="svc-pick"><span class="svc-ic" id="svc-ic"></span><span class="svc-txt"><b id="svc-name"></b><small id="svc-meta"></small></span><span class="svc-dd" id="svc-dd"></span><select id="svc" aria-label="Услуга"></select></label>
     <div class="cal-head">
       <button class="icon-btn" id="prev" aria-label="Предишен месец"></button>
       <h2 id="month"></h2>
@@ -1070,17 +1080,21 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   }
   const unitPrice = () => (svcOf() ? svcOf().price : (cfg && cfg.price) || 0);
   const unitMin = () => (svcOf() ? svcOf().minutes : (cfg && cfg.slot.minutes) || 30);
-  function renderServices() {
+  const svcMeta = (x) => `${x.minutes} мин${x.price ? ' · ' + money(x.price) : ''}`;
+  function renderServices() {   // a drop-down before the hour, shown as soon as the studio lists a service
     const list = (cfg && cfg.services) || [];
-    $('svc-row').classList.toggle('hidden', list.length < 2);
-    if (list.length < 2) return;
+    $('svc-pick').classList.toggle('hidden', !list.length);
+    if (!list.length) return;
     const cur = svcOf();
-    $('svc-row').innerHTML = list.map((x) => `<button type="button" role="radio" data-svc="${esc(x.id)}" class="${x.id === cur.id ? 'on' : ''}" aria-checked="${x.id === cur.id}">${esc(x.name)}<small>${x.minutes} мин${x.price ? ' · ' + esc(money(x.price)) : ''}</small></button>`).join('');
+    $('svc-ic').innerHTML = ic('bolt'); $('svc-dd').innerHTML = ic('chev');
+    $('svc-name').textContent = cur.name;
+    $('svc-meta').textContent = svcMeta(cur);
+    $('svc').innerHTML = list.map((x) => `<option value="${esc(x.id)}"${x.id === cur.id ? ' selected' : ''}>${esc(x.name)} · ${esc(svcMeta(x))}</option>`).join('');
   }
-  $('svc-row').onclick = (e) => {
-    const b = e.target.closest('[data-svc]');
-    if (!b || (svcOf() && svcOf().id === b.dataset.svc)) return;
-    svcId = b.dataset.svc;
+  $('svc').onchange = () => {
+    const v = $('svc').value;
+    if (!v || (svcOf() && svcOf().id === v)) return;
+    svcId = v;
     save('svc', svcId);
     picked = []; save('picked', picked);   // the free hours differ by the length of the service
     Object.keys(months).forEach((k) => delete months[k]);
@@ -1217,7 +1231,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     document.body.classList.toggle('has-bar', show);
     if (!show) return;
     const total = unitPrice() ? ` · ${money(unitPrice() * picked.length)}` : '';
-    const sv = (cfg.services || []).length > 1 ? svcOf().name + ' · ' : '';
+    const sv = svcOf() ? svcOf().name + ' · ' : '';
     $('bar-txt').innerHTML = `<b>${esc(sv)}${picked.length === 1 ? '1 избран час' : picked.length + ' избрани часа'}</b>${esc(total)}<br><span class="muted small">${esc(picked.map((t) => t.slice(8, 10) + '.' + t.slice(5, 7) + ' ' + t.slice(11)).join(' · '))}</span>`;
   }
   $('bar-go').onclick = () => openBook();
@@ -1271,6 +1285,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (!picked.length) { renderSlots(); return; }
     const first = !me.token;
     const el = sheet(`<h3>${picked.length === 1 ? 'Избран час' : 'Избрани часове'}</h3>
+      ${svcOf() ? `<p class="svc-line">${ic('bolt')}<b>${esc(svcOf().name)}</b> · ${esc(svcMeta(svcOf()))}</p>` : ''}
       <ul class="hours">${picked.map((t) => `<li><span>${esc(dayLabel(t.slice(0, 10)))} · <b>${esc(t.slice(11))}</b></span><button class="round" data-rm="${esc(t)}" aria-label="Премахни">${ic('x')}</button></li>`).join('')}</ul>
       ${me.name && me.phone ? `<p class="who">${esc([me.name, me.phone].join(' · '))}</p>` : ''}
       ${me.name && me.phone ? '' : `<label class="f">Име и фамилия<input id="b-name" autocomplete="name" value="${esc(me.name || '')}"></label>

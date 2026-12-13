@@ -440,7 +440,7 @@ await step('ПИН студио: регистрация с ПИН, после п
   eq(await page.locator('#onb:not(.hidden)').count(), 0, 'the first screen again after the PIN');
   eq(await page.locator('#switch-wrap:not(.hidden)').count(), 0, '"Смени студио" shown');
   eq(await page.evaluate(() => localStorage.getItem('studio:lock')), 'ergoline', 'locked');
-  eq(await page.locator('#svc-row [data-svc]').count(), 2, 'services');
+  eq(await page.locator('#svc-pick:not(.hidden) #svc option').count(), 2, 'services in the drop-down');
   await page.screenshot({ path: `${OUT}/app-pin-studio.png` });
   // the foot: the studio card (open now, call / map / Facebook / Instagram), „Информация“ folded
   await page.locator('#sf-card').scrollIntoViewIfNeeded();
@@ -460,7 +460,8 @@ await step('ПИН студио: регистрация с ПИН, после п
   await page.goto(PAGE + '?s=burgas');
   await page.waitForSelector('#s-name:has-text("Xbody Studio Ergoline")');
   // a service: its own hours; booked → the service stays with the hour
-  await page.click('#svc-row [data-svc=drain]');
+  await page.selectOption('#svc', 'drain');
+  await page.waitForSelector('#svc-name:has-text("Лимфодренаж")');
   await page.waitForSelector('.slot[data-slot]');
   await page.locator('.slot[data-slot]').first().click();
   if (!/Лимфодренаж/.test(await page.locator('#bar-txt').textContent())) throw new Error('the bar does not name the service');
