@@ -50,12 +50,13 @@ let fails = 0;
 const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, e.message.split('\n')[0]); await page.screenshot({ path: `${OUT}/fail-${name.replace(/\W+/g, '_')}.png` }); } };
 
 await page.goto(PAGE + '?s=burgas');
-await step('studio shown', async () => { await page.waitForSelector('text=XBODY Бургас'); await page.waitForSelector('.slot'); });
+await step('studio shown', async () => { await page.waitForSelector('text=XBODY Бургас'); await page.waitForSelector('#cal-card.folded #cal-open'); });
 await step('first open: onboarding (name, phone, rules)', async () => {
   await page.waitForSelector('#onb:not(.hidden)');
   await page.screenshot({ path: `${OUT}/0-onboarding.png` });
   await page.fill('#onb-name', 'Иван Петров'); await page.fill('#onb-phone', '0888 111 222'); await page.fill('#onb-email', 'ivan@example.com'); await page.check('#onb-terms'); await page.click('#onb-go');
   await page.waitForSelector('#onb', { state: 'hidden' });
+  await page.click('#cal-open'); await page.waitForSelector('.slot');   // the calendar opens from its folded card
 });
 await page.screenshot({ path: `${OUT}/1-client.png`, fullPage: true });
 await step('pick 2 hours, book (no Stripe → no card)', async () => {

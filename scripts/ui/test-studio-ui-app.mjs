@@ -72,6 +72,12 @@ await ctx.addInitScript((plat) => {
   } } };
 }, PLATFORM);
 const page = await ctx.newPage();
+// the calendar starts folded (the service + „Избери ден и час“); a fresh phone opens it first
+async function slots(sel = '.slot') {
+  await page.waitForSelector(`#cal-card.folded #cal-open, #cal-card:not(.folded) ${sel}`);
+  if (await page.locator('#cal-card.folded').count()) await page.click('#cal-open');
+  await page.waitForSelector(sel);
+}
 page.setDefaultTimeout(8000);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -108,7 +114,8 @@ await step('app, no studio: the picker lists the studios; a click opens one', as
   await page.click('[data-pick=burgas]');
   await page.waitForURL(/[?&]s=burgas/);   // the choice reloads the page; the next step must not race that load
   await page.waitForLoadState('load');
-  await page.waitForSelector('.slot');
+  await page.waitForSelector('#cal-card.folded #cal-open');   // folded at first (under the first screen)
+  eq(await page.locator('#grid').isVisible(), false, 'the calendar folded');
   eq(await page.evaluate(() => localStorage.getItem('studio:current')), 'burgas', 'remembered');
 });
 await step('a wrong studio code is refused', async () => {
@@ -140,7 +147,7 @@ await step('first open: the data once (name, phone, rules), then the calendar', 
   if (!/правилата/.test(await page.locator('#onb-err').textContent())) throw new Error('the rules were not required');
   await page.check('#onb-terms'); await page.click('#onb-go');
   await page.waitForSelector('#onb', { state: 'hidden' });
-  await page.waitForSelector('.slot');
+  await slots();
 });
 await step('book 08:00 and 15:00 (3 days ahead): the notification permission is asked ONCE, after the booking', async () => {
   let days = page.locator('.day.has');
@@ -223,7 +230,7 @@ await step('held hours (as in XBody): a grey dot, a dashed "проведен" ho
   db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, created_at, changed_at) VALUES ('past1','burgas',?,?,'booked',?,'Иван Петров',?,?)").run(at, at + 18e5, phone, at, at);
   const ymd = zonedParts(at, 'Europe/Sofia').ymd;
   await page.reload();
-  await page.waitForSelector('.slot');
+  await slots();
   if (!(await page.locator(`[data-day="${ymd}"]`).count())) await page.click('#prev');
   await page.waitForSelector(`[data-day="${ymd}"].done-day`);
   await page.click(`[data-day="${ymd}"]`);
@@ -242,7 +249,7 @@ await step('a notice from the studio: a banner only (no phone notification); clo
   await page.screenshot({ path: `${OUT}/app-3-notice.png` });
   await page.click('#notice-x');
   await page.goto(PAGE);
-  await page.waitForSelector('.slot');
+  await slots();
   if (!(await page.locator('#notice').evaluate((e) => e.classList.contains('hidden')))) throw new Error('shown again');
 });
 await step('no hidden admin in the app: 7 taps on the logo do nothing', async () => {
@@ -252,7 +259,7 @@ await step('no hidden admin in the app: 7 taps on the logo do nothing', async ()
 });
 await step('profile button bottom right: menu → studio (map link, hours) → back → my data → back; sits above the booking bar', async () => {
   await page.reload();
-  await page.waitForSelector('.slot');
+  await slots();
   await page.waitForSelector('#fab:not(.hidden)');
   await page.screenshot({ path: `${OUT}/app-4-fab.png` });
   await page.click('#fab');
@@ -302,7 +309,11 @@ await step('XEMS module: off by default; with the studio code — Моят пр�
   });
   const cur = JSON.parse(db.prepare("SELECT settings FROM studios WHERE id='burgas'").get().settings);
   await call('POST', 'admin/settings', { studio: 'burgas', settings: { ...cur, xems: 'xbody' } }, A);
-  await page.reload(); await page.waitForSelector('.slot');
+  await page.reload(); await page.waitForSelector('#cal-card:not(.folded) .slot');   // opened once → stays open
+  await page.click('#cal-fold'); await page.waitForSelector('#cal-card.folded #cal-open');
+  eq(await page.locator('#grid').isVisible(), false, 'folded again');
+  await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: `${OUT}/app-1b-folded.png` });
+  await page.click('#cal-open'); await page.waitForSelector('.slot');   // (a chosen hour waits in the bar: the calendar opens by itself after a reload)
   await page.click('#fab');
   await page.waitForSelector('[data-p=xems-card]:not([disabled])');
   await page.screenshot({ path: `${OUT}/app-x1-menu.png` });
@@ -363,7 +374,7 @@ await step('every link stays in the app: rules, studio buttons, help — a full-
   await page.route('https://biocode.website/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Помощ</h1>' }));
   const cur = JSON.parse(db.prepare("SELECT settings FROM studios WHERE id='burgas'").get().settings);
   await call('POST', 'admin/settings', { studio: 'burgas', settings: { ...cur, links: [{ title: 'Чести въпроси', url: 'https://biocode.website/faq.html' }] } }, A);
-  await page.reload(); await page.waitForSelector('.slot');
+  await page.reload(); await slots();
   const pages = ctx.pages().length;
   await page.locator('#sf-more summary').scrollIntoViewIfNeeded();
   await page.click('#sf-more summary');   // „Информация“ at the foot, folded
@@ -401,7 +412,7 @@ await step('upcoming hour: a full screen on opening the app before the training;
   if (!/след/.test(await page.locator('#up-left').textContent())) throw new Error('no countdown');
   await page.click('.upcoming [data-up=ok]');
   await page.waitForSelector('.upcoming', { state: 'detached' });
-  await page.reload(); await page.waitForSelector('.slot'); await page.waitForTimeout(600);
+  await page.reload(); await slots(); await page.waitForTimeout(600);
   eq(await page.locator('.upcoming').count(), 0, 'shown again after "Ще дойда"');
   db.prepare("DELETE FROM bookings WHERE id = 'soon1'").run();
 });
@@ -436,7 +447,9 @@ await step('ПИН студио: регистрация с ПИН, после п
   await page.fill('#pp-pin', '4321'); await page.click('#pp-go');
   await page.waitForURL(/[?&]s=ergoline/); await page.waitForLoadState('load');
   await page.waitForSelector('#s-name:has-text("Xbody Studio Ergoline")');
-  await page.waitForSelector('.slot');
+  await page.waitForSelector('#cal-card.folded #svc-pick:not(.hidden) + #cal-open');   // folded: the service and the button
+  await page.screenshot({ path: `${OUT}/app-pin-folded.png` });
+  await slots();
   eq(await page.locator('#onb:not(.hidden)').count(), 0, 'the first screen again after the PIN');
   eq(await page.locator('#switch-wrap:not(.hidden)').count(), 0, '"Смени студио" shown');
   eq(await page.evaluate(() => localStorage.getItem('studio:lock')), 'ergoline', 'locked');
@@ -462,7 +475,7 @@ await step('ПИН студио: регистрация с ПИН, после п
   // a service: its own hours; booked → the service stays with the hour
   await page.selectOption('#svc', 'drain');
   await page.waitForSelector('#svc-name:has-text("Лимфодренаж")');
-  await page.waitForSelector('.slot[data-slot]');
+  await slots('.slot[data-slot]');
   await page.locator('.slot[data-slot]').first().click();
   if (!/Лимфодренаж/.test(await page.locator('#bar-txt').textContent())) throw new Error('the bar does not name the service');
   await page.click('#bar-go');
@@ -497,7 +510,7 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   const cur = JSON.parse(db.prepare("SELECT settings FROM studios WHERE id='ergoline'").get().settings);
   await call('POST', 'admin/settings', { studio: 'ergoline', settings: { ...cur, nutrition: true } }, { Authorization: 'Bearer ' + et });
   store.set('studio:nutriin:ios', 'https://apps.apple.com/bg/app/nutriin/id1');
-  await page.reload(); await page.waitForSelector('.slot');
+  await page.reload(); await slots();
   await page.click('#fab');
   eq(await page.locator('[data-p=xems-food]').count(), 0, 'a second menu row for the food');
   await page.click('[data-p=xems-card]');   // the week and the advice work from the bookings; no tablet report without XEMS
@@ -562,7 +575,7 @@ await step('Хранене за целите (ergoline): до 3 съвмести
     await page.waitForURL(/nutriin\.app\/handoff\.html\?t=abc&from=xbstudio/);
     eq(sent.source, 'xbstudio', 'source'); eq(sent.profile.goals.join(), 'fat,cellulite,belly', 'goals'); eq(sent.profile.diet, 'vegetarian', 'diet');
     if ('phone' in sent.profile) throw new Error('the phone goes to Nutriin');
-    await page.goto(PAGE + '?s=ergoline'); await page.waitForSelector('.slot');
+    await page.goto(PAGE + '?s=ergoline'); await slots();
   }
   await page.screenshot({ path: `${OUT}/app-n3-nutriin.png`, fullPage: true });
   await page.evaluate(() => window.StudioApp.closeSheet());
