@@ -334,6 +334,29 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .slots .slot:nth-child(5) { animation-delay: .16s; } .slots .slot:nth-child(6) { animation-delay: .2s; } .slots .slot:nth-child(n+7) { animation-delay: .24s; }
 .slots .slot.own { animation: rise .38s ease-out both, glow 2.2s ease-in-out .4s infinite; }
 
+/* ════ the foot: the studio card (who, open now, round buttons), „Информация“ folded, the fine print ════ */
+.sfoot { margin-top: 22px; }
+.sf-head { display: flex; align-items: center; gap: 14px; }
+.sf-logo { width: 56px; height: 56px; border-radius: 18px; overflow: hidden; }
+.sf-head b { display: block; font-size: 18px; letter-spacing: -.01em; } .sf-head small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.sf-about { margin: 14px 0 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+.sf-open { margin-top: 14px; width: 100%; display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 14px; border: 0; background: var(--soft); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.sf-open i { width: 8px; height: 8px; border-radius: 50%; flex: none; background: #9b97a0; box-shadow: 0 0 0 4px rgba(155,151,160,.18); }
+.sf-open.on i { background: #22a559; box-shadow: 0 0 0 4px rgba(34,165,89,.2); }
+.sf-open span { flex: 1; font-weight: 600; font-size: 15px; } .sf-open small { color: var(--muted); font-size: 13px; } .sf-open .i { color: var(--muted); width: 16px; height: 16px; }
+.sf-acts { display: grid; grid-template-columns: repeat(auto-fit, minmax(60px, 1fr)); gap: 4px; margin-top: 16px; }
+.sf-act { display: grid; justify-items: center; gap: 7px; text-decoration: none; color: var(--text); font-size: 12px; font-weight: 600; -webkit-tap-highlight-color: transparent; }
+.sf-act span { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; color: var(--brand); background: rgba(var(--brand-rgb), .09); box-shadow: inset 0 0 0 1px rgba(var(--brand-rgb), .16); transition: transform .12s; }
+.sf-act .i { width: 22px; height: 22px; } .sf-act:active span { transform: scale(.92); }
+.sf-more { padding: 0 !important; overflow: hidden; }
+.sf-more summary { list-style: none; display: flex; align-items: center; gap: 12px; padding: 16px 18px; font-weight: 600; font-size: 16px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.sf-more summary::-webkit-details-marker { display: none; }
+.sf-more summary .i { color: var(--brand); width: 20px; height: 20px; } .sf-more summary .go { margin-left: auto; color: var(--muted); transition: transform .2s; }
+.sf-more[open] summary .go { transform: rotate(90deg); }
+.sf-more .menu { margin: 0; padding: 0 18px 6px; } .sf-more .menu li:first-child { border-top: 1px solid var(--line); }
+.sf-fine { text-align: center; font-size: 12px; color: var(--muted); margin: 16px 0 28px; }
+.sf-fine .link { font-size: 12px; }
+
 /* ════ XBody: the pills, the info card, the next hour, the hour being moved ════ */
 .pills { display: flex; gap: 10px; justify-content: center; margin: 12px 0 0; }
 .pills a { text-decoration: none; display: flex; align-items: center; justify-content: center; }
@@ -684,7 +707,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   <section class="card note hidden" id="notice"><div class="row" style="align-items:flex-start"><div id="notice-text" style="flex:1"></div>
     <button class="icon-btn" id="notice-x" aria-label="Затвори" style="flex:none;width:32px;height:32px">×</button></div></section>
 
-  <div class="pills hidden" id="pills"><button type="button" data-pill="terms">Правила и условия</button><button type="button" data-pill="studio">Студиото</button></div>
   <section class="card hidden" id="studio-card">
     <h2 class="info-h">Запазване на часове</h2>
     <p class="hero" id="s-hero"></p>
@@ -718,11 +740,11 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   <p class="small muted hidden" style="text-align:center">
     <button class="link" id="old-client">Вече съм клиент — влез с код</button>
   </p>
-  <p class="small muted" style="text-align:center;margin-bottom:24px">
-    <a href="https://biocode.website/studio-support.html">Помощ и контакт</a> ·
-    <a href="https://biocode.website/studio-privacy.html">Поверителност</a>
-    <span id="switch-wrap"> · <button class="link" id="switch">Смени студио</button></span>
-  </p>
+  <footer class="sfoot hidden" id="sfoot">
+    <section class="card sf-card" id="sf-card"></section>
+    <details class="card sf-more" id="sf-more"><summary id="sf-sum">Информация</summary><ul class="menu" id="sf-list"></ul></details>
+    <p class="sf-fine"><span id="sf-copy"></span><span id="switch-wrap"> · <button class="link" id="switch">Смени студио</button></span></p>
+  </footer>
 </div>
 
 <section class="onb hidden" id="onb"><div class="onb-card">
@@ -901,13 +923,9 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const facts = [];
     if (cfg.price && !(cfg.services || []).length) facts.push(`<span><b>${esc(money(cfg.price))}</b>&nbsp;на час</span>`);
     if (cfg.address) facts.push(`<a href="${esc(mapLink())}" target="_blank" rel="noopener">${ic('pin')}${esc(cfg.address)}</a>`);
-    if (cfg.phone) facts.push(`<a href="tel:${esc(cfg.phone.replace(/[^\d+]/g, ''))}">${ic('phone')}${esc(cfg.phone)}</a>`);
     $('s-facts').innerHTML = facts.join('');
     $('studio-card').classList.remove('hidden');
-    $('pills').innerHTML = `<button type="button" data-pill="terms">Правила и условия</button>` +
-      (cfg.links || []).map((l) => `<a href="${esc(l.url)}" data-title="${esc(l.title)}">${esc(l.title)}</a>`).join('') +
-      ((cfg.links || []).length < 2 ? `<button type="button" data-pill="studio">Студиото</button>` : '');
-    $('pills').classList.remove('hidden');
+    renderFoot();
     $('fab').classList.remove('hidden');
     setTimeout(maybeOnboard, 0);
     $('s-msg').textContent = cfg.texts.message || '';
@@ -915,6 +933,53 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     renderNotice();
     $('switch-wrap').classList.toggle('hidden', Boolean(SUB || cfg.locked));
     renderServices();
+  }
+
+  /* ── the foot of the page: the studio (who, open now, call / map / its pages), then „Информация“ folded ── */
+  function openNow() {
+    const now = Date.now(), z = zonedParts(now, tz());
+    const wd = (ymd) => ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'][new Date(ymd + 'T12:00:00Z').getUTCDay()];
+    const ranges = (ymd) => ((cfg.closed || []).includes(ymd) ? [] : (cfg.hours && cfg.hours[wd(ymd)]) || []);
+    const today = ranges(z.ymd);
+    const cur = today.find((r) => z.hm >= r[0] && z.hm < r[1]);
+    if (cur) return { on: true, text: `Отворено · до ${cur[1]}` };
+    const later = today.find((r) => z.hm < r[0]);
+    if (later) return { on: false, text: `Затворено · отваря в ${later[0]}` };
+    const names = { mon: 'в понеделник', tue: 'във вторник', wed: 'в сряда', thu: 'в четвъртък', fri: 'в петък', sat: 'в събота', sun: 'в неделя' };
+    for (let i = 1; i <= 7; i++) {
+      const ymd = zonedParts(now + i * 864e5, tz()).ymd, r = ranges(ymd);
+      if (r.length) return { on: false, text: `Затворено · отваря ${i === 1 ? 'утре' : names[wd(ymd)]}, ${r[0][0]}` };
+    }
+    return null;
+  }
+  const SF_IC = {
+    globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.5 3.8 5.5 3.8 9s-1.2 6.5-3.8 9c-2.6-2.5-3.8-5.5-3.8-9S9.4 5.5 12 3z"/>',
+    fb: '<path d="M14.5 21v-7.5h2.6l.4-3.2h-3V8.4c0-.9.3-1.5 1.6-1.5h1.6V4.1c-.3 0-1.2-.1-2.3-.1-2.3 0-3.9 1.4-3.9 4v2.3H8.9v3.2h2.6V21"/>',
+    ig: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/>',
+  };
+  const sfIc = (k) => (SF_IC[k] ? `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SF_IC[k]}</svg>` : ic(k));
+  function renderFoot() {
+    const b = cfg.brand, so = cfg.social || {}, now = openNow();
+    const out = (href) => (APP ? '' : ' target="_blank" rel="noopener"') + ' data-out';
+    const acts = [
+      cfg.phone && [`tel:${cfg.phone.replace(/[^\d+]/g, '')}`, 'phone', 'Обади се', ''],
+      mapLink() && [mapLink(), 'nav', 'Навигация', ''],
+      so.facebook && [so.facebook, 'fb', 'Facebook', 'out'],
+      so.instagram && [so.instagram, 'ig', 'Instagram', 'out'],
+      so.web && [so.web, 'globe', 'Сайт', 'out'],
+    ].filter(Boolean);
+    $('sf-card').innerHTML = `<div class="sf-head"><div class="logo sf-logo" id="sf-logo"></div><div><b>${esc(b.name)}</b>${b.tagline ? `<small>${esc(b.tagline)}</small>` : ''}</div></div>
+      ${cfg.texts.about ? `<p class="sf-about">${esc(cfg.texts.about)}</p>` : ''}
+      ${now ? `<button type="button" class="sf-open${now.on ? ' on' : ''}" data-sf="hours"><i></i><span>${esc(now.text)}</span>${ic('chev')}</button>` : ''}
+      ${acts.length ? `<div class="sf-acts">${acts.map(([href, i, label, ext]) => `<a class="sf-act" href="${esc(href)}"${ext || /^https?:/.test(href) ? out(href) : ''} aria-label="${label}"><span>${sfIc(i)}</span><small>${label}</small></a>`).join('')}</div>` : ''}`;
+    brandLogo($('sf-logo'));
+    $('sf-sum').innerHTML = `${ic('info')}<span>Информация</span><span class="go">${ic('chev')}</span>`;
+    $('sf-list').innerHTML = (cfg.links || []).map((l) => `<li><a href="${esc(l.url)}" data-title="${esc(l.title)}">${ic(/въпрос/i.test(l.title) ? 'help' : 'doc')}<span>${esc(l.title)}</span><span class="go">${ic('chev')}</span></a></li>`).join('') +
+      `<li><button type="button" data-sf="terms">${ic('doc')}<span>Правила и условия</span><span class="go">${ic('chev')}</span></button></li>
+      <li><a href="https://biocode.website/studio-support.html" data-title="Помощ и контакт">${ic('help')}<span>Помощ и контакт</span><span class="go">${ic('chev')}</span></a></li>
+      <li><a href="https://biocode.website/studio-privacy.html" data-title="Поверителност">${ic('shield')}<span>Поверителност</span><span class="go">${ic('chev')}</span></a></li>`;
+    $('sf-copy').textContent = `© ${new Date().getFullYear()} ${b.name}`;
+    $('sfoot').classList.remove('hidden');
   }
 
   /* a message from the studio (admin → Известие): a banner in the page until it is closed — never a phone notification
@@ -1858,7 +1923,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const leavesApp = (href) => /^(tel:|mailto:|sms:)/.test(href) || /google\.[a-z.]+\/maps|maps\.apple\.com|maps\.google|calendar\.google\.com|apps\.apple\.com|nutriin\.app/.test(href);
   document.addEventListener('click', (e) => {
     const a = e.target.closest && e.target.closest('a[href]');
-    if (!a || a.closest('.adm') || a.hasAttribute('download')) return;
+    if (!a || a.closest('.adm') || a.hasAttribute('download') || a.hasAttribute('data-out')) return;   // data-out: Facebook, Instagram, the studio's site — their own app / the browser
     const href = a.getAttribute('href') || '';
     if (!/^https?:\/\//.test(href) || leavesApp(href)) return;
     e.preventDefault();
@@ -1977,7 +2042,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     selDay = k; renderCal();
     $('cal-card').scrollIntoView({ behavior: 'smooth' });
   };
-  $('pills').onclick = (e) => { const b = e.target.closest('[data-pill]'); if (!b) return; if (b.dataset.pill === 'terms') showTerms(); else openStudioInfo(true); };
+  $('sfoot').onclick = (e) => { const b = e.target.closest('[data-sf]'); if (!b) return; if (b.dataset.sf === 'terms') showTerms(); else openStudioInfo(true); };
 
   /* pull down at the top = everything fresh (the hours, my hours) — as in XBody */
   (function pullToRefresh() {
@@ -2546,7 +2611,9 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         <label class="f">Послание / съобщение (подчертано)<textarea id="t-msg">${esc(s.texts.message)}</textarea></label>
         <label class="f">Условия и правила на студиото<textarea id="t-terms">${esc(s.texts.terms)}</textarea></label>
         <label class="f">XEMS код на студиото (Моят прогрес, Хранене, Профил за тренировките) — празно = изключено<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
-        <label class="f">Бутони горе (до 3, по един на ред: заглавие | https://адрес), напр. „Чести въпроси | https://…“<textarea id="t-links" style="min-height:70px">${esc((s.links || []).map((l) => `${l.title} | ${l.url}`).join('\n'))}</textarea></label>
+        <label class="f">За нас (долу на страницата, до 600 знака)<textarea id="t-about" maxlength="600" style="min-height:70px">${esc(s.texts.about || '')}</textarea></label>
+        ${f('so-web', 'Уебсайт', (s.social || {}).web, 'url', 'placeholder="https://…"')}${f('so-fb', 'Facebook', (s.social || {}).facebook, 'url', 'placeholder="https://facebook.com/…"')}${f('so-ig', 'Instagram', (s.social || {}).instagram, 'url', 'placeholder="https://instagram.com/…"')}
+        <label class="f">Страници в „Информация“ (до 3, по една на ред: заглавие | https://адрес), напр. „Чести въпроси | https://…“<textarea id="t-links" style="min-height:70px">${esc((s.links || []).map((l) => `${l.title} | ${l.url}`).join('\n'))}</textarea></label>
       </div></details>
       <details class="sec"><summary>Почивни дни</summary><div>
         <div class="row">${f('c-day', 'Дата', '', 'date')}<button class="btn mini" id="c-add" style="flex:none;margin-top:28px">Добави</button></div>
@@ -2639,7 +2706,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         guarantee: $('r-g').value, viber: $('r-viber').checked, listed: $('s-listed').checked,
         brand: { ...s.brand, name: $('b-name2').value, tagline: $('b-tag').value, color: $('b-color').value },
         price: num('b-price'), currency: $('b-cur').value.toUpperCase(), address: $('b-addr').value, mapUrl: $('b-map').value, phone: $('b-phone').value,
-        texts: { hero: $('t-hero').value, message: $('t-msg').value, terms: $('t-terms').value },
+        texts: { hero: $('t-hero').value, message: $('t-msg').value, terms: $('t-terms').value, about: $('t-about').value },
+        social: { web: $('so-web').value.trim(), facebook: $('so-fb').value.trim(), instagram: $('so-ig').value.trim() },
         xems: $('t-xems').value.trim().toLowerCase(),
         links: $('t-links').value.split('\n').map((l) => l.split('|')).filter((p) => p.length >= 2).map((p) => ({ title: p[0].trim(), url: p.slice(1).join('|').trim() })),
         google: { calendarId: $('g-id').value.trim() },

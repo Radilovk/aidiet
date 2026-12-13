@@ -256,7 +256,7 @@ await step('profile button bottom right: menu → studio (map link, hours) → b
   await page.waitForSelector('#fab:not(.hidden)');
   await page.screenshot({ path: `${OUT}/app-4-fab.png` });
   await page.click('#fab');
-  await page.waitForSelector('.menu');
+  await page.waitForSelector('.sheet .menu');
   await page.screenshot({ path: `${OUT}/app-5-menu.png` });
   eq(await page.locator('.sheet .menu > li').count(), 4, 'menu rows (no XEMS, the food on): часове · прогрес · профил · студиото');
   await page.click('[data-p=studio]');
@@ -268,13 +268,13 @@ await step('profile button bottom right: menu → studio (map link, hours) → b
   }
   await page.screenshot({ path: `${OUT}/app-6-studio.png` });
   await page.click('[data-back]');
-  await page.waitForSelector('.menu');
+  await page.waitForSelector('.sheet .menu');
   await page.click('[data-p=me]');
   await page.waitForSelector('.sheet h3:has-text("Профил")');
   await page.waitForSelector('#rp-hours');   // the notifications live in Профил now
   await page.screenshot({ path: `${OUT}/app-7-mydata.png` });
   await page.click('[data-back]');
-  await page.waitForSelector('.menu');
+  await page.waitForSelector('.sheet .menu');
   await page.click('.sheet [data-close]');
   await page.click('[data-slot]');
   await page.waitForSelector('#bar:not(.hidden)');
@@ -365,11 +365,13 @@ await step('every link stays in the app: rules, studio buttons, help — a full-
   await call('POST', 'admin/settings', { studio: 'burgas', settings: { ...cur, links: [{ title: 'Чести въпроси', url: 'https://biocode.website/faq.html' }] } }, A);
   await page.reload(); await page.waitForSelector('.slot');
   const pages = ctx.pages().length;
-  await page.click('#pills a[data-title="Чести въпроси"]');
+  await page.locator('#sf-more summary').scrollIntoViewIfNeeded();
+  await page.click('#sf-more summary');   // „Информация“ at the foot, folded
+  await page.click('#sf-list a[data-title="Чести въпроси"]');
   await page.waitForSelector('.viewer iframe[src="https://biocode.website/faq.html"]');
   eq(await page.locator('.viewer-top b').textContent(), 'Чести въпроси', 'title');
   await page.click('.viewer [data-vx]'); await page.waitForSelector('.viewer', { state: 'detached' });
-  await page.click('#pills [data-pill=terms]');
+  await page.click('#sf-list [data-sf=terms]');
   await page.waitForSelector('.viewer-body h4');
   await page.screenshot({ path: `${OUT}/app-rules.png` });
   await page.click('.viewer [data-vx]'); await page.waitForSelector('.viewer', { state: 'detached' });
@@ -418,9 +420,11 @@ await step('ПИН студио: регистрация с ПИН, после п
   await call('POST', 'master/studio', { id: 'ergoline', name: 'Xbody Studio Ergoline', pin: '22222' }, M);
   const et = (await call('POST', 'admin/login', { studio: 'ergoline', pin: '22222' })).token;
   const wk = [['08:00', '21:00']];
-  await call('POST', 'admin/settings', { studio: 'ergoline', settings: { brand: { name: 'Xbody Studio Ergoline', color: '#e8590c' }, slot: { minutes: 45 },
+  await call('POST', 'admin/settings', { studio: 'ergoline', settings: { brand: { name: 'Xbody Studio Ergoline', color: '#d32f2f' }, slot: { minutes: 45 },
     hours: { mon: wk, tue: wk, wed: wk, thu: wk, fri: wk, sat: wk, sun: wk }, rules: { minNoticeMin: 60, daysAhead: 30, maxPerDay: 2, maxUpcoming: 6, freeCancelHours: 24, reminderHours: 4 },
-    guarantee: 'none', pinLogin: true, locked: true, services: [{ id: 'ems', name: 'EMS тренировка', minutes: 45, price: 30 }, { id: 'drain', name: 'Лимфодренаж', minutes: 30, price: 20 }] } },
+    guarantee: 'none', pinLogin: true, locked: true, address: 'бул. „Джеймс Баучер“ 116, София', phone: '+359888414104',
+    texts: { about: 'EMS тренировки с личен треньор в Лозенец.' }, social: { facebook: 'https://www.facebook.com/xbodystudiosofia/', instagram: 'https://www.instagram.com/x' },
+    services: [{ id: 'ems', name: 'EMS тренировка', minutes: 45, price: 30 }, { id: 'drain', name: 'Лимфодренаж', minutes: 30, price: 20 }] } },
     { Authorization: 'Bearer ' + et });
   // the web page of the studio (the client registered there, before the app): the first screen asks for a PIN
   await call('POST', 'hello', { studio: 'ergoline', name: 'Елена', phone: '0888 414 104', terms: true, pin: '4321' });
@@ -438,6 +442,20 @@ await step('ПИН студио: регистрация с ПИН, после п
   eq(await page.evaluate(() => localStorage.getItem('studio:lock')), 'ergoline', 'locked');
   eq(await page.locator('#svc-row [data-svc]').count(), 2, 'services');
   await page.screenshot({ path: `${OUT}/app-pin-studio.png` });
+  // the foot: the studio card (open now, call / map / Facebook / Instagram), „Информация“ folded
+  await page.locator('#sf-card').scrollIntoViewIfNeeded();
+  await page.waitForSelector('#sf-card .sf-open');
+  eq(await page.locator('#sf-card .sf-act').count(), 4, 'round buttons: call · map · Facebook · Instagram');
+  eq(await page.locator('#sf-card .sf-act[href*="facebook.com"][data-out]').count(), 1, 'Facebook leaves the app');
+  if (await page.locator('#sf-more[open]').count()) throw new Error('„Информация“ open by default');
+  await page.screenshot({ path: `${OUT}/app-foot.png` });
+  await page.click('#sf-more summary');
+  await page.locator('#sf-list li >> nth=-1').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/app-foot-open.png` });
+  await page.click('#sf-more summary');
+  await page.click('#sf-card .sf-open');   // the hours
+  await page.waitForSelector('.sheet .hrs');
+  await page.evaluate(() => window.StudioApp.closeSheet());
   // another studio's link does not move a locked app
   await page.goto(PAGE + '?s=burgas');
   await page.waitForSelector('#s-name:has-text("Xbody Studio Ergoline")');
