@@ -3365,7 +3365,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const feats = [['cal', 'Меню за деня'], ['book', 'Рецепти'], ['cart', 'Пазаруване'], ['camera', 'Снимка на чинията'], ['chat', 'Асистент'], ['chart', 'Напредък']];
     const ios = IOS();
     const html = `<div class="ni-hero"><img class="nb-mark" src="${NI_MARK}" alt=""><img class="nb-word" src="${NI_WORD}" alt="Nutriin">
-        <b>Храненето, видяно отвътре.</b><small>Планът се подрежда по Вас — и се променя с Вас.</small></div>
+        <b>Започва отвътре.<br>Личи навън.</b><small>Планът се подрежда по Вас — и се променя с Вас.</small></div>
       <div class="ni-grid">${feats.map(([i, t]) => `<div>${ic(i)}<span>${t}</span></div>`).join('')}</div>
       ${ios ? '' : `<p class="ni-sub">Отговорите от студиото са вече попълнени${infoBtn('transfer')}</p>`}
       <div id="ni-go"></div><p class="err" id="ni-err"></p><button class="btn quiet" data-ni-back>Назад</button>`;
