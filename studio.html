@@ -181,6 +181,15 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .svc-pick .svc-txt b { display: block; font-size: 16px; }
 .svc-pick .svc-dd { flex: none; width: 18px; height: 18px; color: var(--muted); transform: rotate(90deg); }
 .svc-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+/* folded at first: the service and one button; opened, it stays open on this phone */
+#cal-card.folded .cal-body, #cal-card:not(.folded) #cal-open { display: none; }
+#cal-card.folded .svc-pick { margin-bottom: 10px; }
+#cal-card.folded .svc-pick.hidden + #cal-open { margin-top: 0; }
+#cal-open .go { margin-left: auto; display: inline-flex; transform: rotate(90deg); }
+#cal-open .go svg, #cal-fold svg { width: 18px; height: 18px; }
+#cal-fold { display: flex; align-items: center; gap: 6px; margin: 14px auto 0; padding: 8px 14px; border: 0; border-radius: 999px;
+  background: var(--soft, rgba(127,127,127,.08)); color: var(--muted); font-size: 13px; cursor: pointer; }
+#cal-fold svg { transform: rotate(-90deg); }
 .svc-line { display: flex; align-items: center; gap: 8px; margin: -2px 0 10px; font-size: 14px; color: var(--muted); }
 .svc-line b { color: var(--text); }
 .svc-line svg { flex: none; width: 16px; height: 16px; color: var(--brand); }
@@ -736,6 +745,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
 
   <section class="card" id="cal-card">
     <label class="svc-pick hidden" id="svc-pick"><span class="svc-ic" id="svc-ic"></span><span class="svc-txt"><b id="svc-name"></b><small id="svc-meta"></small></span><span class="svc-dd" id="svc-dd"></span><select id="svc" aria-label="Услуга"></select></label>
+    <button class="btn" id="cal-open" type="button" aria-expanded="false"></button>
+    <div class="cal-body" id="cal-body">
     <div class="cal-head">
       <button class="icon-btn" id="prev" aria-label="Предишен месец"></button>
       <h2 id="month"></h2>
@@ -745,6 +756,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     <div class="legend" aria-hidden="true"><span><i></i>ваш час</span><span><i class="done"></i>проведен</span><span><i class="cart"></i>избран час</span></div>
     <div id="day-title" class="small muted" style="margin-top:12px"></div>
     <div class="slots" id="slots"></div>
+    <button type="button" id="cal-fold" aria-label="Сгъни календара"></button>
+    </div>
   </section>
 
   <p class="small muted hidden" style="text-align:center">
@@ -1094,13 +1107,26 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   $('svc').onchange = () => {
     const v = $('svc').value;
     if (!v || (svcOf() && svcOf().id === v)) return;
-    svcId = v;
+    svcId = v; calOpen(true);
     save('svc', svcId);
     picked = []; save('picked', picked);   // the free hours differ by the length of the service
     Object.keys(months).forEach((k) => delete months[k]);
     renderServices(); renderBar();
     if (view) showMonth(view.y, view.m);
   };
+
+  /* ── the calendar: folded at first (the service + „Избери ден и час“); once opened, it stays open ── */
+  function calOpen(open, keep) {
+    $('cal-card').classList.toggle('folded', !open);
+    $('cal-open').setAttribute('aria-expanded', String(open));
+    if (keep !== false) save('calOpen', open);
+  }
+  function goCal() { calOpen(true); $('cal-card').scrollIntoView({ behavior: 'smooth' }); }
+  $('cal-open').innerHTML = `${ic('cal')}<span>Избери ден и час</span><span class="go">${ic('chev')}</span>`;
+  $('cal-fold').innerHTML = `<span>Сгъни</span>${ic('chev')}`;
+  $('cal-open').onclick = () => calOpen(true);
+  $('cal-fold').onclick = () => { calOpen(false); $('cal-card').scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+  calOpen(Boolean(load('calOpen', false)) || load('picked', []).length > 0, false);
 
   /* ── the calendar ── */
   const ymOf = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}`;
@@ -1577,7 +1603,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       ln.addListener('localNotificationActionPerformed', (ev) => {
         if (ev && ev.actionId === 'map' && mapLink()) { location.href = mapLink(); return; }
         if (ev && ev.notification && ev.notification.extra && ev.notification.extra.tip && window.Xems) { Xems.open(ev.notification.extra.profile ? 'xems-data' : 'xems-card'); return; }
-        if (ev && ev.notification && ev.notification.extra && (ev.notification.extra.weekly || ev.notification.extra.test)) { $('cal-card').scrollIntoView({ behavior: 'smooth' }); return; }
+        if (ev && ev.notification && ev.notification.extra && (ev.notification.extra.weekly || ev.notification.extra.test)) { goCal(); return; }
         showUpcoming(ev && ev.notification && ev.notification.extra && ev.notification.extra.id, true);
       });
       // the reminder arrives while the app is open: the same full screen at once (not only the small banner)
@@ -1676,7 +1702,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
           const d = (ev && ev.notification && ev.notification.data) || {};
           await refreshMine();
           if (d.kind === 'booked' && d.id) showUpcoming(d.id, true);
-          else if (d.kind === 'canceled') $('cal-card').scrollIntoView({ behavior: 'smooth' });
+          else if (d.kind === 'canceled') goCal();
         });
       }
       await pn.register();
@@ -2055,7 +2081,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     selDay = k;
     if (!view || view.y !== y || view.m !== m) await showMonth(y, m);
     selDay = k; renderCal();
-    $('cal-card').scrollIntoView({ behavior: 'smooth' });
+    goCal();
   };
   $('sfoot').onclick = (e) => { const b = e.target.closest('[data-sf]'); if (!b) return; if (b.dataset.sf === 'terms') showTerms(); else openStudioInfo(true); };
 
@@ -2108,7 +2134,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         $('move-banner').classList.remove('hidden');
         $('move-x').onclick = () => { moving = null; $('move-banner').classList.add('hidden'); renderBar(); renderSlots(); };
         renderBar();
-        $('cal-card').scrollIntoView({ behavior: 'smooth' });
+        goCal();
         return;
       }
       if (go.dataset.go === 'cancel') {
@@ -2805,7 +2831,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   window.StudioApp = {
     cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     openProfile, openMe, showTerms, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
-    book: () => { closeSheet(); setTimeout(() => $('cal-card').scrollIntoView({ behavior: 'smooth' }), 260); }, perWeek: () => {
+    book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {
       const since = Date.now() - 28 * 864e5;
       return mine.filter((h) => (h.status === 'done' || h.status === 'booked') && zonedMs(h.time.slice(0, 10), h.time.slice(11), tz()) > since).length / 4;
     },
