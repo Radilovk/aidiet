@@ -77,3 +77,23 @@ CREATE TABLE IF NOT EXISTS push_tokens (
   PRIMARY KEY (studio_id, token)
 );
 CREATE INDEX IF NOT EXISTS push_tokens_phone ON push_tokens (studio_id, phone);
+
+-- a studio with "Вход с ПИН" (settings.pinLogin): the client's own 4-digit PIN (PBKDF2). pin_hash '' = reset by the
+-- studio: the next sign-in with this phone sets a new one. Studios without pinLogin never read this table.
+CREATE TABLE IF NOT EXISTS client_pins (
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  pin_hash TEXT NOT NULL DEFAULT '',
+  changed_at INTEGER NOT NULL,
+  PRIMARY KEY (studio_id, phone)
+);
+CREATE INDEX IF NOT EXISTS client_pins_phone ON client_pins (phone);
+
+-- a studio with services (settings.services): which one a booking is (its own length is the booking's end_ms)
+CREATE TABLE IF NOT EXISTS booking_meta (
+  booking_id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  service TEXT NOT NULL DEFAULT '',     -- the service's id
+  service_name TEXT NOT NULL DEFAULT '',
+  price REAL NOT NULL DEFAULT 0
+);

@@ -170,6 +170,12 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .tabs button b .i { width: 23px; height: 23px; }
 .tabs { -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); background: var(--card-solid, #fff) !important; }
 .tabs button.on { color: var(--brand); font-weight: 700; }
+.svc-row { display: flex; gap: 8px; overflow-x: auto; margin: 0 0 12px; padding-bottom: 2px; }
+.svc-row button { flex: none; border: 1px solid var(--line); background: var(--card); color: inherit; border-radius: 999px; padding: 8px 14px; font-size: 14px; cursor: pointer; text-align: left; }
+.svc-row button small { display: block; color: var(--muted); font-size: 12px; }
+.svc-row button.on { border-color: var(--brand); background: rgba(var(--brand-rgb, 211, 47, 47), .1); font-weight: 700; }
+.svc-ed { display: grid; grid-template-columns: 1fr 72px 80px 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.svc-ed input { min-width: 0; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
 .stat b { display: block; font-size: 22px; }
@@ -589,6 +595,14 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     <label class="f"><span id="pick-hint">Или въведете кода на студиото</span><input id="pick-code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="напр. burgas"></label>
     <p class="err" id="pick-err"></p>
     <button class="btn sec" id="pick-go">Отвори</button>
+    <div id="pick-pin" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
+      <p class="sec-title">Вече имате профил в студио?</p>
+      <p class="small muted">Влезте с телефона и ПИН-а, с които се регистрирахте — отваря се направо вашето студио.</p>
+      <label class="f">Телефон<input id="pp-phone" type="tel" autocomplete="tel" placeholder="0888 123 456"></label>
+      <label class="f">ПИН (4 цифри)<input id="pp-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
+      <p class="err" id="pp-err"></p>
+      <button class="btn" id="pp-go">Влез</button>
+    </div>
   </section>
 
   <section class="card note hidden" id="notice"><div class="row" style="align-items:flex-start"><div id="notice-text" style="flex:1"></div>
@@ -613,6 +627,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   <div id="move-banner" class="alert hidden"></div>
 
   <section class="card" id="cal-card">
+    <div class="svc-row hidden" id="svc-row" role="radiogroup" aria-label="Услуга"></div>
     <div class="cal-head">
       <button class="icon-btn" id="prev" aria-label="Предишен месец"></button>
       <h2 id="month"></h2>
@@ -640,6 +655,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   <label class="f">Име и фамилия<input id="onb-name" autocomplete="name"></label>
   <label class="f">Имейл<input id="onb-email" type="email" autocomplete="email"></label>
   <label class="f">Телефон<input id="onb-phone" type="tel" autocomplete="tel" placeholder="0888 123 456"></label>
+  <label class="f hidden" id="onb-pin-row">ПИН за вход (4 цифри — измислете го и го запомнете)<input id="onb-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
   <label class="tick" id="onb-tick-row"><input type="checkbox" id="onb-terms"><span>Приемам <button class="link" id="onb-rules" type="button">правилата и условията</button></span></label>
   <p class="err" id="onb-err"></p>
   <button class="btn" id="onb-go" type="button">Продължи</button>
@@ -664,7 +680,11 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const CUR_KEY = 'studio:current';
   let stored = '';
   try { stored = localStorage.getItem(CUR_KEY) || ''; } catch (_) {}
-  const STUDIO = (new URLSearchParams(location.search).get('s') || SUB || stored || '').toLowerCase();
+  // an app on a "locked" studio (its setting): stays there — another studio's link does not move it
+  const LOCK_KEY = 'studio:lock';
+  let lockedTo = '';
+  try { lockedTo = (APP && localStorage.getItem(LOCK_KEY)) || ''; } catch (_) {}
+  const STUDIO = (lockedTo || new URLSearchParams(location.search).get('s') || SUB || stored || '').toLowerCase();
   if (STUDIO && !SUB) { try { localStorage.setItem(CUR_KEY, STUDIO); } catch (_) {} }
   const API = SUB ? '' : 'https://aidiet.radilov-k.workers.dev';
   const MAX_PICK = 8;
@@ -791,7 +811,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     $('s-hero').textContent = cfg.texts.hero || '';
     $('s-hero').classList.toggle('hidden', !cfg.texts.hero);
     const facts = [];
-    if (cfg.price) facts.push(`<span><b>${esc(money(cfg.price))}</b>&nbsp;на час</span>`);
+    if (cfg.price && !(cfg.services || []).length) facts.push(`<span><b>${esc(money(cfg.price))}</b>&nbsp;на час</span>`);
     if (cfg.address) facts.push(`<a href="${esc(mapLink())}" target="_blank" rel="noopener">${ic('pin')}${esc(cfg.address)}</a>`);
     if (cfg.phone) facts.push(`<a href="tel:${esc(cfg.phone.replace(/[^\d+]/g, ''))}">${ic('phone')}${esc(cfg.phone)}</a>`);
     $('s-facts').innerHTML = facts.join('');
@@ -805,6 +825,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     $('s-msg').textContent = cfg.texts.message || '';
     $('s-msg').classList.toggle('hidden', !cfg.texts.message);
     renderNotice();
+    $('switch-wrap').classList.toggle('hidden', Boolean(SUB || cfg.locked));
+    renderServices();
   }
 
   /* a message from the studio (admin → Известие): a banner in the page until it is closed — never a phone notification
@@ -842,6 +864,21 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       chooseStudio(id);
     };
     $('pick-code').onkeydown = (e) => { if (e.key === 'Enter') $('pick-go').click(); };
+    // a client of a "Вход с ПИН" studio: phone + PIN open their studio straight away (nothing to choose)
+    $('pp-go').onclick = async () => {
+      const phone = $('pp-phone').value.trim();
+      const pin = $('pp-pin').value.trim();
+      if (phone.replace(/\D/g, '').length < 9 || !/^\d{4}$/.test(pin)) { $('pp-err').textContent = 'Въведете телефон и ПИН от 4 цифри.'; return; }
+      busy($('pp-go'), '…');
+      const r = await api('POST', 'pin-login', { phone, pin }).catch(() => ({ status: 0 }));
+      unbusy($('pp-go'));
+      if (r.status !== 200 || !r.d.studio) {
+        $('pp-err').textContent = r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Твърде много опити — опитайте след 15 минути.' : 'Грешен телефон или ПИН.';
+        return;
+      }
+      try { localStorage.setItem(`st:${r.d.studio}:me`, JSON.stringify({ phone: r.d.phone, name: r.d.name, email: r.d.email, token: r.d.token, pinIn: true })); } catch (_) {}
+      chooseStudio(r.d.studio);
+    };
     const r = await api('GET', 'list').catch(() => null);
     const list = (r && r.status === 200 && r.d.studios) || [];
     if (!list.length && r) {   // invite-only studios: nothing to choose from, only the code the client got from their studio
@@ -863,12 +900,40 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       const r = await api('GET', 'config');
       if (r.status === 404) { try { localStorage.removeItem(CUR_KEY); } catch (_) {} $('s-name').textContent = 'Студиото не е намерено'; return false; }
       if (r.status === 200) { cfg = r.d; save('cfg', cfg); }
+      if (APP && cfg) { try { if (cfg.locked) localStorage.setItem(LOCK_KEY, STUDIO); else if (lockedTo === STUDIO) localStorage.removeItem(LOCK_KEY); } catch (_) {} }
+      if (cfg && me.pinIn) { delete me.pinIn; me.termsV = termsVer(); me.termsSent = true; save('me', me); }   // signed in on the app's first screen
     } catch (_) {
       $('offline').classList.remove('hidden');
     }
     renderStudio();
     return Boolean(cfg);
   }
+
+  /* ── services (the studio's setting; none = one kind of hour) ── */
+  let svcId = load('svc', '');
+  function svcOf() {
+    const list = (cfg && cfg.services) || [];
+    return list.length ? list.find((x) => x.id === svcId) || list[0] : null;
+  }
+  const unitPrice = () => (svcOf() ? svcOf().price : (cfg && cfg.price) || 0);
+  const unitMin = () => (svcOf() ? svcOf().minutes : (cfg && cfg.slot.minutes) || 30);
+  function renderServices() {
+    const list = (cfg && cfg.services) || [];
+    $('svc-row').classList.toggle('hidden', list.length < 2);
+    if (list.length < 2) return;
+    const cur = svcOf();
+    $('svc-row').innerHTML = list.map((x) => `<button type="button" role="radio" data-svc="${esc(x.id)}" class="${x.id === cur.id ? 'on' : ''}" aria-checked="${x.id === cur.id}">${esc(x.name)}<small>${x.minutes} мин${x.price ? ' · ' + esc(money(x.price)) : ''}</small></button>`).join('');
+  }
+  $('svc-row').onclick = (e) => {
+    const b = e.target.closest('[data-svc]');
+    if (!b || (svcOf() && svcOf().id === b.dataset.svc)) return;
+    svcId = b.dataset.svc;
+    save('svc', svcId);
+    picked = []; save('picked', picked);   // the free hours differ by the length of the service
+    Object.keys(months).forEach((k) => delete months[k]);
+    renderServices(); renderBar();
+    if (view) showMonth(view.y, view.m);
+  };
 
   /* ── the calendar ── */
   const ymOf = (y, m) => `${y}-${String(m + 1).padStart(2, '0')}`;
@@ -877,7 +942,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const m = months[ym];
     if (!fresh && m && Date.now() - m.at < 120e3) return m;
     try {
-      const r = await api('GET', `availability?month=${ym}`);
+      const sv = svcOf();
+      const r = await api('GET', `availability?month=${ym}${sv ? '&service=' + encodeURIComponent(sv.id) : ''}`);
       if (r.status === 200) {
         months[ym] = { days: r.d.days || {}, at: Date.now(), calendarOk: r.d.calendarOk !== false };
         $('offline').classList.add('hidden');
@@ -997,8 +1063,9 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     $('bar').classList.toggle('hidden', !show);
     document.body.classList.toggle('has-bar', show);
     if (!show) return;
-    const total = cfg && cfg.price ? ` · ${money(cfg.price * picked.length)}` : '';
-    $('bar-txt').innerHTML = `<b>${picked.length === 1 ? '1 избран час' : picked.length + ' избрани часа'}</b>${esc(total)}<br><span class="muted small">${esc(picked.map((t) => t.slice(8, 10) + '.' + t.slice(5, 7) + ' ' + t.slice(11)).join(' · '))}</span>`;
+    const total = unitPrice() ? ` · ${money(unitPrice() * picked.length)}` : '';
+    const sv = (cfg.services || []).length > 1 ? svcOf().name + ' · ' : '';
+    $('bar-txt').innerHTML = `<b>${esc(sv)}${picked.length === 1 ? '1 избран час' : picked.length + ' избрани часа'}</b>${esc(total)}<br><span class="muted small">${esc(picked.map((t) => t.slice(8, 10) + '.' + t.slice(5, 7) + ' ' + t.slice(11)).join(' · '))}</span>`;
   }
   $('bar-go').onclick = () => openBook();
 
@@ -1038,7 +1105,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   function policy() {
     const free = cfg.rules.freeCancelHours;
     const card = needCard() || (me.card && cfg.card);
-    const pay = cfg.price ? `плащате ${esc(money(cfg.price * Math.max(1, picked.length)))} на място` : '';
+    const pay = unitPrice() ? `плащате ${esc(money(unitPrice() * Math.max(1, picked.length)))} на място` : '';
     if (card) return `<div class="policy">${ic('shield')}<div><b>Сега не се тегли нищо</b> — картата е гаранция${pay ? '; ' + pay : ''}.<br>` +
       (free ? `Промяна или отказ — безплатно до <b>${free} ч</b> преди часа. След това или при неявяване часът се таксува автоматично от картата и сумата не се възстановява.` : 'При неявяване часът се таксува автоматично от картата.') + '</div></div>';
     if (!free && !pay) return '';
@@ -1055,6 +1122,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       ${me.name && me.phone ? `<p class="who">${esc([me.name, me.phone].join(' · '))}</p>` : ''}
       ${me.name && me.phone ? '' : `<label class="f">Име и фамилия<input id="b-name" autocomplete="name" value="${esc(me.name || '')}"></label>
       <label class="f">Телефон<input id="b-phone" type="tel" autocomplete="tel" value="${esc(me.phone || '')}" placeholder="0888 123 456"></label>`}
+      ${cfg.pinLogin && !me.token && !newPin ? `<label class="f">ПИН за вход (4 цифри — измислете го)<input id="b-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>` : ''}
       ${codeLine()}
       ${me.card && cfg.card && needCard() ? `<div class="saved-card">${ic('card')}${esc(cardName(me.card))}<small>запазена</small><button class="link" data-go="new-card">смени</button></div>` : ''}
       ${needTick() && !tickedNow ? `<label class="tick"><input type="checkbox" id="b-terms"><span>Приемам <button class="link" data-go="terms">правилата и условията</button></span></label>` : ''}
@@ -1106,6 +1174,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       const err = $('b-err');
       if (me.name.length < 2) { err.textContent = 'Въведете име.'; return; }
       if (me.phone.replace(/\D/g, '').length < 9) { err.textContent = 'Въведете телефон.'; return; }
+      if ($('b-pin')) { if (!/^\d{4}$/.test($('b-pin').value.trim())) { err.textContent = 'Измислете ПИН от 4 цифри.'; return; } newPin = $('b-pin').value.trim(); }
       if ($('b-terms') && !$('b-terms').checked) { err.textContent = 'Моля, прочетете и приемете правилата и условията.'; return; }
       if ($('b-terms')) { me.terms = true; me.termsV = termsVer(); tickedNow = true; }
       if (needCard() && !(me.card && me.token)) { cardStep(false); return; }
@@ -1165,12 +1234,13 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     }
   }
 
+  let newPin = '';         // the PIN a new client of a "Вход с ПИН" studio just chose (sent with the first screen / booking, never kept)
   let tickedNow = false;   // the rules were ticked in THIS booking (only then the acceptance is recorded)
   async function sendBook(extra) {
     const times = picked.slice();
     // the rules accepted on this phone (now, or on the first screen earlier) and not yet recorded by the studio
     const sendTerms = tickedNow || (!me.termsSent && me.termsV === termsVer());
-    const r = await api('POST', 'book', { ...me, times, token: me.token, terms: sendTerms || undefined, termsText: sendTerms ? termsText() : undefined, termsVer: sendTerms ? me.termsV : undefined,
+    const r = await api('POST', 'book', { ...me, times, token: me.token, service: svcOf() ? svcOf().id : undefined, pin: newPin || undefined, terms: sendTerms || undefined, termsText: sendTerms ? termsText() : undefined, termsVer: sendTerms ? me.termsV : undefined,
       code: codeOk(me.code) ? me.code.code : undefined, ...extra }).catch(() => ({ status: 0, d: {} }));
     const d = r.d || {};
     if (d.token) me.token = d.token;
@@ -1180,7 +1250,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (r.status === 0) { openBook('Няма връзка. Опитайте отново.'); return; }
     const errs = { terms: 'Моля, приемете условията.', card_required: 'Нужна е карта като гаранция.', code: 'Кодът не важи — махнах го.',
       code_used: 'Кодът е изчерпан — махнах го.', calendar: 'Календарът на студиото не отговаря. Опитайте след малко.', stripe: 'Проблем с картата. Опитайте отново.',
-      who: 'Проверете името и телефона.', max_per_day: `Най-много ${cfg.rules.maxPerDay} час(а) на ден.`, max_upcoming: `Най-много ${cfg.rules.maxUpcoming} предстоящи часа.` };
+      who: 'Проверете името и телефона.', pin_required: 'Измислете ПИН от 4 цифри — с него влизате от друг телефон.', max_per_day: `Най-много ${cfg.rules.maxPerDay} час(а) на ден.`, max_upcoming: `Най-много ${cfg.rules.maxUpcoming} предстоящи часа.` };
     if (d.error) {
       if (d.error === 'code' || d.error === 'code_used') { me.code = null; save('me', me); }
       if (d.error === 'card_required') { if (me.card) { me.card = null; save('me', me); } cardStep(true); return; }
@@ -1202,7 +1272,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (booked.length && d.login && d.login.length && !me.token) {
       const slot = document.getElementById('rem-slot');
       if (slot) {
-        slot.insertAdjacentHTML('beforebegin', `<p class="small muted">Този телефон вече има профил. Влезте с код, за да виждате часовете си и на това устройство.</p><button class="btn sec" id="done-login">Влез с код</button>`);
+        const byPin = d.login.includes('pin');
+        slot.insertAdjacentHTML('beforebegin', `<p class="small muted">Този телефон вече има профил. Влезте с ${byPin ? 'ПИН-а си' : 'код'}, за да виждате часовете си и на това устройство.</p><button class="btn sec" id="done-login">Влез с ${byPin ? 'ПИН' : 'код'}</button>`);
         $('done-login').onclick = () => openLogin({ phone: me.phone, via: d.login });
       }
     }
@@ -1489,7 +1560,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//studio//bg', 'CALSCALE:GREGORIAN'];
     times.forEach((t, i) => {
       const s = zonedMs(t.slice(0, 10), t.slice(11), tz());
-      lines.push('BEGIN:VEVENT', `UID:${STUDIO}-${s}-${i}@studio`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(s)}`, `DTEND:${z(s + st.slot.minutes * 60000)}`,
+      lines.push('BEGIN:VEVENT', `UID:${STUDIO}-${s}-${i}@studio`, `DTSTAMP:${z(Date.now())}`, `DTSTART:${z(s)}`, `DTEND:${z(s + unitMin() * 60000)}`,
         `SUMMARY:${st.brand.name.replace(/[,;]/g, ' ')}`, `LOCATION:${(st.address || '').replace(/[,;]/g, ' ')}`,
         ...(st.rules.reminderHours ? ['BEGIN:VALARM', `TRIGGER:-PT${st.rules.reminderHours}H`, 'ACTION:DISPLAY', 'DESCRIPTION:Напомняне', 'END:VALARM'] : []), 'END:VEVENT');
     });
@@ -1500,7 +1571,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const s = zonedMs(t.slice(0, 10), t.slice(11), tz());
     const z = (ms) => new Date(ms).toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(cfg.brand.name) +
-      `&dates=${z(s)}/${z(s + cfg.slot.minutes * 60000)}&location=` + encodeURIComponent(cfg.address || '');
+      `&dates=${z(s)}/${z(s + unitMin() * 60000)}&location=` + encodeURIComponent(cfg.address || '');
   }
   function showDone(booked, failed) {
     if (booked.length) haptic('ok');
@@ -1521,7 +1592,11 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     brandLogo($('onb-logo'));
     $('onb-name').value = me.name || ''; $('onb-phone').value = me.phone || ''; $('onb-email').value = me.email || '';
     $('onb-terms').checked = false;
-    $('onb-login').parentNode.classList.toggle('hidden', !loginOn());
+    $('onb-pin-row').classList.toggle('hidden', !cfg.pinLogin);
+    $('onb-pin').value = '';
+    $('onb-email').parentNode.firstChild.textContent = cfg.pinLogin ? 'Имейл (по желание)' : 'Имейл';
+    $('onb-login').textContent = cfg.pinLogin ? 'Вече имам профил — вход с ПИН' : 'Вече имам профил — влез с код';
+    $('onb-login').parentNode.classList.toggle('hidden', !(cfg.pinLogin || loginOn()));
     $('onb').classList.remove('hidden');
   }
   $('onb-logo').onclick = () => $('logo').click();   // the studio's admin is entered from here too (7 taps)
@@ -1532,11 +1607,14 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (name.length < 2) return err('Въведете име и фамилия.');
     if (phone.replace(/\D/g, '').length < 9) return err('Въведете телефон.');
     // the e-mail is the only way back in on another phone (the login code goes there)
-    if (!email) return err(cfg && cfg.acuity ? 'Въведете имейла, с който сте записвали часове досега — по него виждаме и тях.' : 'Въведете имейл — на него идва кодът за вход от друг телефон.');
+    const pin = $('onb-pin').value.trim();
+    if (cfg && cfg.pinLogin && !/^\d{4}$/.test(pin)) return err('Измислете ПИН от 4 цифри — с него влизате от друг телефон.');
+    if (!email && !(cfg && cfg.pinLogin)) return err(cfg && cfg.acuity ? 'Въведете имейла, с който сте записвали часове досега — по него виждаме и тях.' : 'Въведете имейл — на него идва кодът за вход от друг телефон.');
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('Проверете имейла.');
     if (!$('onb-terms').checked) return err('Моля, приемете правилата и условията.');
     err('');
     me = { ...me, name, phone, email, terms: true, termsV: termsVer() };
+    if (cfg && cfg.pinLogin) newPin = pin;
     tickedNow = true;
     save('me', me);
     $('onb').classList.add('hidden');
@@ -1619,7 +1697,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         <li><button data-p="terms">${ic('doc')}<span>Правила и условия</span><span class="go">${ic('chev')}</span></button></li>
         <li><a href="https://biocode.website/studio-support.html">${ic('help')}<span>Помощ и контакт</span><span class="go">${ic('chev')}</span></a></li>
         <li><a href="https://biocode.website/studio-privacy.html">${ic('shield')}<span>Поверителност</span><span class="go">${ic('chev')}</span></a></li>
-        ${APP ? `<li><button data-p="switch">${ic('swap')}<span>Смени студио</span><span class="go">${ic('chev')}</span></button></li>` : ''}
+        ${APP && !cfg.locked ? `<li><button data-p="switch">${ic('swap')}<span>Смени студио</span><span class="go">${ic('chev')}</span></button></li>` : ''}
       </ul>`}
       <button class="btn sec" ${alone ? 'data-close>Затвори' : 'data-back>Назад'}</button>`, (e) => {
       if (e.target.closest('[data-back]')) { openProfile(); return; }
@@ -1638,6 +1716,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <p class="err" id="md-err"></p><button class="btn sec" data-go="md-save">Запази</button>` : ''}
       <ul class="list">${me.token ? '' : `<li><span class="muted">Име</span><span>${esc(me.name || '—')}</span></li>`}<li><span class="muted">Телефон</span><span>${esc(me.phone || '—')}</span></li>
       ${me.card ? `<li><span class="muted">Карта</span><span>${esc(cardName(me.card))}</span></li>` : ''}${codeOk(me.code) ? `<li><span class="muted">Код</span><span>${esc(me.code.code)}</span></li>` : ''}</ul>
+      ${cfg.pinLogin && me.token ? `<ul class="menu"><li><button data-go="pin-change">${ic('lock')}<span>ПИН за вход<small>Смяна на ПИН-а</small></span><span class="go">${ic('chev')}</span></button></li></ul>` : ''}
       ${window.Xems && Xems.on() ? `<ul class="menu">${Xems.dataItem()}</ul>` : ''}
       ${ln ? `<p class="sec-title" style="margin:18px 0 0">Известия</p>
       <label class="tick"><input type="checkbox" id="rp-hours" ${p.hours ? 'checked' : ''}><span>Преди всеки час<small class="muted" style="display:block">Вечерта преди в 19:00${h ? ` и ${h} ч. преди` : ''}</small></span></label>
@@ -1648,6 +1727,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       ${me.token ? `<button class="btn quiet xdel" data-go="forget">${ic('trash')}Изтрий данните ми</button>` : ''}`, (e) => {
       if (e.target.closest('[data-back]')) { openProfile(); return; }
       if (e.target.closest('[data-go=forget]')) { closeSheet(); $('forget').click(); return; }
+      if (e.target.closest('[data-go=pin-change]')) { openPinChange(); return; }
       const x = e.target.closest('[data-p]');
       if (x && x.dataset.p.startsWith('xems-') && window.Xems) { Xems.open(x.dataset.p); return; }
       const sv = e.target.closest('[data-go=md-save]');
@@ -1844,7 +1924,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (!h) return;
     const late = h.late;
     const free = cfg.rules.freeCancelHours;
-    sheet(`<h3>Вашият час</h3><p>${esc(timeLabel(h.time))}</p>
+    sheet(`<h3>Вашият час</h3><p>${esc(timeLabel(h.time))}${h.serviceName ? `<br><span class="small muted">${esc(h.serviceName)} · ${h.minutes} мин</span>` : ''}</p>
       ${late ? `<div class="alert">До часа остават по-малко от ${free} ч. Промяна вече не е възможна онлайн; при отказ часът се счита за проведен${cfg.card ? ' и се таксува автоматично от картата Ви' : ''}.</div>` : ''}
       ${late ? '' : '<button class="btn" data-go="move">Премести в друг час</button>'}
       ${APP ? '' : `<a class="btn sec" href="${esc(gcalLink(h.time))}" target="_blank" rel="noopener">Добави в календара</a>`}
@@ -1911,6 +1991,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       if (r.status !== 200) { unbusy(go); $('f-err').textContent = r.status === 0 ? 'Няма връзка.' : 'Не успя. Опитайте отново.'; return; }
       await dropReminders(); save('pushTok', '');
       if (window.Xems) Xems.forget();
+      try { localStorage.removeItem(LOCK_KEY); } catch (_) {}
       try { Object.keys(localStorage).filter((k) => k.startsWith(`st:${STUDIO}:`)).forEach((k) => localStorage.removeItem(k)); } catch (_) {}
       closeSheet();
       toast('Данните са изтрити');
@@ -1923,11 +2004,12 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   async function hello(fromOnboarding) {
     if (me.token || !me.phone || !me.name || me.termsV !== termsVer()) return;
     const sendTerms = !me.termsSent;
-    const r = await api('POST', 'hello', { phone: me.phone, name: me.name, email: me.email, token: me.token, terms: sendTerms || undefined,
+    const r = await api('POST', 'hello', { phone: me.phone, name: me.name, email: me.email, token: me.token, pin: newPin || undefined, terms: sendTerms || undefined,
       termsText: sendTerms ? termsText() : undefined, termsVer: sendTerms ? me.termsV : undefined }).catch(() => null);
     if (!r || r.status !== 200) return;
     if (r.d.token) {
       me.token = r.d.token;
+      newPin = '';
       if (sendTerms) { me.termsSent = true; tickedNow = false; }
       save('me', me);
       await refreshMine();
@@ -1936,13 +2018,14 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (r.d.known) {
       renderMine();
       // a profile with this phone already exists (another device): the code, offered once per open
-      if ((fromOnboarding || !me.loginAsked) && r.d.via && r.d.via.length) { me.loginAsked = true; save('me', me); openLogin({ phone: me.phone, via: r.d.via, known: true }); }
+      if ((fromOnboarding || !me.loginAsked) && r.d.via && r.d.via.length) { me.loginAsked = true; save('me', me); openLogin({ phone: me.phone, via: r.d.via, known: true, bad: r.d.bad }); }
     }
   }
 
   /* ── another device: a 4-digit code by Viber and/or e-mail ── */
   $('old-client').onclick = () => openLogin({ phone: me.phone });
   function openLogin(o) {
+    if (cfg && cfg.pinLogin) { openPinLogin(o); return; }
     const byMail = !(cfg && cfg.viber) && cfg && cfg.emailLogin;
     const label = { viber: 'по Viber', email: 'на имейла' };
     const viaText = (via) => (via && via.length ? via.map((v) => label[v]).join(' и ') : (cfg && cfg.viber ? 'по Viber' : 'на имейла'));
@@ -1992,6 +2075,56 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       await refreshMine();
       renderCal();
       toast('Влязохте');
+    });
+  }
+
+  /* ── "Вход с ПИН" (the studio's setting): phone + the client's own 4-digit PIN, on any device ── */
+  function signedIn(d, phone) {
+    me = { ...me, phone: d.phone || phone || me.phone, name: d.name || me.name, email: d.email || me.email, token: d.token, termsV: termsVer(), termsSent: true };
+    save('me', me);
+    newPin = '';
+    tickedNow = false;
+    $('onb').classList.add('hidden');
+  }
+  function openPinLogin(o) {
+    sheet(`<h3>Вход с ПИН</h3>
+      <p class="small muted">${o.known ? 'Този телефон вече има профил в студиото. ' : ''}Въведете ПИН-а, който избрахте при регистрацията. Ако сте го забравили, студиото ще го нулира и ще изберете нов.</p>
+      <label class="f">Телефон<input id="v-phone" type="tel" value="${esc(o.phone || me.phone || '')}" placeholder="0888 123 456"></label>
+      <label class="f">ПИН<input id="v-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
+      <p class="err" id="v-err">${o.bad ? 'Грешен ПИН.' : ''}</p><button class="btn" data-go="pin">Влез</button><button class="btn sec" data-close>Затвори</button>`, async (e) => {
+      const go = e.target.closest('[data-go]');
+      if (!go) return;
+      const phone = $('v-phone').value.trim();
+      const pin = $('v-pin').value.trim();
+      if (phone.replace(/\D/g, '').length < 9 || !/^\d{4}$/.test(pin)) { $('v-err').textContent = 'Въведете телефон и ПИН от 4 цифри.'; return; }
+      busy(go, '…');
+      const r = await api('POST', 'pin-login', { phone, pin }).catch(() => ({ status: 0 }));
+      unbusy(go);
+      if (r.status !== 200) {
+        $('v-err').textContent = r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Твърде много опити — опитайте след 15 минути.' : 'Грешен телефон или ПИН. Забравен ПИН — обадете се на студиото.';
+        return;
+      }
+      signedIn(r.d, phone);
+      closeSheet();
+      await refreshMine();
+      renderCal();
+      toast(r.d.pinSet ? 'Влязохте — това е новият ви ПИН' : 'Влязохте');
+    });
+  }
+  function openPinChange() {
+    sheet(`<h3>ПИН за вход</h3><p class="small muted">С телефона и този ПИН влизате в студиото от всяко устройство.</p>
+      <label class="f">Нов ПИН (4 цифри)<input id="pc-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
+      <p class="err" id="pc-err"></p><button class="btn" data-go="save">Запази</button><button class="btn sec" data-close>Затвори</button>`, async (e) => {
+      const go = e.target.closest('[data-go]');
+      if (!go) return;
+      const pin = $('pc-pin').value.trim();
+      if (!/^\d{4}$/.test(pin)) { $('pc-err').textContent = 'ПИН-ът е 4 цифри.'; return; }
+      busy(go, '…');
+      const r = await api('POST', 'pin', { phone: me.phone, token: me.token, pin }).catch(() => ({ status: 0 }));
+      unbusy(go);
+      if (r.status !== 200) { $('pc-err').textContent = 'Не се запази. Опитайте отново.'; return; }
+      closeSheet();
+      toast('ПИН-ът е сменен ✓');
     });
   }
 
@@ -2114,7 +2247,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const p = zonedParts(b.start_ms, tz());
     const past = b.start_ms < Date.now();
     const st = b.status === 'canceled' ? `<span class="chip bad">отказан${b.late_cancel ? ' късно' : ''}</span>` : b.status === 'noshow' ? '<span class="chip bad">не дойде</span>' : past ? '<span class="chip ok">проведен</span>' : '';
-    const tags = [b.code ? `<span class="chip">🎟 ${esc(b.code)}</span>` : '', b.card_last4 ? `<span class="chip">💳 ${esc(b.card_last4)}</span>` : '', b.source === 'admin' ? '<span class="chip">ръчно</span>' : ''].join(' ');
+    const tags = [b.service_name ? `<span class="chip">${esc(b.service_name)}</span>` : '', b.code ? `<span class="chip">🎟 ${esc(b.code)}</span>` : '', b.card_last4 ? `<span class="chip">💳 ${esc(b.card_last4)}</span>` : '', b.source === 'admin' ? '<span class="chip">ръчно</span>' : ''].join(' ');
     const phone = esc(b.phone);
     const chargeable = b.card_pm && (b.status === 'noshow' || (b.status === 'canceled' && b.late_cancel));
     return `<div class="bk${b.status === 'canceled' ? ' off' : ''}"><div class="t">${p.hm}</div><div class="who"><b>${esc(b.name || '—')}</b> ${st}<br>
@@ -2157,9 +2290,11 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   }
   async function admAdd() {
     const day = adm.day;
+    const svcs = adm.state.settings.services || [];
     const m = await ensureMonth(day.slice(0, 7), true);
     const free = (m.days[day] || []);
     sheet(`<h3>Запиши клиент</h3><p class="small muted">${esc(dayLabel(day))}</p>
+      ${svcs.length ? `<label class="f">Услуга<select id="n-svc">${svcs.map((x) => `<option value="${esc(x.id)}" ${svcOf() && svcOf().id === x.id ? 'selected' : ''}>${esc(x.name)} · ${x.minutes} мин</option>`).join('')}</select></label>` : ''}
       <label class="f">Час${free.length ? '' : ' (в графика няма свободен — въведи час)'}<select id="n-time">${free.map((t) => `<option>${t}</option>`).join('')}<option value="">друг час…</option></select></label>
       <label class="f hidden" id="n-other">Час (ЧЧ:ММ)<input id="n-hm" type="time" step="300"></label>
       <label class="f">Име<input id="n-name"></label><label class="f">Телефон<input id="n-phone" type="tel" placeholder="0888 123 456"></label>
@@ -2167,7 +2302,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <p class="err" id="n-err"></p><button class="btn" data-go="save">Запиши</button><button class="btn sec" data-close>Затвори</button>`, async (e) => {
       if (!e.target.closest('[data-go]')) return;
       const t = $('n-time').value || $('n-hm').value;
-      const r = await aapi('POST', 'admin/book', { time: `${day} ${t}`, name: $('n-name').value, phone: $('n-phone').value, viber: $('n-viber').checked });
+      const r = await aapi('POST', 'admin/book', { time: `${day} ${t}`, name: $('n-name').value, phone: $('n-phone').value, viber: $('n-viber').checked, service: $('n-svc') ? $('n-svc').value : undefined });
       if (r.status !== 200) { $('n-err').textContent = r.d.error === 'taken' ? 'Часът се застъпва с друг.' : r.d.error === 'past' ? 'Часът вече е минал.' : 'Проверете часа, името и телефона.'; return; }
       closeSheet();
       await loadBookings();
@@ -2175,6 +2310,12 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       toast('Записан ✓');
     });
     $('n-time').onchange = () => $('n-other').classList.toggle('hidden', $('n-time').value !== '');
+    if ($('n-svc')) $('n-svc').onchange = async () => {   // the free hours of that service's length
+      svcId = $('n-svc').value; Object.keys(months).forEach((k) => delete months[k]);
+      const mm = await ensureMonth(day.slice(0, 7), true);
+      $('n-time').innerHTML = (mm.days[day] || []).map((t) => `<option>${t}</option>`).join('') + '<option value="">друг час…</option>';
+      $('n-other').classList.toggle('hidden', $('n-time').value !== '');
+    };
     if (!free.length) $('n-other').classList.remove('hidden');
   }
 
@@ -2192,7 +2333,16 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       const list = adm.clients.filter((c) => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, '') || '~'));
       $('c-list').innerHTML = list.slice(0, 200).map((c) => `<div class="bk"><div class="who"><b>${esc(c.name || '—')}</b>
         ${c.missed ? `<span class="chip bad">${c.missed} неявяв.</span>` : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(c.phone)}">Viber</a>` : ''}
-        <div class="small muted">${c.done} проведени · ${c.ahead} предстоящи${c.card_last4 ? ' · 💳 ' + esc(c.card_last4) : ''}${c.code ? ' · 🎟 ' + esc(c.code) : ''}</div></div></div>`).join('') || '<p class="empty">Няма клиенти.</p>';
+        <div class="small muted">${c.done} проведени · ${c.ahead} предстоящи${c.card_last4 ? ' · 💳 ' + esc(c.card_last4) : ''}${c.code ? ' · 🎟 ' + esc(c.code) : ''}${adm.state.settings.pinLogin ? (c.pin ? ' · ПИН ✓' : ' · без ПИН') : ''}</div>
+        ${adm.state.settings.pinLogin && c.pin ? `<div class="acts"><button class="btn mini sec" data-pinreset="${esc(c.phone)}">Нулирай ПИН</button></div>` : ''}</div></div>`).join('') || '<p class="empty">Няма клиенти.</p>';
+    };
+    $('c-list').onclick = async (e) => {
+      const b = e.target.closest('[data-pinreset]');
+      if (!b || !confirm('Да нулирам ли ПИН-а? При следващия вход с този телефон клиентът избира нов.')) return;
+      busy(b, '…');
+      const r = await aapi('POST', 'admin/pin-reset', { phone: b.dataset.pinreset });
+      if (r.status === 200) { adm.clients.find((c) => c.phone === b.dataset.pinreset).pin = false; draw(); toast('ПИН-ът е нулиран — клиентът избира нов при входа'); }
+      else { unbusy(b); toast('Не успя'); }
     };
     $('c-q').oninput = draw;
     draw();
@@ -2269,11 +2419,23 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         <label class="tick"><input type="checkbox" id="r-viber" ${s.viber ? 'checked' : ''}><span>Viber съобщения (само ако имаш компютър с viber-sender)</span></label>
         <label class="tick"><input type="checkbox" id="s-listed" ${s.listed ? 'checked' : ''}><span>Показвай студиото в списъка на приложението (изключено: клиентите го намират само с код или връзка)</span></label>
       </div></details>
+      <details class="sec"><summary>Услуги ${(s.services || []).length ? '(' + s.services.length + ')' : ''}</summary><div>
+        <p class="small muted">Видовете часове, които клиентът избира (име, продължителност в минути, цена). Без услуги — един вид час с продължителността и цената от „Часове и график“ и „Студио и външен вид“. Началата на часовете са през ${s.slot.step || s.slot.minutes + s.slot.buffer} мин за всички услуги.</p>
+        <div class="svc-ed small muted"><span>Име</span><span>Мин</span><span>Цена</span><span></span></div>
+        <div id="svc-list">${(s.services || []).map(svcEdRow).join('')}</div>
+        <button class="btn sec mini" id="svc-add" type="button">＋ Услуга</button>
+      </div></details>
+      <details class="sec"><summary>Вход и приложение</summary><div>
+        <label class="tick"><input type="checkbox" id="s-pin" ${s.pinLogin ? 'checked' : ''}><span>Вход с телефон и ПИН<small class="muted" style="display:block">Клиентът си избира 4-цифрен ПИН при регистрацията и влиза с него от всеки телефон — без кодове по Viber или имейл. Забравен ПИН: Клиенти → „Нулирай ПИН“.</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
+      </div></details>
       <details class="sec"><summary>Покана на клиенти</summary><div>
         <p class="small muted">Приложението е едно за всички студиа. Клиентът го сваля, въвежда <b>кода на вашето студио</b> и после вижда <b>само вашето</b> студио (помни се). Кодът не е парола — това е адресът на студиото.</p>
         <div class="copy"><span style="flex:1"><b>Код:</b> ${esc(STUDIO)}</span></div>
         <div class="copy" style="margin-top:8px"><span style="flex:1" id="inv-link">https://biocode.website/studio.html?s=${esc(STUDIO)}</span><button class="btn mini sec" id="inv-copy-link">Копирай</button></div>
-        <label class="f">Съобщение за клиентите (SMS, Viber, на касата)<textarea id="inv-msg" readonly style="min-height:110px">${esc(`Записвайте часове в ${s.brand.name} през приложението XB-Studio: свалете го от App Store или Google Play и въведете код: ${STUDIO}\nИли директно: https://biocode.website/studio.html?s=${STUDIO}`)}</textarea></label>
+        <label class="f">Съобщение за клиентите (SMS, Viber, на касата)<textarea id="inv-msg" readonly style="min-height:110px">${esc(s.pinLogin
+          ? `Записвайте часове в ${s.brand.name}: регистрирайте се тук (избирате си ПИН) — https://biocode.website/studio.html?s=${STUDIO}\nВ приложението XB-Studio (App Store / Google Play) влизате с телефона и ПИН-а си — отваря се направо нашето студио.`
+          : `Записвайте часове в ${s.brand.name} през приложението XB-Studio: свалете го от App Store или Google Play и въведете код: ${STUDIO}\nИли директно: https://biocode.website/studio.html?s=${STUDIO}`)}</textarea></label>
         <button class="btn sec" id="inv-copy-msg">Копирай съобщението</button>
         <button class="btn sec" id="inv-qr-btn">Покажи QR код</button>
         <div id="inv-qr" style="display:flex;justify-content:center;margin-top:10px;background:#fff;border-radius:12px;padding:10px"></div>
@@ -2335,6 +2497,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     $('c-add').onclick = async () => { const d = $('c-day').value; if (!d) return; await saveSettings({ closed: [...new Set([...(s.closed || []), d])].sort() }); admSettings(); };
     body.querySelectorAll('[data-rmday]').forEach((b) => { b.onclick = async () => { await saveSettings({ closed: (s.closed || []).filter((x) => x !== b.dataset.rmday) }); admSettings(); }; });
     $('b-logo').onchange = uploadLogo;
+    $('svc-add').onclick = () => { $('svc-list').insertAdjacentHTML('beforeend', svcEdRow({ id: '', name: '', minutes: s.slot.minutes, price: s.price })); $('svc-list').lastElementChild.querySelector('input').focus(); };
+    $('svc-list').onclick = (e) => { const x = e.target.closest('[data-svc-rm]'); if (x) x.closest('.svc-ed').remove(); };
     const copyText = (t) => { try { navigator.clipboard.writeText(t); toast('Копирано'); } catch (_) { toast('Копирай ръчно'); } };
     $('inv-copy-link').onclick = () => copyText($('inv-link').textContent);
     $('inv-copy-msg').onclick = () => copyText($('inv-msg').value);
@@ -2390,11 +2554,19 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         xems: $('t-xems').value.trim().toLowerCase(),
         links: $('t-links').value.split('\n').map((l) => l.split('|')).filter((p) => p.length >= 2).map((p) => ({ title: p[0].trim(), url: p.slice(1).join('|').trim() })),
         google: { calendarId: $('g-id').value.trim() },
+        pinLogin: $('s-pin').checked, locked: $('s-locked').checked,
+        services: [...body.querySelectorAll('#svc-list .svc-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value,
+          minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')) })).filter((x) => x.name.trim()),
       });
       adm.state = (await aapi('GET', 'admin/state')).d;
       admSettings();
       toast('Запазено ✓');
     };
+  }
+  function svcEdRow(x) {
+    return `<div class="svc-ed" data-id="${esc(x.id)}"><input data-f="name" value="${esc(x.name)}" placeholder="напр. EMS тренировка" maxlength="60">
+      <input data-f="min" type="number" min="10" max="240" value="${esc(x.minutes)}"><input data-f="price" type="number" min="0" step="0.01" value="${esc(x.price)}">
+      <button class="link" type="button" data-svc-rm aria-label="Махни">×</button></div>`;
   }
   async function saveSettings(part) {
     const r = await aapi('POST', 'admin/settings', { settings: { ...adm.state.settings, ...part } });
@@ -2455,7 +2627,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   try {
     const capApp = APP && window.Capacitor.Plugins.App;
     if (capApp && capApp.addListener) capApp.addListener('appUrlOpen', ({ url }) => {
-      if (/^https:\/\/biocode\.website\/studio\.html/.test(url || '') && url !== location.href) location.href = url;
+      if (/^https:\/\/biocode\.website\/studio\.html/.test(url || '') && url !== location.href && !(cfg && cfg.locked)) location.href = url;
     });
   } catch (_) {}
   window.StudioApp = {

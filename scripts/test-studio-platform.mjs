@@ -532,4 +532,69 @@ await t('XBODY Sofia (presets/sofia.json): its own Acuity calendar for the hours
   } finally { acuityFreeMock = null; acuityClientMock = null; }
 });
 
+await t('ergoline (presets/ergoline.json): ПИН вход, закрепено, услуги — само там; другите студиа както преди', async () => {
+  const { _note, ...preset } = JSON.parse(readFileSync(new URL('../studio-platform/presets/ergoline.json', import.meta.url), 'utf8'));
+  preset.services = [{ id: 'ems', name: 'EMS тренировка', minutes: 45, price: 30 }, { id: 'drain', name: 'Лимфодренаж', minutes: 30, price: 20 }];
+  db.prepare("INSERT INTO studios (id, settings, secrets, pin_hash, version, created_at) VALUES ('ergo', ?, '{}', ?, 1, 0)")
+    .run(JSON.stringify(preset), db.prepare("SELECT pin_hash FROM studios WHERE id = 'burgas'").get().pin_hash);
+  const cfg = (await api('GET', 'config?studio=ergo')).d;
+  assert.equal(cfg.pinLogin, true); assert.equal(cfg.locked, true); assert.equal(cfg.listed, false);
+  assert.equal(cfg.services.length, 2);
+  assert.ok(!(await api('GET', 'list')).d.studios.some((x) => x.id === 'ergo'));
+
+  // first screen: a PIN is required; with it the client is kept and this device gets its token
+  const c = { studio: 'ergo', name: 'Ерго Клиент', phone: '0888 414 999', terms: true };
+  assert.equal((await api('POST', 'hello', c)).d.error, 'pin_required');
+  const tok = (await api('POST', 'hello', { ...c, pin: '2468' })).d.token;
+  assert.ok(tok);
+
+  // another device (the app after install): phone + PIN, no studio given → the studio and a token
+  assert.equal((await api('POST', 'pin-login', { phone: '0888414999', pin: '1111' })).status, 401);
+  const r = await api('POST', 'pin-login', { phone: '+359888414999', pin: '2468' });
+  assert.equal(r.status, 200); assert.equal(r.d.studio, 'ergo'); assert.ok(r.d.token); assert.equal(r.d.name, 'Ерго Клиент');
+  // the same phone in a studio WITHOUT pinLogin is never found by a PIN
+  await api('POST', 'hello', { studio: 'sofia', name: 'X', phone: '0888 414 998', email: 'x@x.bg', terms: true });
+  assert.equal((await api('POST', 'pin-login', { phone: '0888414998', pin: '2468' })).status, 401);
+  // in the studio: a known phone signs in with its PIN; a wrong one says so
+  assert.equal((await api('POST', 'hello', { ...c, pin: '0000' })).d.bad, true);
+  assert.ok((await api('POST', 'hello', { ...c, pin: '2468' })).d.token);
+
+  // services: each its own length on the studio's grid; the booking keeps which one it is
+  const now = Date.now();
+  let day = zonedParts(now + 3 * 864e5, 'Europe/Sofia').ymd;
+  while (new Date(day + 'T12:00:00Z').getUTCDay() !== 3) day = zonedParts(Date.parse(day + 'T12:00:00Z') + 864e5, 'Europe/Sofia').ymd;
+  const ym = day.slice(0, 7);
+  const ems = (await api('GET', `availability?studio=ergo&month=${ym}&service=ems`)).d.days[day];
+  const dr = (await api('GET', `availability?studio=ergo&month=${ym}&service=drain`)).d.days[day];
+  assert.equal(ems[0], '08:00'); assert.equal(ems.at(-1), '20:00');   // 45-min grid: 20:00 + 45 ≤ 21:00
+  assert.equal(dr.at(-1), '20:00'); assert.equal(dr.length, ems.length);   // the same grid of starts
+  const b = await api('POST', 'book', { ...c, token: tok, service: 'drain', times: [`${day} 10:15`] });
+  assert.equal(b.status, 200, JSON.stringify(b.d));
+  const mine = (await api('POST', 'mine', { ...c, token: tok })).d.hours;
+  assert.equal(mine[0].serviceName, 'Лимфодренаж'); assert.equal(mine[0].minutes, 30);
+  const row = db.prepare("SELECT start_ms, end_ms FROM bookings WHERE studio_id = 'ergo'").get();
+  assert.equal(row.end_ms - row.start_ms, 30 * 60000);
+
+  // the studio resets a forgotten PIN: the next sign-in sets the new one
+  const lg = await api('POST', 'admin/login', { studio: 'ergo', pin: '12345' });
+  const H = { Authorization: `Bearer ${lg.d.token}` };
+  const cl = (await api('GET', 'admin/clients?studio=ergo', null, H)).d.clients;
+  assert.equal(cl[0].pin, true);
+  assert.equal((await api('POST', 'admin/pin-reset', { studio: 'ergo', phone: '0888414999' }, H)).d.ok, true);
+  assert.equal((await api('POST', 'pin-login', { phone: '0888414999', pin: '2468' })).status, 200);   // any PIN after a reset becomes the new one
+  assert.equal((await api('POST', 'pin-login', { phone: '0888414999', pin: '1357' })).status, 401);
+  const bk = (await api('GET', `admin/bookings?studio=ergo&from=${now - 864e5}&to=${now + 30 * 864e5}`, null, H)).d.bookings;
+  assert.equal(bk[0].service_name, 'Лимфодренаж');
+  // a studio without these features: no PIN asked, config unchanged
+  const bcfg = (await api('GET', 'config?studio=burgas')).d;
+  assert.equal(bcfg.pinLogin, false); assert.equal(bcfg.locked, false); assert.deepEqual(bcfg.services, []);
+  assert.equal((await api('POST', 'admin/pin-reset', { studio: 'burgas', phone: '0888414999' }, H)).status, 401);
+});
+
+await t('PIN: 5 wrong tries lock that phone for 15 minutes', async () => {
+  for (let i = 0; i < 5; i++) await api('POST', 'pin-login', { phone: '0888414999', pin: '9999' });
+  assert.equal((await api('POST', 'pin-login', { phone: '0888414999', pin: '2468' })).status, 429);
+  [...store.keys()].filter((k) => k.startsWith('studio:pinfail:c:')).forEach((k) => store.delete(k));
+});
+
 console.log(`\n${passed} проверки минаха`);

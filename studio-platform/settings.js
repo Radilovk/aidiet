@@ -29,7 +29,27 @@ export const DEFAULT_SETTINGS = {
   acuityType: '',                               // its Acuity appointment type id ('' = the calendar's own, see the worker)
   xems: '',                                     // the studio's XEMS code (Моят прогрес, Хранене, Профил за тренировките); '' = off
   links: [],                                    // up to 3 buttons at the top of the page (e.g. Чести въпроси, Ефекти): { title, url }
+  // — per studio, all OFF by default (the studios before them work exactly as they did) —
+  pinLogin: false,                              // the client signs in with phone + their own 4-digit PIN (no code by Viber / e-mail)
+  locked: false,                                // the app stays on this studio: no "Смени студио", no other studio's link moves it
+  services: [],                                 // { id, name, minutes, price } chosen before the hour; [] = one kind (slot.minutes, price)
 };
+
+/** the studio's services, checked: up to 12, unique ids, a length the schedule can hold */
+function normalizeServices(list, slotMinutes) {
+  const out = [];
+  const seen = new Set();
+  for (const x of Array.isArray(list) ? list : []) {
+    const name = str(x && x.name, 60);
+    if (!name) continue;
+    let id = /^[a-z0-9-]{1,24}$/.test(String(x.id || '')) ? String(x.id) : '';
+    if (!id || seen.has(id)) { let i = out.length + 1; while (seen.has(`s${i}`)) i++; id = `s${i}`; }
+    seen.add(id);
+    out.push({ id, name, minutes: int(x.minutes, 10, 240, slotMinutes), price: Math.max(0, Math.round(Number(x.price) * 100) / 100 || 0) });
+    if (out.length >= 12) break;
+  }
+  return out;
+}
 
 const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 const digits = (v) => (/^\d{3,12}$/.test(String(v == null ? '' : v)) ? String(v) : '');
@@ -94,6 +114,9 @@ export function normalizeSettings(raw) {
     xems: /^[a-z0-9][a-z0-9-]{3,23}$/.test(String(s.xems || '')) ? String(s.xems) : '',
     links: (Array.isArray(s.links) ? s.links : []).map((l) => ({ title: str(l && l.title, 30), url: str(l && l.url, 500) }))
       .filter((l) => l.title && /^https:\/\//.test(l.url)).slice(0, 3),
+    pinLogin: s.pinLogin === true,
+    locked: s.locked === true,
+    services: normalizeServices(s.services, int(sl.minutes, 10, 240, d.slot.minutes)),
     notice: {
       id: int(s.notice && s.notice.id, 0, 4e9, 0),
       text: str(s.notice && s.notice.text, 300),
