@@ -8,7 +8,7 @@
  * Ориентир, не медицински съвет (App Store 1.4.1): без диагнози, лечение и дози.
  */
 
-export const NUTRI_VERSION = 3;
+export const NUTRI_VERSION = 4;
 export const NUTRI_TTL_SEC = 30 * 24 * 3600;
 
 /* the goals of the studio app (studio.html, the XEMS module) and which cannot go together */
@@ -62,15 +62,15 @@ Client: ${who}. Goals (in order of priority): ${i.goals.map((g) => GOALS[g]).joi
 Diet: ${DIETS[i.diet]}. Intolerances / allergies: ${i.intol.length ? i.intol.map((x) => INTOL[x]).join(', ') : 'none'}.
 To keep in mind: ${i.cond.length ? i.cond.map((x) => FOOD_COND[x]).join(', ') : 'nothing special'}.
 
-Write in Bulgarian (Cyrillic), plain everyday words, foods that are easy to buy in Bulgaria. No diagnoses, no treatment, no medication advice, no doses in mg. Be concrete: name foods, not nutrients.
+Write in Bulgarian (Cyrillic) like a good coach talks: short, warm, exact everyday words; no filler, no "важно е да", no exclamation marks. Foods that are easy to buy in Bulgaria. No diagnoses, no treatment, no medication advice, no doses. Name foods, not nutrients.
 Return JSON only:
 {
- "summary": "1-2 sentences: the one idea that matters most for these goals",
- "green": [{"name": "food", "why": "max 8 words"}],   // 8 foods to eat often
- "yellow": [{"name": "food", "why": "max 8 words"}],  // 6 foods in moderation
- "red": [{"name": "food", "why": "max 8 words"}],     // 6 foods to avoid for these goals
- "day": [{"title": "Закуска|Обяд|Вечеря|Междинно|Преди тренировка|След тренировка|Вода", "text": "max 22 words, concrete"}],  // 6-7 items
- "supplements": [{"name": "supplement", "why": "max 12 words", "caution": "when to ask a doctor first, max 12 words"}]  // 3-4 common, safe ones
+ "summary": "ONE sentence, max 14 words: the one thing that matters most for these goals",
+ "green": [{"name": "food, 1-3 words", "why": "max 5 words"}],   // 8 foods to eat often
+ "yellow": [{"name": "food, 1-3 words", "why": "max 5 words"}],  // 6 foods in moderation
+ "red": [{"name": "food, 1-3 words", "why": "max 5 words"}],     // 6 foods to avoid for these goals
+ "day": [{"title": "Закуска|Междинно|Обяд|Преди тренировка|След тренировка|Вечеря|Вода", "text": "max 12 words, concrete foods and amounts"}],  // 6-7 items, in the order of the day
+ "supplements": [{"name": "supplement, 1-3 words", "why": "max 5 words", "caution": "max 8 words"}]  // 3-4 common, safe ones
 }
 Rules: never list a food the client cannot eat (intolerances, diet) in green or yellow. Fit every list to ALL the goals together. For the conditions, prefer what is generally advised and keep supplements conservative (a doctor first with thyroid, blood pressure, diabetes medication, pregnancy or breastfeeding).`;
 }
@@ -100,7 +100,7 @@ export function breaks(name, i) {
   if (i.diet === 'vegan' && (has(STEMS.eggs) || (has(STEMS.lactose) && !has(FREE)) || has(['мед ', 'мед,', 'пчелен']))) return 'vegan';
   return '';
 }
-const OWN = { lactose: 'Млечни продукти с лактоза', gluten: 'Храни с глутен (хляб, паста, тестени)', nuts: 'Ядки и тахан', eggs: 'Яйца', fish: 'Риба и морски дарове' };
+const OWN = { lactose: 'Мляко и млечни', gluten: 'Хляб и паста с глутен', nuts: 'Ядки и тахан', eggs: 'Яйца', fish: 'Риба и морски дарове' };
 
 const s = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
 const items = (v, max, keys) => (Array.isArray(v) ? v : []).map((x) => Object.fromEntries(keys.map(([k, m]) => [k, s(x && x[k], m)]))).filter((x) => x.name || x.title).slice(0, max);
@@ -124,7 +124,7 @@ export function cleanNutri(raw, i) {
   // the guard: a food the client cannot eat leaves green / yellow; their own "не за вас" leads the red list
   out.green = out.green.filter((x) => !breaks(x.name, i));
   out.yellow = out.yellow.filter((x) => !breaks(x.name, i));
-  const own = i.intol.map((k) => ({ name: OWN[k], why: 'Не за вас — посочихте непоносимост', own: true }));
+  const own = i.intol.map((k) => ({ name: OWN[k], why: 'не понасяте', own: true }));
   out.red = [...own, ...out.red.filter((x) => !own.length || !i.intol.some((k) => breaks(x.name, { ...i, intol: [k], diet: 'omni' })))];
   // no doses: a "500 mg" slipped in goes
   out.supplements = out.supplements.map((x) => ({ ...x, why: x.why.replace(/\d+\s*(mg|мг|mcg|мкг|iu|ме|г)\b/gi, '').trim() }));
@@ -136,25 +136,25 @@ export function fallbackNutri(i) {
   const g = i.goals[0];
   const muscle = g === 'muscle';
   const base = {
-    summary: muscle ? 'Мускулите растат от достатъчно храна и протеин във всяко хранене, не само от тренировката.'
-      : g === 'drain' || g === 'cellulite' ? 'По-малко сол и готови храни, повече вода и зеленчуци — тялото задържа по-малко вода.'
-      : 'Редовни хранения с протеин и зеленчуци, по-малко захар и тестени — това прави разликата.',
-    green: [['Зеленчуци и салати', 'Обем и фибри с малко калории'], ['Пилешко или пуешко месо', 'Лесен постен протеин'], ['Риба (скумрия, сьомга)', 'Протеин и полезни мазнини'],
-      ['Яйца', 'Протеин за закуска'], ['Кисело мляко', 'Протеин и полезни бактерии'], ['Боб, леща, нахут', 'Протеин и фибри'], ['Плодове', 'Сладко с фибри'], ['Вода', 'Основата на всичко']],
-    yellow: [['Пълнозърнест хляб', 'Порцията има значение'], ['Ориз и картофи', 'Малка порция към протеин'], ['Ядки', 'Шепа на ден'], ['Сирене и кашкавал', 'Повече сол и мазнини'],
-      ['Зехтин', 'Полезен, но калоричен'], ['Мед и сушени плодове', 'Много захар в малко']],
-    red: [['Захар и сладкиши', muscle ? 'Празни калории' : 'Пречат на отслабването'], ['Газирани и сокове', 'Течна захар'], ['Тестени закуски', 'Бели брашна и мазнина'],
-      ['Колбаси', 'Много сол'], ['Пържени храни', 'Много мазнини'], ['Алкохол', 'Бави възстановяването']],
-    day: [['Закуска', 'Протеин още сутринта: яйца, кисело мляко или извара, с плод или зеленчук.'],
-      ['Обяд', 'Половин чиния зеленчуци, четвърт протеин (месо, риба, бобови), четвърт ориз, картофи или хляб.'],
-      ['Междинно', 'Кисело мляко, плод или шепа ядки — за да не стигате до вечерята гладни.'],
-      ['Вечеря', 'По-леко: протеин и зеленчуци, 2–3 часа преди сън.'],
-      ['Преди тренировка', 'Леко хапване 1–2 часа преди — не на гладно и не на пълен стомах.'],
-      ['След тренировка', 'До час след нея — хранене с протеин: яйца, извара, риба или пилешко.'],
-      ['Вода', 'Около 30 мл на кг тегло на ден, повече в деня на тренировка.']],
-    supplements: [['Витамин D', 'Често е нисък през зимата', 'С лекар при хронично заболяване'], ['Магнезий', 'Мускули, сън и по-малко крампи', 'С лекар при бъбречен проблем'],
-      ['Омега-3', 'Ако ядете риба по-рядко от 2 пъти седмично', 'С лекар при лекарства за кръвта'],
-      [muscle ? 'Суроватъчен протеин' : 'Протеин на прах', 'Когато не стигате протеина с храна', 'Изберете без лактоза при непоносимост']],
+    summary: muscle ? 'Протеин във всяко хранене и без пропуснати хранения.'
+      : g === 'drain' || g === 'cellulite' ? 'По-малко сол, повече вода и зеленчуци.'
+      : 'Протеин и зеленчуци всеки път, по-малко захар и тестени.',
+    green: [['Зеленчуци', 'обем с малко калории'], ['Пилешко и пуешко', 'постен протеин'], ['Скумрия, сьомга', 'протеин и омега-3'],
+      ['Яйца', 'протеин за закуска'], ['Кисело мляко', 'протеин и пробиотик'], ['Боб, леща, нахут', 'протеин и фибри'], ['Плодове', 'сладко с фибри'], ['Вода', 'основата']],
+    yellow: [['Пълнозърнест хляб', 'малка порция'], ['Ориз, картофи', 'към протеин'], ['Ядки', 'шепа на ден'], ['Сирене, кашкавал', 'сол и мазнини'],
+      ['Зехтин', 'полезен, но калоричен'], ['Мед, сушени плодове', 'много захар']],
+    red: [['Захар, сладкиши', 'празни калории'], ['Газирани, сокове', 'течна захар'], ['Тестени закуски', 'бяло брашно и мазнина'],
+      ['Колбаси', 'много сол'], ['Пържени храни', 'много мазнини'], ['Алкохол', 'бави възстановяването']],
+    day: [['Закуска', 'Яйца или кисело мляко, с плод или зеленчук.'],
+      ['Междинно', 'Плод, кисело мляко или шепа ядки.'],
+      ['Обяд', 'Половин чиния зеленчуци, протеин и малко ориз или картофи.'],
+      ['Преди тренировка', 'Леко хапване 1–2 часа преди.'],
+      ['След тренировка', 'Протеин до час след нея: извара, риба, пилешко.'],
+      ['Вечеря', 'Протеин и зеленчуци, 2–3 часа преди сън.'],
+      ['Вода', 'Около 30 мл на кг, повече в деня на тренировка.']],
+    supplements: [['Витамин D', 'често нисък зимата', 'с лекар при хронично заболяване'], ['Магнезий', 'мускули и сън', 'с лекар при бъбречен проблем'],
+      ['Омега-3', 'ако рядко ядете риба', 'с лекар при лекарства за кръвта'],
+      [muscle ? 'Суроватъчен протеин' : 'Протеин на прах', 'когато не стигате протеина', 'без лактоза при непоносимост']],
   };
   const raw = {
     summary: base.summary,

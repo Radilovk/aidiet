@@ -492,6 +492,8 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   if (!(await page.locator('.xchip[data-g=muscle]').isDisabled())) throw new Error('muscle can go with weight loss');
   if (!/не върви/.test(await page.locator('.xhint').textContent())) throw new Error('no hint why');
   await page.click('.xchip[data-g=belly]');
+  await page.locator('.xchip[data-g=fat]').scrollIntoViewIfNeeded();
+  await page.screenshot({ path: `${OUT}/app-n0-goals.png` });
   if (!(await page.locator('.xchip[data-g=energy]').isDisabled())) throw new Error('a fourth goal');
   await page.click('.xchip[data-k=sex][data-v=F]'); await page.fill('#x-by', '1990'); await page.fill('#x-h', '165'); await page.fill('#x-w', '68');
   await page.click('.xchip[data-k=diet][data-v=vegetarian]'); await page.click('.xchip[data-k=intol][data-v=lactose]'); await page.click('.xchip[data-k=fcond][data-v=bp]');
@@ -503,14 +505,21 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   const p = await page.evaluate(() => Object.entries(localStorage).find(([k]) => /profile/.test(k) && /goals/.test(localStorage.getItem(k))));
   if (!p || JSON.parse(p[1]).goals.join() !== 'fat,cellulite,belly') throw new Error('goals not kept: ' + (p && p[1]));
   await page.evaluate(() => window.Xems.open('xems-food'));
-  await page.waitForSelector('.sheet .nf-card .nf-green li');
-  const green = await page.locator('.sheet .nf-green li b').allTextContents();
-  if (green.some((x) => /Кисело мляко|Пилешко|Риба/.test(x))) throw new Error('lactose/meat in green: ' + green);
-  eq(await page.locator('.sheet .nf-red li.own').count(), 1, 'their own "не за вас"');
-  await page.waitForSelector('.sheet .nf-day');
-  await page.screenshot({ path: `${OUT}/app-n2-food.png`, fullPage: true });
+  await page.waitForSelector('.sheet .nf-tl .nf-green .nf-f');
+  const green = await page.locator('.sheet .nf-green .nf-f').allTextContents();
+  if (green.some((x) => /Кисело мляко|Пилешко|Скумрия/.test(x))) throw new Error('lactose/meat in green: ' + green);
+  eq(await page.locator('.sheet .nf-red .nf-f.own').count(), 1, 'their own "не понасяте"');
+  await page.click('.sheet .nf-green .nf-f >> nth=1');   // a tap tells why
+  if (!(await page.locator('.sheet .nf-green .nf-why').textContent()).trim()) throw new Error('no reason on tap');
+  await page.waitForSelector('.sheet .nf-day .ico');
+  await page.screenshot({ path: `${OUT}/app-n2-food.png` });
+  for (const [i, part] of [[1, 0.45], [2, 1]]) {
+    await page.evaluate((f) => { const sh = document.querySelector('.sheet'); sh.scrollTop = (sh.scrollHeight - sh.clientHeight) * f; }, part);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `${OUT}/app-n2-food-${i}.png` });
+  }
   await page.click('.sheet [data-go=nutriin]');
-  await page.waitForSelector('.sheet .ni-list');
+  await page.waitForSelector('.sheet .ni-grid');
   if (/лв|€|EUR|цена/i.test(await page.locator('.sheet').textContent())) throw new Error('a price in the app');
   if (PLATFORM === 'ios') {
     await page.waitForSelector('.sheet a.btn.ni[href="https://apps.apple.com/bg/app/nutriin/id1"]');
