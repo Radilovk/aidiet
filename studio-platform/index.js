@@ -177,6 +177,109 @@ async function upsertClient(env, studioId, phone, fields) {
   ).bind(studioId, phone, fields.name || '', fields.email || '', Date.now()).run();
 }
 
+/* ── services (settings.services; [] = the studio's one kind of hour) ── */
+function serviceOf(st, id) {
+  if (!st.services.length) return null;
+  return st.services.find((x) => x.id === String(id || '')) || st.services[0];
+}
+/** the settings as this service sees them: its length, on the studio's own grid of starts */
+function stFor(st, svc) {
+  if (!svc) return st;
+  return { ...st, price: svc.price, slot: { minutes: svc.minutes, buffer: st.slot.buffer, step: st.slot.step || st.slot.minutes + st.slot.buffer } };
+}
+/** booking id → { service, service_name, price } (only a studio with services has such rows) */
+async function metaFor(env, studio, ids) {
+  const out = {};
+  if (!studio.settings.services.length || !ids.length) return out;
+  for (let i = 0; i < ids.length; i += 90) {
+    const part = ids.slice(i, i + 90);
+    const r = await env.STUDIO_DB.prepare(`SELECT booking_id, service, service_name, price FROM booking_meta WHERE booking_id IN (${part.map(() => '?').join(',')})`)
+      .bind(...part).all();
+    for (const x of r.results || []) out[x.booking_id] = x;
+  }
+  return out;
+}
+async function saveMeta(env, studio, id, svc) {
+  if (!svc) return;
+  await env.STUDIO_DB.prepare('INSERT OR REPLACE INTO booking_meta (booking_id, studio_id, service, service_name, price) VALUES (?, ?, ?, ?, ?)')
+    .bind(id, studio.id, svc.id, svc.name, svc.price).run();
+}
+
+/* ── the client's own PIN (settings.pinLogin; other studios never touch client_pins) ── */
+const PIN_RE = /^\d{4}$/;
+async function getPin(env, studioId, phone) {
+  return env.STUDIO_DB.prepare('SELECT pin_hash FROM client_pins WHERE studio_id = ? AND phone = ?').bind(studioId, phone).first();
+}
+async function setPin(env, studioId, phone, pin) {
+  await env.STUDIO_DB.prepare(
+    `INSERT INTO client_pins (studio_id, phone, pin_hash, changed_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (studio_id, phone) DO UPDATE SET pin_hash = excluded.pin_hash, changed_at = excluded.changed_at`,
+  ).bind(studioId, phone, pin ? await pinHash(pin) : '', Date.now()).run();
+}
+/** may this phone sign in with this PIN? 'ok' | 'set' (no PIN yet — reset by the studio, or never given: this one becomes
+ *  it) | 'bad' */
+async function pinCheck(env, studioId, client, pin) {
+  const row = await getPin(env, studioId, client.phone);
+  if (row && row.pin_hash) return (await pinOk(pin, row.pin_hash)) ? 'ok' : 'bad';
+  // no PIN: reset by the studio ('' row), or a client the studio wrote in itself (no device ever signed in)
+  if (row || !JSON.parse(client.token_hash || '[]').length) return 'set';
+  return 'bad';
+}
+/** 5 wrong PINs for a phone: 15 minutes before the next try (any studio) */
+async function pinLocked(env, phone) {
+  return env.page_content ? Number((await env.page_content.get(`studio:pinfail:c:${phone}`)) || 0) >= 5 : false;
+}
+async function pinFailed(env, phone) {
+  if (!env.page_content) return;
+  const k = `studio:pinfail:c:${phone}`;
+  await env.page_content.put(k, String(Number((await env.page_content.get(k)) || 0) + 1), { expirationTtl: 900 });
+}
+
+/** POST /api/s/pin-login { phone, pin, studio? } — the client's phone + PIN → their studio and this device's token.
+ *  Without a studio: the studios with "Вход с ПИН" where this phone is a client (the app's first screen). */
+async function handlePinLogin(env, b) {
+  const phone = normPhone(b.phone);
+  const pin = String(b.pin || '');
+  if (!phone || !PIN_RE.test(pin)) return err('pin');
+  if (await pinLocked(env, phone)) return err('locked', 429);
+  const only = /^[a-z0-9-]{2,40}$/.test(String(b.studio || '')) ? String(b.studio).toLowerCase() : '';
+  const rows = (await env.STUDIO_DB.prepare(
+    `SELECT c.studio_id FROM clients c WHERE c.phone = ? ${only ? 'AND c.studio_id = ?' : ''}
+     ORDER BY (SELECT MAX(start_ms) FROM bookings x WHERE x.studio_id = c.studio_id AND x.phone = c.phone) DESC, c.created_at DESC LIMIT 20`,
+  ).bind(...(only ? [phone, only] : [phone])).all()).results || [];
+  const settable = [];
+  for (const r of rows) {
+    const studio = await loadStudio(env, r.studio_id);
+    if (!studio || !studio.settings.pinLogin) continue;
+    const client = await getClient(env, studio.id, phone);
+    const v = await pinCheck(env, studio.id, client, pin);
+    if (v === 'ok') return pinSignedIn(env, studio, client);
+    if (v === 'set') settable.push({ studio, client });
+  }
+  if (settable.length === 1) {   // the first sign-in after a reset (or of a client the studio wrote in): this PIN becomes theirs
+    await setPin(env, settable[0].studio.id, phone, pin);
+    return pinSignedIn(env, settable[0].studio, settable[0].client, true);
+  }
+  await pinFailed(env, phone);
+  return err('pin', 401);   // the same answer whether the phone is a client or not
+}
+async function pinSignedIn(env, studio, client, isNew = false) {
+  if (env.page_content) await env.page_content.delete(`studio:pinfail:c:${client.phone}`).catch(() => {});
+  return json({ ok: true, studio: studio.id, token: await issueToken(env, studio.id, client.phone), phone: client.phone,
+    name: client.name, email: client.email, pinSet: isNew || undefined });
+}
+
+/** POST /api/s/pin { phone, token, pin } — the client's own device sets / changes the PIN */
+async function handlePinSet(env, studio, b) {
+  if (!studio.settings.pinLogin) return err('not_found', 404);
+  const client = await ownClient(env, studio, b);
+  if (!client) return err('token', 401);
+  const pin = String(b.pin || '');
+  if (!PIN_RE.test(pin)) return err('pin');
+  await setPin(env, studio.id, client.phone, pin);
+  return json({ ok: true });
+}
+
 /* ── codes ── */
 async function findCode(env, studioId, code, phone, count, now = Date.now()) {
   const c = await env.STUDIO_DB.prepare('SELECT * FROM codes WHERE studio_id = ? AND code = ? AND active = 1').bind(studioId, code).first();
@@ -306,13 +409,14 @@ async function handleAvailability(env, ctx, studio, url) {
   const ym = String(url.searchParams.get('month') || '');
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) return err('month');
   const rev = env.page_content ? (await env.page_content.get(`studio:rev:${studio.id}`).catch(() => '')) || '0' : '0';
-  const cacheKey = new Request(`https://studio-cache.invalid/${studio.id}/${ym}/${studio.version}/${rev}`);
+  const svc = serviceOf(studio.settings, url.searchParams.get('service'));
+  const cacheKey = new Request(`https://studio-cache.invalid/${studio.id}/${ym}/${studio.version}/${rev}${svc ? '/' + svc.id : ''}`);
   const cache = typeof caches !== 'undefined' ? caches.default : null;
   if (cache) {
     const hit = await cache.match(cacheKey).catch(() => null);
     if (hit) return new Response(hit.body, { status: 200, headers: { ...CORS, 'Cache-Control': 'public, max-age=30' } });
   }
-  const st = studio.settings;
+  const st = stFor(studio.settings, svc);
   const [y, m] = ym.split('-').map(Number);
   const from = zonedMs(`${ym}-01`, '00:00', st.timezone) - 864e5;
   const to = zonedMs(new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10), '00:00', st.timezone) + 864e5;
@@ -397,7 +501,8 @@ async function handleGuarantee(env, studio, b) {
 
 /** POST /api/s/book { phone, name, email?, times[], code?, setupIntent?, useSaved?, token?, terms? } */
 async function handleBook(env, ctx, studio, b) {
-  const st = studio.settings;
+  const svc = serviceOf(studio.settings, b.service);
+  const st = stFor(studio.settings, svc);
   const now = Date.now();
   const who = readWho(b);
   if (!who.phone || !who.name) return err('who');
@@ -406,6 +511,7 @@ async function handleBook(env, ctx, studio, b) {
   const starts = raw.map((t) => ({ t, ms: startOf(st, t, now) }));
   let client = await getClient(env, studio.id, who.phone);
   if (!client && !b.terms) return err('terms', 403);
+  if (!client && st.pinLogin && !PIN_RE.test(String(b.pin || ''))) return err('pin_required', 403);
   if (b.terms && typeof b.termsText === 'string' && b.termsText.length > 20 && env.page_content) {
     // the legal record of the consent: WHEN and to WHICH exact text (kept by its hash; the same text is stored once)
     const text = b.termsText.slice(0, 12000);
@@ -491,6 +597,7 @@ async function handleBook(env, ctx, studio, b) {
     ).bind(id, studio.id, x.ms, x.ms + len, who.phone, who.name, code ? code.code : '', card ? card.pm : '', card ? card.last4 : '',
       card ? card.customer : '', now, now, studio.id, x.ms + len + pad, x.ms - pad).run();
     if (r.meta && r.meta.changes) {
+      await saveMeta(env, studio, id, svc);
       booked.push({ id, time: x.t, start_ms: x.ms, end_ms: x.ms + len, phone: who.phone, name: who.name, code: code ? code.code : '', card_last4: card ? card.last4 : '' });
     } else {
       failed.push({ time: x.t, error: 'taken' });
@@ -500,7 +607,9 @@ async function handleBook(env, ctx, studio, b) {
 
   // the client: kept (name, card, code); a device token on the first booking. Only the client's own device (or a new
   // client) changes the name and e-mail: the e-mail receives login codes, so an unproven device must not redirect it.
+  const isNewClient = !client;
   if (!client || (await tokenOk(client, who.token))) await upsertClient(env, studio.id, who.phone, who);
+  if (isNewClient && st.pinLogin && booked.length) await setPin(env, studio.id, who.phone, String(b.pin));
   if (card && booked.length) {
     await env.STUDIO_DB.prepare('UPDATE clients SET stripe_customer = ?, card_pm = ?, card_brand = ?, card_last4 = ? WHERE studio_id = ? AND phone = ?')
       .bind(card.customer, card.pm, card.brand, card.last4, studio.id, who.phone).run();
@@ -527,7 +636,7 @@ async function handleBook(env, ctx, studio, b) {
       }
     })());
   }
-  const login = booked.length && !token && !(await tokenOk(client, who.token)) ? loginChannels(env, studio, client) : undefined;
+  const login = booked.length && !token && !(await tokenOk(client, who.token)) ? (st.pinLogin ? ['pin'] : loginChannels(env, studio, client)) : undefined;
   return json({
     booked: booked.map((x) => ({ id: x.id, time: x.time })),
     failed,
@@ -570,7 +679,7 @@ async function handleMine(env, studio, b) {
   if (!client) return err('token', 401);
   const st = studio.settings;
   const rows = (await env.STUDIO_DB.prepare(
-    "SELECT id, start_ms, status FROM bookings WHERE studio_id = ? AND phone = ? AND start_ms > ? ORDER BY start_ms LIMIT 60",
+    "SELECT id, start_ms, end_ms, status FROM bookings WHERE studio_id = ? AND phone = ? AND start_ms > ? ORDER BY start_ms LIMIT 60",
   ).bind(studio.id, client.phone, Date.now() - 60 * 864e5).all()).results || [];
   const now = Date.now();
   let code = null;
@@ -578,10 +687,12 @@ async function handleMine(env, studio, b) {
     const c = await env.STUDIO_DB.prepare('SELECT * FROM codes WHERE studio_id = ? AND code = ? AND active = 1').bind(studio.id, client.code).first();
     if (c && !(c.valid_to && c.valid_to < now) && c.uses_left !== 0) code = codeOut(c);
   }
+  const meta = await metaFor(env, studio, rows.map((r) => r.id));
   const hours = rows.filter((r) => r.status !== 'canceled' || r.start_ms > now).map((r) => {
     const p = zonedParts(r.start_ms, st.timezone);
+    const m = meta[r.id];
     return { id: r.id, time: `${p.ymd} ${p.hm}`, status: r.start_ms < now && r.status === 'booked' ? 'done' : r.status,
-      late: r.start_ms - now < st.rules.freeCancelHours * 3600e3 };
+      late: r.start_ms - now < st.rules.freeCancelHours * 3600e3, ...(m ? { service: m.service, serviceName: m.service_name, minutes: Math.round((r.end_ms - r.start_ms) / 60000) } : {}) };
   });
   for (const a of await acuityHours(studio, client)) if (!hours.some((h) => h.time === a.time)) hours.push(a);
   hours.sort((a, b) => (a.time < b.time ? -1 : 1));
@@ -683,6 +794,11 @@ async function handleMove(env, ctx, studio, b) {
   const o = await ownBooking(env, studio, b);
   if (o.error) return o.error;
   if (o.bk.start_ms - Date.now() < st.rules.freeCancelHours * 3600e3) return err('too_late', 409);
+  if (st.services.length) return moveAs(env, ctx, studio, b, o, stFor(st, { ...serviceOf(st, ''), minutes: Math.round((o.bk.end_ms - o.bk.start_ms) / 60000) }));
+  return moveAs(env, ctx, studio, b, o, st);
+}
+/** the move itself, with the settings of the booking's own length */
+async function moveAs(env, ctx, studio, b, o, st) {
   const ms = startOf(st, b.time, Date.now());
   if (!ms) return err('not_offered', 409);
   if (st.google.calendarId) {
@@ -725,6 +841,7 @@ async function handleForget(env, ctx, studio, b) {
   await db.prepare("UPDATE bookings SET name = '', phone = ?, card_pm = '', card_last4 = '', stripe_customer = '' WHERE studio_id = ? AND phone = ?")
     .bind(`deleted:${newId()}`, studio.id, client.phone).run();
   await db.prepare('DELETE FROM clients WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
+  if (studio.settings.pinLogin) await db.prepare('DELETE FROM client_pins WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
   await forgetPushTokens(env, studio.id, client.phone);
   if (env.page_content) await env.page_content.delete(`studio:consent:${studio.id}:${client.phone}`).catch(() => {});
   await bumpRev(env, studio.id);
@@ -795,9 +912,23 @@ async function handleHello(env, studio, b) {
   if (!who.phone || !who.name) return err('who');
   const client = await getClient(env, studio.id, who.phone);
   if (client && (await tokenOk(client, who.token))) return json({ ok: true });
+  const pinOn = studio.settings.pinLogin;
+  if (pinOn && client) {   // "Вход с ПИН": a known phone signs in with its PIN on any device
+    const pin = String(b.pin || '');
+    if (PIN_RE.test(pin)) {
+      if (await pinLocked(env, who.phone)) return err('locked', 429);
+      const v = await pinCheck(env, studio.id, client, pin);
+      if (v === 'set') await setPin(env, studio.id, who.phone, pin);
+      if (v !== 'bad') return pinSignedIn(env, studio, client, v === 'set');
+      await pinFailed(env, who.phone);
+    }
+    return json({ known: true, via: ['pin'], bad: PIN_RE.test(pin) || undefined });
+  }
   if (client && JSON.parse(client.token_hash || '[]').length) return json({ known: true, via: loginChannels(env, studio, client) });
   if (!client && !b.terms) return err('terms', 403);
+  if (!client && pinOn && !PIN_RE.test(String(b.pin || ''))) return err('pin_required', 403);
   await upsertClient(env, studio.id, who.phone, who);
+  if (!client && pinOn) await setPin(env, studio.id, who.phone, String(b.pin));
   if (b.terms && typeof b.termsText === 'string' && b.termsText.length > 20 && env.page_content) {
     const text = b.termsText.slice(0, 12000);
     const hash = String(await sha256(text)).slice(0, 16);
@@ -995,7 +1126,8 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     const rows = (await env.STUDIO_DB.prepare(
       'SELECT id, start_ms, end_ms, status, phone, name, code, card_last4, stripe_customer, card_pm, late_cancel, source FROM bookings WHERE studio_id = ? AND start_ms >= ? AND start_ms < ? ORDER BY start_ms LIMIT 1000',
     ).bind(studio.id, from, to).all()).results || [];
-    return json({ bookings: rows });
+    const meta = await metaFor(env, studio, rows.map((r) => r.id));
+    return json({ bookings: rows.map((r) => (meta[r.id] ? { ...r, service: meta[r.id].service, service_name: meta[r.id].service_name, price: meta[r.id].price } : r)) });
   }
   if (path === 'booking') {   // { id, action: cancel | noshow | restore }
     const bk = await env.STUDIO_DB.prepare('SELECT * FROM bookings WHERE id = ? AND studio_id = ?').bind(String(b.id || ''), studio.id).first();
@@ -1029,8 +1161,9 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
       return json({ error: 'stripe', detail: e.message }, 402);
     }
   }
-  if (path === 'book') {   // { phone, name, time } — a client who called: any free time, no card / code asked
-    const st = studio.settings;
+  if (path === 'book') {   // { phone, name, time, service? } — a client who called: any free time, no card / code asked
+    const svc = serviceOf(studio.settings, b.service);
+    const st = stFor(studio.settings, svc);
     const phone = normPhone(b.phone);
     const name = String(b.name || '').trim().slice(0, 80);
     const m = /^(\d{4}-\d{2}-\d{2})[ T]([01]\d|2[0-3]):([0-5]\d)$/.exec(String(b.time || ''));
@@ -1047,6 +1180,7 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
        WHERE NOT EXISTS (SELECT 1 FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms < ? AND end_ms > ?)`,
     ).bind(id, studio.id, ms, ms + len, phone, name, now, now, studio.id, ms + len + pad, ms - pad).run();
     if (!r.meta || !r.meta.changes) return err('taken', 409);
+    await saveMeta(env, studio, id, svc);
     await upsertClient(env, studio.id, phone, { name });
     await bumpRev(env, studio.id);
     const bk = { id, start_ms: ms, end_ms: ms + len, phone, name, source: 'admin' };
@@ -1080,7 +1214,18 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
          (SELECT COUNT(*) FROM bookings x WHERE x.studio_id = c.studio_id AND x.phone = c.phone AND (x.status = 'noshow' OR x.late_cancel = 1)) AS missed
        FROM clients c WHERE c.studio_id = ? ORDER BY c.created_at DESC LIMIT 1000`,
     ).bind(Date.now(), Date.now(), studio.id).all()).results || [];
+    if (studio.settings.pinLogin) {
+      const pins = new Set(((await env.STUDIO_DB.prepare("SELECT phone FROM client_pins WHERE studio_id = ? AND pin_hash <> ''").bind(studio.id).all()).results || []).map((x) => x.phone));
+      for (const c of rows) c.pin = pins.has(c.phone);
+    }
     return json({ clients: rows });
+  }
+  if (path === 'pin-reset') {   // { phone } — the client forgot the PIN: the next sign-in with this phone sets a new one
+    if (!studio.settings.pinLogin) return err('not_found', 404);
+    const phone = normPhone(b.phone);
+    if (!phone || !(await getClient(env, studio.id, phone))) return err('who');
+    await setPin(env, studio.id, phone, '');
+    return json({ ok: true });
   }
   if (path === 'code') {   // upsert { code, label, usesLeft, perClient, validTo, active }
     const code = String(b.code || '').trim();
@@ -1173,6 +1318,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
     if (path === 'master/studio' && request.method === 'POST') return await handleMaster(env, request, body);
 
     if (request.method === 'GET' && path === 'list') return await handleList(env);
+    if (request.method === 'POST' && path === 'pin-login') return (await limit('STUDIO_VERIFY')) || (await handlePinLogin(env, body));
 
     const id = slugFrom(env, url, body);
     const studio = id ? await loadStudio(env, id) : null;
@@ -1208,6 +1354,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       case 'forget': return await handleForget(env, ctx, studio, body);
       case 'push': return await handlePush(env, studio, body);
       case 'hello': return await handleHello(env, studio, body);
+      case 'pin': return await handlePinSet(env, studio, body);
       case 'profile': return await handleProfile(env, studio, body);
       case 'verify/start': return await handleVerifyStart(env, studio, body);
       case 'verify/finish': return await handleVerifyFinish(env, studio, body);

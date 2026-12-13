@@ -412,6 +412,67 @@ await step('delete my data: server clean, reminders gone, the phone forgets', as
   eq(db.prepare("SELECT COUNT(*) n FROM bookings WHERE name = 'Иван Петров'").get().n, 0, 'names');
   await page.waitForFunction(() => !Object.keys(localStorage).some((k) => k.startsWith('st:burgas:me')));
 });
+// ── a studio with "Вход с ПИН", services and "само това студио" (presets/ergoline.json): registered on its web page,
+//    the app after install opens it from phone + PIN alone — no studio to choose, no "Смени студио"
+await step('ПИН студио: регистрация с ПИН, после приложението без студио → телефон + ПИН → само това студио, с услугите', async () => {
+  await call('POST', 'master/studio', { id: 'ergoline', name: 'Xbody Studio Ergoline', pin: '22222' }, M);
+  const et = (await call('POST', 'admin/login', { studio: 'ergoline', pin: '22222' })).token;
+  const wk = [['08:00', '21:00']];
+  await call('POST', 'admin/settings', { studio: 'ergoline', settings: { brand: { name: 'Xbody Studio Ergoline', color: '#e8590c' }, slot: { minutes: 45 },
+    hours: { mon: wk, tue: wk, wed: wk, thu: wk, fri: wk, sat: wk, sun: wk }, rules: { minNoticeMin: 60, daysAhead: 30, maxPerDay: 2, maxUpcoming: 6, freeCancelHours: 24, reminderHours: 4 },
+    guarantee: 'none', pinLogin: true, locked: true, services: [{ id: 'ems', name: 'EMS тренировка', minutes: 45, price: 30 }, { id: 'drain', name: 'Лимфодренаж', minutes: 30, price: 20 }] } },
+    { Authorization: 'Bearer ' + et });
+  // the web page of the studio (the client registered there, before the app): the first screen asks for a PIN
+  await call('POST', 'hello', { studio: 'ergoline', name: 'Елена', phone: '0888 414 104', terms: true, pin: '4321' });
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('__ln', JSON.stringify({ perm: 'granted', pending: [], asked: 1, log: [] })); });
+  await page.goto(PAGE);
+  await page.waitForSelector('#pick-card:not(.hidden) #pp-go');
+  await page.fill('#pp-phone', '0888 414 104'); await page.fill('#pp-pin', '1111'); await page.click('#pp-go');
+  await page.waitForSelector('text=Грешен телефон или ПИН.');
+  await page.fill('#pp-pin', '4321'); await page.click('#pp-go');
+  await page.waitForURL(/[?&]s=ergoline/); await page.waitForLoadState('load');
+  await page.waitForSelector('#s-name:has-text("Xbody Studio Ergoline")');
+  await page.waitForSelector('.slot');
+  eq(await page.locator('#onb:not(.hidden)').count(), 0, 'the first screen again after the PIN');
+  eq(await page.locator('#switch-wrap:not(.hidden)').count(), 0, '"Смени студио" shown');
+  eq(await page.evaluate(() => localStorage.getItem('studio:lock')), 'ergoline', 'locked');
+  eq(await page.locator('#svc-row [data-svc]').count(), 2, 'services');
+  await page.screenshot({ path: `${OUT}/app-pin-studio.png` });
+  // another studio's link does not move a locked app
+  await page.goto(PAGE + '?s=burgas');
+  await page.waitForSelector('#s-name:has-text("Xbody Studio Ergoline")');
+  // a service: its own hours; booked → the service stays with the hour
+  await page.click('#svc-row [data-svc=drain]');
+  await page.waitForSelector('.slot[data-slot]');
+  await page.locator('.slot[data-slot]').first().click();
+  if (!/Лимфодренаж/.test(await page.locator('#bar-txt').textContent())) throw new Error('the bar does not name the service');
+  await page.click('#bar-go');
+  await page.click('.sheet [data-go=book]');
+  await page.waitForSelector('text=Записани');
+  const m = db.prepare("SELECT b.end_ms - b.start_ms AS len, m.service_name FROM bookings b JOIN booking_meta m ON m.booking_id = b.id WHERE b.studio_id = 'ergoline'").get();
+  eq(m.len, 30 * 60000, 'length'); eq(m.service_name, 'Лимфодренаж', 'service');
+  await page.click('.sheet [data-close]');
+  // the profile: no "Смени студио", a PIN to change
+  await page.click('#fab');
+  eq(await page.locator('[data-p=switch]').count(), 0, 'switch in the profile menu');
+  await page.click('[data-p=me]');
+  await page.waitForSelector('[data-go=pin-change]');
+  await page.evaluate(() => window.StudioApp.closeSheet());
+});
+
+await step('ПИН студио: първият екран иска ПИН (имейлът — по желание); с него клиентът е записан', async () => {
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('__ln', JSON.stringify({ perm: 'granted', pending: [], asked: 1, log: [] })); });
+  await page.goto(PAGE + '?s=ergoline');
+  await page.waitForSelector('#onb:not(.hidden) #onb-pin-row:not(.hidden)');
+  await page.fill('#onb-name', 'Нов Клиент'); await page.fill('#onb-phone', '0888 555 666'); await page.check('#onb-terms');
+  await page.click('#onb-go');
+  if (!/ПИН/.test(await page.locator('#onb-err').textContent())) throw new Error('no PIN asked');
+  await page.fill('#onb-pin', '8642'); await page.click('#onb-go');
+  await page.waitForFunction(() => { const m = JSON.parse(localStorage.getItem('st:ergoline:me') || '{}'); return Boolean(m.token); });
+  eq(db.prepare("SELECT COUNT(*) n FROM client_pins WHERE studio_id = 'ergoline' AND phone = '+359888555666' AND pin_hash <> ''").get().n, 1, 'PIN kept');
+  await page.screenshot({ path: `${OUT}/app-pin-onb.png` });
+});
+
 console.log('page errors:', errors.length ? errors : 'none');
 await browser.close();
 server.close();
