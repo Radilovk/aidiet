@@ -621,6 +621,20 @@ await t('what applies to whom: the page and the server have one table; a man, an
   assert.deepEqual(normalizeNutriInput({ goals: ['cellulite', 'tone'], sex: '' }).goals, ['tone']);   // the sex unknown: no sex-specific answer
 });
 
+await t('the scale in the food advice: bands and rounded targets only, in the prompt and in the cache key', async () => {
+  const { nutriPrompt, nutriKey } = await import('../studio-platform/nutrition.js');
+  const base = { goals: ['fat'], sex: 'F', age: '35-44' };
+  const scale = normalizeNutriInput({ ...base, body: { src: 'scale', fat: 'high', visc: 'high', water: 'low', trend: 'flat', kcal: 1712, protein: 113, w: 81.4 } });
+  assert.deepEqual(scale.body, { src: 'scale', fat: 'high', visc: 'high', water: 'low', trend: 'flat', kcal: 1700, protein: 110 });   // no exact weight
+  const pr = nutriPrompt(scale);
+  assert.match(pr, /visceral fat high/); assert.match(pr, /1700 kcal and 110 g protein/);
+  // the profile cannot measure fat or water: such bands are dropped
+  assert.deepEqual(normalizeNutriInput({ ...base, body: { src: 'profile', fat: 'high', kcal: 1900, protein: 100 } }).body,
+    { src: 'profile', fat: '', visc: '', water: '', trend: '', kcal: 1900, protein: 100 });
+  assert.equal(normalizeNutriInput({ ...base, body: { kcal: 90000 } }).body, null);   // nonsense → nothing
+  assert.notEqual(await nutriKey(scale), await nutriKey(normalizeNutriInput(base)));   // the scale changes the answer
+});
+
 await t('nutrition: on for every studio unless it turns it off; goals that conflict never both; the guard, the cache, the fallback', async () => {
   const ask = { studio: 'burgas', goals: ['muscle', 'fat', 'cellulite', 'energy'], sex: 'F', age: '35-44', diet: 'vegetarian', intol: ['lactose'], cond: ['bp', 'x'] };
   assert.equal(normalizeSettings({}).nutrition, true); assert.equal(normalizeSettings({ nutrition: false }).nutrition, false);

@@ -369,6 +369,15 @@ await step('XEMS module: off by default; with the studio code — Моят пр�
   await page.waitForFunction(() => !JSON.parse(localStorage.getItem('__ln')).pending.some((n) => n.id >= 1920000000));
   await page.click('.sheet [data-back]');
   await page.click('.sheet [data-close]');
+  // the scale (from the trainer's tablet, found by the phone) shapes the food advice: bands and targets go, no exact numbers
+  await page.click('#fab'); await page.click('[data-p=xems-card]'); await page.waitForSelector('.sheet .xfood');
+  const [req] = await Promise.all([page.waitForRequest((r) => r.url().includes('/api/s/nutrition')), page.click('.sheet .xfood')]);
+  const body = JSON.parse(req.postData()).body;
+  eq(body && body.src, 'scale', 'the scale in the advice'); eq(body.fat, 'ok', 'fat band (24% for a woman)');
+  if (!body.kcal || body.kcal % 100 || JSON.stringify(body).includes('71')) throw new Error('exact numbers to the server: ' + JSON.stringify(body));
+  await page.waitForSelector('.sheet .nf-scale');
+  await page.screenshot({ path: `${OUT}/app-n-scale.png` });
+  await page.evaluate(() => window.StudioApp.closeSheet());
 });
 await step('every link stays in the app: rules, studio buttons, help — a full-screen page with Close; a sheet under it stays', async () => {
   await page.route('https://biocode.website/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Помощ</h1>' }));

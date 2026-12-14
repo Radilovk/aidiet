@@ -8,7 +8,7 @@
  * Ориентир, не медицински съвет (App Store 1.4.1): без диагнози, лечение и дози.
  */
 
-export const NUTRI_VERSION = 5;
+export const NUTRI_VERSION = 6;
 export const NUTRI_TTL_SEC = 30 * 24 * 3600;
 
 /* the goals of the studio app (studio.html, the XEMS module) and which cannot go together */
@@ -73,15 +73,43 @@ export function normalizeNutriInput(b) {
     diet: who.diet,
     intol: pickList(b.intol, Object.keys(INTOL), 5).filter(fits).sort(),
     cond: pickList(b.cond, Object.keys(FOOD_COND), 10).filter(fits).sort(),
+    body: normalizeBody(b.body),
   };
+}
+/* the body: the studio's scale (from the trainer's tablet) or the profile — only bands and rounded targets */
+function normalizeBody(x) {
+  if (!x || typeof x !== 'object') return null;
+  const one = (v, ok) => (ok.includes(v) ? v : '');
+  const kcal = Math.round(Number(x.kcal) / 100) * 100, protein = Math.round(Number(x.protein) / 10) * 10;
+  const body = {
+    src: x.src === 'scale' ? 'scale' : 'profile',
+    fat: one(x.fat, ['low', 'ok', 'high']), visc: one(x.visc, ['high']), water: one(x.water, ['low']), trend: one(x.trend, ['down', 'up', 'flat']),
+    kcal: kcal >= 1200 && kcal <= 4500 ? kcal : 0,
+    protein: protein >= 40 && protein <= 260 ? protein : 0,
+  };
+  if (body.src === 'profile') { body.fat = ''; body.visc = ''; body.water = ''; body.trend = ''; }   // only the scale measures these
+  return body.kcal || body.fat || body.visc || body.water || body.trend ? body : null;
 }
 export const ageBand = (age) => (!age ? '' : age < 25 ? '<25' : age < 35 ? '25-34' : age < 45 ? '35-44' : age < 55 ? '45-54' : age < 65 ? '55-64' : '65+');
 
 /** the cache key: the same categories, the same answer */
 export async function nutriKey(input) {
-  const canon = JSON.stringify([NUTRI_VERSION, input.goals, input.sex, input.age, input.fit, input.diet, input.intol, input.cond]);
+  const canon = JSON.stringify([NUTRI_VERSION, input.goals, input.sex, input.age, input.fit, input.diet, input.intol, input.cond, input.body || null]);
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canon));
   return 'studio:nutri:' + [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 40);
+}
+
+function bodyLines(i) {
+  const b = i.body;
+  if (!b) return '';
+  const out = [];
+  if (b.src === 'scale') {
+    const m = [b.fat && `body fat ${{ low: 'below', ok: 'within', high: 'above' }[b.fat]} the healthy range`, b.visc && 'visceral fat high',
+      b.water && 'body water low', b.trend && `weight ${{ down: 'going down', up: 'going up', flat: 'stable' }[b.trend]} over the last weeks`].filter(Boolean);
+    if (m.length) out.push(`Measured on the studio's body-composition scale: ${m.join('; ')}. Let this shape the choices (e.g. visceral fat → fewer sugars and refined carbs, more fibre; low body water → water and watery foods; fat below range → no restriction).`);
+  }
+  if (b.kcal) out.push(`Daily target (computed from ${b.src === 'scale' ? 'the scale' : 'height, weight, age and activity'}): about ${b.kcal} kcal${b.protein ? ` and ${b.protein} g protein` : ''}. The amounts in "day" must add up to roughly this.`);
+  return out.length ? out.join('\n') + '\n' : '';
 }
 
 export function nutriPrompt(i) {
@@ -91,7 +119,7 @@ export function nutriPrompt(i) {
 Client: ${who}. Goals (in order of priority): ${i.goals.map((g) => GOALS[g]).join('; ')}.
 Diet: ${DIETS[i.diet]}. Intolerances / allergies: ${i.intol.length ? i.intol.map((x) => INTOL[x]).join(', ') : 'none'}.
 To keep in mind: ${i.cond.length ? i.cond.map((x) => FOOD_COND[x]).join(', ') : 'nothing special'}.
-
+${bodyLines(i)}
 Write in Bulgarian (Cyrillic) like a good coach talks: short, warm, exact everyday words; no filler, no "важно е да", no exclamation marks. Foods that are easy to buy in Bulgaria. No diagnoses, no treatment, no medication advice, no doses. Name foods, not nutrients.
 Return JSON only:
 {
