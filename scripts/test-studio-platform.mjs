@@ -665,12 +665,19 @@ await t('nutrition: on for every studio unless it turns it off; goals that confl
   const lg = await api('POST', 'admin/login', { studio: 'ergo', pin: '12345' });
   await api('POST', 'admin/settings', { studio: 'ergo', settings: { nutrition: true } }, { Authorization: `Bearer ${lg.d.token}` });
   assert.equal((await api('GET', 'config?studio=ergo')).d.nutrition, true);
-  let calls = 0;
-  aiMock = async (prompt) => {
+  let calls = 0, proofs = 0;
+  aiMock = async (prompt, kind) => {
+    if (kind === 'proof') {   // the editor's pass: the same JSON, only the Bulgarian corrected
+      proofs++;
+      assert.match(prompt, /copy editor/); assert.ok(!/Иван|0888/.test(prompt));
+      const j = JSON.parse(prompt.slice(prompt.indexOf('{')));
+      j.summary = j.summary.replace('един зелен ябълка', 'една зелена ябълка');
+      return JSON.stringify(j);
+    }
     calls++;
     assert.match(prompt, /vegetarian/); assert.match(prompt, /lactose/); assert.ok(!/Иван|0888/.test(prompt));   // categories only
     return '```json\n' + JSON.stringify({
-      summary: 'Протеин във всяко хранене.',
+      summary: 'Протеин във всяко хранене и един зелен ябълка.',
       green: [{ name: 'Кисело мляко', why: 'протеин' }, { name: 'Безлактозно кисело мляко', why: 'протеин' }, { name: 'Леща', why: 'фибри' },
         { name: 'Пилешко филе', why: 'постно' }, { name: 'Броколи', why: 'фибри' }, { name: 'Яйца', why: 'протеин' }],
       yellow: [{ name: 'Сирене', why: 'сол' }, { name: 'Ориз', why: 'порция' }],
@@ -686,7 +693,8 @@ await t('nutrition: on for every studio unless it turns it off; goals that confl
   assert.equal(r1.red[0].own, true); assert.ok(!r1.red.some((x) => x.name === 'Мляко'));   // their own "не за вас" first, not twice
   assert.ok(!/1000/.test(r1.supplements[0].why));   // no doses
   const r2 = (await api('POST', 'nutrition', { ...ask, studio: 'ergo', cond: ['x', 'bp'] })).d;   // the same categories: from the cache
-  assert.equal(r2.cached, true); assert.equal(calls, 1);
+  assert.equal(r2.cached, true); assert.equal(calls, 1); assert.equal(proofs, 1);
+  assert.match(r2.summary, /една зелена ябълка/); assert.match(r1.summary, /една зелена ябълка/);   // the editor's text is what the client reads
   aiMock = async () => { throw new Error('budget'); };
   const r3 = (await api('POST', 'nutrition', { studio: 'ergo', goals: ['drain'], diet: 'vegan' })).d;
   assert.equal(r3.fallback, true); assert.ok(r3.green.length >= 3);
