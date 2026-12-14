@@ -632,6 +632,8 @@ await t('the day and the supplements are guarded too: a vegetarian with lactose 
     for (const bad of ['кисело мляко', 'извара', 'риба', 'пилешко', 'суроват']) assert.ok(!txt.includes(bad), bad + ' for a vegetarian with lactose: ' + txt);
     assert.ok(d.day.length >= 3 && d.day.every((x) => x.text), 'the day stays whole');
   }
+  const v = cleanNutri({ ...ai, summary: 'Комбинирай протеин с брокколи. Яж повече.' }, i);
+  assert.equal(v.summary, 'Комбинирайте протеин с броколи. Яжте повече.');   // «Вие», the spelling
 });
 
 await t('the scale in the food advice: bands and rounded targets only, in the prompt and in the cache key', async () => {

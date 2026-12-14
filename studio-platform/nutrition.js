@@ -8,7 +8,7 @@
  * Ориентир, не медицински съвет (App Store 1.4.1): без диагнози, лечение и дози.
  */
 
-export const NUTRI_VERSION = 6;
+export const NUTRI_VERSION = 7;
 export const NUTRI_TTL_SEC = 30 * 24 * 3600;
 
 /* the goals of the studio app (studio.html, the XEMS module) and which cannot go together */
@@ -120,7 +120,8 @@ Client: ${who}. Goals (in order of priority): ${i.goals.map((g) => GOALS[g]).joi
 Diet: ${DIETS[i.diet]}. Intolerances / allergies: ${i.intol.length ? i.intol.map((x) => INTOL[x]).join(', ') : 'none'}.
 To keep in mind: ${i.cond.length ? i.cond.map((x) => FOOD_COND[x]).join(', ') : 'nothing special'}.
 ${bodyLines(i)}
-Write in Bulgarian (Cyrillic) like a good coach talks: short, warm, exact everyday words; no filler, no "важно е да", no exclamation marks. Foods that are easy to buy in Bulgaria. No diagnoses, no treatment, no medication advice, no doses. Name foods, not nutrients.
+Write in Bulgarian (Cyrillic) like a good coach talks: short, warm, exact everyday words; no filler, no "важно е да", no exclamation marks.
+Address the client formally, always: «Вие», plural imperatives («Яжте», «Комбинирайте», «Пийте») — never «ти» or singular imperatives («Яж», «Комбинирай»). Standard Bulgarian spelling (броколи, not брокколи). Foods that are easy to buy in Bulgaria. No diagnoses, no treatment, no medication advice, no doses. Name foods, not nutrients.
 Return JSON only:
 {
  "summary": "ONE sentence, max 14 words: the one thing that matters most for these goals",
@@ -216,6 +217,12 @@ export function cleanNutri(raw, i) {
   // the day and the supplements too: a line that names what the client cannot eat is said again safely (or goes)
   out.day = out.day.map((x) => (breaks(x.text, i) ? { ...x, text: safeDayText(x.title, i) } : x)).filter((x) => x.text);
   out.supplements = out.supplements.map((x) => fitSupplement(x, i)).filter(Boolean);
+  // the polite form and the spelling, whatever the model wrote
+  const fix = (t) => String(t || '').replace(/([бБ])рокколи/g, '$1роколи').replace(/(^|[.!?]\s+)(Яж|Пий|Комбинирай|Избирай|Добавяй|Ограничи|Избягвай|Включи|Хапни|Опитай)(?=[\s,])/g, '$1$2те');
+  out.summary = fix(out.summary);
+  for (const k of ['green', 'yellow', 'red']) out[k] = out[k].map((x) => ({ ...x, name: fix(x.name), why: fix(x.why) }));
+  out.day = out.day.map((x) => ({ ...x, text: fix(x.text) }));
+  out.supplements = out.supplements.map((x) => ({ ...x, why: fix(x.why), caution: fix(x.caution) }));
   // no doses: a "500 mg" slipped in goes
   out.supplements = out.supplements.map((x) => ({ ...x, why: x.why.replace(/\d+\s*(mg|мг|mcg|мкг|iu|ме|г)\b/gi, '').trim() }));
   return out;
