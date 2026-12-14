@@ -636,8 +636,22 @@ await t('the day and the supplements are guarded too: a vegetarian with lactose 
   assert.equal(breaks('соево мляко и бадеми', { intol: ['nuts'], diet: 'vegan' }), 'nuts');
   assert.equal(breaks('Овесени ядки 70 г, соево мляко', { intol: ['nuts'], diet: 'vegan' }), '');   // oats are not nuts
   assert.equal(breaks('Извара или безлактозен кварк', { intol: ['lactose'], diet: 'omni' }), 'lactose');
+  // a line that had to be replaced keeps its amounts (gluten: the model's oats go, the grams stay)
+  const gi = normalizeNutriInput({ goals: ['fat'], sex: 'F', age: '35-44', diet: 'omni', intol: ['gluten'] });
+  const gd = cleanNutri({ ...ai, day: [{ title: 'Закуска', text: 'Овесена каша 60 г с плод' }, { title: 'Обяд', text: 'Паста с пилешко' }, { title: 'Вечеря', text: 'Сандвич с риба' }] }, gi).day;
+  for (const x of gd) { assert.ok(!/овес|паст|сандвич/i.test(x.text), 'gluten: ' + x.text); assert.match(x.text, /\d+ г/, 'grams in: ' + x.text); }
+  assert.equal(gd.find((x) => x.title === 'Обяд').text, 'Зеленчуци за половин чиния, 150 г пилешко или риба, 100 г варен ориз или 200 г картофи');
+  for (const x of fallbackNutri(gi).day.filter((y) => y.title !== 'Вода')) assert.match(x.text, /\d+ г|банан|ябълка|плод/, 'an amount in: ' + x.text);
   const v = cleanNutri({ ...ai, summary: 'Комбинирай протеин с брокколи. Яж повече.' }, i);
   assert.equal(v.summary, 'Комбинирайте протеин с броколи. Яжте повече.');   // «Вие», the spelling
+});
+
+await t('the Nutriin mark and word ride inside the studio page, the same as the brand files (no path to break)', () => {
+  const page = readFileSync(new URL('../studio.html', import.meta.url), 'utf8');
+  const mini = (f) => readFileSync(new URL('../brand/' + f, import.meta.url), 'utf8').trim().replace(/>\s+</g, '><').replace(/\s+/g, ' ');
+  assert.ok(page.includes('const NI_MARK = NI_SVG(`' + mini('nutriin-mark-dark.svg') + '`);'), 'the mark: run the inline copy again');
+  assert.ok(page.includes('const NI_WORD = NI_SVG(`' + mini('nutriin-wordmark-dark.svg') + '`);'), 'the word: run the inline copy again');
+  assert.ok(!/src="brand\//.test(page), 'no relative brand/ image in studio.html (a studio address serves the page for every path)');
 });
 
 await t('the scale in the food advice: bands and rounded targets only, in the prompt and in the cache key', async () => {
