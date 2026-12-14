@@ -632,6 +632,10 @@ await t('the day and the supplements are guarded too: a vegetarian with lactose 
     for (const bad of ['кисело мляко', 'извара', 'риба', 'пилешко', 'суроват']) assert.ok(!txt.includes(bad), bad + ' for a vegetarian with lactose: ' + txt);
     assert.ok(d.day.length >= 3 && d.day.every((x) => x.text), 'the day stays whole');
   }
+  const { breaks } = await import('../studio-platform/nutrition.js');   // a sentence is read part by part
+  assert.equal(breaks('соево мляко и бадеми', { intol: ['nuts'], diet: 'vegan' }), 'nuts');
+  assert.equal(breaks('Овесени ядки 70 г, соево мляко', { intol: ['nuts'], diet: 'vegan' }), '');   // oats are not nuts
+  assert.equal(breaks('Извара или безлактозен кварк', { intol: ['lactose'], diet: 'omni' }), 'lactose');
   const v = cleanNutri({ ...ai, summary: 'Комбинирай протеин с брокколи. Яж повече.' }, i);
   assert.equal(v.summary, 'Комбинирайте протеин с броколи. Яжте повече.');   // «Вие», the spelling
 });
