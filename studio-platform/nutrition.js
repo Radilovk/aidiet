@@ -8,7 +8,7 @@
  * Ориентир, не медицински съвет (App Store 1.4.1): без диагнози, лечение и дози.
  */
 
-export const NUTRI_VERSION = 10;
+export const NUTRI_VERSION = 11;
 export const NUTRI_TTL_SEC = 30 * 24 * 3600;
 
 /* the goals of the studio app (studio.html, the XEMS module) and which cannot go together */
@@ -275,6 +275,8 @@ export function proofPrompt(d) {
 Correct ONLY the Bulgarian: gender, number and article agreement (e.g. «един зелен ябълка» → «една зелена ябълка»; «10 броя бадема» →
 «10 бадема»), prepositions («с задушени» → «със задушени»), spelling, punctuation, and the polite form (always «Вие» and plural
 imperatives, never «ти»). "why" and "caution" start with a lowercase letter and have no full stop at the end.
+Bulgarian words instead of anglicisms («таргет» → «дневната нужда», «изолат» only if needed); no unfinished phrases
+(«лекарства за разреждане» → «лекарства за разреждане на кръвта»).
 Write numbers with units the Bulgarian way («2,5 л», «30 г»). Do not change the meaning, the foods, the amounts, the order or the number of items;
 do not add or remove anything. Keep every key. Return the JSON only.
 
