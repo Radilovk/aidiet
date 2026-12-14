@@ -8,7 +8,7 @@
  * Ориентир, не медицински съвет (App Store 1.4.1): без диагнози, лечение и дози.
  */
 
-export const NUTRI_VERSION = 12;
+export const NUTRI_VERSION = 13;
 export const NUTRI_TTL_SEC = 30 * 24 * 3600;
 
 /* the goals of the studio app (studio.html, the XEMS module) and which cannot go together */
@@ -117,7 +117,7 @@ export function nutriPrompt(i) {
     i.fit ? `exercise: ${{ low: 'rarely', mid: '1-2 times a week', high: 'regularly' }[i.fit]}` : ''].filter(Boolean).join(', ');
   return `You are a registered dietitian writing short, practical food guidance for a client of an EMS training studio (XBODY: 20-minute electro-muscle-stimulation sessions, usually 1-2 a week).
 Client: ${who}. Goals (in order of priority): ${i.goals.map((g) => GOALS[g]).join('; ')}.
-Diet: ${DIETS[i.diet]}. Intolerances / allergies: ${i.intol.length ? i.intol.map((x) => INTOL[x]).join(', ') : 'none'}.
+Diet: ${DIETS[i.diet]}. Intolerances / allergies: ${i.intol.length ? i.intol.map((x) => INTOL[x]).join(', ') : 'none'}.${i.intol.includes('lactose') ? ' It may be an allergy to the milk protein: no dairy at all, not even lactose-free products; plant alternatives instead.' : ''}
 To keep in mind: ${i.cond.length ? i.cond.map((x) => FOOD_COND[x]).join(', ') : 'nothing special'}.
 ${bodyLines(i)}
 Write in Bulgarian (Cyrillic) like a good coach talks: short, warm, exact everyday words; no filler, no "важно е да", no exclamation marks.
@@ -149,7 +149,10 @@ const STEMS = {
   fish: ['риба', 'рибн', 'сьомга', 'скумрия', 'сардин', 'тон ', 'тонът', 'пъстърва', 'скарид', 'миди', 'калмар', 'морски дарове', 'аншоа', 'херинга', 'хек', 'ципура', 'лаврак'],
 };
 const MEAT = ['месо', 'пилешк', 'пиле', 'пуешк', 'пуйка', 'говежд', 'свинск', 'телешк', 'агнешк', 'шунка', 'наденица', 'кренвирш', 'салам', 'бекон', 'луканка', 'кайма', 'дроб', 'черен дроб'];
-const FREE = ['без лактоза', 'безлактоз', 'без глутен', 'безглутен', 'растителн', 'соево мляко', 'овесено мляко', 'бадемово мляко', 'кокосово мляко', 'оризово мляко'];
+// a plant "milk" is not milk; gluten-free is safe for gluten. "Lactose-free" dairy is still milk: the answer is
+// "intolerance OR allergy", and with an allergy to the milk protein it is not safe — nor is it ever vegan
+const PLANT = ['растителн', 'соево', 'соев ', 'соеви', 'овесено мляко', 'бадемово мляко', 'кокосово', 'оризово мляко'];
+const GLUTEN_FREE = ['без глутен', 'безглутен'];
 
 /** which of the client's limits this food breaks ('' = none) */
 export function breaks(name, i) {
@@ -161,14 +164,16 @@ export function breaks(name, i) {
 function breaks1(name, i) {
   const n = ' ' + String(name || '').toLowerCase() + ' ';
   const has = (list) => list.some((s) => n.includes(s));
-  if (has(FREE) && !has(MEAT)) {
-    // "безлактозно кисело мляко", "безглутенов хляб", "овесено мляко": only the other limits count
-  } else {
-    for (const k of i.intol) if (has(STEMS[k])) return k;
+  const plant = has(PLANT) && !has(['безлактоз', 'без лактоза']);
+  for (const k of i.intol) {   // each limit on its own: "безглутенов хляб с яйца" still breaks the eggs
+    if (!has(STEMS[k])) continue;
+    if (k === 'lactose' && plant) continue;   // "соево мляко", "кокосово кисело мляко"
+    if (k === 'gluten' && has(GLUTEN_FREE)) continue;
+    return k;
   }
-  if (i.intol.includes('gluten') && has(['овес']) && !has(['безглутен'])) return 'gluten';
+  if (i.intol.includes('gluten') && has(['овес']) && !has(GLUTEN_FREE)) return 'gluten';
   if ((i.diet === 'vegetarian' || i.diet === 'vegan') && (has(MEAT) || has(STEMS.fish))) return i.diet;
-  if (i.diet === 'vegan' && (has(STEMS.eggs) || (has(STEMS.lactose) && !has(FREE)) || has(['мед ', 'мед,', 'пчелен']))) return 'vegan';
+  if (i.diet === 'vegan' && (has(STEMS.eggs) || (has(STEMS.lactose) && !plant) || has(['мед ', 'мед,', 'пчелен']))) return 'vegan';
   return '';
 }
 /* the day, safe for this person: the protein choices that break nothing (diet, intolerances) — used when the model's line
@@ -237,14 +242,14 @@ export function cleanNutri(raw, i) {
   out.supplements = out.supplements.map((x) => fitSupplement(x, i)).filter(Boolean);
   // the polite form and the spelling, whatever the model wrote
   const low = (t) => String(t || '').replace(/^([А-ЯA-Z])(?=[а-яa-z])/, (c) => c.toLowerCase()).replace(/\.\s*$/, '');   // a reason is a phrase
-  const fix = (t) => String(t || '').replace(/([бБ])рокколи/g, '$1роколи').replace(/(^|[.!?]\s+)(Яж|Пий|Комбинирай|Избирай|Добавяй|Ограничи|Избягвай|Включи|Хапни|Опитай)(?=[\s,])/g, '$1$2те');
+  const fix = (t) => String(t || '').replace(/(\d)\.(\d+)(?=\s*(л|литра|литър|кг|г|мл|%)(?![а-я]))/g, '$1,$2').replace(/(\d) (литра|литър)(?![а-я])/g, '$1 л').replace(/([бБ])рокколи/g, '$1роколи').replace(/(^|[.!?]\s+)(Яж|Пий|Комбинирай|Избирай|Добавяй|Ограничи|Избягвай|Включи|Хапни|Опитай)(?=[\s,])/g, '$1$2те');
   out.summary = fix(out.summary);
   for (const k of ['green', 'yellow', 'red']) out[k] = out[k].map((x) => ({ ...x, name: fix(x.name), why: low(fix(x.why)) }));
-  out.day = out.day.map((x) => ({ ...x, text: fix(x.text).replace(/\.\s*$/, '') }));   // a day line is a phrase, like the rest
+  out.day = out.day.map((x) => ({ ...x, text: cap(fix(x.text).replace(/\.\s*$/, '')) }));   // a day line is a phrase, like the rest, from a capital
   if (out.summary && !/[.!?]$/.test(out.summary)) out.summary += '.';   // the lead is a sentence
   out.supplements = out.supplements.map((x) => ({ ...x, why: low(fix(x.why)), caution: low(fix(x.caution)) }));
   // no doses: a "500 mg" slipped in goes
-  out.supplements = out.supplements.map((x) => ({ ...x, why: x.why.replace(/\d+\s*(mg|мг|mcg|мкг|iu|ме|г)\b/gi, '').trim() }));
+  out.supplements = out.supplements.map((x) => ({ ...x, why: x.why.replace(/\d+\s*(mg|мг|mcg|мкг|iu|ме|г)(?![a-zа-я])/gi, '').trim() }));
   return out;
 }
 
