@@ -642,6 +642,15 @@ await t('the day and the supplements are guarded too: a vegetarian with lactose 
   for (const x of gd) { assert.ok(!/овес|паст|сандвич/i.test(x.text), 'gluten: ' + x.text); assert.match(x.text, /\d+ г/, 'grams in: ' + x.text); }
   assert.equal(gd.find((x) => x.title === 'Обяд').text, 'Зеленчуци за половин чиния, 150 г пилешко или риба, 100 г варен ориз или 200 г картофи');
   for (const x of fallbackNutri(gi).day.filter((y) => y.title !== 'Вода')) assert.match(x.text, /\d+ г|банан|ябълка|плод/, 'an amount in: ' + x.text);
+  // «intolerance or allergy»: lactose-free dairy is still milk (an allergy to its protein); never vegan either
+  assert.equal(breaks('200 г безлактозна извара', { intol: ['lactose'], diet: 'omni' }), 'lactose');
+  assert.equal(breaks('безлактозно мляко', { intol: [], diet: 'vegan' }), 'vegan');
+  assert.equal(breaks('250 мл соево мляко', { intol: ['lactose'], diet: 'vegan' }), '');
+  assert.equal(breaks('безглутенов хляб', { intol: ['gluten'], diet: 'omni' }), '');
+  assert.equal(breaks('безглутенов омлет', { intol: ['gluten', 'eggs'], diet: 'omni' }), 'eggs');   // each limit on its own
+  const w = cleanNutri({ ...ai, day: [...ai.day, { title: 'Вода', text: 'поне 2.5 литра вода през деня.' }, { title: 'Вечеря', text: 'Леща в 19.30 ч' }] }, i).day;
+  assert.equal(w.find((x) => x.title === 'Вода').text, 'Поне 2,5 л вода през деня');   // a capital, the Bulgarian comma, «л»
+  assert.equal(w.find((x) => x.title === 'Вечеря').text, 'Леща в 19.30 ч');   // a time keeps its point
   const v = cleanNutri({ ...ai, summary: 'Комбинирай протеин с брокколи. Яж повече.' }, i);
   assert.equal(v.summary, 'Комбинирайте протеин с броколи. Яжте повече.');   // «Вие», the spelling
 });
@@ -706,7 +715,7 @@ await t('nutrition: on for every studio unless it turns it off; goals that confl
   };
   const r1 = (await api('POST', 'nutrition', { ...ask, studio: 'ergo' })).d;
   assert.equal(r1.ok, true);
-  assert.deepEqual(r1.green.map((x) => x.name), ['Безлактозно кисело мляко', 'Леща', 'Броколи', 'Яйца']);   // lactose and meat out
+  assert.deepEqual(r1.green.map((x) => x.name), ['Леща', 'Броколи', 'Яйца']);   // lactose (lactose-free too: it may be an allergy) and meat out
   assert.deepEqual(r1.yellow.map((x) => x.name), ['Ориз']);
   assert.equal(r1.red[0].own, true); assert.ok(!r1.red.some((x) => x.name === 'Мляко'));   // their own "не за вас" first, not twice
   assert.ok(!/1000/.test(r1.supplements[0].why));   // no doses
