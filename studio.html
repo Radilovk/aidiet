@@ -163,6 +163,21 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .adm-top { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
 .adm-top .wrap { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
 .adm-top h2 { margin: 0; font-size: 17px; flex: 1; }
+/* the settings' Save: hidden until something changes, then a glass bar just over the tabs (it never covers a field for nothing) */
+.savebar { position: fixed; left: 12px; right: 12px; bottom: calc(74px + env(safe-area-inset-bottom)); z-index: 32; max-width: 536px; margin: 0 auto;
+  display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 16px; border-radius: 20px; background: color-mix(in srgb, var(--card-solid, var(--card)) 95%, transparent);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); box-shadow: 0 10px 30px rgba(0,0,0,.16), inset 0 1px 0 var(--glass-edge, rgba(255,255,255,.5));
+  opacity: 0; transform: translateY(14px); pointer-events: none; transition: opacity .22s ease, transform .26s cubic-bezier(.2, .8, .2, 1); }
+.savebar.on { opacity: 1; transform: none; pointer-events: auto; }
+.savebar > span { flex: 1 1 auto; min-width: 0; display: inline-flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; }
+.savebar > span .i { width: 17px; height: 17px; color: var(--brand); }
+.savebar .btn { flex: none; width: auto !important; margin: 0 !important; min-height: 40px; padding: 0 14px; }
+.adm.dirty { padding-bottom: calc(170px + env(safe-area-inset-bottom)); }
+.adm .pm-row { grid-template-columns: 40px 1fr auto; align-items: start; }
+.adm .pm-row > span:nth-child(2) { display: block; overflow: visible; }
+.pm-txt { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.adm.dirty ~ .toast { bottom: calc(146px + env(safe-area-inset-bottom)); }   /* a word over the Save bar, not on it */
+.savebar > span { white-space: nowrap; }
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; display: flex; background: var(--card); border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom); }
 .tabs button { flex: 1; border: 0; background: none; padding: 10px 0 12px; font-size: 12px; color: var(--muted); cursor: pointer; }
@@ -463,6 +478,89 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .nf-sup .i { color: var(--brand); flex: none; width: 18px; height: 18px; }
 .nf-sup small { color: var(--muted); }
 .nf-note { font-size: 12px; color: var(--muted); text-align: center; margin: 14px 8px 0; }
+/* an offer, a gift, news from the studio: a glass card over a soft veil; the picture says what it is */
+.pmodal { position: fixed; inset: 0; z-index: 75; display: grid; place-items: center; padding: calc(env(safe-area-inset-top) + 20px) 22px calc(env(safe-area-inset-bottom) + 20px);
+  background: rgba(10,12,14,.38); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); animation: fade .22s ease both; }
+.pmodal.out { animation: pmOut .2s ease both; }
+@keyframes pmOut { to { opacity: 0; } }
+.pm-card { --pm: var(--brand); position: relative; width: 100%; max-width: 360px; padding: 26px 22px 18px; border-radius: 28px; text-align: center;
+  background: color-mix(in srgb, var(--card-solid, var(--card)) 88%, transparent); box-shadow: 0 30px 70px rgba(0,0,0,.28), inset 0 1px 0 var(--glass-edge, rgba(255,255,255,.5));
+  -webkit-backdrop-filter: blur(24px) saturate(1.5); backdrop-filter: blur(24px) saturate(1.5); animation: pmIn .42s cubic-bezier(.2, .9, .25, 1.1) both; }
+@keyframes pmIn { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: none; } }
+.pm-offer { --pm: #D99A06; }
+.pm-news { --pm: #2F80C8; }
+.pm-art { position: relative; width: 92px; height: 92px; margin: 0 auto 14px; display: grid; place-items: center; border-radius: 50%; color: #fff;
+  background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--pm) 70%, #fff), var(--pm)); box-shadow: 0 14px 34px color-mix(in srgb, var(--pm) 40%, transparent); }
+.pm-art .i { width: 42px; height: 42px; stroke-width: 1.6; animation: pmBob 3.2s ease-in-out infinite; }
+.pm-art i { position: absolute; width: 8px; height: 8px; border-radius: 50%; background: var(--pm); opacity: .55; animation: pmSpark 2.8s ease-in-out infinite; }
+.pm-art i:nth-child(1) { left: -10px; top: 18px; } .pm-art i:nth-child(2) { right: -6px; top: -2px; width: 6px; height: 6px; animation-delay: .9s; }
+.pm-art i:nth-child(3) { right: -14px; bottom: 16px; width: 5px; height: 5px; animation-delay: 1.7s; }
+@keyframes pmBob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-4deg); } }
+@keyframes pmSpark { 0%, 100% { transform: scale(.6); opacity: .25; } 50% { transform: scale(1.15); opacity: .8; } }
+.pm-kind { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--pm); }
+.pm-card h3 { margin: 0 0 8px; font-size: 21px; line-height: 1.25; letter-spacing: -.01em; }
+.pm-body { margin: 0 0 14px; font-size: 15px; line-height: 1.5; color: var(--text); white-space: pre-line; }
+.pm-code { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 16px; padding: 8px 14px; border-radius: 14px; border: 1.5px dashed color-mix(in srgb, var(--pm) 60%, transparent);
+  background: color-mix(in srgb, var(--pm) 8%, transparent); color: var(--pm); font-size: 13px; }
+.pm-code b { font-size: 17px; letter-spacing: .06em; color: var(--text); }
+.pm-code .i { width: 18px; height: 18px; }
+.pm-acts { display: grid; gap: 8px; }
+.pm-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.pm-x .i { width: 18px; height: 18px; }
+.pm-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
+.pm-ask > span:first-child { flex: 1 1 100%; text-align: center; line-height: 1.4; }
+.pm-ask .i { width: 15px; height: 15px; vertical-align: -2px; color: var(--pm); }
+.pm-card:focus { outline: none; }
+.pm-ask > span:last-child { display: inline-flex; gap: 6px; }
+.pm-ask.done { color: var(--text); }
+@media (prefers-reduced-motion: reduce) { .pm-card, .pmodal, .pm-art .i, .pm-art i { animation: none; } }
+/* admin → Оферти */
+.pk-tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 4px 0 12px; }
+.pk { --pm: var(--brand); display: grid; justify-items: center; gap: 6px; padding: 12px 6px 10px; border-radius: 18px; border: 1.5px solid transparent; background: var(--soft);
+  color: var(--text); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; transition: border-color .2s ease, background-color .2s ease; }
+.pk.pm-offer { --pm: #D99A06; } .pk.pm-news { --pm: #2F80C8; }
+.pk[aria-pressed="true"] { border-color: var(--pm); background: color-mix(in srgb, var(--pm) 10%, var(--card)); }
+.seg { display: flex; padding: 3px; border-radius: 14px; background: var(--soft); gap: 2px; }
+.seg button { flex: 1; min-height: 36px; border: 0; border-radius: 11px; background: none; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; transition: background-color .2s ease, color .2s ease; }
+.seg button[aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,.1); }
+.pf { display: grid; gap: 6px; margin-top: 10px; }
+.pf-row { display: flex; align-items: center; gap: 10px; padding: 8px 12px; border-radius: 14px; background: var(--soft); font-size: 14px; transition: background-color .2s ease; }
+.pf-row.on { background: color-mix(in srgb, var(--brand) 9%, var(--card)); }
+.pf-row > input { width: 20px; height: 20px; accent-color: var(--brand); flex: none; }
+.pf-n { width: 58px; min-height: 32px !important; padding: 0 8px !important; margin: 0 4px; text-align: center; }
+.pc-list { display: grid; gap: 4px; max-height: 260px; overflow: auto; margin: 6px 0; padding: 2px; }
+.pc { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 12px; background: var(--soft); font-size: 13px; color: var(--muted); }
+.pc input { width: 20px; height: 20px; accent-color: var(--brand); flex: none; }
+.pc b { display: block; color: var(--text); font-size: 14px; }
+.pd-prev { padding: 18px 14px; border-radius: 22px; background: linear-gradient(160deg, color-mix(in srgb, var(--brand) 14%, var(--soft)), var(--soft)); }
+.pd-prev .pm-card { max-width: 300px; margin: 0 auto; padding: 20px 16px 14px; animation: none; }
+.pd-prev .pm-art { width: 64px; height: 64px; } .pd-prev .pm-art .i { width: 30px; height: 30px; }
+.pd-prev h3 { font-size: 18px; } .pd-prev .pm-body { font-size: 14px; }
+.pd-prev .btn { pointer-events: none; }
+.pd-n { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin: 12px 2px 0; font-size: 14px; color: var(--muted); }
+.pd-n .i { width: 17px; height: 17px; }
+.pd-n b { color: var(--text); }
+.pr-stats { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+.pr-stats > span { display: inline-flex; align-items: center; gap: 4px; }
+.pr-stats .i { width: 14px; height: 14px; }
+.pm-row.off { opacity: .55; }
+.pm-list .pm-row .btn.mini { align-self: start; }
+.pr-empty { display: grid; justify-items: center; gap: 6px; padding: 26px 18px; text-align: center; color: var(--muted); border-radius: 22px; background: var(--soft); }
+.pr-empty .i { width: 40px; height: 40px; color: var(--brand); }
+.pr-empty p { margin: 0; font-size: 14px; line-height: 1.5; }
+/* the list in Моят профил */
+.pm-list { display: grid; gap: 8px; margin: 4px 0 14px; }
+.pm-row { --pm: var(--brand); display: grid; grid-template-columns: 40px 1fr 18px; gap: 12px; align-items: center; width: 100%; padding: 12px; border: 0; border-radius: 18px;
+  background: var(--soft); color: var(--text); text-align: left; font: inherit; font-size: 14px; line-height: 1.35; cursor: pointer; }
+.pm-row.pm-offer { --pm: #D99A06; } .pm-row.pm-news { --pm: #2F80C8; }
+.pm-row b { display: block; font-size: 15px; margin: 1px 0 2px; }
+.pm-row small { color: var(--pm); font-weight: 700; font-size: 11px; letter-spacing: .05em; text-transform: uppercase; }
+.pm-row > span:nth-child(2) { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pm-row > .i { width: 18px; height: 18px; color: var(--muted); }
+.pm-dot { position: relative; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: var(--pm); }
+.pm-dot .i { width: 20px; height: 20px; }
+.pm-row.new .pm-dot::after { content: ''; position: absolute; top: 0; right: 0; width: 10px; height: 10px; border-radius: 50%; background: #E5484D; box-shadow: 0 0 0 2px var(--soft); }
+.fab.dot::after { content: ''; position: absolute; top: 6px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #E5484D; box-shadow: 0 0 0 2px var(--card, #fff); }
 /* the advice being written: a breathing apple, the steps light up in turn */
 .nf-think { margin-top: 14px; padding: 22px 16px 18px; border-radius: 22px; background: var(--soft); text-align: center; }
 .nf-orb { position: relative; width: 76px; height: 76px; margin: 2px auto 14px; display: grid; place-items: center; border-radius: 50%; color: var(--brand);
@@ -858,6 +956,9 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     card: '<rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M7 15h3"/>',
     ticket: '<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4z"/><path d="M14 7v10" stroke-dasharray="2 2"/>',
     bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+    gift: '<rect x="3.5" y="8" width="17" height="4" rx="1"/><path d="M5 12v8h14v-8M12 8v12"/><path d="M12 8c-1.2-3-5.2-3.6-5.2-1.2S10 8 12 8zM12 8c1.2-3 5.2-3.6 5.2-1.2S14 8 12 8z"/>',
+    tag: '<path d="M3.5 12.2V4.5a1 1 0 0 1 1-1h7.7l8.3 8.3-8.7 8.7z"/><circle cx="8" cy="8" r="1.4"/>',
+    megaphone: '<path d="M3.5 10v4h3l7.5 4.5V5.5L6.5 10z"/><path d="M17.5 9a4.2 4.2 0 0 1 0 6M8 14.2l1.2 5.3h2.3l-.9-4.3"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     nav: '<path d="M4 11l16-7-7 16-2-7z"/>',
@@ -912,7 +1013,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const d = await resp.json().catch(() => ({}));
     return { status: resp.status, d };
   }
-  function toast(msg, ms) {
+  function toast(msg, ms) {   // one at a time: a new word takes the place of the last, never on top of it
+    document.querySelectorAll('.toast').forEach((x) => x.remove());
     const t = document.createElement('div');
     t.className = 'toast';
     t.textContent = msg;
@@ -1343,9 +1445,11 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         }
         if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
         const fresh = o.classList.contains('m-in');   // a fade that has begun keeps running
+        const tick = o.hasAttribute('checked');
         [...o.attributes].forEach((at) => { if (!n.hasAttribute(at.name)) o.removeAttribute(at.name); });
         [...n.attributes].forEach((at) => { if (o.getAttribute(at.name) !== at.value) o.setAttribute(at.name, at.value); });
         if (fresh) o.classList.add('m-in');
+        if (tick !== n.hasAttribute('checked')) o.checked = n.hasAttribute('checked');   // a box the state changed (not one only the person ticked)
         if (o.nodeName === 'TEXTAREA' || o.nodeName === 'INPUT') return;   // what the person typed stays
         walk(o, n);
       });
@@ -1750,6 +1854,92 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       }
     } catch (e) { console.warn('reminders', e); }
   }
+  /* ── offers, gifts and news from the studio (admin → Оферти): a window when the app opens, once each; all of them in
+        Моят профил → Подаръци и оферти. As a phone notification only after the client's own yes, asked here, in the app
+        (iPhone: App Store 4.5.4); Android has no server push — there the window is the way. ── */
+  let promos = load('promos', []), promoOptin = null, promoAt = 0;
+  const PROMO = { gift: ['gift', 'Подарък'], offer: ['tag', 'Промоция'], news: ['megaphone', 'Новина'] };
+  const promoNew = () => promos.filter((p) => !p.seen).length;
+  const promoTake = (r) => {
+    if (!r || r.status !== 200) return;
+    promos = r.d.promos || []; promoOptin = r.d.optin; save('promos', promos);
+    $('fab').classList.toggle('dot', promoNew() > 0);
+  };
+  async function loadPromos(force) {
+    if (!me.token || !me.phone) { promos = []; return promos; }
+    if (force || Date.now() - promoAt > 60e3) { promoAt = Date.now(); promoTake(await api('POST', 'inbox', { phone: me.phone, token: me.token }).catch(() => null)); }
+    return promos;
+  }
+  const promoSay = async (body) => promoTake(await api('POST', 'inbox', { phone: me.phone, token: me.token, ...body }).catch(() => null));
+  const busyScreen = () => adm || document.querySelector('.back, .upcoming, .viewer, .imodal, .pmodal, .onb:not(.hidden)');
+  async function promoOnOpen() {
+    if (busyScreen()) return;   // never over another window: the next opening shows it
+    const p = (await loadPromos()).find((x) => x.popup && !x.seen);
+    if (p && !busyScreen()) showPromo(p);
+  }
+  function showPromo(p) {
+    document.querySelectorAll('.pmodal').forEach((x) => x.remove());
+    const [icon, label] = PROMO[p.kind] || PROMO.offer;
+    const ask = Boolean(pushPlugin()) && promoOptin === null;   // iPhone app: asked once, with the first offer
+    const go = p.action === 'code' && p.code ? `<button class="btn" data-pm="code">${ic('gift')}Вземи подаръка</button>`
+      : p.action === 'book' ? `<button class="btn" data-pm="book">${ic('cal')}Запази час</button>` : '';
+    const el = document.createElement('div');
+    el.className = 'pmodal';
+    el.innerHTML = `<div class="pm-card pm-${esc(p.kind)}" role="dialog" aria-modal="true" aria-labelledby="pm-t">
+      <div class="pm-art" aria-hidden="true"><i></i><i></i><i></i>${ic(icon)}</div>
+      <p class="pm-kind">${label}</p><h3 id="pm-t">${esc(p.title)}</h3><p class="pm-body">${esc(p.body)}</p>
+      ${p.code ? `<div class="pm-code">${ic('ticket')}<span>Код</span><b>${esc(p.code)}</b></div>` : ''}
+      <div class="pm-acts">${go}<button class="btn ${go ? 'quiet' : 'sec'}" data-pm="close">${go ? 'По-късно' : 'Добре'}</button></div>
+      ${ask ? `<div class="pm-ask"><span>${ic('bell')} Подаръци и оферти и като известие на телефона?</span><span><button class="btn mini sec" data-pm="no">Не</button><button class="btn mini" data-pm="yes">Да</button></span></div>` : ''}
+      <button class="pm-x" data-pm="close" aria-label="Затвори">${ic('x')}</button></div>`;
+    const close = () => { el.classList.add('out'); setTimeout(() => el.remove(), 220); };
+    el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-pm]');
+      if (!b && e.target !== el) return;
+      const k = b ? b.dataset.pm : 'close';
+      if (k === 'yes' || k === 'no') {   // the answer is kept; the window stays
+        await promoSay({ optin: k === 'yes' });
+        if (k === 'yes') { try { const pn = pushPlugin(); if (pn && (await pn.checkPermissions()).receive === 'prompt') await pn.requestPermissions(); setupPush(); } catch (_) {} }
+        const a = el.querySelector('.pm-ask'); if (a) { a.innerHTML = `<span>${ic('check')}${k === 'yes' ? 'Ще получавате и известие.' : 'Само тук, в приложението.'}</span>`; a.classList.add('done'); }
+        return;
+      }
+      if (k === 'code') {
+        busy(b, '…');
+        const r = await api('POST', 'code', { phone: me.phone, code: p.code }).catch(() => ({ status: 0 }));
+        if (r.status === 200) {
+          me.code = { code: r.d.code, label: r.d.label, expires: r.d.expires, usesLeft: r.d.usesLeft }; save('me', me);
+          promoSay({ use: p.id }); close(); toast('Подаръкът е при Вас — важи при следващото записване');
+        } else { unbusy(b); toast(r.status === 0 ? 'Няма връзка.' : 'Подаръкът вече не важи.'); }
+        return;
+      }
+      if (k === 'book') { promoSay({ use: p.id }); close(); goCal(); return; }
+      if (!p.seen) promoSay({ seen: p.id });
+      p.seen = true;
+      close();
+    });
+    document.body.appendChild(el);
+    const card = el.querySelector('.pm-card'); card.tabIndex = -1; card.focus({ preventScroll: true });   // for a screen reader; no ring on a button
+  }
+  function openPromos() {
+    const ask = Boolean(pushPlugin());
+    sheet(`<h3>Подаръци и оферти</h3>
+      ${promos.length ? `<div class="pm-list">${promos.map((p) => { const [icon, label] = PROMO[p.kind] || PROMO.offer;
+        return `<button class="pm-row pm-${esc(p.kind)}${p.seen ? '' : ' new'}" data-pid="${esc(p.id)}"><span class="pm-dot">${ic(icon)}</span><span><small>${label}${p.ends ? ' · до ' + esc(endDate(p.ends)) : ''}</small><b>${esc(p.title)}</b>${esc(p.body)}</span>${ic('chev')}</button>`; }).join('')}</div>`
+        : '<p class="empty">В момента няма активни оферти.</p>'}
+      ${ask ? `<label class="tick"><input type="checkbox" id="pm-optin" ${promoOptin ? 'checked' : ''}><span>Известие на телефона за нов подарък или оферта<small class="muted" style="display:block">Без него ги виждате тук, когато отворите приложението.</small></span></label>` : ''}
+      <button class="btn sec" data-back>Назад</button>`, (e) => {
+      if (e.target.closest('[data-back]')) { openProfile(); return; }
+      const r = e.target.closest('[data-pid]');
+      if (r) { const p = promos.find((x) => x.id === r.dataset.pid); if (p) showPromo(p); }
+    });
+    const t = $('pm-optin');
+    if (t) t.onchange = async () => {
+      await promoSay({ optin: t.checked });
+      if (t.checked) { try { const pn = pushPlugin(); if (pn && (await pn.checkPermissions()).receive === 'prompt') await pn.requestPermissions(); setupPush(); } catch (_) {} }
+      toast(t.checked ? 'Ще получавате известие' : 'Без известия за оферти');
+    };
+  }
+
   /* ── push (app 1.2+, iOS): the studio's own changes reach the phone at once (booked / canceled by the studio, a word to
         the clients with hours ahead). The same permission as the reminders — no second question. Older apps: nothing. ── */
   const pushPlugin = () => (APP && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios' && window.Capacitor.Plugins.PushNotifications) || null;
@@ -1778,6 +1968,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         pn.addListener('pushNotificationActionPerformed', async (ev) => {
           const d = (ev && ev.notification && ev.notification.data) || {};
           await refreshMine();
+          if (d.kind === 'promo' && d.id) { await loadPromos(true); const p = promos.find((x) => x.id === d.id); if (p) showPromo(p); return; }
           if (d.kind === 'booked' && d.id) showUpcoming(d.id, true);
           else if (d.kind === 'canceled') goCal();
         });
@@ -1939,6 +2130,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <ul class="menu">
         <li><button data-p="mine">${ic('cal')}<span>Моите часове<small>${ahead === 1 ? '1 предстоящ час' : ahead ? ahead + ' предстоящи часа' : 'Няма предстоящи'}</small></span><span class="go">${ic('chev')}</span></button></li>
         ${window.Xems && Xems.on() ? Xems.menuItems() : ''}
+        ${me.token && promos.length ? `<li><button data-p="promos">${ic('gift')}<span>Подаръци и оферти<small>${promoNew() ? (promoNew() === 1 ? '1 ново' : promoNew() + ' нови') : promos.length === 1 ? '1 активно' : promos.length + ' активни'}</small></span><span class="go">${ic('chev')}</span></button></li>` : ''}
         <li><button data-p="me">${ic('user')}<span>Профил<small>${esc([me.name || 'Още не сте записвали час', APP && nativeLN() ? (remPrefs().hours ? 'напомняния вкл.' : 'без напомняния') : ''].filter(Boolean).join(' · '))}</small></span><span class="go">${ic('chev')}</span></button></li>
         <li><button data-p="studio">${ic('pin')}<span>Студиото<small>${cfg.address ? esc(cfg.address) : 'Адрес, работно време, правила'}</small></span><span class="go">${ic('chev')}</span></button></li>
       </ul><button class="btn sec" data-close>Затвори</button>`, (e) => {
@@ -1949,6 +2141,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       if (k === 'mine') openMine();
       else if (k === 'studio') openStudioInfo();
       else if (k === 'me') openMe();
+      else if (k === 'promos') openPromos();
     });
     if (window.Xems && Xems.on()) {   // the card may have news: the menu updates itself once it is known
       const before = Xems.menuItems();
@@ -2458,12 +2651,18 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <h2>${esc(cfg.brand.name)} · admin</h2><button class="btn mini sec" id="a-out">Изход</button></div></div>
       <div class="wrap" id="a-body"><p class="muted">Зареждане…</p></div>
       <nav class="tabs"><button data-tab="today"><b>${ic('cal')}</b>График</button><button data-tab="clients"><b>${ic('users')}</b>Клиенти</button>
-      <button data-tab="codes"><b>${ic('ticket')}</b>Кодове</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
+      <button data-tab="codes"><b>${ic('ticket')}</b>Кодове</button><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
     brandLogo($('a-logo'));
     root.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     $('a-out').onclick = closeAdmin;
-    root.querySelector('.tabs').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { adm.tab = b.dataset.tab; renderAdmin(); } };
+    root.querySelector('.tabs').onclick = (e) => {
+      const b = e.target.closest('[data-tab]');
+      if (!b || b.dataset.tab === adm.tab) return;
+      if (adm.dirty && !confirm('Има незапазени промени в настройките. Да се откажа ли от тях?')) return;
+      adm.dirty = false; root.classList.remove('dirty');
+      adm.tab = b.dataset.tab; renderAdmin();
+    };
     const [st] = await Promise.all([aapi('GET', 'admin/state'), loadBookings()]);
     if (st.status === 401) { try { sessionStorage.removeItem(AK()); } catch (_) {} closeAdmin(); openAdmin(); return; }
     adm.state = st.d;
@@ -2483,7 +2682,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   function renderAdmin() {
     if (!adm) return;
     $('adm').querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === adm.tab));
-    ({ today: admToday, clients: admClients, codes: admCodes, settings: admSettings })[adm.tab]();
+    $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
+    ({ today: admToday, clients: admClients, codes: admCodes, promos: admPromos, settings: admSettings })[adm.tab]();
   }
 
   /* — the schedule: today first, the next 2 weeks, actions on each hour — */
@@ -2657,6 +2857,124 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     });
   }
 
+  /* — offers, gifts and news: a window in the clients' app when it opens; a phone notification only to those who said
+       yes in the app (iPhone). To everybody, to chosen clients, or by what their hours say — */
+  const PKIND = [['gift', 'Подарък', 'gift'], ['offer', 'Промоция', 'tag'], ['news', 'Новина', 'megaphone']];
+  const PFILT = [['ahead', 'С предстоящ час', ''], ['fresh', 'Нови — от последните', 'дни', 30], ['away', 'Не са идвали от', 'дни', 30],
+    ['visits', 'Поне', 'посещения', 5], ['none', 'Още без посещение', '']];
+  const audLabel = (p) => (!p.audience || p.audience.type === 'all' ? 'За всички' : p.to === 1 ? '1 клиент' : `${p.to} клиенти`);
+  async function admPromos() {
+    $('a-body').innerHTML = '<p class="muted">Зареждане…</p>';
+    const r = await aapi('GET', 'admin/promos');
+    if (adm.tab !== 'promos') return;
+    const list = (r.d && r.d.promos) || [];
+    adm.pushLive = Boolean(r.d && r.d.pushLive);
+    $('a-body').innerHTML = `<button class="btn" id="pr-new">${ic('plus')}Ново съобщение</button>
+      <p class="small muted" style="margin:10px 2px 14px">Показва се като прозорец, щом клиентът отвори приложението. Известие на телефона — само на iPhone и само на клиентите, които са казали „Да“ на офертите в приложението.</p>
+      ${list.length ? `<div class="pm-list">${list.map((p) => { const k = PKIND.find((x) => x[0] === p.kind) || PKIND[1];
+        return `<div class="pm-row pm-${esc(p.kind)}${p.live ? '' : ' off'}" style="cursor:default"><span class="pm-dot">${ic(k[2])}</span><span><small>${k[1]} · ${p.live ? 'до ' + esc(endDate(p.ends)) : 'приключила'}</small><b>${esc(p.title)}</b><span class="pm-txt">${esc(p.body)}</span>
+          <span class="pr-stats"><span>${ic('users')}${esc(audLabel(p))}</span><span>${ic('check')}видели ${p.seenN}</span>${p.action !== 'none' ? `<span>${ic(p.action === 'code' ? 'gift' : 'cal')}${p.action === 'code' ? 'взели' : 'записали'} ${p.usedN}</span>` : ''}${p.push ? `<span>${ic('bell')}${p.pushed}</span>` : ''}</span></span>
+          ${p.live ? `<button class="btn mini sec" data-stop="${esc(p.id)}">Спри</button>` : '<span></span>'}</div>`; }).join('')}</div>`
+        : `<div class="pr-empty">${ic('gift')}<p>Още няма съобщения. Подарък за рожден ден, отстъпка за пакет, нов уред — клиентите го виждат, щом отворят приложението.</p></div>`}`;
+    $('pr-new').onclick = () => promoSheet();
+    $('a-body').querySelectorAll('[data-stop]').forEach((b) => { b.onclick = async () => {
+      if (!confirm('Да спра ли съобщението? Клиентите повече няма да го виждат.')) return;
+      await aapi('POST', 'admin/promo-stop', { id: b.dataset.stop }); toast('Спряно'); admPromos();
+    }; });
+  }
+  async function promoSheet() {
+    if (!adm.clients) { const r = await aapi('GET', 'admin/clients'); adm.clients = (r.d && r.d.clients) || []; }
+    const codes = (adm.state.codes || []).filter((c) => c.active && !(c.valid_to && c.valid_to < Date.now()) && c.uses_left !== 0);
+    const d = { kind: 'gift', title: '', body: '', action: codes.length ? 'code' : 'book', code: codes[0] ? codes[0].code : '', aud: 'all', f: {}, phones: [], q: '',
+      popup: true, push: false, days: 7, n: null, pushN: 0 };
+    const chip = (attr, v, on, label, dis) => `<button type="button" class="xchip" ${attr}="${esc(v)}" aria-pressed="${on}"${dis ? ' disabled' : ''}>${label}</button>`;
+    const kindHtml = () => `<div class="pk-tiles">${PKIND.map(([k, n, icon]) => `<button type="button" class="pk pm-${k}" data-kind="${k}" aria-pressed="${d.kind === k}"><span class="pm-dot">${ic(icon)}</span>${n}</button>`).join('')}</div>`;
+    const dynHtml = () => {
+      const q = d.q.toLowerCase();
+      const pick = adm.clients.filter((c) => !q || (c.name || '').toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, '') || '~'));
+      const [icon, label] = { gift: ['gift', 'Подарък'], offer: ['tag', 'Промоция'], news: ['megaphone', 'Новина'] }[d.kind];
+      return `<p class="sec-title">Бутон в прозореца</p><div class="xchips">${chip('data-act', 'none', d.action === 'none', 'Без бутон')}${chip('data-act', 'book', d.action === 'book', 'Запази час')}${chip('data-act', 'code', d.action === 'code', 'Вземи код', !codes.length)}</div>
+        ${d.action === 'code' ? `<label class="f">Кодът (от „Кодове“)<select id="pd-code">${codes.map((c) => `<option value="${esc(c.code)}" ${c.code === d.code ? 'selected' : ''}>${esc(c.code)}${c.label ? ' — ' + esc(c.label) : ''}</option>`).join('')}</select></label>`
+          : !codes.length ? '<p class="xhint">За подарък с код първо създайте код в „Кодове“.</p>' : ''}
+        <p class="sec-title">За кого</p><div class="seg">${[['all', 'Всички'], ['filter', 'По признак'], ['phones', 'Избрани']].map(([k, n]) => `<button type="button" data-aud="${k}" aria-pressed="${d.aud === k}">${n}</button>`).join('')}</div>
+        ${d.aud === 'filter' ? `<div class="pf">${PFILT.map(([k, a, b, def]) => { const on = d.f[k] != null && d.f[k] !== false;
+          return `<label class="pf-row${on ? ' on' : ''}"><input type="checkbox" data-f="${k}" ${on ? 'checked' : ''}><span>${a}${b ? ` <input type="number" class="pf-n" data-fn="${k}" min="1" max="730" value="${on && d.f[k] !== true ? d.f[k] : def}"> ${b}` : ''}</span></label>`; }).join('')}
+          <p class="xhint">Отбелязаните признаци важат заедно.</p></div>` : ''}
+        ${d.aud === 'phones' ? `<label class="f"><input id="pd-q" placeholder="Търси по име или телефон" autocomplete="off" value="${esc(d.q)}"></label>
+          <div class="pc-list">${pick.slice(0, 80).map((c) => `<label class="pc"><input type="checkbox" data-ph="${esc(c.phone)}" ${d.phones.includes(c.phone) ? 'checked' : ''}><span><b>${esc(c.name || '—')}</b>${esc(c.phone)}</span></label>`).join('') || '<p class="xhint">Няма такъв клиент.</p>'}</div>
+          <p class="xhint">Избрани: ${d.phones.length}</p>` : ''}
+        <p class="sec-title">Как</p>
+        <label class="tick"><input type="checkbox" id="pd-popup" ${d.popup ? 'checked' : ''}><span>Прозорец в приложението<small class="muted" style="display:block">Щом клиентът го отвори — iPhone, Android и уеб.</small></span></label>
+        <label class="tick"><input type="checkbox" id="pd-push" ${d.push ? 'checked' : ''} ${adm.pushLive ? '' : 'disabled'}><span>И известие на телефона<small class="muted" style="display:block">${adm.pushLive ? 'Само на iPhone, на клиентите, приели офертите в приложението.' : 'Известията към iPhone още не са включени в сървъра.'}</small></span></label>
+        <p class="sec-title">Колко дни да се показва</p><div class="xchips">${[3, 7, 14, 30].map((n) => chip('data-days', n, d.days === n, n + ' дни')).join('')}</div>
+        <p class="sec-title">Така ще го видят</p>
+        <div class="pd-prev"><div class="pm-card pm-${d.kind}"><div class="pm-art" aria-hidden="true">${ic(icon)}</div><p class="pm-kind">${label}</p>
+          <h3>${esc(d.title || 'Заглавие')}</h3><p class="pm-body">${esc(d.body || 'Текстът на съобщението')}</p>
+          ${d.action === 'code' && d.code ? `<div class="pm-code">${ic('ticket')}<span>Код</span><b>${esc(d.code)}</b></div>` : ''}
+          <div class="pm-acts">${d.action === 'code' ? `<span class="btn">${ic('gift')}Вземи подаръка</span>` : d.action === 'book' ? `<span class="btn">${ic('cal')}Запази час</span>` : ''}<span class="btn ${d.action === 'none' ? 'sec' : 'quiet'}">${d.action === 'none' ? 'Добре' : 'По-късно'}</span></div></div></div>
+        <p class="pd-n">${d.n == null ? '…' : `${ic('users')}<b>${d.n}</b> ${d.n === 1 ? 'клиент' : 'клиенти'}${d.aud === 'all' ? ' (и новите, докато се показва)' : ''}${d.push ? ` · ${ic('bell')}известие: <b>${d.pushN}</b>` : ''}`}</p>`;
+    };
+    const audience = () => (d.aud === 'all' ? { type: 'all' } : d.aud === 'phones' ? { type: 'phones', phones: d.phones } : { type: 'filter', filter: d.f });
+    let ct = 0, ask = 0;
+    const count = () => { clearTimeout(ct); ct = setTimeout(async () => {
+      const me2 = ++ask;
+      const r = await aapi('POST', 'admin/promo-count', { audience: audience() });
+      if (me2 !== ask || !document.getElementById('pd-dyn')) return;
+      if (r.status === 200) { d.n = r.d.n; d.pushN = r.d.push; draw(); }
+    }, 350); };
+    const draw = () => { morph($('pd-kind'), kindHtml()); morph($('pd-dyn'), dynHtml()); };
+    const titles = { gift: 'Подарък от нас', offer: 'Специална оферта', news: 'Ново в студиото' };
+    sheet(`<h3>Ново съобщение</h3><div id="pd-kind">${kindHtml()}</div>
+      <label class="f">Заглавие<input id="pd-title" maxlength="60" placeholder="${titles.gift}"></label>
+      <label class="f">Текст<textarea id="pd-body" maxlength="300" style="min-height:84px" placeholder="напр. Втората тренировка тази седмица е подарък — с кода по-долу."></textarea></label>
+      <div id="pd-dyn">${dynHtml()}</div>
+      <p class="err" id="pd-err"></p>
+      <div class="acts"><button class="btn" data-go="pd-send">${ic('check')}Изпрати</button><button class="btn quiet" data-close>Откажи</button></div>`, async (e) => {
+      const t = e.target;
+      const k = t.closest('[data-kind]'); if (k) { d.kind = k.dataset.kind; $('pd-title').placeholder = titles[d.kind]; if (d.kind !== 'gift' && d.action === 'code' && !d.code) d.action = 'none'; draw(); return; }
+      const a = t.closest('[data-act]'); if (a && !a.disabled) { d.action = a.dataset.act; if (d.action === 'code' && !d.code && codes[0]) d.code = codes[0].code; draw(); return; }
+      const au = t.closest('[data-aud]'); if (au) { d.aud = au.dataset.aud; d.n = null; draw(); count(); return; }
+      const dy = t.closest('[data-days]'); if (dy) { d.days = Number(dy.dataset.days); draw(); return; }
+      const go = t.closest('[data-go=pd-send]');
+      if (!go) return;
+      const err = $('pd-err');
+      d.title = $('pd-title').value.trim(); d.body = $('pd-body').value.trim();
+      if (!d.title || !d.body) { err.textContent = 'Напишете заглавие и текст.'; return; }
+      if (!d.popup && !d.push) { err.textContent = 'Изберете поне един начин.'; return; }
+      if (d.aud === 'phones' && !d.phones.length) { err.textContent = 'Изберете клиенти.'; return; }
+      if (d.aud !== 'all' && d.n === 0) { err.textContent = 'Няма клиенти с тези признаци.'; return; }
+      busy(go, 'Изпращане…');
+      const r = await aapi('POST', 'admin/promo', { kind: d.kind, title: d.title, body: d.body, action: d.action, code: d.action === 'code' ? d.code : '',
+        audience: audience(), popup: d.popup, push: d.push, days: d.days });
+      if (r.status !== 200) { unbusy(go); err.textContent = { nobody: 'Няма клиенти с тези признаци.', code: 'Кодът не е активен.', text: 'Напишете заглавие и текст.' }[r.d && r.d.error] || 'Не се изпрати. Опитайте отново.'; return; }
+      closeSheet();
+      toast(`Изпратено · ${r.d.n} ${r.d.n === 1 ? 'клиент' : 'клиенти'}${d.push ? ` · известие: ${r.d.pushed || r.d.push}` : ''}`);
+      admPromos();
+    });
+    const root = document.querySelector('.sheet');
+    root.addEventListener('input', (e) => {
+      const t = e.target;
+      if (t.id === 'pd-title' || t.id === 'pd-body') { d.title = $('pd-title').value; d.body = $('pd-body').value; draw(); return; }
+      if (t.id === 'pd-q') { d.q = t.value; draw(); return; }
+      if (t.dataset.fn) { const box = root.querySelector(`[data-f="${t.dataset.fn}"]`); if (box && box.checked) { d.f[t.dataset.fn] = Number(t.value) || null; count(); } }
+    });
+    root.addEventListener('change', (e) => {
+      const t = e.target;
+      if (t.id === 'pd-code') { d.code = t.value; draw(); return; }
+      if (t.id === 'pd-popup') { d.popup = t.checked; return; }
+      if (t.id === 'pd-push') { d.push = t.checked; draw(); count(); return; }
+      if (t.dataset.f) {
+        const k = t.dataset.f, num = root.querySelector(`[data-fn="${k}"]`);
+        if (t.checked) d.f[k] = num ? Number(num.value) || null : true; else delete d.f[k];
+        if (t.checked && k === 'none') delete d.f.visits;   // they cannot go together
+        if (t.checked && k === 'visits') delete d.f.none;
+        d.n = null; draw(); count(); return;
+      }
+      if (t.dataset.ph) { const i = d.phones.indexOf(t.dataset.ph); if (t.checked && i < 0) d.phones.push(t.dataset.ph); if (!t.checked && i >= 0) d.phones.splice(i, 1); draw(); count(); }
+    });
+    count();
+  }
+
   /* — settings: the most used first; one Save — */
   const DAYS = [['mon', 'Пн'], ['tue', 'Вт'], ['wed', 'Ср'], ['thu', 'Чт'], ['fri', 'Пт'], ['sat', 'Сб'], ['sun', 'Нд']];
   function admSettings() {
@@ -2701,7 +3019,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
       </div></details>
-      <details class="sec"><summary>Покана на клиенти</summary><div>
+      <details class="sec" data-own><summary>Покана на клиенти</summary><div>
         <p class="small muted">Приложението е едно за всички студиа. Клиентът го сваля, въвежда <b>кода на вашето студио</b> и после вижда <b>само вашето</b> студио (помни се). Кодът не е парола — това е адресът на студиото.</p>
         <div class="copy"><span style="flex:1"><b>Код:</b> ${esc(STUDIO)}</span></div>
         <div class="copy" style="margin-top:8px"><span style="flex:1" id="inv-link">https://biocode.website/studio.html?s=${esc(STUDIO)}</span><button class="btn mini sec" id="inv-copy-link">Копирай</button></div>
@@ -2712,8 +3030,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         <button class="btn sec" id="inv-qr-btn">Покажи QR код</button>
         <div id="inv-qr" style="display:flex;justify-content:center;margin-top:10px;background:#fff;border-radius:12px;padding:10px"></div>
       </div></details>
-      <details class="sec"><summary>Известие към клиентите ${s.notice && s.notice.text && (!s.notice.until || s.notice.until > Date.now()) ? '●' : ''}</summary><div>
-        <p class="small muted">Показва се най-горе в приложението и на страницата. Не го ползвай за реклама на отстъпки.</p>
+      <details class="sec" data-own><summary>Известие към клиентите ${s.notice && s.notice.text && (!s.notice.until || s.notice.until > Date.now()) ? '●' : ''}</summary><div>
+        <p class="small muted">Показва се най-горе в приложението и на страницата — за важно (затворено утре, промяна в графика). Подаръци и отстъпки — от раздела „Оферти“.</p>
         <label class="f">Текст (до 300 знака)<textarea id="nt-text" maxlength="300">${esc(s.notice ? s.notice.text : '')}</textarea></label>
         <label class="f">Показвай<select id="nt-days"><option value="1">1 ден</option><option value="3">3 дни</option><option value="7" selected>7 дни</option><option value="30">30 дни</option><option value="0">докато го махна</option></select></label>
         <label class="tick"><input type="checkbox" id="nt-push"><span>И като известие на телефона — на клиентите с предстоящи часове<small class="muted" style="display:block" id="nt-push-info">приложение 1.2+</small></span></label>
@@ -2733,7 +3051,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         ${f('so-web', 'Уебсайт', (s.social || {}).web, 'url', 'placeholder="https://…"')}${f('so-fb', 'Facebook', (s.social || {}).facebook, 'url', 'placeholder="https://facebook.com/…"')}${f('so-ig', 'Instagram', (s.social || {}).instagram, 'url', 'placeholder="https://instagram.com/…"')}
         <label class="f">Страници в „Информация“ (до 3, по една на ред: заглавие | https://адрес), напр. „Чести въпроси | https://…“<textarea id="t-links" style="min-height:70px">${esc((s.links || []).map((l) => `${l.title} | ${l.url}`).join('\n'))}</textarea></label>
       </div></details>
-      <details class="sec"><summary>Почивни дни</summary><div>
+      <details class="sec" data-own><summary>Почивни дни</summary><div>
         <div class="row">${f('c-day', 'Дата', '', 'date')}<button class="btn mini" id="c-add" style="flex:none;margin-top:28px">Добави</button></div>
         <div id="c-days" class="small" style="margin-top:8px">${(s.closed || []).filter((d) => d >= todayYmd()).map((d) => `<span class="chip">${esc(d.split('-').reverse().join('.'))} <button class="link" data-rmday="${d}">×</button></span>`).join(' ') || '<span class="muted">Няма.</span>'}</div>
       </div></details>
@@ -2745,19 +3063,26 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         ${f('g-id', 'ID на календара', s.google.calendarId, 'text', 'placeholder="...@group.calendar.google.com или имейл"')}
         <p class="small ${g.calendarError && g.calendarError !== 'none' ? 'err' : 'muted'}">${g.calendarError === 'none' ? 'Не е свързан: часовете се смятат само от графика.' : g.calendarError ? 'Няма достъп: ' + esc(g.calendarError) : '✓ Свързан: заетото в календара не се предлага, записванията влизат в него.'}</p>
       </div></details>
-      <details class="sec"><summary>Stripe (карта като гаранция) ${adm.state.stripe.set ? '✓' : ''}</summary><div>
+      <details class="sec" data-own><summary>Stripe (карта като гаранция) ${adm.state.stripe.set ? '✓' : ''}</summary><div>
         <p class="small muted">Stripe Dashboard → Developers → API keys. Ключовете се пазят криптирани. Празни полета + Запази = изключване.</p>
         ${f('p-pk', 'Publishable key', adm.state.stripe.pk, 'text', 'placeholder="pk_live_…" autocomplete="off"')}${f('p-sk', 'Secret key', '', 'password', 'placeholder="' + (adm.state.stripe.set ? '•••• запазен' : 'sk_live_… или rk_live_…') + '" autocomplete="off"')}
         <button class="btn sec" id="p-save">Запази Stripe ключовете</button>
       </div></details>
-      <details class="sec"><summary>Сигурност</summary><div>
+      <details class="sec" data-own><summary>Сигурност</summary><div>
         <div class="row">${f('x-old', 'Сегашен код', '', 'password', 'inputmode=numeric maxlength=5')}${f('x-new', 'Нов код (5 цифри)', '', 'password', 'inputmode=numeric maxlength=5')}</div>
         <button class="btn sec" id="x-save">Смени кода</button>
       </div></details>
-      <button class="btn" id="s-save" style="position:sticky;bottom:calc(76px + env(safe-area-inset-bottom))">Запази настройките</button>`;
+      <div class="savebar" id="s-bar" role="status"><span>${ic('pen')}Има промени</span><button class="btn quiet mini" id="s-undo" type="button">Откажи</button><button class="btn mini" id="s-save" type="button">Запази</button></div>`;
     const body = $('a-body');
     body.onclick = null;
-    $('s-break').onclick = () => body.querySelectorAll('[data-second]').forEach((r) => r.classList.remove('hidden'));
+    // one Save for the sections without their own button: it shows itself only once something changed, over the tabs
+    adm.dirty = false;
+    const dirty = (on) => { adm.dirty = on; $('s-bar').classList.toggle('on', on); $('adm').classList.toggle('dirty', on); };
+    dirty(false);
+    const touched = (e) => { if (!e.target.closest('[data-own], #s-bar')) dirty(true); };
+    body.oninput = touched; body.onchange = touched;
+    $('s-undo').onclick = () => { admSettings(); toast('Промените са отказани'); };
+    $('s-break').onclick = () => { body.querySelectorAll('[data-second]').forEach((r) => r.classList.remove('hidden')); };
     $('s-copy').onclick = () => {
       const mon = [0, 1, 2, 3].map((i) => body.querySelector(`[data-h="mon${i}"]`).value);
       DAYS.forEach(([k]) => {
@@ -2765,14 +3090,14 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         mon.forEach((v, i) => { body.querySelector(`[data-h="${k}${i}"]`).value = v; });
         if (mon[2]) body.querySelector(`[data-second="${k}"]`).classList.remove('hidden');
       });
-      toast('Копирано — натисни „Запази настройките“');
+      dirty(true); toast('Копирано — натисни „Запази“');
     };
     $('g-copy').onclick = () => { navigator.clipboard && navigator.clipboard.writeText($('g-sa').textContent); toast('Копирано'); };
     $('c-add').onclick = async () => { const d = $('c-day').value; if (!d) return; await saveSettings({ closed: [...new Set([...(s.closed || []), d])].sort() }); admSettings(); };
     body.querySelectorAll('[data-rmday]').forEach((b) => { b.onclick = async () => { await saveSettings({ closed: (s.closed || []).filter((x) => x !== b.dataset.rmday) }); admSettings(); }; });
     $('b-logo').onchange = uploadLogo;
-    $('svc-add').onclick = () => { $('svc-list').insertAdjacentHTML('beforeend', svcEdRow({ id: '', name: '', minutes: s.slot.minutes, price: s.price })); $('svc-list').lastElementChild.querySelector('input').focus(); };
-    $('svc-list').onclick = (e) => { const x = e.target.closest('[data-svc-rm]'); if (x) x.closest('.svc-ed').remove(); };
+    $('svc-add').onclick = () => { $('svc-list').insertAdjacentHTML('beforeend', svcEdRow({ id: '', name: '', minutes: s.slot.minutes, price: s.price })); $('svc-list').lastElementChild.querySelector('input').focus();  dirty(true); };
+    $('svc-list').onclick = (e) => { const x = e.target.closest('[data-svc-rm]'); if (x) { x.closest('.svc-ed').remove(); dirty(true); } };
     const copyText = (t) => { try { navigator.clipboard.writeText(t); toast('Копирано'); } catch (_) { toast('Копирай ръчно'); } };
     $('inv-copy-link').onclick = () => copyText($('inv-link').textContent);
     $('inv-copy-msg').onclick = () => copyText($('inv-msg').value);
@@ -2883,6 +3208,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     renderBar();
     if (APP) setupNotificationTaps(nativeLN());   // a tap on a reminder that opened the app is handled too
     upcomingOnOpen();
+    setTimeout(promoOnOpen, 900);   // a gift or an offer from the studio: after the page has settled, never over another window
     checkApkUpdate();
     // the studio's own entrance (web only, never in the store app): <studio>.xbody.online/admin or …/studio.html?s=…&admin
     if (!APP && (location.pathname.replace(/\/+$/, '') === '/admin' || new URLSearchParams(location.search).has('admin'))) {
@@ -2894,7 +3220,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && view && !adm) {
       ensureMonth(ymOf(view.y, view.m)).then(renderCal);
-      if (Date.now() - lastMine > 120e3) { lastMine = Date.now(); refreshMine().then(upcomingOnOpen); } else upcomingOnOpen();
+      if (Date.now() - lastMine > 120e3) { lastMine = Date.now(); refreshMine().then(upcomingOnOpen).then(promoOnOpen); } else { upcomingOnOpen(); promoOnOpen(); }
     }
   });
   let lastMine = Date.now();

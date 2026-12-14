@@ -97,3 +97,40 @@ CREATE TABLE IF NOT EXISTS booking_meta (
   service_name TEXT NOT NULL DEFAULT '',
   price REAL NOT NULL DEFAULT 0
 );
+
+-- offers, gifts and news from the studio (admin → Оферти): a window in the app when it opens, and — only to clients who
+-- said yes in the app (promo_optin) — a phone notification. phones: the clients it is for (NULL: everybody, new ones too)
+CREATE TABLE IF NOT EXISTS promos (
+  id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  kind TEXT NOT NULL,                  -- gift | offer | news
+  title TEXT NOT NULL,
+  body TEXT NOT NULL,
+  code TEXT NOT NULL DEFAULT '',       -- a studio code the client takes with one tap (action = code)
+  action TEXT NOT NULL DEFAULT 'none', -- none | book | code
+  audience TEXT NOT NULL DEFAULT '{}', -- JSON, how it was chosen (all / filter / phones)
+  phones TEXT,                         -- JSON list, or NULL = everybody
+  popup INTEGER NOT NULL DEFAULT 1,
+  push INTEGER NOT NULL DEFAULT 0,
+  pushed INTEGER NOT NULL DEFAULT 0,   -- devices the notification reached
+  starts_ms INTEGER NOT NULL,
+  ends_ms INTEGER NOT NULL,
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS promos_live ON promos (studio_id, active, ends_ms);
+CREATE TABLE IF NOT EXISTS promo_seen (
+  promo_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  seen_at INTEGER NOT NULL,
+  act TEXT NOT NULL DEFAULT 'seen',    -- seen | use
+  PRIMARY KEY (promo_id, phone)
+);
+-- the client's own yes / no to offers as phone notifications (asked in the app; off until they say yes)
+CREATE TABLE IF NOT EXISTS promo_optin (
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  yes INTEGER NOT NULL DEFAULT 0,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (studio_id, phone)
+);

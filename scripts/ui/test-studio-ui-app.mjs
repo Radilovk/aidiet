@@ -634,6 +634,32 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.evaluate(() => window.StudioApp.closeSheet());
 });
 
+await step('Оферта от студиото: прозорец при отваряне; на iPhone — въпрос за известия (веднъж), на Android — не; „Запази час“ води към календара', async () => {
+  const et = (await call('POST', 'admin/login', { studio: 'ergoline', pin: '22222' })).token;
+  const r = await call('POST', 'admin/promo', { studio: 'ergoline', kind: 'offer', title: '−20% на пакет 10', body: 'До края на месеца пакетът от 10 тренировки е с 20% отстъпка.',
+    action: 'book', audience: { type: 'all' }, days: 7 }, { Authorization: 'Bearer ' + et });
+  if (!r.ok) throw new Error('promo not sent: ' + JSON.stringify(r));
+  await page.reload();
+  await page.waitForSelector('.pmodal .pm-card.pm-offer h3:has-text("−20%")');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/app-p1-offer.png` });
+  if (PLATFORM === 'ios') {
+    await page.click('.pmodal [data-pm=yes]');
+    await page.waitForSelector('.pm-ask.done');
+    eq(db.prepare("SELECT yes FROM promo_optin WHERE studio_id = 'ergoline' AND phone = '+359888555666'").get().yes, 1, 'the yes kept');
+  } else eq(await page.locator('.pm-ask').count(), 0, 'push asked on Android (no server push there)');
+  await page.click('.pmodal [data-pm=book]');
+  await page.waitForSelector('.pmodal', { state: 'detached' });
+  await page.waitForSelector('#cal-card:not(.folded)');
+  await page.reload(); await page.waitForTimeout(1500);
+  eq(await page.locator('.pmodal').count(), 0, 'the same offer again');
+  await page.click('#fab'); await page.click('.sheet [data-p=promos]');
+  await page.waitForSelector('.sheet .pm-row.pm-offer');
+  if (PLATFORM === 'ios' && !(await page.locator('#pm-optin').isChecked())) throw new Error('the yes not shown in the list');
+  await page.screenshot({ path: `${OUT}/app-p2-list.png` });
+  await page.evaluate(() => window.StudioApp.closeSheet());
+});
+
 console.log('page errors:', errors.length ? errors : 'none');
 await browser.close();
 server.close();
