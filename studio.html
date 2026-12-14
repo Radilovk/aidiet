@@ -1856,7 +1856,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   }
   /* ── offers, gifts and news from the studio (admin → Оферти): a window when the app opens, once each; all of them in
         Моят профил → Подаръци и оферти. As a phone notification only after the client's own yes, asked here, in the app
-        (iPhone: App Store 4.5.4); Android has no server push — there the window is the way. ── */
+        (App Store 4.5.4; the same on Android). An Android app older than 1.3 has no push — there the window is the way. ── */
   let promos = load('promos', []), promoOptin = null, promoAt = 0;
   const PROMO = { gift: ['gift', 'Подарък'], offer: ['tag', 'Промоция'], news: ['megaphone', 'Новина'] };
   const promoNew = () => promos.filter((p) => !p.seen).length;
@@ -1880,7 +1880,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   function showPromo(p) {
     document.querySelectorAll('.pmodal').forEach((x) => x.remove());
     const [icon, label] = PROMO[p.kind] || PROMO.offer;
-    const ask = Boolean(pushPlugin()) && promoOptin === null;   // iPhone app: asked once, with the first offer
+    const ask = Boolean(pushPlugin()) && promoOptin === null;   // the app (iPhone, Android 1.3+): asked once, with the first offer
     const go = p.action === 'code' && p.code ? `<button class="btn" data-pm="code">${ic('gift')}Вземи подаръка</button>`
       : p.action === 'book' ? `<button class="btn" data-pm="book">${ic('cal')}Запази час</button>` : '';
     const el = document.createElement('div');
@@ -1940,10 +1940,20 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     };
   }
 
-  /* ── push (app 1.2+, iOS): the studio's own changes reach the phone at once (booked / canceled by the studio, a word to
-        the clients with hours ahead). The same permission as the reminders — no second question. Older apps: nothing. ── */
-  const pushPlugin = () => (APP && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'ios' && window.Capacitor.Plugins.PushNotifications) || null;
-  const isAndroid = () => Boolean(APP && window.Capacitor.getPlatform && window.Capacitor.getPlatform() === 'android');
+  /* ── push: the studio's own changes reach the phone at once (booked / canceled by the studio, a word to the clients
+        with hours ahead; offers after the client's yes). iPhone (app 1.2+) through Apple, Android (APK 1.3+, built with
+        Firebase) through FCM. The same permission as the reminders — no second question. Older apps: nothing. ── */
+  const platform = () => (APP && window.Capacitor.getPlatform && window.Capacitor.getPlatform()) || '';
+  const isAndroid = () => platform() === 'android';
+  // an older APK has the push plugin but no Firebase in it: register() would fail there — its own plugin says if it can
+  let androidPush = false;
+  const androidPushProbe = (async () => {
+    if (!isAndroid()) return;
+    try { const fs = window.Capacitor.Plugins.XbFullScreen; androidPush = Boolean(fs && typeof fs.push === 'function' && (await fs.push()).ready); } catch (_) {}
+  })();
+  const pushPlugin = () => ((platform() === 'ios' || (isAndroid() && androidPush)) && window.Capacitor.Plugins.PushNotifications) || null;
+  const PUSH_CHANNEL = 'news';   // Android: the studio's messages (the server sends to it); not 'studio' — that old one is deleted
+  let pushChannel = false;
   let androidChannel = false;
   // the phone's own notification sound: clearly audible on every phone (the studio's soft chime was too quiet on a
   // phone speaker). Android keeps a channel's sound for good, so the reminders moved to a new channel.
@@ -1951,16 +1961,21 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const CHANNEL = 'reminders';
   let pushReady = false;
   async function setupPush() {
+    await androidPushProbe;
     const pn = pushPlugin();
     if (!pn || !me.token || !me.phone) return;
     try {
       if ((await pn.checkPermissions()).receive !== 'granted') return;
+      if (isAndroid() && !pushChannel && pn.createChannel) {   // Android 8+: sound and vibration live on the channel
+        pushChannel = true;
+        await pn.createChannel({ id: PUSH_CHANNEL, name: 'Известия от студиото', description: 'Записан или отменен час, съобщения и оферти от студиото', importance: 4, visibility: 1, vibration: true }).catch(() => {});
+      }
       if (!pushReady) {
         pushReady = true;
         pn.addListener('registration', async ({ value }) => {
           const key = `${me.phone}|${value}`;
           if (load('pushTok', '') === key) return;
-          const r = await api('POST', 'push', { phone: me.phone, token: me.token, push: value }).catch(() => null);
+          const r = await api('POST', 'push', { phone: me.phone, token: me.token, push: value, ...(isAndroid() ? { os: 'android' } : {}) }).catch(() => null);
           if (r && r.status === 200) save('pushTok', key);
         });
         // in the app when it comes: the list is fresh at once (the phone shows the banner itself)
@@ -2858,10 +2873,13 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   }
 
   /* — offers, gifts and news: a window in the clients' app when it opens; a phone notification only to those who said
-       yes in the app (iPhone). To everybody, to chosen clients, or by what their hours say — */
+       yes in the app (iPhone, Android 1.3+). To everybody, to chosen clients, or by what their hours say — */
   const PKIND = [['gift', 'Подарък', 'gift'], ['offer', 'Промоция', 'tag'], ['news', 'Новина', 'megaphone']];
   const PFILT = [['ahead', 'С предстоящ час', ''], ['fresh', 'Нови — от последните', 'дни', 30], ['away', 'Не са идвали от', 'дни', 30],
     ['visits', 'Поне', 'посещения', 5], ['none', 'Още без посещение', '']];
+  // the phones the studio's notification can reach: "5 телефона · iPhone 3, Android 2"
+  const phonesWithApp = (d) => { const n = d.devices || 0, o = d.byOs || {};
+    return `${n === 1 ? '1 телефон' : `${n} телефона`} с приложението${o.ios && o.android ? ` · iPhone ${o.ios}, Android ${o.android}` : ''}`; };
   const audLabel = (p) => (!p.audience || p.audience.type === 'all' ? 'За всички' : p.to === 1 ? '1 клиент' : `${p.to} клиенти`);
   async function admPromos() {
     $('a-body').innerHTML = '<p class="muted">Зареждане…</p>';
@@ -2870,7 +2888,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const list = (r.d && r.d.promos) || [];
     adm.pushLive = Boolean(r.d && r.d.pushLive);
     $('a-body').innerHTML = `<button class="btn" id="pr-new">${ic('plus')}Ново съобщение</button>
-      <p class="small muted" style="margin:10px 2px 14px">Показва се като прозорец, щом клиентът отвори приложението. Известие на телефона — само на iPhone и само на клиентите, които са казали „Да“ на офертите в приложението.</p>
+      <p class="small muted" style="margin:10px 2px 14px">Показва се като прозорец, щом клиентът отвори приложението. Известие на телефона (iPhone и Android) — само на клиентите, които са казали „Да“ на офертите в приложението.</p>
       ${list.length ? `<div class="pm-list">${list.map((p) => { const k = PKIND.find((x) => x[0] === p.kind) || PKIND[1];
         return `<div class="pm-row pm-${esc(p.kind)}${p.live ? '' : ' off'}" style="cursor:default"><span class="pm-dot">${ic(k[2])}</span><span><small>${k[1]} · ${p.live ? 'до ' + esc(endDate(p.ends)) : 'приключила'}</small><b>${esc(p.title)}</b><span class="pm-txt">${esc(p.body)}</span>
           <span class="pr-stats"><span>${ic('users')}${esc(audLabel(p))}</span><span>${ic('check')}видели ${p.seenN}</span>${p.action !== 'none' ? `<span>${ic(p.action === 'code' ? 'gift' : 'cal')}${p.action === 'code' ? 'взели' : 'записали'} ${p.usedN}</span>` : ''}${p.push ? `<span>${ic('bell')}${p.pushed}</span>` : ''}</span></span>
@@ -2905,7 +2923,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
           <p class="xhint">Избрани: ${d.phones.length}</p>` : ''}
         <p class="sec-title">Как</p>
         <label class="tick"><input type="checkbox" id="pd-popup" ${d.popup ? 'checked' : ''}><span>Прозорец в приложението<small class="muted" style="display:block">Щом клиентът го отвори — iPhone, Android и уеб.</small></span></label>
-        <label class="tick"><input type="checkbox" id="pd-push" ${d.push ? 'checked' : ''} ${adm.pushLive ? '' : 'disabled'}><span>И известие на телефона<small class="muted" style="display:block">${adm.pushLive ? 'Само на iPhone, на клиентите, приели офертите в приложението.' : 'Известията към iPhone още не са включени в сървъра.'}</small></span></label>
+        <label class="tick"><input type="checkbox" id="pd-push" ${d.push ? 'checked' : ''} ${adm.pushLive ? '' : 'disabled'}><span>И известие на телефона<small class="muted" style="display:block">${adm.pushLive ? 'На iPhone и Android — на клиентите, приели офертите в приложението.' : 'Известията на телефона още не са включени в сървъра.'}</small></span></label>
         <p class="sec-title">Колко дни да се показва</p><div class="xchips">${[3, 7, 14, 30].map((n) => chip('data-days', n, d.days === n, n + ' дни')).join('')}</div>
         <p class="sec-title">Така ще го видят</p>
         <div class="pd-prev"><div class="pm-card pm-${d.kind}"><div class="pm-art" aria-hidden="true">${ic(icon)}</div><p class="pm-kind">${label}</p>
@@ -3034,7 +3052,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         <p class="small muted">Показва се най-горе в приложението и на страницата — за важно (затворено утре, промяна в графика). Подаръци и отстъпки — от раздела „Оферти“.</p>
         <label class="f">Текст (до 300 знака)<textarea id="nt-text" maxlength="300">${esc(s.notice ? s.notice.text : '')}</textarea></label>
         <label class="f">Показвай<select id="nt-days"><option value="1">1 ден</option><option value="3">3 дни</option><option value="7" selected>7 дни</option><option value="30">30 дни</option><option value="0">докато го махна</option></select></label>
-        <label class="tick"><input type="checkbox" id="nt-push"><span>И като известие на телефона — на клиентите с предстоящи часове<small class="muted" style="display:block" id="nt-push-info">приложение 1.2+</small></span></label>
+        <label class="tick"><input type="checkbox" id="nt-push"><span>И като известие на телефона — на клиентите с предстоящи часове<small class="muted" style="display:block" id="nt-push-info">iPhone и Android</small></span></label>
         <button class="btn" id="nt-send">Изпрати известието</button>
         <button class="btn sec" id="nt-clear">Махни известието</button>
       </div></details>
@@ -3121,7 +3139,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       } else toast('Известието е пуснато ✓');
       admSettings();
     };
-    aapi('POST', 'admin/push', {}).then((r) => { if (r.status === 200 && $('nt-push-info')) $('nt-push-info').textContent = r.d.live ? `${r.d.devices} телефона с приложение 1.2+` : 'ще работи, когато бъде включено (ключ от Apple)'; }).catch(() => {});
+    aapi('POST', 'admin/push', {}).then((r) => { if (r.status === 200 && $('nt-push-info')) $('nt-push-info').textContent = r.d.live ? phonesWithApp(r.d) : 'ще работи, когато бъде включено'; }).catch(() => {});
     $('nt-clear').onclick = async () => { await saveSettings({ notice: { id: Math.floor(Date.now() / 1000), text: '', until: 0 } }); toast('Известието е махнато'); admSettings(); };
     $('p-save').onclick = async () => {
       const pk = $('p-pk').value.trim();

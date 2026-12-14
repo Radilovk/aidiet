@@ -49,10 +49,11 @@ const A = { Authorization: 'Bearer ' + tok };
 const browser = await launch();
 // UI_PLATFORM=android|ios, UI_SCHEME=dark|light: the same run on the other phone / theme (screenshots for a design check)
 const PLATFORM = process.env.UI_PLATFORM === 'android' ? 'android' : 'ios';
+const OLD_APK = PLATFORM === 'android' && process.env.UI_OLD_APK === '1';
 const ctx = await browser.newContext({ reducedMotion: 'reduce', colorScheme: process.env.UI_SCHEME === 'dark' ? 'dark' : 'light',
   viewport: PLATFORM === 'android' ? { width: 412, height: 915 } : { width: 390, height: 844 } });
 // a fake phone: Capacitor + LocalNotifications that remember what was asked
-await ctx.addInitScript((plat) => {
+await ctx.addInitScript(([plat, OLD]) => {
   const st = JSON.parse(localStorage.getItem('__ln') || '{"perm":"prompt","pending":[],"asked":0,"log":[]}');
   const save = () => localStorage.setItem('__ln', JSON.stringify(st));
   if (!localStorage.getItem('__ln')) save();
@@ -61,8 +62,12 @@ await ctx.addInitScript((plat) => {
   PushNotifications: {   // app 1.2: the same permission as the reminders; register → the device token
     checkPermissions: async () => ({ receive: st.perm }),
     addListener: (ev, fn) => { on[ev] = fn; return { remove() {} }; },
-    register: async () => { st.registered = (st.registered || 0) + 1; save(); setTimeout(() => on.registration && on.registration({ value: 'ab'.repeat(32) }), 10); },
+    // iPhone: an APNs hex token; Android (APK 1.3+, Firebase): an FCM token, case and colons kept
+    register: async () => { st.registered = (st.registered || 0) + 1; save(); setTimeout(() => on.registration && on.registration({ value: plat === 'android' ? 'fG3k_Q:APA91b' + 'Xy9-Zq_'.repeat(20) : 'ab'.repeat(32) }), 10); },
+    createChannel: async (c) => { st.channels = [...(st.channels || []), c.id]; save(); },
   },
+  // Android only: our own plugin — full-screen reminders, and push(): built with Firebase (UI_OLD_APK=1: an APK before 1.3)
+  ...(plat === 'android' ? { XbFullScreen: { check: async () => ({ granted: true }), openSettings: async () => {}, push: async () => ({ ready: !OLD }) } } : {}),
   LocalNotifications: {
     checkPermissions: async () => ({ display: st.perm }),
     requestPermissions: async () => { st.asked++; st.perm = 'granted'; save(); return { display: 'granted' }; },
@@ -70,7 +75,7 @@ await ctx.addInitScript((plat) => {
     cancel: async ({ notifications }) => { st.pending = st.pending.filter((p) => !notifications.some((n) => n.id === p.id)); st.log.push('cancel:' + notifications.length); save(); },
     schedule: async ({ notifications }) => { notifications.forEach((n) => { st.pending.push({ id: n.id, at: new Date(n.schedule.at).getTime(), body: n.body, title: n.title, sound: n.sound, level: n.interruptionLevel }); }); st.log.push('schedule:' + notifications.length); save(); },
   } } };
-}, PLATFORM);
+}, [PLATFORM, process.env.UI_OLD_APK === '1']);
 const page = await ctx.newPage();
 // the calendar starts folded (the service + „Избери ден и час“); a fresh phone opens it first
 async function slots(sel = '.slot') {
@@ -187,8 +192,11 @@ await step('reminders: one the evening before (both hours), 4 h before each (08:
   if (!/Утре в 08:00 и 15:00/.test(s.pending.find((n) => n.at === zonedMs(prev, '19:00', 'Europe/Sofia')).body)) throw new Error('evening text');
   if (!/Днес в 08:00/.test(s.pending.find((n) => n.at === at('07:00')).body)) throw new Error('text: ' + JSON.stringify(s.pending.map((n) => n.body)));
   if (await page.locator('a[download]').count()) throw new Error('.ics button shown in the app');
-  await page.waitForFunction(() => localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('pushTok')) || '_'));
-  eq(db.prepare('SELECT COUNT(*) AS n FROM push_tokens').get().n, 1, 'the phone registered for push');
+  if (OLD_APK) { await page.waitForTimeout(500); eq(db.prepare('SELECT COUNT(*) AS n FROM push_tokens').get().n, 0, 'an APK without Firebase registered'); }
+  else {
+    await page.waitForFunction(() => localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith('pushTok')) || '_'));
+    eq(db.prepare('SELECT COUNT(*) AS n FROM push_tokens').get().n, 1, 'the phone registered for push');
+  }
 });
 await step('move one hour → the reminder follows; cancel → it goes', async () => {
   await page.click('#fab'); await page.click('[data-p=mine]'); await page.locator('.sheet [data-own]').last().click();
@@ -634,7 +642,7 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.evaluate(() => window.StudioApp.closeSheet());
 });
 
-await step('Оферта от студиото: прозорец при отваряне; на iPhone — въпрос за известия (веднъж), на Android — не; „Запази час“ води към календара', async () => {
+await step('Оферта от студиото: прозорец при отваряне; въпрос за известия (веднъж) на iPhone и Android 1.3+, на по-старо APK — не; „Запази час“ води към календара', async () => {
   const et = (await call('POST', 'admin/login', { studio: 'ergoline', pin: '22222' })).token;
   const r = await call('POST', 'admin/promo', { studio: 'ergoline', kind: 'offer', title: '−20% на пакет 10', body: 'До края на месеца пакетът от 10 тренировки е с 20% отстъпка.',
     action: 'book', audience: { type: 'all' }, days: 7 }, { Authorization: 'Bearer ' + et });
@@ -643,11 +651,16 @@ await step('Оферта от студиото: прозорец при отва
   await page.waitForSelector('.pmodal .pm-card.pm-offer h3:has-text("−20%")');
   await page.waitForTimeout(500);
   await page.screenshot({ path: `${OUT}/app-p1-offer.png` });
-  if (PLATFORM === 'ios') {
+  if (!OLD_APK) {   // iPhone and Android 1.3+: asked once, with the first offer
     await page.click('.pmodal [data-pm=yes]');
     await page.waitForSelector('.pm-ask.done');
     eq(db.prepare("SELECT yes FROM promo_optin WHERE studio_id = 'ergoline' AND phone = '+359888555666'").get().yes, 1, 'the yes kept');
-  } else eq(await page.locator('.pm-ask').count(), 0, 'push asked on Android (no server push there)');
+    if (PLATFORM === 'android') {   // its FCM token is with the studio, marked as Android; the studio's channel is there
+      await page.waitForFunction(() => (JSON.parse(localStorage.getItem('__ln')).channels || []).includes('news'));
+      const t = db.prepare("SELECT token FROM push_tokens WHERE studio_id = 'ergoline' AND phone = '+359888555666'").all().map((x) => x.token);
+      if (!t.some((x) => x.startsWith('fcm:fG3k_Q:APA91b'))) throw new Error('no Android token: ' + t.join(','));
+    }
+  } else eq(await page.locator('.pm-ask').count(), 0, 'push asked on an APK without Firebase');
   await page.click('.pmodal [data-pm=book]');
   await page.waitForSelector('.pmodal', { state: 'detached' });
   await page.waitForSelector('#cal-card:not(.folded)');
@@ -655,7 +668,8 @@ await step('Оферта от студиото: прозорец при отва
   eq(await page.locator('.pmodal').count(), 0, 'the same offer again');
   await page.click('#fab'); await page.click('.sheet [data-p=promos]');
   await page.waitForSelector('.sheet .pm-row.pm-offer');
-  if (PLATFORM === 'ios' && !(await page.locator('#pm-optin').isChecked())) throw new Error('the yes not shown in the list');
+  if (!OLD_APK && !(await page.locator('#pm-optin').isChecked())) throw new Error('the yes not shown in the list');
+  if (OLD_APK && (await page.locator('#pm-optin').count())) throw new Error('the push toggle on an APK without Firebase');
   await page.screenshot({ path: `${OUT}/app-p2-list.png` });
   await page.evaluate(() => window.StudioApp.closeSheet());
 });

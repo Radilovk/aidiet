@@ -17,7 +17,7 @@ import {
 } from './json-patch.js';
 import { buildClientCard, buildChatContext } from './client-card.js';
 import fitnessWorker from './fitness/worker.js';
-import { handleStudioApi, handleStudioSite } from './studio-platform/index.js';
+import { handleStudioApi, handleStudioSite, fcmSetup as studioFcmSetup } from './studio-platform/index.js';
 import { handleAppDomain } from './app-domain.js';
 import { handleI18nTranslate, languageDirective } from './i18n-server.js';
 import { emailTemplateFor, localizeEmailHtml, RESET_SUBJECT } from './email-i18n.js';
@@ -19148,6 +19148,8 @@ export default {
         return await handleLinksCallback(request, env, url.pathname.split('/').pop());
       } else if (url.pathname === '/api/system/auth-domains' && request.method === 'POST') {
         return await handleAuthDomains(request, env);
+      } else if (url.pathname === '/api/system/studio-fcm' && request.method === 'POST') {
+        return await studioFcmSetup(request, env);   // XB-Studio: the Android app in Firebase (one-use code in KV)
       } else if (url.pathname === '/api/system/email-domain' && request.method === 'POST') {
         return await handleEmailDomain(request, env, { respond: jsonResponse });
       } else if (url.pathname === '/api/links/sync' && request.method === 'POST') {

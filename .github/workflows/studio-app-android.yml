@@ -1,6 +1,7 @@
 name: Студио приложение — Android
 
 # Прави Android приложението на студиата. Пуска се ръчно: Actions → „Студио приложение — Android“ → Run workflow.
+# Известията от студиото (FCM) идват с android-extra/google-services.json (Firebase проектът; не е тайна).
 #  * Подписан APK за инсталиране — качва се като GitHub Release „studio-android-v<версия>“ (XB-Studio.apk; постоянна
 #    връзка: …/releases/download/studio-android-latest/XB-Studio.apk). Ключът: STUDIO_KEYSTORE_* ако ги има, иначе
 #    ключът на NutriPlan APK (KEYSTORE_BASE64 / KEYSTORE_PASSWORD / KEY_PASSWORD, alias nutriplan). Без ключ — debug APK.
@@ -18,7 +19,7 @@ on:
       version:
         description: 'Версия за магазина, напр. 1.0.0'
         type: string
-        default: '1.2.0'
+        default: '1.3.0'
 
 permissions:
   contents: write   # the GitHub Release with the APK
@@ -102,6 +103,11 @@ jobs:
           # a release build shortens the files' paths inside the APK: the sound is looked up by its resource name
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/aapt2" dump resources "$APK" | grep -q 'raw/studio' || { echo "::error::Няма звука в пакета"; exit 1; }
+          # push from the studio (FCM): the google-services plugin put the Firebase app id in the APK
+          if [ -f android-extra/google-services.json ]; then
+            "$BT/aapt2" dump resources "$APK" | grep -q 'string/google_app_id' || { echo "::error::Няма Firebase (google_app_id) в пакета — известията от студиото няма да работят"; exit 1; }
+            echo "Firebase: ✓ (известия от студиото)"
+          fi
           echo "APK: $(du -h "$APK" | cut -f1)"
 
       - uses: actions/upload-artifact@v4

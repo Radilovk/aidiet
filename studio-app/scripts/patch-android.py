@@ -12,6 +12,9 @@
   - the launch screen: the template puts the splash as android:background of every view, so Android stretched it
     into a title bar on top ("XB-Studio" + a flattened logo); now it is the window background only, with no title bar
   - every launch logo is a vector (sharp on any screen): the Android 12+ splash icon, the window background, Capacitor's splash
+  - push from the studio (FCM): android-extra/google-services.json (the Firebase project's Android app com.biocode.studios;
+    client config, not a secret) goes to android/app/ — the template then applies the google-services plugin; the
+    notifications' default icon (the calendar glyph) and channel ("news", created by the page) in the manifest
 """
 import os
 import re
@@ -112,7 +115,17 @@ if "xbFullScreen" not in code:
 """, 1)
     lnm.write_text(code, encoding="utf-8")
 
+gs = Path("android-extra/google-services.json")
+if gs.exists():
+    shutil.copyfile(gs, "android/app/google-services.json")
+else:
+    print("::warning::android-extra/google-services.json missing — the APK will have no push from the studio")
+
 text = manifest.read_text(encoding="utf-8")
+if 'default_notification_icon' not in text:
+    text = text.replace('</application>', """    <meta-data android:name="com.google.firebase.messaging.default_notification_icon" android:resource="@drawable/ic_stat_studio" />
+        <meta-data android:name="com.google.firebase.messaging.default_notification_channel_id" android:value="news" />
+    </application>""", 1)
 if 'xmlns:tools=' not in text:
     text = text.replace('<manifest xmlns:android="http://schemas.android.com/apk/res/android"',
                         '<manifest xmlns:android="http://schemas.android.com/apk/res/android"\n    xmlns:tools="http://schemas.android.com/tools"', 1)
@@ -132,4 +145,4 @@ if code:
 if name:
     g = re.sub(r'versionName\s+"[^"]*"', f'versionName "{name}"', g, count=1)
 gradle.write_text(g, encoding="utf-8")
-print("android: full-screen reminders, launch screen without a title bar, notification icon, studio sound, no exact-alarm permission, version", code or "-", name or "-")
+print("android: push (FCM)" if gs.exists() else "android: NO push", "· full-screen reminders, launch screen without a title bar, notification icon, studio sound, no exact-alarm permission, version", code or "-", name or "-")

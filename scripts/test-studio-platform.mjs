@@ -813,4 +813,91 @@ await t('offers: to all / chosen / filtered clients; the window in the app for e
   }
 });
 
+await t('Android push (FCM v1): the app sends its token with os android; cancels / offers reach it through FCM signed by the Firebase account; a dead token is forgotten; iPhones still go to Apple', async () => {
+  const { generateKeyPairSync, createVerify } = globalThis.process.getBuiltinModule('node:crypto');
+  const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  const ec = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const fb = { client_email: 'firebase-adminsdk@fb.iam.gserviceaccount.com', project_id: 'fb-proj', private_key: rsa.privateKey.export({ type: 'pkcs8', format: 'pem' }) };
+  const a = { studio: 'burgas', phone: '0877 200 001', name: 'Андроид', terms: true, code: 'FREE' };
+  const free = (await api('GET', `availability?studio=burgas&month=${next.slice(0, 7)}`)).d.days[next];
+  const r = (await api('POST', 'book', { ...a, times: [`${next} ${free[0]}`] })).d;
+  const fcmTok = 'cQ3_x-Yz:APA91b' + 'Ab9_Zx-'.repeat(20), deadTok = 'dEaD:APA91b' + 'Qq'.repeat(60), ios = 'e5'.repeat(32);
+  assert.equal((await api('POST', 'push', { ...a, token: r.token, push: 'bad token!', os: 'android' })).status, 400);
+  let o = await api('POST', 'push', { ...a, token: r.token, push: fcmTok, os: 'android' });
+  assert.equal(o.status, 200); assert.equal(o.d.live, false);   // no Firebase account yet: kept, nothing sent
+  await api('POST', 'push', { ...a, token: r.token, push: deadTok, os: 'android' });
+  await api('POST', 'push', { ...a, token: r.token, push: ios });
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM push_tokens WHERE token = ?').get('fcm:' + fcmTok).n, 1);   // case kept, marked
+  const fcm = [], apple = [], tokenAsks = [];
+  const before = globalThis.fetch;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    if (url.startsWith('https://oauth2.googleapis.com/token')) {
+      tokenAsks.push(new URLSearchParams(String(init.body)).get('assertion'));
+      return new Response(JSON.stringify({ access_token: 'fcm-access', expires_in: 3600 }), { status: 200 });
+    }
+    if (url.startsWith('https://fcm.googleapis.com/')) {
+      const body = JSON.parse(init.body);
+      fcm.push({ url, auth: init.headers.authorization, body });
+      return body.message.token === deadTok
+        ? new Response(JSON.stringify({ error: { code: 404, status: 'NOT_FOUND', message: 'Requested entity was not found.', details: [{ errorCode: 'UNREGISTERED' }] } }), { status: 404 })
+        : new Response(JSON.stringify({ name: 'projects/fb-proj/messages/1' }), { status: 200 });
+    }
+    if (url.startsWith('https://api.push.apple.com/3/device/')) { apple.push(url.split('/').pop()); return new Response('', { status: 200 }); }
+    return before(input, init);
+  };
+  try {
+    env.FIREBASE_SERVICE_ACCOUNT = JSON.stringify(fb);
+    const st = (await api('GET', 'admin/push?studio=burgas', null, H(admin))).d;
+    assert.equal(st.live, true); assert.equal(st.android, true); assert.equal(st.ios, false);
+    assert.ok(st.byOs.android >= 2 && st.byOs.ios >= 1);
+    o = await api('POST', 'push', { ...a, token: r.token, push: fcmTok, os: 'android' });
+    assert.equal(o.d.live, true);
+    const id = db.prepare("SELECT id FROM bookings WHERE phone = '+359877200001' AND status = 'booked'").get().id;
+    await api('POST', 'admin/booking', { studio: 'burgas', id, action: 'cancel' }, H(admin));
+    await Promise.all(waits.splice(0));
+    assert.equal(fcm.length, 2); assert.equal(apple.length, 0);   // no APNs key: the iPhone is skipped, not dropped
+    const m = fcm.find((x) => x.body.message.token === fcmTok);
+    assert.equal(m.url, 'https://fcm.googleapis.com/v1/projects/fb-proj/messages:send');
+    assert.equal(m.auth, 'Bearer fcm-access');
+    assert.match(m.body.message.notification.body, /^Часът ти .+ е отменен/);
+    assert.equal(m.body.message.data.kind, 'canceled'); assert.equal(m.body.message.data.studio, 'burgas');
+    assert.ok(Object.values(m.body.message.data).every((v) => typeof v === 'string'));   // FCM: data values are strings
+    assert.equal(m.body.message.android.notification.channel_id, 'news');
+    assert.equal(m.body.message.android.notification.icon, 'ic_stat_studio');
+    assert.equal(m.body.message.android.priority, 'HIGH');
+    const [h, pl, sig] = tokenAsks[0].split('.');
+    const claims = JSON.parse(Buffer.from(pl, 'base64url'));
+    assert.equal(claims.iss, fb.client_email); assert.equal(claims.scope, 'https://www.googleapis.com/auth/firebase.messaging');
+    assert.ok(createVerify('RSA-SHA256').update(`${h}.${pl}`).verify(rsa.publicKey, Buffer.from(sig, 'base64url')));
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM push_tokens WHERE token = ?').get('fcm:' + deadTok).n, 0);   // UNREGISTERED → forgotten
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM push_tokens WHERE token = ?').get(ios).n, 1);
+    // both kinds of keys: an offer to the one who said yes goes to Apple and to Google
+    env.APNS_KEY_P8 = ec.privateKey.export({ type: 'pkcs8', format: 'pem' }); env.APNS_KEY_ID = 'KEY1234567'; env.APNS_TEAM_ID = 'TEAM123456';
+    await api('POST', 'inbox', { ...a, token: r.token, optin: true });
+    fcm.length = 0;
+    const g = await api('POST', 'admin/promo', { studio: 'burgas', kind: 'offer', title: 'Промо', body: '−20% този месец.', push: true, days: 7,
+      audience: { type: 'phones', phones: [a.phone] } }, H(admin));
+    assert.equal(g.status, 200); assert.equal(g.d.pushed, 2);
+    assert.equal(fcm.length, 1); assert.equal(fcm[0].body.message.data.kind, 'promo'); assert.equal(fcm[0].body.message.notification.title, 'Промо');
+    assert.deepEqual(apple, [ios]);
+    await api('POST', 'push', { ...a, token: r.token, push: fcmTok, os: 'android', on: false });   // the client turned it off
+    assert.equal(db.prepare('SELECT COUNT(*) AS n FROM push_tokens WHERE token = ?').get('fcm:' + fcmTok).n, 0);
+    // the one-time set-up: only with the one-use code from KV
+    const { fcmSetup } = await import('../studio-platform/push.js');
+    const req = (n) => new Request('https://x/api/system/studio-fcm', { method: 'POST', headers: n ? { 'X-Bridge-Nonce': n } : {}, body: '{}' });
+    assert.equal((await fcmSetup(req(''), env)).status, 403);
+    store.set('bridge_nonce:studio_fcm', 'n1');
+    assert.equal((await fcmSetup(req('n2'), env)).status, 403);
+  } finally {
+    globalThis.fetch = before;
+    delete env.FIREBASE_SERVICE_ACCOUNT; delete env.APNS_KEY_P8; delete env.APNS_KEY_ID; delete env.APNS_TEAM_ID;
+    store.delete('bridge_nonce:studio_fcm');
+    db.prepare("DELETE FROM push_tokens WHERE phone = '+359877200001'").run();
+    db.prepare("DELETE FROM bookings WHERE phone = '+359877200001'").run();
+    db.prepare("DELETE FROM clients WHERE phone = '+359877200001'").run();
+    db.prepare("DELETE FROM promos").run();
+  }
+});
+
 console.log(`\n${passed} проверки минаха`);
