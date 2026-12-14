@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "556207268794",
+    "project_id": "nutriplan-c460a",
+    "storage_bucket": "nutriplan-c460a.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:556207268794:android:2c5dba20f1b514c6873383",
+        "android_client_info": {
+          "package_name": "com.biocode.studios"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "556207268794-vq6fh19v1su61pjb0btehntd5ggjau89.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBRtUcwJrIu8QPul79hJl5OqlFrgHG4sbQ"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "556207268794-6u1n2qjss8asqeih605hsrmgrtm7j3rh.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
