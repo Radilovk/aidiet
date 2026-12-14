@@ -168,16 +168,17 @@ const PICK = {
 const pickFor = (slot, i, n) => PICK[slot].filter((x) => !breaks(x, i)).slice(0, n);
 const orList = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' или ' + l[l.length - 1] : l[0] || '');
 const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+/** @type {{ re: RegExp, text: (i: any) => string }[]} */
 const SAFE_DAY = [
-  [/закуск/i, (i) => cap(orList(pickFor('breakfast', i, 2))) + ', с плод или зеленчук.'],
-  [/междин|снак/i, (i) => cap(orList(pickFor('snack', i, 3))) + '.'],
-  [/обяд/i, () => 'Половин чиния зеленчуци, протеин и малко ориз или картофи.'],
-  [/преди/i, () => 'Леко хапване 1–2 часа преди.'],
-  [/след/i, (i) => 'Протеин до час след нея: ' + orList(pickFor('post', i, 3)) + '.'],
-  [/вечер/i, () => 'Протеин и зеленчуци, 2–3 часа преди сън.'],
-  [/вода/i, () => 'Около 30 мл на кг, повече в деня на тренировка.'],
+  { re: /закуск/i, text: (i) => cap(orList(pickFor('breakfast', i, 2))) + ', с плод или зеленчук.' },
+  { re: /междин|снак/i, text: (i) => cap(orList(pickFor('snack', i, 3))) + '.' },
+  { re: /обяд/i, text: () => 'Половин чиния зеленчуци, протеин и малко ориз или картофи.' },
+  { re: /преди/i, text: () => 'Леко хапване 1–2 часа преди.' },
+  { re: /след/i, text: (i) => 'Протеин до час след нея: ' + orList(pickFor('post', i, 3)) + '.' },
+  { re: /вечер/i, text: () => 'Протеин и зеленчуци, 2–3 часа преди сън.' },
+  { re: /вода/i, text: () => 'Около 30 мл на кг, повече в деня на тренировка.' },
 ];
-function safeDayText(title, i) { const r = SAFE_DAY.find(([re]) => re.test(title)); return r ? r[1](i) : ''; }
+function safeDayText(title, i) { const r = SAFE_DAY.find((x) => x.re.test(title)); return r ? r.text(i) : ''; }
 /* the supplements, said for this person: no fish oil for a vegetarian, no whey for a vegan or with lactose */
 function fitSupplement(x, i) {
   const plant = i.diet === 'vegetarian' || i.diet === 'vegan';
