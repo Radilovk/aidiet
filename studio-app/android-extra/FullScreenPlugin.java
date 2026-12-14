@@ -12,7 +12,11 @@ import com.getcapacitor.PluginCall;
 import com.getcapacitor.PluginMethod;
 import com.getcapacitor.annotation.CapacitorPlugin;
 
-/** Android 14+: may reminders open full screen (the user allows it once in the phone's settings)? */
+/**
+ * Android 14+: may reminders open full screen (the user allows it once in the phone's settings)?
+ * push(): was this APK built with Firebase (google-services.json → the google_app_id resource)? Only then can the
+ * page register for the studio's notifications (an older APK has the push plugin but no Firebase in it).
+ */
 @CapacitorPlugin(name = "XbFullScreen")
 public class FullScreenPlugin extends Plugin {
     @PluginMethod
@@ -35,5 +39,14 @@ public class FullScreenPlugin extends Plugin {
             getContext().startActivity(i);
         }
         call.resolve();
+    }
+
+    @PluginMethod
+    public void push(PluginCall call) {
+        Context c = getContext();
+        boolean ready = c.getResources().getIdentifier("google_app_id", "string", c.getPackageName()) != 0;
+        JSObject r = new JSObject();
+        r.put("ready", ready);
+        call.resolve(r);
     }
 }

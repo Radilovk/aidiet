@@ -121,9 +121,9 @@ Admin → „Студио и външен вид“: За нас, Уебсайт
   **избрани** клиенти. Срок 3/7/14/30 дни; „Спри“ го маха. Вижда се колко са го видели и взели.
 - Клиентът го вижда като **прозорец при отваряне** на приложението (iPhone, Android, уеб) — веднъж; всички текущи са в
   Моят профил → „Подаръци и оферти“. „Вземи подаръка“ слага кода (важи при следващото записване).
-- **Известие на телефона** — само iPhone (APNs) и **само на клиентите, казали „Да“** в приложението (Apple 4.5.4:
-  реклама с известие само след изрично съгласие и с изход — превключвателят в „Подаръци и оферти“). Android няма
-  известия от сървъра (няма FCM) — там прозорецът при отваряне е пътят. Таблици: `promos`, `promo_seen`, `promo_optin`
+- **Известие на телефона** — iPhone (APNs) и Android 1.3+ (FCM), **само на клиентите, казали „Да“** в приложението
+  (Apple 4.5.4: реклама с известие само след изрично съгласие и с изход — превключвателят в „Подаръци и оферти“).
+  По-старо Android приложение — само прозорецът при отваряне. Таблици: `promos`, `promo_seen`, `promo_optin`
   (създават се при деплой); „Изтрий данните ми“ ги чисти. Тест: `test:studio`, UI: `test-studio-ui-web/app`.
 - Настройки: „Запази“ вече не виси над полетата — появява се като лента над разделите само при незапазена промяна
   („Откажи“ връща старото; смяна на раздел пита).
@@ -152,3 +152,18 @@ Admin (`Authorization: Bearer`): `POST admin/login`, `GET admin/state`, `POST ad
 `admin/stripe`, `admin/pin`, `GET admin/bookings`, `POST admin/booking`, `admin/charge`, `admin/code`.
 
 Тест: `npm run test:studio` (реална SQLite вместо D1, фалшиви Google и Stripe).
+
+## Известия на Android (FCM)
+- Сървърът праща през **Firebase Cloud Messaging HTTP v1** с ключа на Firebase проекта, който вече е във worker-а
+  (`FIREBASE_SERVICE_ACCOUNT`, проект `nutriplan-c460a`) — нов секрет не трябва. Кодът: `push.js` (`sendFcm`); iPhone
+  остава на APNs. Токенът на Android се пази в `push_tokens` като `fcm:<токен>`; изтрит/чужд токен се забравя.
+- Приложението: APK 1.3+ се сглобява с `studio-app/android-extra/google-services.json` (Android приложението
+  `com.biocode.studios` в същия Firebase проект; клиентска настройка, не е тайна) — `patch-android.py` го слага, а
+  проверката в workflow-а спира, ако го няма в пакета. Страницата пита `XbFullScreen.push()` — по-старо APK няма
+  Firebase и не се регистрира (там остава прозорецът). Канал „Известия от студиото“ (`news`), иконата — календарчето.
+- Еднократната връзка с Firebase: `POST /api/system/studio-fcm` + `X-Bridge-Nonce` (еднократен код в KV
+  `bridge_nonce:studio_fcm`, записан от който има ключа за Cloudflare) — намира или с `{ "create": true }` регистрира
+  Android приложението и връща неговия `google-services.json` и дали FCM отговаря. Нищо друго не променя.
+- Тест: `test:studio` (FCM с фалшив Google), UI: `UI_PLATFORM=android node scripts/ui/test-studio-ui-app.mjs`
+  (и `UI_OLD_APK=1` — APK без Firebase).
+

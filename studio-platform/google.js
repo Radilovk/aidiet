@@ -7,10 +7,10 @@
 import { zonedMs } from './slots.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/calendar.events';
-let tokenMemo = null;
 
-function account(env) {
-  const raw = env.GOOGLE_SERVICE_ACCOUNT || env.FIREBASE_SERVICE_ACCOUNT;
+// 'firebase': only the Firebase project's own account (the Android app's push goes through it); else the Calendar's
+function account(env, which = 'calendar') {
+  const raw = which === 'firebase' ? env.FIREBASE_SERVICE_ACCOUNT : env.GOOGLE_SERVICE_ACCOUNT || env.FIREBASE_SERVICE_ACCOUNT;
   if (!raw) return null;
   try {
     const sa = JSON.parse(raw);
@@ -28,15 +28,25 @@ export function serviceAccountEmail(env) {
 const b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_');
 const b64json = (o) => b64url(new TextEncoder().encode(JSON.stringify(o)));
 
-async function accessToken(env) {
-  if (tokenMemo && tokenMemo.exp > Date.now() + 60e3) return tokenMemo.token;
-  const sa = account(env);
+/** the Firebase project of FIREBASE_SERVICE_ACCOUNT ('' without it) */
+export function firebaseProject(env) {
+  const sa = account(env, 'firebase');
+  return sa ? String(sa.project_id || env.FIREBASE_PROJECT_ID || '') : '';
+}
+
+const tokenMemo = new Map();   // account + scope → { token, exp }
+/** a short-lived OAuth token of the service account for these scopes */
+export async function googleToken(env, scope = SCOPE, which = 'calendar') {
+  const sa = account(env, which);
   if (!sa) throw new Error('google: no service account');
+  const memoKey = `${sa.client_email} ${scope}`;
+  const memo = tokenMemo.get(memoKey);
+  if (memo && memo.exp > Date.now() + 60e3) return memo.token;
   const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----/g, '').replace(/\s/g, '')), (c) => c.charCodeAt(0));
   const key = await crypto.subtle.importKey('pkcs8', der, { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' }, false, ['sign']);
   const now = Math.floor(Date.now() / 1000);
   const unsigned = `${b64json({ alg: 'RS256', typ: 'JWT' })}.${b64json({
-    iss: sa.client_email, scope: SCOPE, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
+    iss: sa.client_email, scope, aud: 'https://oauth2.googleapis.com/token', iat: now, exp: now + 3600,
   })}`;
   const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', key, new TextEncoder().encode(unsigned));
   const resp = await fetch('https://oauth2.googleapis.com/token', {
@@ -46,9 +56,10 @@ async function accessToken(env) {
   });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok || !data.access_token) throw new Error(`google token ${resp.status}`);
-  tokenMemo = { token: data.access_token, exp: Date.now() + (data.expires_in || 3600) * 1000 };
-  return tokenMemo.token;
+  tokenMemo.set(memoKey, { token: data.access_token, exp: Date.now() + (data.expires_in || 3600) * 1000 });
+  return data.access_token;
 }
+const accessToken = (env) => googleToken(env);
 
 async function gcal(env, method, path, body) {
   const resp = await fetch(`https://www.googleapis.com/calendar/v3/${path}`, {

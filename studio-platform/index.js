@@ -11,7 +11,8 @@
  */
 import { normalizeSettings, publicSettings } from './settings.js';
 import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, tzOffset } from './slots.js';
-import { pushTo, pushReady, savePushToken, forgetPushTokens } from './push.js';
+import { pushTo, pushReady, apnsReady, fcmReady, pushDevices, savePushToken, forgetPushTokens } from './push.js';
+export { fcmSetup } from './push.js';
 import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
 import { normalizeNutriInput, nutritionFor } from './nutrition.js';
@@ -494,8 +495,9 @@ async function handleInbox(env, studio, b) {
 async function handlePush(env, studio, b) {
   const client = await ownClient(env, studio, b);
   if (!client) return err('token', 401);
-  if (!(await savePushToken(env, studio.id, client.phone, b.push, b.on !== false))) return err('push');
-  return json({ ok: true, live: pushReady(env) });
+  const os = b.os === 'android' ? 'android' : 'ios';   // an Android app sends os: 'android' (its FCM token); older iPhone apps send none
+  if (!(await savePushToken(env, studio.id, client.phone, b.push, b.on !== false, os))) return err('push');
+  return json({ ok: true, live: os === 'android' ? fcmReady(env) : apnsReady(env) });
 }
 
 function readWho(b) {
@@ -1249,14 +1251,17 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     return json({ ok: true, sent: await pushTo(env, studio, phones, { body: text, extra: { kind: 'notice' } }) });
   }
   // offers, gifts and news (admin → Оферти): a window in the app; a phone notification only to clients who said yes
-  if (path === 'promos') return json({ promos: await adminPromoList(env, studio), pushLive: pushReady(env) });
+  if (path === 'promos') return json({ promos: await adminPromoList(env, studio), pushLive: pushReady(env), pushIos: apnsReady(env), pushAndroid: fcmReady(env) });
   if (path === 'promo-count') return json(await adminPromoCount(env, studio, b, normPhone));
   if (path === 'promo') {
     const r = await adminPromoCreate(env, ctx, studio, b, normPhone, newId);
     return r.error ? err(r.error) : json({ ok: true, ...r });
   }
   if (path === 'promo-stop') { await adminPromoStop(env, studio, b.id); return json({ ok: true }); }
-  if (path === 'push') return json({ live: pushReady(env), devices: ((await env.STUDIO_DB.prepare('SELECT COUNT(*) AS n FROM push_tokens WHERE studio_id = ?').bind(studio.id).first()) || {}).n || 0 });
+  if (path === 'push') {
+    const d = await pushDevices(env, studio.id);
+    return json({ live: pushReady(env), ios: apnsReady(env), android: fcmReady(env), devices: d.ios + d.android, byOs: d });
+  }
   if (path === 'clients') {   // the studio's clients, newest first, with their hours
     const rows = (await env.STUDIO_DB.prepare(
       `SELECT c.phone, c.name, c.email, c.card_last4, c.code, c.created_at,
