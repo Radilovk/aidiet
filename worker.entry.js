@@ -5550,6 +5550,8 @@ const ADMIN_ASSISTANT_CACHE_TTL = '3600s';
 const ADMIN_ASSISTANT_SESSION_TTL = 3600;
 const ADMIN_ASSISTANT_SESSION_PREFIX = 'admin_assistant_session:';
 const DEFAULT_GEMINI_PLAN_MODEL = 'gemini-3.6-flash';
+// XB-Studio food advice: client text, read as it is — the strongest Flash (AA 12.2026: 3.8 Flash 31).
+const STUDIO_NUTRI_MODEL = 'gemini-3.8-flash';
 // Евтиният модел за кратки служебни задачи (около 3 пъти по-евтин от 3.6 Flash).
 // KV admin_ai_model_lite го сменя; „off“ връща тези задачи на основния модел.
 const DEFAULT_GEMINI_LITE_MODEL = 'gemini-3.5-flash-lite';
@@ -18761,10 +18763,12 @@ export default {
         },
         // …and the client's own Acuity hours in "my hours" of the studio app (cancel / move through Acuity)
         acuityClient: xbodyStudioClient(env),
-        // "Хранене за целите" (studio-platform/nutrition.js): client text in Bulgarian → Gemini Flash; JSON; the daily budget
-        ai: async (prompt) => {
+        // "Хранене за целите" (studio-platform/nutrition.js): client text in Bulgarian → the strongest Gemini Flash; JSON; the
+        // daily budget. 'write' thinks (the foods, the day by the scale); 'proof' — a Bulgarian editor's pass over the same JSON.
+        // The answer is cached for 30 days per kind of person, so the two calls are rare.
+        ai: async (prompt, kind) => {
           if (!(await budgetOk(env, 'free'))) throw new Error('budget');
-          return callGemini(env, prompt, DEFAULT_GEMINI_PLAN_MODEL, 2500, true, 'low', 0.4);
+          return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 3000, true, kind === 'proof' ? 'low' : 'medium', kind === 'proof' ? 0.1 : 0.4);
         } }));
     if (studioResp) return studioResp;
 

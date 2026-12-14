@@ -8,7 +8,7 @@
  * Ориентир, не медицински съвет (App Store 1.4.1): без диагнози, лечение и дози.
  */
 
-export const NUTRI_VERSION = 7;
+export const NUTRI_VERSION = 8;
 export const NUTRI_TTL_SEC = 30 * 24 * 3600;
 
 /* the goals of the studio app (studio.html, the XEMS module) and which cannot go together */
@@ -261,6 +261,23 @@ export function fallbackNutri(i) {
   return { ...cleanNutri(raw, i), fallback: true };
 }
 
+/** the editor's pass: the same JSON back, only the Bulgarian corrected */
+export function proofPrompt(d) {
+  const { summary, green, yellow, red, day, supplements } = d;
+  return `You are a native Bulgarian copy editor. Below is JSON with short texts a client will read in a fitness studio app.
+Correct ONLY the Bulgarian: gender, number and article agreement (e.g. «един зелен ябълка» → «една зелена ябълка»), prepositions
+(«с задушени» → «със задушени»), spelling, punctuation, and the polite form (always «Вие» and plural imperatives, never «ти»).
+Write numbers with units the Bulgarian way («2,5 л», «30 г»). Do not change the meaning, the foods, the amounts, the order or the number of items;
+do not add or remove anything. Keep every key. Return the JSON only.
+
+${JSON.stringify({ summary, green: green.filter((x) => !x.own), yellow, red: red.filter((x) => !x.own), day, supplements })}`;
+}
+/** the editor kept the content: the same number of items and the same day titles */
+function sameShape(a, b) {
+  const n = (x) => [x.green.length, x.yellow.length, x.red.length, x.day.length, x.supplements.length].join();
+  return n(a) === n(b) && a.day.map((x) => x.title).join() === b.day.map((x) => x.title).join();
+}
+
 /** the answer for these categories: the cache, else the model (ai: prompt → text), else the fallback */
 export async function nutritionFor(env, input, ai) {
   const key = await nutriKey(input);
@@ -271,9 +288,15 @@ export async function nutritionFor(env, input, ai) {
   }
   let out = null;
   if (ai) {
-    try { out = cleanNutri(await ai(nutriPrompt(input)), input); } catch (e) { console.warn('[studio] nutrition ai failed:', e && e.message); }
+    try { out = cleanNutri(await ai(nutriPrompt(input), 'write'), input); } catch (e) { console.warn('[studio] nutrition ai failed:', e && e.message); }
   }
   if (!out) return fallbackNutri(input);   // not kept: the next client tries the model again
+  // the second pass: a Bulgarian editor reads every line (agreement, spelling, the polite form) before a client does
+  try {
+    const fixed = cleanNutri(await ai(proofPrompt(out), 'proof'), input);
+    if (fixed && sameShape(out, fixed)) out = fixed;
+    else console.warn('[studio] nutrition proof: changed the shape — the first text kept');
+  } catch (e) { console.warn('[studio] nutrition proof failed:', e && e.message); }
   out.at = Date.now();
   if (kv) await kv.put(key, JSON.stringify(out), { expirationTtl: NUTRI_TTL_SEC }).catch(() => {});
   return out;
