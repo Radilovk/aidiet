@@ -419,7 +419,8 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .xchip { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--slot-line); background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; transition: transform .12s, background .15s; }
 .xchip:active { transform: scale(.96); }
 .xchip[aria-pressed="true"] { background: color-mix(in srgb, var(--brand) 10%, var(--card)); border-color: var(--brand); color: var(--brand); }
-.xnums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.xnums { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; align-items: end; }
+.xnum { white-space: nowrap; }
 .xnum span { display: flex; align-items: center; gap: 4px; }
 .xnum em { font-style: normal; color: var(--muted); font-size: 13px; }
 .sheet .sec-title { margin: 16px 0 8px; }
@@ -2896,8 +2897,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     eggs: { diet: ['omni', 'vegetarian'] },
     fish: { diet: ['omni'] },
   };
-  const ageOf = (p) => (p.by ? new Date().getFullYear() - p.by : 0);
-  const bmiOf = (p) => (p.h && p.w ? p.w / ((p.h / 100) ** 2) : 0);
+  const ageOf = (p) => { const a = p.by ? new Date().getFullYear() - p.by : 0; return a >= 14 && a <= 110 ? a : 0; };   // a half-typed year is no age
+  const bmiOf = (p) => (p.h >= 120 && p.h <= 230 && p.w >= 35 && p.w <= 250 ? p.w / ((p.h / 100) ** 2) : 0);
   function applies(id, p) {
     const r = APPLIES[id];
     if (!r) return true;
@@ -3301,7 +3302,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   }, true);
 
   /* Профил за тренировките: view or edit; the health answer needs its own consent */
-  let st = null, health = null, thenFood = false, reflow = false;
+  let st = null, health = null, thenFood = false, depLast = '';
   /* the answers: only those that apply to this person (APPLIES) */
   function chips(k, list, multi) {
     const opts = list.filter((o) => applies(o[0], st));
@@ -3331,6 +3332,33 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     st.healthNo = health === false;
     if (health !== true) st.contra = [];
   }
+  /* what depends on the sex, the age, the BMI and the diet: rebuilt in place when they change (the fields keep the focus) */
+  function depHtml() {
+    const sub = (t) => ` <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· ${t}</span>`;
+    let h = '';
+    if (!st.sex) {
+      h += `<p class="xhint xwait">Изберете пол — въпросите след това са според него.</p>`;
+    } else {
+      h += `<p class="sec-title">Цели${sub('до ' + MAX_GOALS)}${infoBtn('goals')}</p>${goalChips()}
+      <p class="sec-title">Колко често спортувате</p>${chips('fit', FITNESS, false)}`;
+      if (xems()) {
+        h += `<p class="sec-title">Зони за акцент${sub('няколко')}</p>${chips('focus', FOCUS, true)}
+        <p class="sec-title">Какво да имаме предвид${sub('ако има')}</p>${chips('cond', COND, true)}${nutri() ? chips('fcond', FCOND, true) : ''}`;
+      } else {
+        h += `<p class="sec-title">Какво да имаме предвид${sub('ако има')}</p>${chips('cond', NCOND, true)}${chips('fcond', [...FCOND, ...FSTOP], true)}`;
+      }
+      if (nutri()) h += `<p class="sec-title">Хранене</p>${chips('diet', DIET, false)}
+        <p class="sec-title">Непоносимост или алергия${sub('ако има')}${infoBtn('intol')}</p>${chips('intol', INTOL, true)}`;
+    }
+    if (xems() && st.sex) {
+      h += `<p class="sec-title">Има ли медицинска причина да не тренирате с EMS?</p>
+      <div class="xchips"><button type="button" class="xchip" data-h="0" aria-pressed="${health === false}">Не</button><button type="button" class="xchip" data-h="1" aria-pressed="${health === true}">Да или не знам</button></div>
+      ${health === true ? `${chips('contra', CONTRA, true)}<p class="small muted">Ще го обсъдим с Вас преди тренировката.</p>` : ''}
+      <label class="f">Нещо друго, което да знаем<textarea id="x-note" maxlength="300" style="min-height:64px" placeholder="по желание">${esc(st.note || '')}</textarea></label>
+      ${health === true ? `<label class="tick"><input type="checkbox" id="x-consent"><span>${st.sex === 'F' ? 'Съгласна' : 'Съгласен'} съм данните за здравето ми да се изпратят на ${esc(A.cfg().brand.name)}, само за безопасна тренировка.</span></label>` : ''}`;
+    }
+    return h;
+  }
   function openData(edit) {
     if (!st || !edit) { st = prof(); health = (st.contra || []).length ? true : st.healthNo ? false : null; }
     const c = contact();
@@ -3352,27 +3380,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       const sub = (t) => ` <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· ${t}</span>`;
       html += `<p class="sec-title">За Вас</p>${chips('sex', SEX, false)}
         <div class="xnums">${num('x-by', 'Година на раждане', '', st.by, 1925, new Date().getFullYear() - 14)}${num('x-h', 'Ръст', 'см', st.h, 120, 230)}${num('x-w', 'Тегло', 'кг', st.w, 35, 250)}</div>`;
-      if (!st.sex) {
-        html += `<p class="xhint xwait">Изберете пол — въпросите след това са според него.</p>`;
-      } else {
-        html += `<p class="sec-title">Цели${sub('до ' + MAX_GOALS)}${infoBtn('goals')}</p>${goalChips()}
-        <p class="sec-title">Колко често спортувате</p>${chips('fit', FITNESS, false)}`;
-        if (xems()) {
-          html += `<p class="sec-title">Зони за акцент${sub('няколко')}</p>${chips('focus', FOCUS, true)}
-          <p class="sec-title">Какво да имаме предвид${sub('ако има')}</p>${chips('cond', COND, true)}${nutri() ? chips('fcond', FCOND, true) : ''}`;
-        } else {
-          html += `<p class="sec-title">Какво да имаме предвид${sub('ако има')}</p>${chips('cond', NCOND, true)}${chips('fcond', [...FCOND, ...FSTOP], true)}`;
-        }
-        if (nutri()) html += `<p class="sec-title">Хранене</p>${chips('diet', DIET, false)}
-          <p class="sec-title">Непоносимост или алергия${sub('ако има')}${infoBtn('intol')}</p>${chips('intol', INTOL, true)}`;
-      }
-      if (xems() && st.sex) {
-        html += `<p class="sec-title">Има ли медицинска причина да не тренирате с EMS?</p>
-        <div class="xchips"><button type="button" class="xchip" data-h="0" aria-pressed="${health === false}">Не</button><button type="button" class="xchip" data-h="1" aria-pressed="${health === true}">Да или не знам</button></div>
-        ${health === true ? `${chips('contra', CONTRA, true)}<p class="small muted">Ще го обсъдим с Вас преди тренировката.</p>` : ''}
-        <label class="f">Нещо друго, което да знаем<textarea id="x-note" maxlength="300" style="min-height:64px" placeholder="по желание">${esc(st.note || '')}</textarea></label>
-        ${health === true ? `<label class="tick"><input type="checkbox" id="x-consent"><span>${st.sex === 'F' ? 'Съгласна' : 'Съгласен'} съм данните за здравето ми да се изпратят на ${esc(A.cfg().brand.name)}, само за безопасна тренировка.</span></label>` : ''}`;
-      }
+      depLast = depHtml();
+      html += `<div id="x-dep">${depLast}</div>`;
       html += `
         <p class="err" id="x-err"></p>
         <div class="acts"><button class="btn" data-go="send">Запази профила</button><button class="btn quiet" data-xb>Назад</button></div>`;
@@ -3380,16 +3389,16 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     A.sheet(html, onClick(edit));
     if (edit) ['x-by', 'x-h', 'x-w'].forEach((id) => {   // the year, height and weight decide what applies: the form follows them
       const el = document.getElementById(id);
-      if (el) el.addEventListener('change', () => {
-        if (reflow) return;   // removing the sheet blurs the field, which fires "change" again
-        reflow = true;
-        setTimeout(() => {
-          const sh = document.querySelector('.sheet'), y = sh ? sh.scrollTop : 0;
-          collect(); fitProfile(st); openData(true);
-          const s2 = document.querySelector('.sheet'); if (s2) s2.scrollTop = y;
-          reflow = false;
-        });
-      });
+      if (!el) return;
+      let t = 0;
+      const follow = () => {   // rebuilt only when something changes: a tap that blurs the field must still land on its chip
+        clearTimeout(t);
+        collect(); fitProfile(st);
+        const d = document.getElementById('x-dep'), h = depHtml();
+        if (d && h !== depLast) { d.innerHTML = h; depLast = h; }
+      };
+      el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(follow, 450); });   // while typing: once it stops
+      el.addEventListener('change', follow);
     });
   }
   const onClick = (edit) => async (e) => {

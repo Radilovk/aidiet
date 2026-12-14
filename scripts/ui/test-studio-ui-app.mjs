@@ -89,7 +89,7 @@ await page.route('https://aidiet.radilov-k.workers.dev/**', async (route) => {
 });
 const ln = () => page.evaluate(() => JSON.parse(localStorage.getItem('__ln')));
 let fails = 0;
-const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, '—', e.message.split('\n')[0]); await page.screenshot({ path: `${OUT}/app-fail-${name.replace(/\W+/g, '_')}.png` });
+const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, '—', e.message.split('\n')[0], (String(e.stack).match(/test-studio-ui-app.mjs:\d+/) || [''])[0]); await page.screenshot({ path: `${OUT}/app-fail-${name.replace(/\W+/g, '_')}.png` });
   await page.evaluate(() => { try { window.StudioApp.closeSheet(); } catch (_) {} document.querySelectorAll('.viewer, .upcoming').forEach((x) => x.remove()); }).catch(() => {}); await page.waitForTimeout(400); } };   // one failure does not take the next steps with it
 const eq = (a, b, m) => { if (a !== b) throw new Error(`${m}: ${a} ≠ ${b}`); };
 
@@ -521,6 +521,7 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.click('.sheet .xfood');   // no goals yet: the profile first, then straight to the advice
   // the sex first: until it is known, nothing that depends on it is offered
   await page.waitForSelector('.sheet .xwait');
+  await page.waitForSelector('.sheet .xtip:has-text("Изберете целите си")');
   eq(await page.locator('.xchip[data-g]').count(), 0, 'goals before the sex');
   // what applies to whom: a man never sees cellulite, a birth, a pregnancy or the menopause
   await page.click('.xchip[data-k=sex][data-v=M]');
@@ -543,7 +544,6 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   eq(await page.locator('.xchip[data-g=fat], .xchip[data-g=belly]').count(), 0, 'weight loss offered under BMI 18.5');
   await page.fill('#x-w', ''); await page.locator('#x-w').dispatchEvent('change');
   await page.waitForSelector('.xchip[data-g=fat]');
-  await page.waitForSelector('.sheet .xtip:has-text("Изберете целите си")');
   if (await page.locator('.xchip[data-k=focus]').count() || await page.locator('.xchip[data-h]').count()) throw new Error('EMS questions without XEMS (they would go nowhere)');
   await page.click('.sheet .xphone [data-info=phone]');   // an "i": its own window over the sheet
   await page.waitForSelector('.imodal h4:has-text("Къде са данните")');
