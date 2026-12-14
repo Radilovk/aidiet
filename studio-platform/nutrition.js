@@ -152,6 +152,12 @@ const FREE = ['без лактоза', 'безлактоз', 'без глуте�
 
 /** which of the client's limits this food breaks ('' = none) */
 export function breaks(name, i) {
+  // a sentence is read part by part: «соево мляко и бадеми» — the soy milk is fine, the almonds are not
+  const parts = String(name || '').toLowerCase().replace(/овесени ядки/g, 'овесени зърна').split(/,|;|\s(?:и|или|с|със|без да)\s/);
+  if (parts.length > 1) { for (const p of parts) { const b = breaks1(p, i); if (b) return b; } return ''; }
+  return breaks1(parts[0], i);
+}
+function breaks1(name, i) {
   const n = ' ' + String(name || '').toLowerCase() + ' ';
   const has = (list) => list.some((s) => n.includes(s));
   if (has(FREE) && !has(MEAT)) {
