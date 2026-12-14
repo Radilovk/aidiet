@@ -81,8 +81,10 @@ async function slots(sel = '.slot') {
 page.setDefaultTimeout(8000);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
+let slowNutri = 0;   // ms: the advice answers late, to see the waiting
 await page.route('https://aidiet.radilov-k.workers.dev/**', async (route) => {
   const rq = route.request();
+  if (slowNutri && rq.url().includes('/api/s/nutrition')) await new Promise((res) => setTimeout(res, slowNutri));
   const r = await handleStudioApi(new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: ['GET', 'HEAD'].includes(rq.method()) ? undefined : rq.postData() }), env, { waitUntil() {} });
   const headers = {}; r.headers.forEach((v, k) => { headers[k] = v; });
   await route.fulfill({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()) });
@@ -533,6 +535,7 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.waitForSelector('.sheet .xtip:has-text("Изберете целите си")');
   eq(await page.locator('.xchip[data-g]').count(), 0, 'goals before the sex');
   // what applies to whom: a man never sees cellulite, a birth, a pregnancy or the menopause
+  await page.evaluate(() => { window.__sh = document.querySelector('.sheet'); window.__back = document.querySelector('.back'); window.__sex = document.querySelector('.xchip[data-k=sex][data-v=F]'); });
   await page.click('.xchip[data-k=sex][data-v=M]');
   await page.waitForSelector('.xchip[data-g=fat]');
   const womenOnly = '.xchip[data-g=cellulite], .xchip[data-v=postpartum], .xchip[data-v=pregnancy], .xchip[data-v=menopause]';
@@ -564,6 +567,12 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   if (!(await page.locator('.xchip[data-g=muscle]').isDisabled())) throw new Error('muscle can go with weight loss');
   if (!/не върви/.test(await page.locator('.xhint').textContent())) throw new Error('no hint why');
   await page.click('.xchip[data-g=belly]');
+  // every answer above changed the form in place: the same sheet, the same backdrop, the same chips — nothing blinks
+  eq(await page.evaluate(() => document.querySelector('.sheet') === window.__sh && document.querySelector('.back') === window.__back
+    && document.querySelector('.xchip[data-k=sex][data-v=F]') === window.__sex), true, 'the sheet was built again on a tap (a flash)');
+  const y0 = await page.evaluate(() => { const sh = document.querySelector('.sheet'); sh.scrollTop = 200; return sh.scrollTop; });
+  await page.click('.xchip[data-g=belly]'); await page.click('.xchip[data-g=belly]');
+  eq(await page.evaluate(() => document.querySelector('.sheet').scrollTop), y0, 'the sheet scrolled on a tap');
   await page.locator('.xchip[data-g=fat]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/app-n0-goals.png` });
   if (!(await page.locator('.xchip[data-g=energy]').isDisabled())) throw new Error('a fourth goal');
@@ -571,8 +580,16 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.click('.xchip[data-k=diet][data-v=vegetarian]'); await page.click('.xchip[data-k=intol][data-v=lactose]'); await page.click('.xchip[data-k=fcond][data-v=bp]');
   if (await page.locator('#x-consent').count()) throw new Error('the XEMS consent without XEMS');
   await page.screenshot({ path: `${OUT}/app-n1-goals.png`, fullPage: true });
+  slowNutri = 3500;
   await page.click('[data-go=send]');
-  await page.waitForSelector('.sheet .nf-tl .nf-green .nf-f');   // saved → the advice, no detour
+  await page.waitForSelector('.sheet .nf-think .nf-orb');   // at once: the work is seen going on
+  eq(await page.evaluate(() => document.querySelector('.sheet') === window.__sh), true, 'the sheet closed and opened again on save');
+  await page.waitForSelector('.sheet .nf-steps li.done');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/app-n1b-think.png` });
+  slowNutri = 0;
+  await page.waitForSelector('.sheet .nf-tl .nf-green .nf-f', { timeout: 10000 });   // saved → the advice, no detour
+  eq(await page.locator('.sheet .nf-think').count(), 0, 'the waiting stays after the answer');
   const p = await page.evaluate(() => Object.entries(localStorage).find(([k]) => /profile/.test(k) && /goals/.test(localStorage.getItem(k))));
   if (!p || JSON.parse(p[1]).goals.join() !== 'fat,cellulite,belly') throw new Error('goals not kept: ' + (p && p[1]));
   await page.click('.sheet [data-info=tiles]');
@@ -590,8 +607,12 @@ await step('Хранене за целите (ergoline): до 3 съвмести
     await page.waitForTimeout(150);
     await page.screenshot({ path: `${OUT}/app-n2-food-${i}.png` });
   }
+  for (const im of ['.sheet .nb .nb-mark', '.sheet .nb .nb-word']) {   // the Nutriin mark and word are drawn, wherever the page is served from
+    await page.waitForFunction((q) => { const el = document.querySelector(q); return el && el.complete && el.naturalWidth > 0; }, im);
+  }
   await page.click('.sheet [data-go=nutriin]');
   await page.waitForSelector('.sheet .ni-grid');
+  await page.waitForFunction(() => [...document.querySelectorAll('.sheet .ni-hero img')].every((el) => el.complete && el.naturalWidth > 0));
   if (/лв|€|EUR|цена/i.test(await page.locator('.sheet').textContent())) throw new Error('a price in the app');
   if (PLATFORM === 'ios') {
     await page.waitForSelector('.sheet a.btn.ni[href="https://apps.apple.com/bg/app/nutriin/id1"]');

@@ -416,7 +416,13 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 
 /* ════ the XEMS module ════ */
 .xchips { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; }
-.xchip { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--slot-line); background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; transition: transform .12s, background .15s; }
+.xchip { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--slot-line); background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; transition: transform .12s, background-color .2s ease, border-color .2s ease, color .2s ease, opacity .2s ease; }
+/* forms that change while one answers: nothing blinks — what stays only changes colour, what comes fades in softly */
+.sheet.swap > * { animation: sheetSwap .22s ease both; }
+@keyframes sheetSwap { from { opacity: 0; } to { opacity: 1; } }
+.m-in { animation: mIn .26s ease both; }
+@keyframes mIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .sheet.swap > *, .m-in { animation: none; } }
 .xchip:active { transform: scale(.96); }
 .xchip[aria-pressed="true"] { background: color-mix(in srgb, var(--brand) 10%, var(--card)); border-color: var(--brand); color: var(--brand); }
 .xnums { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; align-items: end; }
@@ -457,6 +463,26 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .nf-sup .i { color: var(--brand); flex: none; width: 18px; height: 18px; }
 .nf-sup small { color: var(--muted); }
 .nf-note { font-size: 12px; color: var(--muted); text-align: center; margin: 14px 8px 0; }
+/* the advice being written: a breathing apple, the steps light up in turn */
+.nf-think { margin-top: 14px; padding: 22px 16px 18px; border-radius: 22px; background: var(--soft); text-align: center; }
+.nf-orb { position: relative; width: 76px; height: 76px; margin: 2px auto 14px; display: grid; place-items: center; border-radius: 50%; color: var(--brand);
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--brand) 16%, var(--card)), color-mix(in srgb, var(--brand) 6%, var(--card))); }
+.nf-orb .i { width: 30px; height: 30px; animation: nfBreath 3.2s ease-in-out infinite; }
+.nf-orb i { position: absolute; inset: -6px; border-radius: 50%; border: 2px solid transparent; border-top-color: color-mix(in srgb, var(--brand) 70%, transparent); animation: nfTurn 2.4s linear infinite; }
+.nf-orb i + i { inset: -12px; border-top-color: transparent; border-bottom-color: color-mix(in srgb, var(--brand) 35%, transparent); animation-duration: 3.6s; animation-direction: reverse; }
+@keyframes nfTurn { to { transform: rotate(360deg); } }
+@keyframes nfBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+.nf-think-t { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
+.nf-steps { list-style: none; margin: 0 auto; padding: 0; display: grid; gap: 8px; max-width: 260px; text-align: left; }
+.nf-steps li { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); transition: color .3s ease; }
+.nf-steps .i { flex: none; width: 20px; height: 20px; padding: 3px; border-radius: 50%; color: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 45%, transparent);
+  transition: background-color .3s ease, color .3s ease, box-shadow .3s ease; }
+.nf-steps li.on { color: var(--text); }
+.nf-steps li.on .i { box-shadow: inset 0 0 0 2px var(--brand); animation: nfDot 1.4s ease-in-out infinite; }
+.nf-steps li.done { color: var(--text); }
+.nf-steps li.done .i { background: var(--brand); color: #fff; box-shadow: none; }
+@keyframes nfDot { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
+@media (prefers-reduced-motion: reduce) { .nf-orb .i, .nf-orb i, .nf-steps li.on .i { animation: none; } }
 .nf-skel { height: 34px; border-radius: 12px; background: var(--soft); animation: nfPulse 1.2s ease-in-out infinite alternate; }
 @keyframes nfPulse { from { opacity: .55; } to { opacity: 1; } }
 /* the "i" and its window */
@@ -1268,20 +1294,66 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   $('bar-go').onclick = () => openBook();
 
   /* ── sheets ── */
-  let back = null;
+  let back = null, sheetClick = null;
+  /* a sheet that is already open stays open: only its content changes (no dark flash of a new backdrop, no second rise) */
   function sheet(html, onClick) {
+    sheetClick = onClick || null;
+    if (back && back.isConnected) {
+      const sh = back.firstChild;
+      const h0 = sh.offsetHeight;
+      sh.style.transition = ''; sh.style.height = '';
+      sh.innerHTML = html;
+      sh.scrollTop = 0;
+      sh.classList.remove('swap'); void sh.offsetWidth; sh.classList.add('swap');   // the new content fades in, the glass stays
+      const h1 = sh.offsetHeight;
+      if (h0 && h1 && Math.abs(h1 - h0) > 2 && !matchMedia('(prefers-reduced-motion: reduce)').matches) {   // its height glides, it does not jump
+        sh.style.height = h0 + 'px'; void sh.offsetWidth;
+        sh.style.transition = 'height .32s cubic-bezier(.2, .8, .2, 1)'; sh.style.height = h1 + 'px';
+        const tok = sh.dataset.glide = String(Date.now() + Math.random());
+        const done = () => { if (sh.dataset.glide !== tok) return; sh.style.transition = ''; sh.style.height = ''; sh.removeEventListener('transitionend', end); };
+        const end = (e) => { if (e.target === sh && e.propertyName === 'height') done(); };
+        sh.addEventListener('transitionend', end);
+        setTimeout(done, 420);
+      }
+      return sh;
+    }
     closeSheet();
     back = document.createElement('div');
     back.className = 'back';
     back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
     back.addEventListener('click', (e) => {
       if (e.target === back || e.target.closest('[data-close]')) { closeSheet(); return; }
-      if (onClick) onClick(e);
+      if (sheetClick) sheetClick(e);
     });
     document.body.appendChild(back);
     return back.firstChild;
   }
-  function closeSheet() { if (back) { back.remove(); back = null; } }
+  /* the same part of a form, rebuilt without a flash: the nodes that stay are only updated (a chip keeps its place and
+     colours over its transition), new ones fade in, gone ones leave — the page does not blink or jump */
+  function morph(live, html) {
+    const tpl = document.createElement('template');
+    tpl.innerHTML = html;
+    const walk = (a, b) => {
+      const an = [...a.childNodes], bn = [...b.childNodes];
+      bn.forEach((n, i) => {
+        const o = an[i];
+        if (!o) { const c = n.cloneNode(true); if (c.nodeType === 1) c.classList.add('m-in'); a.appendChild(c); return; }
+        if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName || (o.nodeType === 1 && o.id !== n.id)) {
+          const c = n.cloneNode(true); if (c.nodeType === 1) c.classList.add('m-in'); a.replaceChild(c, o); return;
+        }
+        if (o.nodeType !== 1) { if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue; return; }
+        const fresh = o.classList.contains('m-in');   // a fade that has begun keeps running
+        [...o.attributes].forEach((at) => { if (!n.hasAttribute(at.name)) o.removeAttribute(at.name); });
+        [...n.attributes].forEach((at) => { if (o.getAttribute(at.name) !== at.value) o.setAttribute(at.name, at.value); });
+        if (fresh) o.classList.add('m-in');
+        if (o.nodeName === 'TEXTAREA' || o.nodeName === 'INPUT') return;   // what the person typed stays
+        walk(o, n);
+      });
+      an.slice(bn.length).forEach((o) => o.remove());
+    };
+    walk(live, tpl.content);
+  }
+  function closeSheet() { if (back) { back.remove(); back = null; sheetClick = null; } }
   function busy(btn, text) { if (btn) { btn.disabled = true; btn.dataset.label = btn.innerHTML; btn.textContent = text; } }
   function unbusy(btn) { if (btn && btn.dataset.label) { btn.disabled = false; btn.innerHTML = btn.dataset.label; } }
 
@@ -2834,7 +2906,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     });
   } catch (_) {}
   window.StudioApp = {
-    cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, closeSheet, ic, esc, toast, busy, unbusy, openPage,
+    cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     openProfile, openMe, showTerms, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {
       const since = Date.now() - 28 * 864e5;
@@ -3362,6 +3434,18 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     }
     return h;
   }
+  /* an answer changed: the chips above the dependent part take their state, the dependent part follows in place */
+  function refreshForm() {
+    const d = document.getElementById('x-dep');
+    if (!d) return;
+    document.querySelectorAll('.sheet .xchip[data-k]').forEach((b) => {
+      if (d.contains(b)) return;
+      const v = st[b.dataset.k];
+      b.setAttribute('aria-pressed', String(b.dataset.m ? (v || []).includes(b.dataset.v) : v === b.dataset.v));
+    });
+    const h = depHtml();
+    if (h !== depLast) { A.morph(d, h); depLast = h; }
+  }
   function openData(edit) {
     if (!st || !edit) { st = prof(); health = (st.contra || []).length ? true : st.healthNo ? false : null; }
     const c = contact();
@@ -3397,8 +3481,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       const follow = () => {   // rebuilt only when something changes: a tap that blurs the field must still land on its chip
         clearTimeout(t);
         collect(); fitProfile(st);
-        const d = document.getElementById('x-dep'), h = depHtml();
-        if (d && h !== depLast) { d.innerHTML = h; depLast = h; }
+        refreshForm();
       };
       el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(follow, 450); });   // while typing: once it stops
       el.addEventListener('change', follow);
@@ -3409,7 +3492,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (e.target.closest('[data-go=edit]')) { openData(true); return; }
     const chip = e.target.closest('.xchip');
     if (chip) {
-      const y = document.querySelector('.sheet').scrollTop;
       collect();
       if (chip.dataset.h !== undefined) health = chip.dataset.h === '1';
       else if (chip.dataset.g) {
@@ -3421,8 +3503,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       else if (chip.dataset.m) { const l = st[chip.dataset.k] || []; const i = l.indexOf(chip.dataset.v); if (i >= 0) l.splice(i, 1); else l.push(chip.dataset.v); st[chip.dataset.k] = l; }
       else st[chip.dataset.k] = st[chip.dataset.k] === chip.dataset.v ? '' : chip.dataset.v;
       fitProfile(st);
-      openData(true);
-      const sh = document.querySelector('.sheet'); if (sh) sh.scrollTop = y;
+      refreshForm();   // in place: the sheet does not close and open again, the screen does not blink
       return;
     }
     const go = e.target.closest('[data-go=send]');
@@ -3504,10 +3585,32 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const DAY_IC = [[/закуск/i, 'sun'], [/обяд/i, 'plate'], [/вечер/i, 'moon'], [/преди/i, 'bolt'], [/след/i, 'spark'], [/вода/i, 'drop'], [/междин|снак/i, 'apple']];
   const dayIc = (t) => (DAY_IC.find(([re]) => re.test(t)) || [0, 'clock'])[1];
   /* the Nutriin card: its own world (the deep teal of its glass, the apple drawn in one line, its words) */
-  const NI_MARK = 'brand/nutriin-mark-dark.svg', NI_WORD = 'brand/nutriin-wordmark-dark.svg';
+  /* the mark and the word ride inside the page (data: URLs): no path to break — the app, the web, a studio's own address, offline.
+     Copies of brand/nutriin-mark-dark.svg and brand/nutriin-wordmark-dark.svg (scripts/test-studio-platform.mjs checks they match). */
+  const NI_SVG = (svg) => 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  const NI_MARK = NI_SVG(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="181 177 872 869" role="img" aria-label="Nutriin"><defs><linearGradient id="ds" gradientUnits="userSpaceOnUse" x1="260" y1="1040" x2="980" y2="300"><stop offset="0" stop-color="#1FB8A4"/><stop offset=".55" stop-color="#2CCB82"/><stop offset="1" stop-color="#4ED987"/></linearGradient><linearGradient id="dl" gradientUnits="userSpaceOnUse" x1="600" y1="440" x2="900" y2="180"><stop offset="0" stop-color="#7EDB5A"/><stop offset="1" stop-color="#B5E86A"/></linearGradient></defs><g fill-rule="evenodd"><path d="M293.2,403.4 C272.2,420.7 254.8,442.5 240.2,465.3 C148.8,608.1 198.7,781.4 292.1,909.0 C324.4,953.1 363.2,993.1 412.5,1017.8 C438.0,1030.6 470.4,1041.0 499.0,1033.1 C539.4,1021.9 536.0,984.6 536.0,951.1 C536.0,873.8 536.0,796.4 536.0,719.1 C536.0,690.6 546.1,635.2 507.5,628.5 C476.7,623.1 465.7,652.1 465.0,676.8 C463.0,746.6 465.0,816.9 465.0,886.8 C465.0,904.6 466.3,923.0 465.0,940.8 C464.3,948.7 465.0,957.2 456.3,960.6 C447.0,964.2 434.9,956.7 427.3,952.2 C403.5,938.2 384.7,915.1 367.8,893.7 C302.9,811.7 247.8,712.3 256.5,604.2 C265.3,495.3 367.8,379.4 484.9,406.7 C540.2,419.7 573.1,470.1 630.2,466.1 C669.4,463.4 698.0,433.7 731.9,417.6 C786.5,391.6 849.6,400.0 896.2,438.5 C912.7,452.1 926.8,468.4 938.3,486.3 C1012.7,602.3 971.8,727.6 904.3,834.8 C886.6,862.9 866.3,889.7 844.0,914.4 C834.2,925.2 822.3,940.0 808.1,945.2 C780.8,955.3 763.2,917.3 750.7,899.2 C729.1,868.0 705.4,838.1 682.7,807.7 C667.3,787.0 652.9,764.6 635.8,745.4 C620.0,727.7 593.5,714.1 572.0,731.8 C553.2,747.3 558.0,777.7 558.0,799.2 C558.0,856.6 558.0,913.9 558.0,971.2 C558.0,993.6 556.9,1025.4 584.3,1032.7 C603.2,1037.7 620.7,1024.4 626.0,1006.7 C629.6,994.9 628.1,981.2 628.2,969.0 C628.4,947.0 628.5,925.0 628.7,903.0 C628.7,891.8 628.1,880.3 628.9,869.1 C629.1,867.1 628.0,858.1 631.4,858.1 C634.7,858.2 639.2,866.8 641.0,869.0 C650.1,880.5 658.6,892.5 667.4,904.2 C685.8,928.7 704.2,953.2 722.6,977.8 C747.0,1010.3 770.5,1041.9 816.2,1022.8 C863.3,1003.1 908.0,946.6 937.9,906.6 C1025.4,789.4 1076.9,640.8 1017.2,498.9 C1007.6,476.1 995.6,454.6 980.5,435.0 C961.4,410.4 937.8,388.6 910.8,373.0 C850.2,337.9 779.7,339.6 717.2,368.2 C690.0,380.7 647.6,416.8 619.1,411.8 C603.2,409.0 590.6,397.7 577.7,388.9 C562.0,378.2 544.8,368.0 527.0,361.1 C447.0,330.0 358.0,349.5 293.2,403.4Z" fill="url(#ds)"/><path d="M828.1,193.5 C818.1,182.2 778.9,188.1 765.2,190.4 C702.3,200.9 649.0,241.3 621.0,298.7 C612.1,317.2 606.6,337.8 609.3,358.4 C610.2,365.3 611.3,375.0 616.9,379.9 C623.8,385.9 631.6,383.4 639.3,380.3 C654.5,374.2 667.4,362.5 682.8,356.1 C704.8,346.9 729.2,343.3 750.9,333.2 C787.1,316.4 813.4,284.2 824.8,246.3 C828.6,233.5 838.0,204.8 828.1,193.5Z M786.7,235.6 C790.6,241.8 777.4,261.6 773.6,266.9 C751.9,297.5 720.1,306.9 687.3,321.0 C675.5,326.1 664.9,332.1 654.7,340.0 C652.4,341.8 639.0,354.6 636.9,352.1 C635.3,350.2 638.1,344.1 638.7,342.2 C642.0,331.4 648.0,321.5 653.7,311.9 C674.9,276.6 708.4,251.3 747.6,239.1 C754.0,237.1 782.5,229.0 786.7,235.6Z" fill="url(#dl)"/></g></svg>`);
+  const NI_WORD = NI_SVG(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 2875 874" role="img" aria-label="Nutriin"><defs><linearGradient id="ww" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#7EDB5A"/><stop offset="1" stop-color="#B5E86A"/></linearGradient></defs><g transform="translate(20,840) scale(1)"><g fill="#EAF6F2"><path d="M407 0L407 -276Q407 -334 372 -371Q337 -408 280 -408Q241 -408 211.5 -391Q182 -374 165.5 -344.5Q149 -315 149 -277L114 -296Q114 -350 138.5 -392Q163 -434 205.5 -458.5Q248 -483 303 -483Q357 -483 398.5 -456Q440 -429 464 -385.5Q488 -342 488 -291L488 0ZM68 0L68 -473L149 -473L149 0ZM791 10Q733 10 687.5 -16.5Q642 -43 616.5 -89.5Q591 -136 591 -198L591 -473L671 -473L671 -201Q671 -160 685.5 -130Q700 -100 727.5 -83.5Q755 -67 791 -67Q848 -67 880 -103Q912 -139 912 -201L912 -473L992 -473L992 -198Q992 -136 966.5 -89Q941 -42 895.5 -16Q850 10 791 10ZM1178 0L1178 -671L1259 -671L1259 0ZM1061 -400L1061 -473L1376 -473L1376 -400ZM1455 0L1455 -473L1536 -473L1536 0ZM1536 -272L1504 -286Q1504 -376 1546.5 -429.5Q1589 -483 1667 -483Q1702 -483 1731.5 -470Q1761 -457 1786 -429L1733 -374Q1717 -392 1697.5 -399.5Q1678 -407 1653 -407Q1602 -407 1569 -373Q1536 -339 1536 -272Z"/><g transform="translate(1791,0)"><path d="M68 0L68 -473L149 -473L149 0Z"/></g><circle cx="1899.5" cy="-595" r="58"/></g><g fill="#4ADE80"><g transform="translate(2020,0)"><path d="M56 0L56 -473L198 -473L198 0Z"/></g><g transform="translate(2268,0)"><path d="M378 0L378 -276Q378 -317 353 -342.5Q328 -368 289 -368Q262 -368 241.5 -356.5Q221 -345 210 -324.5Q199 -304 199 -277L143 -304Q143 -361 168 -404Q193 -447 236.5 -471Q280 -495 336 -495Q390 -495 431.5 -468.5Q473 -442 497 -400Q521 -358 521 -308L521 0ZM56 0L56 -485L199 -485L199 0Z"/></g><g fill="url(#ww)"><path transform="translate(2139.0,-518.0) rotate(-47)" d="M0,0 C64,-92 244,-108 350,0 C246,88 80,78 0,0Z"/></g></g></g></svg>`);
   const niBanner = () => `<button class="nb" data-go="nutriin"><img class="nb-mark" src="${NI_MARK}" alt=""><span class="nb-body">
     <img class="nb-word" src="${NI_WORD}" alt="Nutriin"><b>Започва отвътре.<br>Личи навън.</b><small>Пълен хранителен план — за всеки ден.</small>
     <span class="nb-cta">Разгледай ${ic('chev')}</span></span></button>`;
+  /* while the advice is being written: a calm breath and the steps lighting up one after another (no fake percent) */
+  const THINK = [['me', 'Профилът и целите'], ['scale', 'Данните от кантара'], ['foods', 'Подбор на храните'], ['day', 'Денят по часове'], ['check', 'Проверка на текста']];
+  let thinkAt = 0;
+  const thinkHtml = () => `<div class="nf-think" role="status" aria-live="polite"><div class="nf-orb" aria-hidden="true"><i></i><i></i>${ic('apple')}</div>
+    <p class="nf-think-t">Подготвяме съветите за Вас</p><ol class="nf-steps">${THINK.filter(([k]) => k !== 'scale' || cardId()).map(([k, t]) =>
+      `<li data-s="${k}">${ic('check')}<span>${t}</span></li>`).join('')}</ol></div>`;
+  function thinkTick() {   // what is done is checked, the next one breathes; the last waits for the answer
+    const ol = document.querySelector('.sheet .nf-steps');
+    if (!ol) return false;
+    const t = Date.now() - thinkAt, li = [...ol.children];
+    const scaleDone = !cardId() || !thinkWait;
+    const at = [0, 900, 2600, 7000, 13000];
+    let cur = 0;
+    li.forEach((x, i) => { const k = x.dataset.s, j = THINK.findIndex((s) => s[0] === k); if (t >= at[j] && (k !== 'foods' || scaleDone)) cur = i; });
+    li.forEach((x, i) => { x.className = i < cur ? 'done' : i === cur ? 'on' : ''; });
+    return true;
+  }
+  let thinkWait = false;
   function nutriHtml(d) {
     const p = prof();
     let html = `<h3 class="nf-h">Хранене за моите цели${infoBtn('food')}</h3>
@@ -3519,7 +3622,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       html += `<p class="sec-title">За деня${infoBtn('tiles', 'Как са сметнати')}</p><div class="xtiles"><div class="xtile">${ic('fire')}<b>${thousands(fp.kcal)}</b><small>kcal на ден</small></div>
       <div class="xtile">${ic('egg')}<b>${fp.protein}<em>г</em></b><small>протеин</small></div><div class="xtile">${ic('drop')}<b>${String(fp.water).replace('.', ',')}<em>л</em></b><small>вода</small></div></div>`;
     }
-    if (!d) return html + `<div class="nf-tl" style="margin-top:14px">${[70, 55, 62].map((w) => `<div class="nf-skel" style="width:${w}%"></div>`).join('')}</div>`;
+    if (!d) return html + thinkHtml();
     if (fp.scaleAt) html += `<p class="nf-scale">${ic('scale')}<span>Съобразено с кантара от ${esc(new Date(fp.scaleAt).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' }))}</span></p>`;
     if (d.summary) html += `<p class="nf-lead">${esc(d.summary)}</p>`;
     html += `<p class="sec-title">Храни${infoBtn('colors')}</p><div class="nf-tl">${gList('nf-green', 'Препоръчани', d.green)}${gList('nf-yellow', 'С мярка', d.yellow)}${gList('nf-red', 'Избягвайте', d.red)}</div>`;
@@ -3537,7 +3640,15 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       A.sheet(`<h3>Хранене за моите цели</h3><div class="policy">${ic('info')}<div>При ${stop} храненето се определя с лекар или диетолог.</div></div>${back}`, (e) => { if (e.target.closest('[data-xb]')) A.openProfile(); });
       return;
     }
-    if (cardId()) await loadFood().catch(() => false);   // the latest from the scale first
+    // the sheet opens at once and shows that the work goes on; the latest from the scale is read meanwhile
+    const c0 = load('nutri', null);
+    if (cardId() || !(c0 && c0.k === JSON.stringify(nutriInput()) && c0.d)) {
+      thinkAt = Date.now(); thinkWait = Boolean(cardId());
+      A.sheet(nutriHtml(null) + back, (e) => { if (e.target.closest('[data-xb]')) A.openProfile(); else if (e.target.closest('[data-go=goals]')) { thenFood = true; st = null; openData(true); } });
+      thinkTick();
+      const iv = setInterval(() => { if (!thinkTick()) clearInterval(iv); }, 300);
+    }
+    if (cardId()) { await loadFood().catch(() => false); thinkWait = false; thinkTick(); }
     const input = nutriInput();
     const k = JSON.stringify(input);
     const c = load('nutri', null);
@@ -3552,6 +3663,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         return;
       }
       if (e.target.closest('[data-go=goals]')) { thenFood = true; st = null; openData(true); return; }
+      if (e.target.closest('[data-go=nf-again]')) { openNutri(); return; }
       if (e.target.closest('[data-xb]')) A.openProfile();
       else if (e.target.closest('[data-go=nutriin]')) openNutriin();
     });
@@ -3560,7 +3672,11 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const r = await A.api('POST', 'nutrition', input).catch(() => null);
     if (r && r.status === 200 && r.d && r.d.green) {
       if (!r.d.fallback) save('nutri', { k, at: Date.now(), d: r.d });
-      if (document.querySelector('.sheet .nf-tl')) show(r.d);
+      if (document.querySelector('.sheet .nf-tl, .sheet .nf-think')) show(r.d);
+    } else if (!c && document.querySelector('.sheet .nf-think')) {   // no answer: say so where the waiting was
+      const w = document.querySelector('.sheet .nf-think');
+      w.innerHTML = `<p class="nf-think-t">Няма връзка в момента</p><p class="small muted">Опитайте след малко.</p><button class="btn sec" data-go="nf-again">Опитай пак</button>`;
+      w.removeAttribute('role');
     } else if (!c && document.querySelector('.sheet')) A.toast('Няма връзка — опитайте след малко.');
   }
 
