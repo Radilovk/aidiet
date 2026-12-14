@@ -466,7 +466,7 @@ await step('ПИН студио: регистрация с ПИН, после п
   await page.fill('#pp-pin', '4321'); await page.click('#pp-go');
   await page.waitForURL(/[?&]s=ergoline/); await page.waitForLoadState('load');
   await page.waitForSelector('#s-name:has-text("Xbody Studio Ergoline")');
-  await page.waitForSelector('#cal-card.folded #svc-pick:not(.hidden) + #cal-open');   // folded: the service and the button
+  await page.waitForSelector('#cal-card.folded #svc-pick:not(.hidden) ~ #cal-open');   // folded: the service and the button
   await page.screenshot({ path: `${OUT}/app-pin-folded.png` });
   await slots();
   eq(await page.locator('#onb:not(.hidden)').count(), 0, 'the first screen again after the PIN');

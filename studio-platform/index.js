@@ -16,6 +16,7 @@ export { fcmSetup } from './push.js';
 import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
 import { normalizeNutriInput, nutritionFor } from './nutrition.js';
+import { cardsOf, pickCards, useCard, releaseCard, cardOfBookings, cardSkips, cardSkip, clientCardRequest, clientCardGuarantee, clientCardCancel, adminCards, adminCard, adminCardSell, forgetCards } from './cards.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -230,11 +231,69 @@ async function metaFor(env, studio, ids) {
   }
   return out;
 }
-async function saveMeta(env, studio, id, svc) {
+async function saveMeta(env, studio, id, svc, onCard = false) {
   if (!svc) return;
   await env.STUDIO_DB.prepare('INSERT OR REPLACE INTO booking_meta (booking_id, studio_id, service, service_name, price) VALUES (?, ?, ?, ?, ?)')
-    .bind(id, studio.id, svc.id, svc.name, svc.price).run();
+    .bind(id, studio.id, svc.id, svc.name, onCard ? 0 : svc.price).run();   // on a card: nothing more to pay for it
 }
+/**
+ * one hour, inserted only when its calendar is free there (with the buffer) and the client holds nothing that overlaps —
+ * one statement, so two phones cannot both win. The calendar's row goes first (a check that sees the booking sees it).
+ * → 'ok' | 'taken' | 'yours' (the client's own hour overlaps)
+ */
+async function insertHour(env, studio, st, cal, f) {
+  const db = env.STUDIO_DB;
+  const pad = st.slot.buffer * 60000;
+  const c = inCal(st, cal, 'x');
+  if (cal !== null) await db.prepare('INSERT OR REPLACE INTO booking_cal (booking_id, studio_id, calendar) VALUES (?, ?, ?)').bind(f.id, studio.id, cal).run();
+  const r = await db.prepare(
+    `INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, code, card_pm, card_last4, stripe_customer, source, created_at, changed_at)
+     SELECT ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?, ?, ?, ?
+     WHERE NOT EXISTS (SELECT 1 FROM bookings x WHERE x.studio_id = ? AND x.status = 'booked' AND x.start_ms < ? AND x.end_ms > ?${c.sql})${notMine}`,
+  ).bind(f.id, studio.id, f.start, f.end, f.phone, f.name, f.code || '', f.card_pm || '', f.card_last4 || '', f.customer || '', f.source, f.now, f.now,
+    studio.id, f.end + pad, f.start - pad, ...c.args, studio.id, f.phone, f.end, f.start).run();
+  if (r.meta && r.meta.changes) return 'ok';
+  if (cal !== null) await db.prepare('DELETE FROM booking_cal WHERE booking_id = ?').bind(f.id).run();
+  const own = await db.prepare("SELECT 1 AS y FROM bookings WHERE studio_id = ? AND phone = ? AND status = 'booked' AND start_ms < ? AND end_ms > ?")
+    .bind(studio.id, f.phone, f.end, f.start).first();
+  return own ? 'yours' : 'taken';
+}
+
+/* ── the studio's own calendars (settings.calendars, e.g. Тренировки / Процедури): each service lives in one, one person
+      at a time in each, an hour taken in one leaves the others free. [] = the one line of hours (as before: null). ── */
+const mainCal = (st) => (st.calendars.length ? st.calendars[0].id : '');
+/** the calendar this service books in (null: the studio has no split) */
+function calOf(st, svc) {
+  if (!st.calendars.length) return null;
+  const id = svc && svc.calendar;
+  return st.calendars.some((c) => c.id === id) ? id : mainCal(st);
+}
+/** SQL: the booking (table alias a) is in calendar `cal` — a booking without a row is in the main one */
+function inCal(st, cal, a) {
+  if (cal === null || cal === undefined) return { sql: '', args: [] };
+  return { sql: ` AND COALESCE((SELECT k.calendar FROM booking_cal k WHERE k.booking_id = ${a}.id), ?) = ?`, args: [mainCal(st), cal] };
+}
+/** the calendar a booking is in (null: no split) */
+async function calOfBooking(env, studio, id) {
+  const st = studio.settings;
+  if (!st.calendars.length) return null;
+  const r = await env.STUDIO_DB.prepare('SELECT calendar FROM booking_cal WHERE booking_id = ?').bind(id).first();
+  return r && st.calendars.some((c) => c.id === r.calendar) ? r.calendar : mainCal(st);
+}
+/** Google: the calendar's own one, else the studio's (events are written there; only the main calendar is blocked by it) */
+function gcalWrite(st, cal) {
+  const c = cal ? st.calendars.find((x) => x.id === cal) : null;
+  return (c && c.calendarId) || st.google.calendarId;
+}
+function gcalBusy(st, cal) {
+  const c = cal ? st.calendars.find((x) => x.id === cal) : null;
+  if (c && c.calendarId) return c.calendarId;
+  return cal === null || cal === undefined || cal === mainCal(st) ? st.google.calendarId : '';
+}
+/** Acuity (XBODY Burgas) holds the main calendar's hours only */
+const acuityHere = (st, cal) => st.acuity && (cal === null || cal === undefined || cal === mainCal(st));
+/** SQL: the client holds no other hour that overlaps (any calendar) */
+const notMine = ` AND NOT EXISTS (SELECT 1 FROM bookings y WHERE y.studio_id = ? AND y.phone = ? AND y.status = 'booked' AND y.start_ms < ? AND y.end_ms > ?)`;
 
 /* ── the client's own PIN (settings.pinLogin; other studios never touch client_pins) ── */
 const PIN_RE = /^\d{4}$/;
@@ -393,9 +452,9 @@ const acuOf = (studio) => ({ calendar: studio.settings.acuityCalendar || '', typ
      move(email, phone, id, iso, acu) } — acu: acuOf(studio) */
 let acuityClient = null;
 let aiHook = null;       // set per request by the worker: prompt → the model's text (Gemini Flash, the daily budget checked)
-async function busyForMonth(env, studio, ym) {
-  const google = await googleBusy(env, studio, ym);
-  return studio.settings.acuity ? google.concat(await acuityBusy(studio, ym)) : google;
+async function busyForMonth(env, studio, ym, cal = null) {
+  const google = await googleBusy(env, studio, ym, gcalBusy(studio.settings, cal));
+  return acuityHere(studio.settings, cal) ? google.concat(await acuityBusy(studio, ym)) : google;
 }
 async function acuityBusy(studio, ym) {
   if (!acuityFree) throw new Error('acuity: not wired');
@@ -413,10 +472,9 @@ async function acuityBusy(studio, ym) {
   }
   return out;
 }
-async function googleBusy(env, studio, ym) {
-  const cal = studio.settings.google.calendarId;
+async function googleBusy(env, studio, ym, cal) {
   if (!cal) return [];
-  const key = `studio:busy:${studio.id}:${ym}`;
+  const key = `studio:busy:${studio.id}:${ym}${cal === studio.settings.google.calendarId ? '' : ':' + cal}`;
   if (env.page_content) {
     const hit = await env.page_content.get(key).catch(() => null);
     if (hit) return JSON.parse(hit);
@@ -430,10 +488,11 @@ async function googleBusy(env, studio, ym) {
   return busy;
 }
 
-async function bookedBetween(env, studioId, from, to, exceptId = '') {
+async function bookedBetween(env, studio, from, to, exceptId = '', cal = null) {
+  const c = inCal(studio.settings, cal, 'b');
   const r = await env.STUDIO_DB.prepare(
-    "SELECT id, start_ms AS start, end_ms AS end FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms < ? AND end_ms > ? AND id <> ?",
-  ).bind(studioId, to, from, exceptId).all();
+    `SELECT b.id, b.start_ms AS start, b.end_ms AS end FROM bookings b WHERE b.studio_id = ? AND b.status = 'booked' AND b.start_ms < ? AND b.end_ms > ? AND b.id <> ?${c.sql}`,
+  ).bind(studio.id, to, from, exceptId, ...c.args).all();
   return r.results || [];
 }
 
@@ -454,8 +513,9 @@ async function handleAvailability(env, ctx, studio, url) {
   const to = zonedMs(new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10), '00:00', st.timezone) + 864e5;
   let busy = [];
   let calendarOk = true;
-  try { busy = await busyForMonth(env, studio, ym); } catch (e) { calendarOk = false; console.warn('[studio] google busy failed:', e.message); }
-  const taken = [...(await bookedBetween(env, studio.id, from, to)), ...busy];
+  const cal = calOf(studio.settings, svc);
+  try { busy = await busyForMonth(env, studio, ym, cal); } catch (e) { calendarOk = false; console.warn('[studio] google busy failed:', e.message); }
+  const taken = [...(await bookedBetween(env, studio, from, to, '', cal)), ...busy];
   const body = JSON.stringify({ month: ym, days: calendarOk ? slotsForMonth(st, ym, taken) : {}, calendarOk, at: Date.now() });
   const resp = new Response(body, { status: 200, headers: { ...CORS, 'Cache-Control': 'public, max-age=30' } });
   if (cache && calendarOk) ctx.waitUntil(cache.put(cacheKey, new Response(body, { headers: { 'Cache-Control': `public, max-age=${AVAIL_TTL}` } })).catch(() => {}));
@@ -498,6 +558,28 @@ async function handlePush(env, studio, b) {
   const os = b.os === 'android' ? 'android' : 'ios';   // an Android app sends os: 'android' (its FCM token); older iPhone apps send none
   if (!(await savePushToken(env, studio.id, client.phone, b.push, b.on !== false, os))) return err('push');
   return json({ ok: true, live: os === 'android' ? fcmReady(env) : apnsReady(env) });
+}
+
+/** the client's cards: ask for one (cash / the card as the guarantee), take a request back, "no card for this service" */
+async function handleClientCard(env, studio, path, b) {
+  const client = await ownClient(env, studio, b);
+  if (!client) return err('token', 401);
+  const deps = { stripe, newId, hasStripe, cardLive };
+  try {
+    if (path === 'card-skip') {
+      const svc = String(b.service || '');
+      if (!/^[a-z0-9-]{0,24}$/.test(svc)) return err('service');
+      await cardSkip(env, studio, client.phone, svc);
+      return json({ ok: true, noAsk: await cardSkips(env, studio, client.phone) });
+    }
+    const r = path === 'card-request' ? await clientCardRequest(env, studio, client, b, deps)
+      : path === 'card-guarantee' ? await clientCardGuarantee(env, studio, client, b, deps)
+      : await clientCardCancel(env, studio, client, b);
+    return r.error ? err(r.error, r.status) : json(r);
+  } catch (e) {
+    console.error('[studio] card failed:', e.message);
+    return err('stripe', 502);
+  }
 }
 
 function readWho(b) {
@@ -567,16 +649,30 @@ async function handleBook(env, ctx, studio, b) {
   const failed = starts.filter((x) => !x.ms).map((x) => ({ time: x.t, error: 'not_offered' }));
   if (!ok.length) return json({ booked: [], failed }, 409);
 
-  // the client's limits: hours ahead, hours a day
-  const mine = (await env.STUDIO_DB.prepare("SELECT start_ms FROM bookings WHERE studio_id = ? AND phone = ? AND status = 'booked' AND start_ms > ?")
+  // the client's limits: hours ahead, hours a day (a day's limit is per calendar: a training and a procedure the same day)
+  const cal = calOf(st, svc);
+  const mc = inCal(st, cal, 'b');
+  const mine = (await env.STUDIO_DB.prepare("SELECT b.start_ms FROM bookings b WHERE b.studio_id = ? AND b.phone = ? AND b.status = 'booked' AND b.start_ms > ?")
     .bind(studio.id, who.phone, now).all()).results || [];
   if (mine.length + ok.length > st.rules.maxUpcoming) return json({ error: 'max_upcoming', max: st.rules.maxUpcoming }, 409);
+  const mineHere = mc.sql ? (await env.STUDIO_DB.prepare(`SELECT b.start_ms FROM bookings b WHERE b.studio_id = ? AND b.phone = ? AND b.status = 'booked' AND b.start_ms > ?${mc.sql}`)
+    .bind(studio.id, who.phone, now, ...mc.args).all()).results || [] : mine;
   const perDay = {};
-  for (const x of [...mine.map((r) => r.start_ms), ...ok.map((x) => x.ms)]) {
+  for (const x of [...mineHere.map((r) => r.start_ms), ...ok.map((x) => x.ms)]) {
     const d = zonedParts(x, st.timezone).ymd;
     perDay[d] = (perDay[d] || 0) + 1;
     if (perDay[d] > st.rules.maxPerDay) return json({ error: 'max_per_day', max: st.rules.maxPerDay, day: d }, 409);
   }
+
+  // the client's cards first (the one chosen, else the one that ends soonest); an hour beyond them: the single price
+  const service = svc ? svc.id : '';
+  const onCard = ok.map(() => null);
+  if (st.cards.length && client && (await tokenOk(client, who.token))) {
+    const order = ok.map((x, i) => ({ ms: x.ms, i })).sort((a, z) => a.ms - z.ms);
+    const pick = await pickCards(env, studio, who.phone, service, order.map((o) => o.ms), b.useCard === 'none' || b.useCard === false ? 'none' : String(b.useCard || ''));
+    order.forEach((o, k) => { onCard[o.i] = pick[k]; });
+  }
+  const allOnCard = onCard.every(Boolean);
 
   // the code (the studio's own), then the card
   let code = null;
@@ -587,7 +683,7 @@ async function handleBook(env, ctx, studio, b) {
   }
   const need = guaranteeOf(studio);
   let card = null;
-  if (need === 'card' || (need === 'card_or_code' && !code)) {
+  if ((need === 'card' || (need === 'card_or_code' && !code)) && !allOnCard) {   // hours on the client's card need no guarantee
     if (b.useSaved && client && client.card_pm && (await tokenOk(client, who.token))) {
       card = { pm: client.card_pm, last4: client.card_last4, brand: client.card_brand, customer: client.stripe_customer };
     } else if (/^seti_\w+$/.test(String(b.setupIntent || ''))) {
@@ -608,46 +704,46 @@ async function handleBook(env, ctx, studio, b) {
 
   // Google: the hours checked live (a busy calendar never lets a booking through)
   let busy = [];
-  if (st.google.calendarId) {
+  const gBusy = gcalBusy(st, cal);
+  if (gBusy) {
     try {
-      busy = await busyTimes(env, st.google.calendarId, Math.min(...ok.map((x) => x.ms)) - 864e5, Math.max(...ok.map((x) => x.ms)) + 864e5, st.timezone);
+      busy = await busyTimes(env, gBusy, Math.min(...ok.map((x) => x.ms)) - 864e5, Math.max(...ok.map((x) => x.ms)) + 864e5, st.timezone);
     } catch (e) {
       console.error('[studio] google check failed:', e.message);
       return err('calendar', 503);
     }
   }
-  if (st.acuity) {   // XBODY Burgas: an hour taken in Acuity meanwhile is not booked here
+  if (acuityHere(st, cal)) {   // XBODY Burgas: an hour taken in Acuity meanwhile is not booked here
     try {
       for (const ym of [...new Set(ok.map((x) => zonedParts(x.ms, st.timezone).ymd.slice(0, 7)))]) busy = busy.concat(await acuityBusy(studio, ym));
     } catch (e) { console.error('[studio] acuity check failed:', e.message); return err('calendar', 503); }
   }
 
-  // each hour: inserted only when nothing overlaps it (with the buffer) — one statement, so two phones cannot both win
-  const pad = st.slot.buffer * 60000;
+  // each hour: in its calendar only when that is free (with the buffer) and the client holds nothing that overlaps
   const len = st.slot.minutes * 60000;
   const booked = [];
-  for (const x of ok) {
+  for (const [i, x] of ok.entries()) {
     if (!isFree(st, x.ms, busy)) { failed.push({ time: x.t, error: 'taken' }); continue; }
-    if (code && code.uses_left !== null) {   // one use of the code, taken before the hour (given back if the hour fails)
+    const byCode = code && !onCard[i];   // an hour on a card does not spend the code
+    if (byCode && code.uses_left !== null) {   // one use of the code, taken before the hour (given back if the hour fails)
       const u = await env.STUDIO_DB.prepare('UPDATE codes SET uses_left = uses_left - 1 WHERE studio_id = ? AND code = ? AND uses_left > 0')
         .bind(studio.id, code.code).run();
       if (!u.meta || !u.meta.changes) { failed.push({ time: x.t, error: 'code_used' }); continue; }
     }
     const id = newId();
-    const r = await env.STUDIO_DB.prepare(
-      `INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, code, card_pm, card_last4, stripe_customer, source, created_at, changed_at)
-       SELECT ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?, 'app', ?, ?
-       WHERE NOT EXISTS (SELECT 1 FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms < ? AND end_ms > ?)`,
-    ).bind(id, studio.id, x.ms, x.ms + len, who.phone, who.name, code ? code.code : '', card ? card.pm : '', card ? card.last4 : '',
-      card ? card.customer : '', now, now, studio.id, x.ms + len + pad, x.ms - pad).run();
-    if (r.meta && r.meta.changes) {
-      await saveMeta(env, studio, id, svc);
-      booked.push({ id, time: x.t, start_ms: x.ms, end_ms: x.ms + len, phone: who.phone, name: who.name, code: code ? code.code : '', card_last4: card ? card.last4 : '' });
+    const g = onCard[i] ? null : card;
+    const res = await insertHour(env, studio, st, cal, { id, start: x.ms, end: x.ms + len, phone: who.phone, name: who.name, code: byCode ? code.code : '',
+      card_pm: g ? g.pm : '', card_last4: g ? g.last4 : '', customer: g ? g.customer : '', source: 'app', now });
+    if (res === 'ok') {
+      await saveMeta(env, studio, id, svc, Boolean(onCard[i]));
+      if (onCard[i]) await useCard(env, studio, id, onCard[i], service);
+      booked.push({ id, time: x.t, start_ms: x.ms, end_ms: x.ms + len, phone: who.phone, name: who.name, code: byCode ? code.code : '', card_last4: g ? g.last4 : '', onCard: Boolean(onCard[i]), cal });
     } else {
-      failed.push({ time: x.t, error: 'taken' });
-      if (code && code.uses_left !== null) await env.STUDIO_DB.prepare('UPDATE codes SET uses_left = uses_left + 1 WHERE studio_id = ? AND code = ?').bind(studio.id, code.code).run();
+      failed.push({ time: x.t, error: res });
+      if (byCode && code.uses_left !== null) await env.STUDIO_DB.prepare('UPDATE codes SET uses_left = uses_left + 1 WHERE studio_id = ? AND code = ?').bind(studio.id, code.code).run();
     }
   }
+  const codeN = booked.filter((x) => x.code).length;
 
   // the client: kept (name, card, code); a device token on the first booking. Only the client's own device (or a new
   // client) changes the name and e-mail: the e-mail receives login codes, so an unproven device must not redirect it.
@@ -671,9 +767,9 @@ async function handleBook(env, ctx, studio, b) {
     ctx.waitUntil((async () => {
       for (const bk of booked) {
         await viberBooking(env, studio, 'booked', bk);
-        if (st.google.calendarId) {
+        if (gcalWrite(st, cal)) {
           try {
-            const ev = await addEvent(env, st.google.calendarId, bk, st.brand.name, await calNotes(env, studio, bk));
+            const ev = await addEvent(env, gcalWrite(st, cal), bk, st.brand.name, await calNotes(env, studio, bk));
             await env.STUDIO_DB.prepare('UPDATE bookings SET gcal_event = ? WHERE id = ?').bind(ev, bk.id).run();
           } catch (e) { console.warn('[studio] google event failed:', e.message); }
         }
@@ -682,12 +778,13 @@ async function handleBook(env, ctx, studio, b) {
   }
   const login = booked.length && !token && !(await tokenOk(client, who.token)) ? (st.pinLogin ? ['pin'] : loginChannels(env, studio, client)) : undefined;
   return json({
-    booked: booked.map((x) => ({ id: x.id, time: x.time })),
+    booked: booked.map((x) => ({ id: x.id, time: x.time, ...(x.onCard ? { onCard: true } : {}) })),
     failed,
     token,
     login,   // the hours are the client's, but this device is not yet: the app offers the code
-    card: card && booked.length ? { brand: card.brand, last4: card.last4 } : undefined,
-    code: code && booked.length ? codeOut({ ...code, uses_left: code.uses_left === null ? null : code.uses_left - booked.length }) : undefined,
+    card: card && booked.some((x) => !x.onCard) ? { brand: card.brand, last4: card.last4 } : undefined,
+    code: code && codeN ? codeOut({ ...code, uses_left: code.uses_left === null ? null : code.uses_left - codeN }) : undefined,
+    cards: booked.some((x) => x.onCard) ? await cardsOf(env, studio, who.phone) : undefined,
   }, booked.length || !failed.length ? 200 : 409);
 }
 
@@ -732,11 +829,13 @@ async function handleMine(env, studio, b) {
     if (c && !(c.valid_to && c.valid_to < now) && c.uses_left !== 0) code = codeOut(c);
   }
   const meta = await metaFor(env, studio, rows.map((r) => r.id));
+  const onCard = await cardOfBookings(env, rows.map((r) => r.id));
   const hours = rows.filter((r) => r.status !== 'canceled' || r.start_ms > now).map((r) => {
     const p = zonedParts(r.start_ms, st.timezone);
     const m = meta[r.id];
     return { id: r.id, time: `${p.ymd} ${p.hm}`, status: r.start_ms < now && r.status === 'booked' ? 'done' : r.status,
-      late: r.start_ms - now < st.rules.freeCancelHours * 3600e3, ...(m ? { service: m.service, serviceName: m.service_name, minutes: Math.round((r.end_ms - r.start_ms) / 60000) } : {}) };
+      late: r.start_ms - now < st.rules.freeCancelHours * 3600e3, minutes: Math.round((r.end_ms - r.start_ms) / 60000),
+      ...(m ? { service: m.service, serviceName: m.service_name } : {}), ...(onCard[r.id] ? { card: onCard[r.id].title } : {}) };
   });
   for (const a of await acuityHours(studio, client)) if (!hours.some((h) => h.time === a.time)) hours.push(a);
   hours.sort((a, b) => (a.time < b.time ? -1 : 1));
@@ -747,6 +846,8 @@ async function handleMine(env, studio, b) {
     card: client.card_pm ? { brand: client.card_brand, last4: client.card_last4 } : null,
     code,
     hours,
+    cards: await cardsOf(env, studio, client.phone),   // also when the studio no longer sells that card: it is still the client's
+    noAsk: st.cards.length ? await cardSkips(env, studio, client.phone) : [],   // the services the client said "no card" for
   });
 }
 
@@ -796,11 +897,13 @@ async function ownBooking(env, studio, b) {
 /** a canceled booking: its code use back (in time), Google's event and the reminders go */
 async function afterCancel(env, ctx, studio, bk, late) {
   if (bk.code && !late) await env.STUDIO_DB.prepare('UPDATE codes SET uses_left = uses_left + 1 WHERE studio_id = ? AND code = ? AND uses_left IS NOT NULL').bind(studio.id, bk.code).run();
+  if (!late) await releaseCard(env, bk.id);   // in time: the hour goes back to the client's card
+  const gcal = gcalWrite(studio.settings, await calOfBooking(env, studio, bk.id));
   await bumpRev(env, studio.id);
   ctx.waitUntil((async () => {
     await viberBooking(env, studio, 'canceled', bk);
-    if (bk.gcal_event && studio.settings.google.calendarId) {
-      await deleteEvent(env, studio.settings.google.calendarId, bk.gcal_event).catch((e) => console.warn('[studio] google delete failed:', e.message));
+    if (bk.gcal_event && gcal) {
+      await deleteEvent(env, gcal, bk.gcal_event).catch((e) => console.warn('[studio] google delete failed:', e.message));
     }
   })());
 }
@@ -838,33 +941,41 @@ async function handleMove(env, ctx, studio, b) {
   const o = await ownBooking(env, studio, b);
   if (o.error) return o.error;
   if (o.bk.start_ms - Date.now() < st.rules.freeCancelHours * 3600e3) return err('too_late', 409);
-  if (st.services.length) return moveAs(env, ctx, studio, b, o, stFor(st, { ...serviceOf(st, ''), minutes: Math.round((o.bk.end_ms - o.bk.start_ms) / 60000) }));
-  return moveAs(env, ctx, studio, b, o, st);
+  const cal = await calOfBooking(env, studio, o.bk.id);
+  if (st.services.length) {
+    const m = (await metaFor(env, studio, [o.bk.id]))[o.bk.id];
+    const svc = serviceOf(st, m ? m.service : '');
+    return moveAs(env, ctx, studio, b, o, stFor(st, { ...svc, minutes: Math.round((o.bk.end_ms - o.bk.start_ms) / 60000) }), cal);
+  }
+  return moveAs(env, ctx, studio, b, o, st, cal);
 }
 /** the move itself, with the settings of the booking's own length */
-async function moveAs(env, ctx, studio, b, o, st) {
+async function moveAs(env, ctx, studio, b, o, st, cal = null) {
   const ms = startOf(st, b.time, Date.now());
   if (!ms) return err('not_offered', 409);
-  if (st.google.calendarId) {
+  const gBusy = gcalBusy(st, cal);
+  if (gBusy) {
     try {
-      if (!isFree(st, ms, await busyTimes(env, st.google.calendarId, ms - 864e5, ms + 864e5, st.timezone))) return err('taken', 409);
+      if (!isFree(st, ms, await busyTimes(env, gBusy, ms - 864e5, ms + 864e5, st.timezone))) return err('taken', 409);
     } catch (e) { return err('calendar', 503); }
   }
-  if (st.acuity) {
+  if (acuityHere(st, cal)) {
     try { if (!isFree(st, ms, await acuityBusy(studio, zonedParts(ms, st.timezone).ymd.slice(0, 7)))) return err('taken', 409); } catch (e) { return err('calendar', 503); }
   }
   const len = st.slot.minutes * 60000;
   const pad = st.slot.buffer * 60000;
+  const c = inCal(st, cal, 'x');
   const r = await env.STUDIO_DB.prepare(
     `UPDATE bookings SET start_ms = ?, end_ms = ?, changed_at = ? WHERE id = ? AND status = 'booked'
-     AND NOT EXISTS (SELECT 1 FROM bookings WHERE studio_id = ? AND status = 'booked' AND id <> ? AND start_ms < ? AND end_ms > ?)`,
-  ).bind(ms, ms + len, Date.now(), o.bk.id, studio.id, o.bk.id, ms + len + pad, ms - pad).run();
+     AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x.studio_id = ? AND x.status = 'booked' AND x.id <> ? AND x.start_ms < ? AND x.end_ms > ?${c.sql})
+     AND NOT EXISTS (SELECT 1 FROM bookings y WHERE y.studio_id = ? AND y.phone = ? AND y.status = 'booked' AND y.id <> ? AND y.start_ms < ? AND y.end_ms > ?)`,
+  ).bind(ms, ms + len, Date.now(), o.bk.id, studio.id, o.bk.id, ms + len + pad, ms - pad, ...c.args, studio.id, o.bk.phone, o.bk.id, ms + len, ms).run();
   if (!r.meta || !r.meta.changes) return err('taken', 409);
   const moved = { ...o.bk, start_ms: ms, end_ms: ms + len };
   await bumpRev(env, studio.id);
   ctx.waitUntil((async () => {
     await viberBooking(env, studio, 'moved', moved);
-    if (o.bk.gcal_event && st.google.calendarId) await moveEvent(env, st.google.calendarId, o.bk.gcal_event, moved).catch(() => {});
+    if (o.bk.gcal_event && gcalWrite(st, cal)) await moveEvent(env, gcalWrite(st, cal), o.bk.gcal_event, moved).catch(() => {});
   })());
   return json({ ok: true, time: String(b.time) });
 }
@@ -877,13 +988,17 @@ async function handleForget(env, ctx, studio, b) {
   const db = env.STUDIO_DB;
   const upcoming = (await db.prepare("SELECT * FROM bookings WHERE studio_id = ? AND phone = ? AND status = 'booked' AND start_ms > ?")
     .bind(studio.id, client.phone, now).all()).results || [];
-  for (const bk of upcoming) {   // the hours still ahead are released (a code's use comes back); nobody is messaged
+  for (const bk of upcoming) {   // the hours still ahead are released (a code's use, a card's hour come back); nobody is messaged
     await db.prepare("UPDATE bookings SET status = 'canceled', changed_at = ? WHERE id = ?").bind(now, bk.id).run();
     if (bk.code) await db.prepare('UPDATE codes SET uses_left = uses_left + 1 WHERE studio_id = ? AND code = ? AND uses_left IS NOT NULL').bind(studio.id, bk.code).run();
+    await releaseCard(env, bk.id);
+    bk.gcal = gcalWrite(studio.settings, await calOfBooking(env, studio, bk.id));
   }
   // what remains of the history (the studio's own records) no longer says who it was
+  const anon = `deleted:${newId()}`;
   await db.prepare("UPDATE bookings SET name = '', phone = ?, card_pm = '', card_last4 = '', stripe_customer = '' WHERE studio_id = ? AND phone = ?")
-    .bind(`deleted:${newId()}`, studio.id, client.phone).run();
+    .bind(anon, studio.id, client.phone).run();
+  await forgetCards(env, studio, client.phone, anon);
   await db.prepare('DELETE FROM clients WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
   if (studio.settings.pinLogin) await db.prepare('DELETE FROM client_pins WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
   await forgetPushTokens(env, studio.id, client.phone);
@@ -892,9 +1007,7 @@ async function handleForget(env, ctx, studio, b) {
   await bumpRev(env, studio.id);
   ctx.waitUntil((async () => {
     for (const bk of upcoming) {
-      if (bk.gcal_event && studio.settings.google.calendarId) {
-        await deleteEvent(env, studio.settings.google.calendarId, bk.gcal_event).catch(() => {});
-      }
+      if (bk.gcal_event && bk.gcal) await deleteEvent(env, bk.gcal, bk.gcal_event).catch(() => {});
     }
     if (client.stripe_customer && hasStripe(studio)) await stripe(env, studio, 'DELETE', `customers/${client.stripe_customer}`).catch(() => {});
   })());
@@ -1082,6 +1195,28 @@ async function saveSettings(env, studio, next) {
   return st;
 }
 
+/**
+ * the calendars just set or changed: each hour ahead goes to its service's calendar (a booking without a row would be in
+ * the main one). An hour already in a calendar stays there.
+ */
+async function placeHoursAhead(env, studio, st) {
+  if (!st.calendars.length || !st.services.length) return;
+  // a calendar taken away: its hours ahead go back to the calendar of their service (the main one, when none) — never free
+  const ids = st.calendars.map((c) => c.id);
+  await env.STUDIO_DB.prepare(
+    `DELETE FROM booking_cal WHERE studio_id = ? AND calendar NOT IN (${ids.map(() => '?').join(',')})
+       AND booking_id IN (SELECT id FROM bookings WHERE studio_id = ? AND start_ms > ?)`,
+  ).bind(studio.id, ...ids, studio.id, Date.now()).run();
+  const rows = (await env.STUDIO_DB.prepare(
+    `SELECT b.id, m.service FROM bookings b JOIN booking_meta m ON m.booking_id = b.id
+     WHERE b.studio_id = ? AND b.status = 'booked' AND b.start_ms > ? AND NOT EXISTS (SELECT 1 FROM booking_cal k WHERE k.booking_id = b.id) LIMIT 1000`,
+  ).bind(studio.id, Date.now()).all()).results || [];
+  for (const r of rows) {
+    const cal = calOf(st, st.services.find((x) => x.id === r.service));
+    if (cal && cal !== mainCal(st)) await env.STUDIO_DB.prepare('INSERT OR IGNORE INTO booking_cal (booking_id, studio_id, calendar) VALUES (?, ?, ?)').bind(r.id, studio.id, cal).run();
+  }
+}
+
 /** what the studio wants to know about the client, for the calendar event (no health data) */
 async function calNotes(env, studio, bk) {
   const db = env.STUDIO_DB;
@@ -1092,22 +1227,27 @@ async function calNotes(env, studio, bk) {
      FROM bookings WHERE studio_id = ? AND phone = ?`,
   ).bind(Date.now(), studio.id, bk.phone).first().catch(() => null);
   const done = (n && n.done) || 0, missed = (n && n.missed) || 0;
+  const m = studio.settings.services.length ? (await metaFor(env, studio, [bk.id]))[bk.id] : null;
+  const k = studio.settings.cards.length ? (await cardOfBookings(env, [bk.id]))[bk.id] : null;
   return [
+    m ? `Услуга: ${m.service_name}` : '',
+    k ? `С карта: ${k.title}` : '',
     c && c.email ? `Имейл: ${c.email}` : '',
     done ? `Проведени тренировки: ${done}` : 'Първа тренировка',
     missed ? `Неявявания / късни откази: ${missed}` : '',
   ].filter(Boolean);
 }
 
-/** every booked hour ahead without a Google event gets one (up to 200 at a time) */
+/** every booked hour ahead without a Google event gets one (up to 200 at a time), in its own calendar's Google one */
 async function backfillCalendar(env, studio, st) {
-  const cal = st.google.calendarId;
-  if (!cal) return 0;
+  if (!st.google.calendarId && !st.calendars.some((c) => c.calendarId)) return 0;
   const rows = (await env.STUDIO_DB.prepare(
     "SELECT * FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms > ? AND (gcal_event IS NULL OR gcal_event = '') ORDER BY start_ms LIMIT 200",
   ).bind(studio.id, Date.now()).all()).results || [];
   let added = 0;
   for (const bk of rows) {
+    const cal = gcalWrite(st, await calOfBooking(env, { ...studio, settings: st }, bk.id));
+    if (!cal) continue;
     try {
       const ev = await addEvent(env, cal, bk, st.brand.name, await calNotes(env, studio, bk));
       await env.STUDIO_DB.prepare('UPDATE bookings SET gcal_event = ? WHERE id = ?').bind(ev, bk.id).run();
@@ -1122,12 +1262,13 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
   if (path === 'settings') {
     const before = studio.settings.google.calendarId;
     const settings = await saveSettings(env, studio, b.settings);
+    await placeHoursAhead(env, studio, settings);
     // a calendar just connected: the hours already booked ahead go into it too (once each — gcal_event is kept)
     if (settings.google.calendarId && settings.google.calendarId !== before) ctx.waitUntil(backfillCalendar(env, studio, settings));
     return json({ settings });
   }
   if (path === 'calendar-sync') {   // the same, on demand: every booked hour ahead that is not in Google yet
-    if (!studio.settings.google.calendarId) return err('calendar');
+    if (!studio.settings.google.calendarId && !studio.settings.calendars.some((c) => c.calendarId)) return err('calendar');
     const added = await backfillCalendar(env, studio, studio.settings);
     // the events already there get the current title (the client first)
     const have = (await env.STUDIO_DB.prepare(
@@ -1135,7 +1276,9 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     ).bind(studio.id, Date.now()).all()).results || [];
     let renamed = 0;
     for (const bk of have) {
-      try { await updateEventInfo(env, studio.settings.google.calendarId, bk.gcal_event, bk, studio.settings.brand.name, await calNotes(env, studio, bk)); renamed++; } catch (e) { console.warn('[studio] google update failed:', e.message); }
+      const gc = gcalWrite(studio.settings, await calOfBooking(env, studio, bk.id));
+      if (!gc) continue;
+      try { await updateEventInfo(env, gc, bk.gcal_event, bk, studio.settings.brand.name, await calNotes(env, studio, bk)); renamed++; } catch (e) { console.warn('[studio] google update failed:', e.message); }
     }
     return json({ added, renamed });
   }
@@ -1172,7 +1315,22 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
       'SELECT id, start_ms, end_ms, status, phone, name, code, card_last4, stripe_customer, card_pm, late_cancel, source FROM bookings WHERE studio_id = ? AND start_ms >= ? AND start_ms < ? ORDER BY start_ms LIMIT 1000',
     ).bind(studio.id, from, to).all()).results || [];
     const meta = await metaFor(env, studio, rows.map((r) => r.id));
-    return json({ bookings: rows.map((r) => (meta[r.id] ? { ...r, service: meta[r.id].service, service_name: meta[r.id].service_name, price: meta[r.id].price } : r)) });
+    const st = studio.settings;
+    const cals = {};
+    if (st.calendars.length) {
+      for (let i = 0; i < rows.length; i += 90) {
+        const part = rows.slice(i, i + 90).map((r) => r.id);
+        const rr = await env.STUDIO_DB.prepare(`SELECT booking_id, calendar FROM booking_cal WHERE booking_id IN (${part.map(() => '?').join(',')})`).bind(...part).all();
+        for (const x of rr.results || []) cals[x.booking_id] = x.calendar;
+      }
+    }
+    const cards = st.cards.length ? await cardOfBookings(env, rows.map((r) => r.id)) : {};
+    return json({ bookings: rows.map((r) => ({
+      ...r,
+      ...(meta[r.id] ? { service: meta[r.id].service, service_name: meta[r.id].service_name, price: meta[r.id].price } : {}),
+      ...(st.calendars.length ? { cal: st.calendars.some((c) => c.id === cals[r.id]) ? cals[r.id] : mainCal(st) } : {}),
+      ...(cards[r.id] ? { card: cards[r.id].title } : {}),
+    })) });
   }
   if (path === 'booking') {   // { id, action: cancel | noshow | restore }
     const bk = await env.STUDIO_DB.prepare('SELECT * FROM bookings WHERE id = ? AND studio_id = ?').bind(String(b.id || ''), studio.id).first();
@@ -1216,30 +1374,29 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     const ms = zonedMs(m[1], `${m[2]}:${m[3]}`, st.timezone);
     if (ms < Date.now() - 3600e3) return err('past');
     const len = st.slot.minutes * 60000;
-    const pad = st.slot.buffer * 60000;
     const id = newId();
     const now = Date.now();
-    const r = await env.STUDIO_DB.prepare(
-      `INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, source, created_at, changed_at)
-       SELECT ?, ?, ?, ?, 'booked', ?, ?, 'admin', ?, ?
-       WHERE NOT EXISTS (SELECT 1 FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms < ? AND end_ms > ?)`,
-    ).bind(id, studio.id, ms, ms + len, phone, name, now, now, studio.id, ms + len + pad, ms - pad).run();
-    if (!r.meta || !r.meta.changes) return err('taken', 409);
-    await saveMeta(env, studio, id, svc);
+    const cal = calOf(st, svc);
+    const res = await insertHour(env, studio, st, cal, { id, start: ms, end: ms + len, phone, name, source: 'admin', now });
+    if (res !== 'ok') return err(res === 'yours' ? 'client_busy' : 'taken', 409);
+    // the client's card, if one holds this service (b.useCard: 'none' = the single price)
+    const kc = st.cards.length ? (await pickCards(env, studio, phone, svc ? svc.id : '', [ms], b.useCard === 'none' ? 'none' : String(b.useCard || '')))[0] : null;
+    await saveMeta(env, studio, id, svc, Boolean(kc));
+    if (kc) await useCard(env, studio, id, kc, svc ? svc.id : '');
     await upsertClient(env, studio.id, phone, { name });
     await bumpRev(env, studio.id);
     const bk = { id, start_ms: ms, end_ms: ms + len, phone, name, source: 'admin' };
     ctx.waitUntil((async () => {
       if (b.viber !== false) await viberBooking(env, studio, 'booked', bk);
       if (b.push !== false) await pushTo(env, studio, [phone], { body: `Записахме те: ${hourLabel(st, ms)}. До скоро!`, extra: { kind: 'booked', id } });
-      if (st.google.calendarId) {
+      if (gcalWrite(st, cal)) {
         try {
-          const ev = await addEvent(env, st.google.calendarId, bk, st.brand.name, await calNotes(env, studio, bk));
+          const ev = await addEvent(env, gcalWrite(st, cal), bk, st.brand.name, await calNotes(env, studio, bk));
           await env.STUDIO_DB.prepare('UPDATE bookings SET gcal_event = ? WHERE id = ?').bind(ev, id).run();
         } catch (e) { console.warn('[studio] google event failed:', e.message); }
       }
     })());
-    return json({ ok: true, id });
+    return json({ ok: true, id, onCard: Boolean(kc) });
   }
   if (path === 'notify') {   // { text } — a phone notification to the clients with hours ahead (closed tomorrow, …); never marketing
     const text = String(b.text || '').trim().slice(0, 200);
@@ -1282,6 +1439,26 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     if (!phone || !(await getClient(env, studio.id, phone))) return err('who');
     await setPin(env, studio.id, phone, '');
     return json({ ok: true });
+  }
+  // cards and packages (admin → Карти): the clients' requests and cards; a card's photo
+  if (path === 'cards') return json({ cards: await adminCards(env, studio), stripe: hasStripe(studio) });
+  if (path === 'card') {
+    const r = await adminCard(env, studio, b, { stripe });
+    return r.error ? err(r.error, r.status) : json({ ok: true, cards: await adminCards(env, studio) });
+  }
+  if (path === 'card-sell') {
+    const r = await adminCardSell(env, studio, b, { normPhone, newId, upsertClient });
+    return r.error ? err(r.error, r.status) : json({ ok: true, id: r.id, cards: await adminCards(env, studio) });
+  }
+  if (path === 'card-photo') {   // { card, dataUrl } — the photo of a card in the app (like the logo; no SVG)
+    const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ''));
+    const id = String(b.card || '');
+    if (!m || m[2].length > 560000 || !/^[a-z0-9-]{1,24}$/.test(id)) return err('photo');
+    await env.page_content.put(`studio:cardimg:${studio.id}:${id}`, JSON.stringify({ type: m[1], b64: m[2] }));
+    const v = Date.now() % 1e9;
+    const cards = studio.settings.cards.map((c) => (c.id === id ? { ...c, photo: v } : c));
+    if (!cards.some((c) => c.id === id)) return json({ photo: v });   // a card not saved yet: its photo waits for it
+    return json({ photo: v, settings: await saveSettings(env, studio, { ...studio.settings, cards }) });
   }
   if (path === 'code') {   // upsert { code, label, usesLeft, perClient, validTo, active }
     const code = String(b.code || '').trim();
@@ -1370,7 +1547,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
   const path = url.pathname.slice('/api/s/'.length);
   const limit = (name) => (opts.rateLimit ? opts.rateLimit(name) : null);
   try {
-    const body = request.method === 'GET' ? {} : await readBody(request, path === 'admin/logo' ? 600000 : path === 'book' ? 20000 : 8192);
+    const body = request.method === 'GET' ? {} : await readBody(request, path === 'admin/logo' || path === 'admin/card-photo' ? 600000 : path === 'book' ? 20000 : 8192);
     if (!body) return err('body');
     if (path === 'master/studio' && request.method === 'POST') return await handleMaster(env, request, body);
 
@@ -1387,6 +1564,13 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
     }
     if (request.method === 'GET' && path === 'logo') {
       const v = env.page_content ? JSON.parse((await env.page_content.get(`studio:logo:${studio.id}`)) || 'null') : null;
+      if (!v) return new Response('', { status: 404, headers: CORS });
+      const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
+      return new Response(bytes, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': v.type, 'Cache-Control': 'public, max-age=31536000, immutable' } });
+    }
+    if (request.method === 'GET' && path === 'card-photo') {
+      const k = String(url.searchParams.get('card') || '');
+      const v = /^[a-z0-9-]{1,24}$/.test(k) && env.page_content ? JSON.parse((await env.page_content.get(`studio:cardimg:${studio.id}:${k}`)) || 'null') : null;
       if (!v) return new Response('', { status: 404, headers: CORS });
       const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
       return new Response(bytes, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': v.type, 'Cache-Control': 'public, max-age=31536000, immutable' } });
@@ -1413,6 +1597,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       case 'forget': return await handleForget(env, ctx, studio, body);
       case 'push': return await handlePush(env, studio, body);
       case 'inbox': return await handleInbox(env, studio, body);
+      case 'card-request': case 'card-guarantee': case 'card-cancel': case 'card-skip': return await handleClientCard(env, studio, path, body);
       case 'hello': return await handleHello(env, studio, body);
       case 'pin': return await handlePinSet(env, studio, body);
       case 'profile': return await handleProfile(env, studio, body);

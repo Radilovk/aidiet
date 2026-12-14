@@ -134,3 +134,53 @@ CREATE TABLE IF NOT EXISTS promo_optin (
   at INTEGER NOT NULL,
   PRIMARY KEY (studio_id, phone)
 );
+
+-- a studio with its own calendars (settings.calendars, e.g. Тренировки / Процедури): which one a booking holds. Written
+-- BEFORE its booking (so a check that sees the booking always sees its calendar); a booking without a row is in the main
+-- one (the first). One person at a time in each calendar; a client never holds two hours that overlap, in any of them.
+CREATE TABLE IF NOT EXISTS booking_cal (
+  booking_id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  calendar TEXT NOT NULL
+);
+
+-- the client's cards and packages (settings.cards): bought before booking, in cash at the studio or with a card as the
+-- guarantee (nothing is taken from it until the studio charges it in its admin page). Kept as they were sold (title,
+-- items, prices): a later change of the studio's card does not change a sold one.
+CREATE TABLE IF NOT EXISTS client_cards (
+  id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  name TEXT NOT NULL DEFAULT '',
+  card_id TEXT NOT NULL,               -- the studio's card it was sold from
+  title TEXT NOT NULL,
+  items TEXT NOT NULL,                 -- JSON [{ service, name, count }]
+  extra TEXT NOT NULL DEFAULT '',      -- e.g. "подарък козметика"
+  price REAL NOT NULL DEFAULT 0,
+  cash_price REAL NOT NULL DEFAULT 0,  -- 0 = no lower price in cash
+  days INTEGER NOT NULL DEFAULT 0,     -- valid N days from its activation (0 = no end)
+  pay TEXT NOT NULL DEFAULT 'cash',    -- cash | card: how the client chose to pay
+  status TEXT NOT NULL,                -- requested | active | canceled
+  card_pm TEXT NOT NULL DEFAULT '',    -- the guarantee card (pay = card)
+  card_last4 TEXT NOT NULL DEFAULT '',
+  card_brand TEXT NOT NULL DEFAULT '',
+  stripe_customer TEXT NOT NULL DEFAULT '',
+  paid REAL NOT NULL DEFAULT 0,        -- what the studio took
+  paid_how TEXT NOT NULL DEFAULT '',   -- cash | card
+  payment TEXT NOT NULL DEFAULT '',    -- Stripe's PaymentIntent (charged from the card)
+  refunded REAL NOT NULL DEFAULT 0,
+  valid_to INTEGER,                    -- ms; set when activated
+  created_at INTEGER NOT NULL,
+  activated_at INTEGER,
+  changed_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS client_cards_phone ON client_cards (studio_id, phone, status);
+CREATE INDEX IF NOT EXISTS client_cards_status ON client_cards (studio_id, status, created_at);
+-- an hour booked on a card: one of its hours (given back on a cancel in time; a no-show or a late cancel keeps it used)
+CREATE TABLE IF NOT EXISTS card_uses (
+  booking_id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  card TEXT NOT NULL,                  -- client_cards.id
+  service TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS card_uses_card ON card_uses (card);

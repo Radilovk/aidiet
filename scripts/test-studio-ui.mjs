@@ -12,10 +12,11 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 let failed = 0;
-for (const name of ['test-studio-ui-web.mjs', 'test-studio-ui-app.mjs']) {
+const SETS = ['test-studio-ui-web.mjs', 'test-studio-ui-app.mjs', 'test-studio-ui-cards.mjs'];   // cards: calendars + cards and packages
+for (const name of SETS) {
   console.log(`\n── ${name}`);
   const r = spawnSync(process.execPath, [fileURLToPath(new URL(`./ui/${name}`, import.meta.url))], { stdio: 'inherit', env: process.env });
   if (r.status !== 0) failed++;
 }
-console.log(failed ? `\n❌ ${failed} от 2 набора паднаха` : '\n✅ Страницата за студиа: всички проверки в браузър минаха');
+console.log(failed ? `\n❌ ${failed} от ${SETS.length} набора паднаха` : '\n✅ Страницата за студиа: всички проверки в браузър минаха');
 process.exit(failed ? 1 : 0);
