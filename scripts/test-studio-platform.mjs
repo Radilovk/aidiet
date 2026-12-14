@@ -9,7 +9,7 @@ import { strict as assert } from 'node:assert';
 import { handleStudioApi, handleStudioSite } from '../studio-platform/index.js';
 import { slotsForMonth, zonedMs, zonedParts, tzOffset } from '../studio-platform/slots.js';
 import { normalizeSettings } from '../studio-platform/settings.js';
-import { normalizeNutriInput } from '../studio-platform/nutrition.js';
+import { normalizeNutriInput, APPLIES, GOALS as N_GOALS, FOOD_COND, INTOL as N_INTOL } from '../studio-platform/nutrition.js';
 
 /* ── D1 on node:sqlite ── */
 function d1(db) {
@@ -598,6 +598,27 @@ await t('PIN: 5 wrong tries lock that phone for 15 minutes', async () => {
   for (let i = 0; i < 5; i++) await api('POST', 'pin-login', { phone: '0888414999', pin: '9999' });
   assert.equal((await api('POST', 'pin-login', { phone: '0888414999', pin: '2468' })).status, 429);
   [...store.keys()].filter((k) => k.startsWith('studio:pinfail:c:')).forEach((k) => store.delete(k));
+});
+
+await t('what applies to whom: the page and the server have one table; a man, an older woman, a vegan never keep what cannot be theirs', async () => {
+  const page = readFileSync(new URL('../studio.html', import.meta.url), 'utf8');
+  const lit = page.match(/const APPLIES = (\{[\s\S]*?\n  \});/);
+  assert.ok(lit, 'APPLIES in studio.html');
+  assert.deepEqual(new Function('return ' + lit[1])(), APPLIES, 'studio.html and nutrition.js: the same APPLIES');
+  // every id in the table is a real answer somewhere (a typo would silently apply to everybody)
+  const known = [...Object.keys(N_GOALS), ...Object.keys(FOOD_COND), ...Object.keys(N_INTOL), 'pregnancy'];
+  for (const id of Object.keys(APPLIES)) assert.ok(known.includes(id), 'unknown answer in APPLIES: ' + id);
+  const all = { goals: ['cellulite', 'tone', 'fat'], intol: ['lactose', 'eggs', 'fish', 'gluten'], cond: ['menopause', 'postpartum', 'bp'] };
+  const man = normalizeNutriInput({ ...all, sex: 'M', age: '25-34', diet: 'omni' });
+  assert.deepEqual(man.goals, ['tone', 'fat']); assert.deepEqual(man.cond, ['bp']);
+  const young = normalizeNutriInput({ ...all, sex: 'F', age: '25-34', diet: 'omni' });
+  assert.deepEqual(young.cond, ['bp', 'postpartum']);   // no menopause at 25-34
+  const older = normalizeNutriInput({ ...all, sex: 'F', age: '55-64', diet: 'omni' });
+  assert.deepEqual(older.cond, ['bp', 'menopause']);   // no birth in the last year at 55-64
+  assert.deepEqual(normalizeNutriInput({ ...all, sex: 'F', age: '35-44', diet: 'vegan' }).intol, ['gluten']);
+  assert.deepEqual(normalizeNutriInput({ ...all, sex: 'F', age: '35-44', diet: 'vegetarian' }).intol, ['eggs', 'gluten', 'lactose']);
+  assert.equal(normalizeNutriInput({ goals: ['cellulite'], sex: 'M' }), null);   // nothing that applies → no advice
+  assert.deepEqual(normalizeNutriInput({ goals: ['cellulite', 'tone'], sex: '' }).goals, ['tone']);   // the sex unknown: no sex-specific answer
 });
 
 await t('nutrition: on for every studio unless it turns it off; goals that conflict never both; the guard, the cache, the fallback', async () => {

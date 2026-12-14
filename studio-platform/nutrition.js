@@ -8,7 +8,7 @@
  * Ориентир, не медицински съвет (App Store 1.4.1): без диагнози, лечение и дози.
  */
 
-export const NUTRI_VERSION = 4;
+export const NUTRI_VERSION = 5;
 export const NUTRI_TTL_SEC = 30 * 24 * 3600;
 
 /* the goals of the studio app (studio.html, the XEMS module) and which cannot go together */
@@ -26,6 +26,29 @@ export const FOOD_COND = {
   stress: 'stress or poor sleep', desk: 'sedentary job',
 };
 const AGE = ['<25', '25-34', '35-44', '45-54', '55-64', '65+'];
+/* which answer applies to whom (owner, 2026-12) — the same table as APPLIES in studio.html (scripts/test-studio-platform.mjs
+   checks they match). The server has the sex and the age band, not the BMI: it drops what cannot be true for the person. */
+export const APPLIES = {
+  cellulite: { sex: 'F' },
+  menopause: { sex: 'F', age: [38, 120] },
+  pregnancy: { sex: 'F', age: [14, 52] },
+  postpartum: { sex: 'F', age: [16, 52] },
+  fat: { bmi: [18.5, 99] },
+  belly: { bmi: [18.5, 99] },
+  lactose: { diet: ['omni', 'vegetarian'] },
+  eggs: { diet: ['omni', 'vegetarian'] },
+  fish: { diet: ['omni'] },
+};
+const BAND = { '<25': [0, 24], '25-34': [25, 34], '35-44': [35, 44], '45-54': [45, 54], '55-64': [55, 64], '65+': [65, 120] };
+export function appliesTo(id, who) {
+  const r = APPLIES[id];
+  if (!r) return true;
+  if (r.sex && who.sex !== r.sex) return false;
+  const b = BAND[who.age];
+  if (r.age && b && (b[1] < r.age[0] || b[0] > r.age[1])) return false;
+  if (r.diet && !r.diet.includes(who.diet || 'omni')) return false;
+  return true;
+}
 const FIT = ['low', 'mid', 'high'];
 
 const pickList = (v, allowed, max) => (Array.isArray(v) ? [...new Set(v.map(String).filter((x) => allowed.includes(x)))].slice(0, max) : []);
@@ -34,15 +57,22 @@ const pickList = (v, allowed, max) => (Array.isArray(v) ? [...new Set(v.map(Stri
 export function normalizeNutriInput(b) {
   const goals = pickList(b && b.goals, Object.keys(GOALS), 3);
   for (const [a, c] of GOAL_CONFLICTS) if (goals.includes(a) && goals.includes(c)) goals.splice(goals.indexOf(c), 1);   // never both
-  if (!goals.length) return null;
-  return {
-    goals,
+  const who = {
     sex: ['F', 'M'].includes(b.sex) ? b.sex : '',
     age: AGE.includes(b.age) ? b.age : '',
-    fit: FIT.includes(b.fit) ? b.fit : '',
     diet: Object.keys(DIETS).includes(b.diet) ? b.diet : 'omni',
-    intol: pickList(b.intol, Object.keys(INTOL), 5).sort(),
-    cond: pickList(b.cond, Object.keys(FOOD_COND), 10).sort(),
+  };
+  const fits = (id) => appliesTo(id, who);   // a man's "cellulite", a vegan's "eggs": never kept, never sent to the AI
+  const kept = goals.filter(fits);
+  if (!kept.length) return null;
+  return {
+    goals: kept,
+    sex: who.sex,
+    age: who.age,
+    fit: FIT.includes(b.fit) ? b.fit : '',
+    diet: who.diet,
+    intol: pickList(b.intol, Object.keys(INTOL), 5).filter(fits).sort(),
+    cond: pickList(b.cond, Object.keys(FOOD_COND), 10).filter(fits).sort(),
   };
 }
 export const ageBand = (age) => (!age ? '' : age < 25 ? '<25' : age < 35 ? '25-34' : age < 45 ? '35-44' : age < 55 ? '45-54' : age < 65 ? '55-64' : '65+');
@@ -124,7 +154,7 @@ export function cleanNutri(raw, i) {
   // the guard: a food the client cannot eat leaves green / yellow; their own "не за вас" leads the red list
   out.green = out.green.filter((x) => !breaks(x.name, i));
   out.yellow = out.yellow.filter((x) => !breaks(x.name, i));
-  const own = i.intol.map((k) => ({ name: OWN[k], why: 'не понасяте', own: true }));
+  const own = i.intol.map((k) => ({ name: OWN[k], why: 'непоносимост или алергия', own: true }));
   out.red = [...own, ...out.red.filter((x) => !own.length || !i.intol.some((k) => breaks(x.name, { ...i, intol: [k], diet: 'omni' })))];
   // no doses: a "500 mg" slipped in goes
   out.supplements = out.supplements.map((x) => ({ ...x, why: x.why.replace(/\d+\s*(mg|мг|mcg|мкг|iu|ме|г)\b/gi, '').trim() }));

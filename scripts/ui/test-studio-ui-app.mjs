@@ -519,6 +519,29 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.locator('.sheet .xfood').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/app-n-hub.png` });
   await page.click('.sheet .xfood');   // no goals yet: the profile first, then straight to the advice
+  // the sex first: until it is known, nothing that depends on it is offered
+  await page.waitForSelector('.sheet .xwait');
+  eq(await page.locator('.xchip[data-g]').count(), 0, 'goals before the sex');
+  // what applies to whom: a man never sees cellulite, a birth, a pregnancy or the menopause
+  await page.click('.xchip[data-k=sex][data-v=M]');
+  await page.waitForSelector('.xchip[data-g=fat]');
+  const womenOnly = '.xchip[data-g=cellulite], .xchip[data-v=postpartum], .xchip[data-v=pregnancy], .xchip[data-v=menopause]';
+  eq(await page.locator(womenOnly).count(), 0, 'women-only answers offered to a man');
+  await page.screenshot({ path: `${OUT}/app-n0-man.png` });
+  await page.click('.xchip[data-k=sex][data-v=F]');
+  await page.fill('#x-by', '1960'); await page.locator('#x-by').dispatchEvent('change');   // 66: the menopause, not a birth or a pregnancy
+  await page.waitForSelector('.xchip[data-v=pregnancy]', { state: 'detached' });
+  await page.waitForSelector('.xchip[data-v=menopause]');
+  eq(await page.locator('.xchip[data-v=postpartum], .xchip[data-v=pregnancy]').count(), 0, 'a birth / pregnancy offered at 66');
+  await page.fill('#x-by', '1990'); await page.locator('#x-by').dispatchEvent('change');   // 36: all of them
+  await page.waitForSelector('.xchip[data-v=pregnancy]');
+  await page.click('.xchip[data-k=diet][data-v=vegan]');   // a vegan: no lactose, eggs or fish to be intolerant to
+  eq(await page.locator('.xchip[data-k=intol][data-v=lactose], .xchip[data-k=intol][data-v=eggs], .xchip[data-k=intol][data-v=fish]').count(), 0, 'animal foods as an intolerance for a vegan');
+  await page.click('.xchip[data-k=diet][data-v=vegan]');
+  await page.fill('#x-h', '170'); await page.fill('#x-w', '50'); await page.locator('#x-w').dispatchEvent('change');   // BMI 17: no weight loss
+  await page.waitForSelector('.xchip[data-g=fat]', { state: 'detached' });   // the form follows the weight
+  eq(await page.locator('.xchip[data-g=fat], .xchip[data-g=belly]').count(), 0, 'weight loss offered under BMI 18.5');
+  await page.fill('#x-w', ''); await page.locator('#x-w').dispatchEvent('change');
   await page.waitForSelector('.xchip[data-g=fat]');
   await page.waitForSelector('.sheet .xtip:has-text("Изберете целите си")');
   if (await page.locator('.xchip[data-k=focus]').count() || await page.locator('.xchip[data-h]').count()) throw new Error('EMS questions without XEMS (they would go nowhere)');
@@ -535,7 +558,7 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.locator('.xchip[data-g=fat]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/app-n0-goals.png` });
   if (!(await page.locator('.xchip[data-g=energy]').isDisabled())) throw new Error('a fourth goal');
-  await page.click('.xchip[data-k=sex][data-v=F]'); await page.fill('#x-by', '1990'); await page.fill('#x-h', '165'); await page.fill('#x-w', '68');
+  await page.fill('#x-by', '1990'); await page.fill('#x-h', '165'); await page.fill('#x-w', '68');
   await page.click('.xchip[data-k=diet][data-v=vegetarian]'); await page.click('.xchip[data-k=intol][data-v=lactose]'); await page.click('.xchip[data-k=fcond][data-v=bp]');
   if (await page.locator('#x-consent').count()) throw new Error('the XEMS consent without XEMS');
   await page.screenshot({ path: `${OUT}/app-n1-goals.png`, fullPage: true });
@@ -548,7 +571,7 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.click('.imodal [data-ix]');
   const green = await page.locator('.sheet .nf-green .nf-f').allTextContents();
   if (green.some((x) => /Кисело мляко|Пилешко|Скумрия/.test(x))) throw new Error('lactose/meat in green: ' + green);
-  eq(await page.locator('.sheet .nf-red .nf-f.own').count(), 1, 'their own "не понасяте"');
+  eq(await page.locator('.sheet .nf-red .nf-f.own').count(), 1, 'their own intolerance');
   await page.click('.sheet .nf-green .nf-f >> nth=1');   // a tap tells why
   if (!(await page.locator('.sheet .nf-green .nf-why').textContent()).trim()) throw new Error('no reason on tap');
   await page.waitForSelector('.sheet .nf-day .ico');
