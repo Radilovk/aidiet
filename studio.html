@@ -196,6 +196,56 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .svc-pick .svc-txt b { display: block; font-size: 16px; }
 .svc-pick .svc-dd { flex: none; width: 18px; height: 18px; color: var(--muted); transform: rotate(90deg); }
 .svc-pick select { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 16px; }
+/* cards and packages: the line under the service, the sheet with mine and the studio's */
+.kc-pick { width: 100%; text-align: left; font: inherit; color: inherit; margin-top: -6px; }
+.kc-pick .kc-ic, .kc-shop .kc-ic, .kc-mine .kc-ic { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: var(--brand); background: rgba(var(--brand-rgb, 211, 47, 47), .12); }
+.kc-ic svg { width: 20px; height: 20px; }
+.kc-pick .go, .kc-shop > svg:last-child { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.kc-pick .go svg { width: 18px; height: 18px; }
+.kc-list { display: grid; gap: 10px; margin: 6px 0 14px; }
+.kc-shop { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; border: 1px solid var(--line, rgba(127,127,127,.18)); border-radius: 16px; background: var(--card-solid, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.kc-shop img { flex: none; width: 64px; height: 64px; border-radius: 12px; object-fit: cover; }
+.kc-txt { flex: 1; min-width: 0; display: grid; gap: 3px; line-height: 1.3; }
+.kc-txt b { font-size: 16px; }
+.kc-txt small { color: var(--muted); font-size: 13px; }
+.kc-price { font-size: 14px; color: var(--muted); }
+.kc-price b { color: var(--brand); font-size: 16px; margin-right: 2px; }
+.kc-price s { margin-left: 8px; opacity: .8; }
+.kc-mine { padding: 12px 14px; border-radius: 16px; background: var(--soft, rgba(127,127,127,.08)); }
+.kc-mine .kc-head { display: flex; align-items: center; gap: 12px; }
+.kc-mine .kc-head > span:last-child { display: grid; gap: 2px; line-height: 1.3; }
+.kc-mine .kc-head small { color: var(--muted); font-size: 13px; }
+.kc-mine.st-active .kc-head small { color: var(--ok, #2e7d32); }
+.kc-mine.st-expired, .kc-mine.st-canceled { opacity: .65; }
+.kc-left { list-style: none; margin: 10px 0 4px; padding: 0; display: grid; gap: 8px; }
+.kc-left li { display: grid; grid-template-columns: minmax(0, 1fr) 80px auto; align-items: center; gap: 10px; font-size: 14px; }
+.kc-left li > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kc-bar { height: 6px; border-radius: 99px; background: rgba(127,127,127,.2); overflow: hidden; }
+.kc-bar i { display: block; height: 100%; background: var(--brand); border-radius: inherit; }
+.kc-extra { display: flex; align-items: center; gap: 6px; }
+.kc-extra svg { width: 16px; height: 16px; color: var(--brand); }
+.kc-mine p { margin: 6px 0 0; }
+.kc-mine .link { margin-top: 6px; }
+.kc-photo { width: 100%; max-height: 200px; object-fit: cover; border-radius: 16px; margin-bottom: 10px; }
+.kc-text { white-space: pre-line; }
+.kc-holds { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; gap: 8px; }
+.kc-holds li { display: flex; align-items: center; gap: 10px; }
+.kc-holds li svg { width: 18px; height: 18px; color: var(--brand); flex: none; }
+.kc-holds li span { flex: 1; }
+.kc-pay { display: grid; gap: 8px; margin-bottom: 10px; }
+.kc-opt { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line, rgba(127,127,127,.25)); border-radius: 14px; cursor: pointer; }
+.kc-opt:has(input:checked) { border-color: var(--brand); box-shadow: 0 0 0 3px rgba(var(--brand-rgb, 211, 47, 47), .14); }
+.kc-pay.only .kc-opt { cursor: default; border-color: var(--line, rgba(127,127,127,.25)); box-shadow: none; }
+.kc-pay.only input { display: none; }
+.kc-opt input { accent-color: var(--brand); width: 20px; height: 20px; flex: none; margin: 0; }
+.kc-opt span { flex: 1; display: grid; gap: 2px; line-height: 1.3; }
+.kc-opt small { color: var(--muted); font-size: 13px; }
+.kc-opt em { font-style: normal; font-weight: 700; }
+.bk-card { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; margin: 8px 0; border-radius: 14px; background: rgba(var(--brand-rgb, 211, 47, 47), .08); font-size: 14px; line-height: 1.4; }
+.bk-card svg { width: 18px; height: 18px; flex: none; color: var(--brand); margin-top: 1px; }
+.bk-card.warn { background: rgba(245, 158, 11, .14); }
+.bk-card.warn svg { color: #b45309; }
+.slots .on-card { font-size: 11px; opacity: .8; display: block; }
 /* folded at first: the service and one button; opened, it stays open on this phone */
 #cal-card.folded .cal-body, #cal-card:not(.folded) #cal-open { display: none; }
 #cal-card.folded .svc-pick { margin-bottom: 10px; }
@@ -210,6 +260,18 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .svc-line svg { flex: none; width: 16px; height: 16px; color: var(--brand); }
 .svc-ed { display: grid; grid-template-columns: 1fr 72px 80px 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .svc-ed input { min-width: 0; }
+.svc-ed select[data-f=cal] { grid-column: 1 / -1; margin: -2px 0 8px; font-size: 14px; }
+.cal-ed { display: grid; grid-template-columns: 1fr 1.4fr 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.cal-ed input { min-width: 0; }
+.cal-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; }
+.cal-tabs button { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--text); border-radius: 99px; padding: 6px 14px; font-size: 14px; cursor: pointer; }
+.cal-tabs button.on { background: var(--brand); border-color: var(--brand); color: #fff; }
+.chip .i { width: 12px; height: 12px; vertical-align: -2px; margin-right: 3px; }
+.chip.cal { color: var(--brand); }
+.kd-photo { display: flex; align-items: center; gap: 12px; margin: 4px 0 10px; }
+.kd-photo img { width: 96px; height: 64px; object-fit: cover; border-radius: 10px; }
+.kd-it .f { margin-bottom: 6px; }
+.bk .who .small .i { width: 13px; height: 13px; vertical-align: -2px; }
 .stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 12px 0; }
 .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 10px; text-align: center; }
 .stat b { display: block; font-size: 22px; }
@@ -874,6 +936,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
 
   <section class="card" id="cal-card">
     <label class="svc-pick hidden" id="svc-pick"><span class="svc-ic" id="svc-ic"></span><span class="svc-txt"><b id="svc-name"></b><small id="svc-meta"></small></span><span class="svc-dd" id="svc-dd"></span><select id="svc" aria-label="Услуга"></select></label>
+    <button class="svc-pick kc-pick hidden" id="cards-pick" type="button"></button>
     <button class="btn" id="cal-open" type="button" aria-expanded="false"></button>
     <div class="cal-body" id="cal-body">
     <div class="cal-head">
@@ -998,6 +1061,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   let me = load('me', {});               // { name, phone, email, token, card, code }
   let picked = load('picked', []);       // ['YYYY-MM-DD HH:MM']
   let mine = [];                         // my hours (from the server)
+  let myCards = load('cards', []);       // my cards and packages (from the server)
+  let noAsk = load('noAsk', []);         // the services I said „единично посещение“ for: not asked again
   const months = {};                     // 'YYYY-MM' → { days, at }
   let view = null;                       // { y, m }
   let selDay = '';
@@ -1229,6 +1294,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const svcMeta = (x) => `${x.minutes} мин${x.price ? ' · ' + money(x.price) : ''}`;
   function renderServices() {   // a drop-down before the hour, shown as soon as the studio lists a service
     const list = (cfg && cfg.services) || [];
+    renderCardsPick();
     $('svc-pick').classList.toggle('hidden', !list.length);
     if (!list.length) return;
     const cur = svcOf();
@@ -1325,15 +1391,18 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       $('slots').innerHTML = '';
       return;
     }
-    const freeCount = selDay >= todayYmd() ? list.length : 0;
+    const free = selDay >= todayYmd() ? freeForMe(selDay, list) : [];   // not over one of my own hours (another service, another calendar)
+    const freeCount = free.length;
     const own = mine.filter((h) => h.status === 'booked' && h.time.startsWith(selDay));
+    const many = ((cfg && cfg.services) || []).length > 1;
+    const ownWord = (h) => (many && h.serviceName ? h.serviceName : 'вашият час');
     const held = mine.filter((h) => h.status === 'done' && h.time.startsWith(selDay));
     $('day-title').textContent = `${freeCount ? 'Свободни часове' : selDay < todayYmd() ? 'Проведени' : 'Вашите часове'} · ${dayLabel(selDay)}`;
     const cells = own.map((h) => ({ t: h.time.slice(11), html: moving && moving.id === h.id
         ? `<button class="slot own moving" data-own="${esc(h.id)}"><b>${esc(h.time.slice(11))}</b><small>премества се</small></button>`
-        : `<button class="slot own" data-own="${esc(h.id)}"><b>${esc(h.time.slice(11))}</b><small>вашият час</small></button>` }))
+        : `<button class="slot own" data-own="${esc(h.id)}"><b>${esc(h.time.slice(11))}</b><small>${esc(ownWord(h))}</small></button>` }))
       .concat(held.map((h) => ({ t: h.time.slice(11), html: `<button class="slot done" disabled><b>${esc(h.time.slice(11))}</b><small>проведен</small></button>` })))
-      .concat((selDay >= todayYmd() ? list : []).map((t) => { const key = `${selDay} ${t}`; const ch = picked.includes(key);
+      .concat(free.map((t) => { const key = `${selDay} ${t}`; const ch = picked.includes(key);
         return { t, html: `<button class="slot${ch ? ' picked' : ''}" data-slot="${esc(key)}"${ch ? ' aria-pressed="true"' : ''}><b>${esc(t)}</b>${ch ? '<small>избран</small>' : ''}</button>` }; }))
       .sort((a, b) => (a.t < b.t ? -1 : 1));
     $('slots').innerHTML = cells.length ? cells.map((c) => c.html).join('') : '<div class="empty">Няма свободни часове в този ден.</div>';
@@ -1389,7 +1458,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     $('bar').classList.toggle('hidden', !show);
     document.body.classList.toggle('has-bar', show);
     if (!show) return;
-    const total = unitPrice() ? ` · ${money(unitPrice() * picked.length)}` : '';
+    const onCard = me.token ? picked.length - singleCount() : 0;   // the hours a card of mine takes: nothing to pay for them
+    const total = (unitPrice() && picked.length > onCard ? ` · ${money(unitPrice() * (picked.length - onCard))}` : '') + (onCard ? ` · ${onCard === picked.length ? 'от картата' : onCard + ' от картата'}` : '');
     const sv = svcOf() ? svcOf().name + ' · ' : '';
     $('bar-txt').innerHTML = `<b>${esc(sv)}${picked.length === 1 ? '1 избран час' : picked.length + ' избрани часа'}</b>${esc(total)}<br><span class="muted small">${esc(picked.map((t) => t.slice(8, 10) + '.' + t.slice(5, 7) + ' ' + t.slice(11)).join(' · '))}</span>`;
   }
@@ -1464,6 +1534,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const codeOk = (c) => c && c.code && !(c.expires && c.expires < Date.now()) && c.usesLeft !== 0;
   function needCard() {
     if (!cfg || !cfg.card) return false;
+    if (me.token && !singleCount()) return false;   // every hour is on a card: nothing to guarantee
     return cfg.guarantee === 'card' || (cfg.guarantee === 'card_or_code' && !codeOk(me.code));
   }
   function endDate(ms) { const d = new Date(ms); return `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}.${d.getFullYear()}`; }
@@ -1476,10 +1547,21 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <div class="row hidden" id="code-box"><label class="f" style="margin:0"><input id="code-in" autocomplete="off" autocapitalize="characters" maxlength="40" placeholder="Код"></label>
       <button class="btn mini" data-go="code-apply" style="flex:none">Приложи</button></div><p class="err" id="code-err"></p>`;
   }
+  /* the card in the booking: how many of the picked hours it takes, and a word before the hours beyond it (the single price) */
+  function cardLine() {
+    if (!me.token) return '';
+    const svc = svcKey(), left = cardLeft(svc), n = Math.max(1, picked.length);
+    if (!left) return '';
+    const on = Math.min(left, n), title = cardTitleFor(svc);
+    const head = `<div class="bk-card">${ic('ticket')}<div>${on === n ? (n === 1 ? 'Часът е' : 'Часовете са') : `${hoursWord(on)} от ${n} са`} от картата <b>${esc(title)}</b> · ${left - on ? `след тях остават ${hoursWord(left - on)}` : 'с тях картата се изчерпва'}.</div></div>`;
+    if (on === n) return head;
+    return head + `<div class="bk-card warn">${ic('info')}<div>Картата покрива ${hoursWord(on)}. ${n - on === 1 ? 'Последният час е' : `Останалите ${n - on} часа са`} на цената за единично посещение${unitPrice() ? ` — <b>${esc(money(unitPrice()))}</b>${n - on > 1 ? ' всеки' : ''}` : ''}.</div></div>`;
+  }
   function policy() {
     const free = cfg.rules.freeCancelHours;
     const card = needCard() || (me.card && cfg.card);
-    const pay = unitPrice() ? `плащате ${esc(money(unitPrice() * Math.max(1, picked.length)))} на място` : '';
+    const n = me.token ? singleCount() : Math.max(1, picked.length);   // the hours at the single price (the rest are on a card)
+    const pay = unitPrice() && n ? `плащате ${esc(money(unitPrice() * n))} на място` : '';
     if (card) return `<div class="policy">${ic('shield')}<div><b>Сега не се тегли нищо</b> — картата е гаранция${pay ? '; ' + pay : ''}.<br>` +
       (free ? `Промяна или отказ — безплатно до <b>${free} ч</b> преди часа. След това или при неявяване часът се таксува автоматично от картата и сумата не се възстановява.` : 'При неявяване часът се таксува автоматично от картата.') + '</div></div>';
     if (!free && !pay) return '';
@@ -1498,6 +1580,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       ${me.name && me.phone ? '' : `<label class="f">Име и фамилия<input id="b-name" autocomplete="name" value="${esc(me.name || '')}"></label>
       <label class="f">Телефон<input id="b-phone" type="tel" autocomplete="tel" value="${esc(me.phone || '')}" placeholder="0888 123 456"></label>`}
       ${cfg.pinLogin && !me.token && !newPin ? `<label class="f">ПИН за вход (4 цифри — измислете го)<input id="b-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>` : ''}
+      ${cardLine()}
       ${codeLine()}
       ${me.card && cfg.card && needCard() ? `<div class="saved-card">${ic('card')}${esc(cardName(me.card))}<small>запазена</small><button class="link" data-go="new-card">смени</button></div>` : ''}
       ${needTick() && !tickedNow ? `<label class="tick"><input type="checkbox" id="b-terms"><span>Приемам <button class="link" data-go="terms">правилата и условията</button></span></label>` : ''}
@@ -1552,6 +1635,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       if ($('b-pin')) { if (!/^\d{4}$/.test($('b-pin').value.trim())) { err.textContent = 'Измислете ПИН от 4 цифри.'; return; } newPin = $('b-pin').value.trim(); }
       if ($('b-terms') && !$('b-terms').checked) { err.textContent = 'Моля, прочетете и приемете правилата и условията.'; return; }
       if ($('b-terms')) { me.terms = true; me.termsV = termsVer(); tickedNow = true; }
+      if (askCardNow()) { askCard(async () => { if (needCard() && !(me.card && me.token)) { cardStep(false); return; } await sendBook(needCard() ? { useSaved: true } : {}); }); return; }
       if (needCard() && !(me.card && me.token)) { cardStep(false); return; }
       busy(go, 'Записване…');
       await sendBook(needCard() ? { useSaved: true } : {});
@@ -1636,14 +1720,16 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     tickedNow = false;
     if (sendTerms) { me.termsSent = true; save('me', me); }
     const booked = (d.booked || []).map((x) => x.time);
+    const onCard = (d.booked || []).filter((x) => x.onCard).map((x) => x.time);
     const failed = d.failed || [];
+    if (d.cards) { myCards = d.cards; save('cards', myCards); renderCardsPick(); }
     picked = picked.filter((t) => !booked.includes(t) && !failed.some((f) => f.time === t));
     save('picked', picked);
     Object.keys(months).forEach((k) => { months[k].at = 0; });
     await Promise.all([refreshMine(booked.length > 0), ensureMonth(ymOf(view.y, view.m), true)]);
     renderCal();
     renderBar();
-    showDone(booked, failed);
+    showDone(booked, failed, onCard);
     if (booked.length && d.login && d.login.length && !me.token) {
       const slot = document.getElementById('rem-slot');
       if (slot) {
@@ -1854,6 +1940,201 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       }
     } catch (e) { console.warn('reminders', e); }
   }
+  /* ── cards and packages (the studio's own, admin → Карти): bought BEFORE booking — paid in cash at the studio (the lower
+        price) or with a card left as the guarantee (nothing is taken now). A booking takes the card's hours first; an hour
+        beyond them is at the single price, and the app says so before. Without a card the client is asked once per
+        service: a card, a code / voucher, or a single visit (a "no" is kept — never asked again for that service). ── */
+  const svcKey = () => (svcOf() ? svcOf().id : '');
+  const svcLabel = (id) => (((cfg && cfg.services) || []).find((x) => x.id === id) || {}).name || 'Час';
+  const shopCards = () => ((cfg && cfg.cards) || []);
+  const cardsFor = (svc) => shopCards().filter((c) => c.items.some((it) => it.service === svc));
+  const usable = (c) => c.status === 'requested' || c.status === 'active';
+  const leftOn = (c, svc) => (c.items.find((x) => x.service === svc) || { left: 0 }).left;
+  const cardLeft = (svc) => myCards.filter(usable).reduce((n, c) => n + leftOn(c, svc), 0);   // the hours booked on them already counted
+  const cardTitleFor = (svc) => (myCards.filter(usable).find((c) => leftOn(c, svc) > 0) || {}).title || '';
+  const singleCount = () => Math.max(0, Math.max(1, picked.length) - cardLeft(svcKey()));   // the hours at the single price
+  const hoursWord = (n) => (n === 1 ? '1 час' : `${n} часа`);
+  const cardPhoto = (c) => (c.photo ? `${API}/api/s/card-photo?studio=${encodeURIComponent(STUDIO)}&card=${encodeURIComponent(c.id)}&v=${c.photo}` : '');
+  const cardStatus = (c) => (c.status === 'requested' ? (c.pay === 'card' ? 'Заявена · картата е гаранция' : 'Заявена · плащане в студиото')
+    : c.status === 'expired' ? 'Изтекла' : c.done ? 'Използвана' : `Активна${c.validTo ? ' до ' + endDate(c.validTo) : ''}`);
+  function priceHtml(c) {
+    return c.cashPrice ? `<span class="kc-price"><b>${esc(money(c.cashPrice))}</b> в брой<s>${esc(money(c.price))}</s></span>` : `<span class="kc-price"><b>${esc(money(c.price))}</b></span>`;
+  }
+  function shopCardHtml(c) {
+    const ph = cardPhoto(c);
+    return `<button class="kc-shop" data-kc="${esc(c.id)}">${ph ? `<img src="${esc(ph)}" alt="" loading="lazy">` : `<span class="kc-ic">${ic(c.items.length > 1 ? 'gift' : 'ticket')}</span>`}
+      <span class="kc-txt"><b>${esc(c.name)}</b><small>${c.items.map((it) => `${it.count} × ${esc(svcLabel(it.service))}`).join(' · ')}${c.extra ? ' · ' + esc(c.extra) : ''}</small>${priceHtml(c)}</span>${ic('chev')}</button>`;
+  }
+  function myCardHtml(c) {
+    return `<div class="kc-mine st-${esc(c.status)}"><div class="kc-head"><span class="kc-ic">${ic('ticket')}</span><span><b>${esc(c.title)}</b><small>${esc(cardStatus(c))}</small></span></div>
+      <ul class="kc-left">${c.items.map((it) => `<li><span>${esc(it.name || svcLabel(it.service))}</span><span class="kc-bar" aria-hidden="true"><i style="width:${Math.round(100 * (it.used + it.booked) / Math.max(1, it.count))}%"></i></span><b>${it.left} от ${it.count}</b></li>`).join('')}</ul>
+      ${c.items.some((it) => it.booked) ? `<p class="small muted">${c.items.reduce((n, it) => n + it.booked, 0) === 1 ? '1 записан час' : c.items.reduce((n, it) => n + it.booked, 0) + ' записани часа'} от картата</p>` : ''}
+      ${c.extra ? `<p class="small kc-extra">${ic('gift')}${esc(c.extra)}</p>` : ''}
+      ${c.status === 'requested' ? `<p class="small muted">${c.pay === 'card' ? `${c.card ? esc(cardName(c.card)) + ' — ' : ''}гаранция, сега не е изтеглено нищо. Студиото я активира.` : `Платете ${esc(money(c.cashPrice || c.price))} в брой при следващото посещение. Часовете от нея вече може да записвате.`}</p>
+        <button class="link" data-kx="${esc(c.id)}">Откажи заявката</button>` : ''}</div>`;
+  }
+  /* the cards: mine first (what is left), then the studio's to buy — for one service (from the booking) or all */
+  function openCards(o = {}) {
+    if (!cfg) return;
+    const list = o.svc !== undefined ? cardsFor(o.svc) : shopCards();
+    const own = myCards.filter((c) => c.status !== 'canceled');
+    sheet(`<h3>Карти и пакети</h3>
+      ${own.length ? `<p class="sec-title">Моите карти</p><div class="kc-list">${own.map(myCardHtml).join('')}</div>` : ''}
+      ${list.length ? `${own.length ? '<p class="sec-title">Купи карта</p>' : `<p class="small muted" style="margin-top:0">Купувате я предварително — ${cfg.cardPay ? 'в брой в студиото или с карта като гаранция' : 'плащане в брой в студиото'}. После записвате часовете от нея.</p>`}
+        <div class="kc-list">${list.map(shopCardHtml).join('')}</div>` : own.length ? '' : '<p class="empty">В момента студиото няма карти.</p>'}
+      <button class="btn sec" data-back>${o.back ? 'Назад' : 'Затвори'}</button>`, (e) => {
+      if (e.target.closest('[data-back]')) { if (o.back) o.back(); else closeSheet(); return; }
+      const k = e.target.closest('[data-kc]');
+      if (k) { openCardBuy(shopCards().find((c) => c.id === k.dataset.kc), o); return; }
+      const x = e.target.closest('[data-kx]');
+      if (x) cancelCardReq(x, o);
+    });
+  }
+  async function cancelCardReq(btn, o) {
+    busy(btn, '…');
+    const r = await api('POST', 'card-cancel', { phone: me.phone, token: me.token, id: btn.dataset.kx }).catch(() => null);
+    if (r && r.status === 200) { myCards = r.d.cards || []; save('cards', myCards); renderCardsPick(); toast('Заявката е отказана'); openCards(o); return; }
+    unbusy(btn); toast('Не успя. Опитайте отново.');
+  }
+  /* one card: what it holds, how to pay, "Заяви картата" */
+  function openCardBuy(c, o = {}) {
+    if (!c) return;
+    const ph = cardPhoto(c);
+    const canCard = Boolean(cfg.cardPay);
+    const el = sheet(`${ph ? `<img class="kc-photo" src="${esc(ph)}" alt="">` : ''}<h3>${esc(c.name)}</h3>
+      ${c.text ? `<p class="kc-text">${esc(c.text)}</p>` : ''}
+      <ul class="kc-holds">${c.items.map((it) => `<li>${ic('bolt')}<span>${esc(svcLabel(it.service))}</span><b>${it.count} ${it.count === 1 ? 'път' : 'пъти'}</b></li>`).join('')}
+        ${c.extra ? `<li>${ic('gift')}<span>${esc(c.extra)}</span><b>подарък</b></li>` : ''}</ul>
+      <p class="small muted">${c.days ? `Валидна ${c.days} дни от активирането в студиото.` : 'Без краен срок.'} При записване часовете се взимат първо от картата.</p>
+      <p class="sec-title">Плащане</p>
+      <div class="kc-pay${canCard ? '' : ' only'}" role="radiogroup">
+        <label class="kc-opt"><input type="radio" name="kc-pay" value="cash" checked><span><b>В брой в студиото</b><small>При следващото посещение${c.cashPrice ? ' · с отстъпка' : ''}</small></span><em>${esc(money(c.cashPrice || c.price))}</em></label>
+        ${canCard ? `<label class="kc-opt"><input type="radio" name="kc-pay" value="card"><span><b>Карта като гаранция</b><small>Сега не се тегли нищо</small></span><em>${esc(money(c.price))}</em></label>` : ''}
+      </div>
+      <div class="pay hidden" id="kc-stripe"></div><p class="err" id="kc-err" role="alert"></p>
+      <div class="acts"><button class="btn" data-go="ask">${ic('check')}Заяви картата</button><button class="btn quiet" data-back>Назад</button></div>`, async (e) => {
+      if (e.target.closest('[data-back]')) { openCards(o); return; }
+      const go = e.target.closest('[data-go="ask"]');
+      if (!go || go.disabled) return;
+      if (!me.token) { needProfile(() => openCardBuy(c, o)); return; }
+      const pay = (el.querySelector('input[name="kc-pay"]:checked') || {}).value || 'cash';
+      busy(go, 'Изпращане…');
+      if (pay === 'cash') { await sendCardRequest(c, { pay: 'cash' }, o, go); return; }
+      const g = await api('POST', 'card-guarantee', { phone: me.phone, token: me.token, card: c.id }).catch(() => ({ status: 0 }));
+      if (g.status === 200 && g.d.saved) { await sendCardRequest(c, { pay: 'card', useSaved: true }, o, go); return; }
+      if (g.status !== 200 || !g.d.clientSecret) { unbusy(go); $('kc-err').textContent = g.status === 0 ? 'Няма връзка.' : 'Формата за карта не се отвори. Опитайте отново.'; return; }
+      try {
+        const S = await loadStripe();
+        const stripe = S(g.d.publishableKey, { locale: 'bg' });
+        const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+        const elements = stripe.elements({ clientSecret: g.d.clientSecret, appearance: { theme: dark ? 'night' : 'stripe', variables: { colorPrimary: cfg.brand.color, fontSizeBase: '16px', borderRadius: '12px' } } });
+        const pe = elements.create('payment', { layout: 'tabs', wallets: { applePay: 'auto', googlePay: 'auto' }, fields: { billingDetails: { address: 'never' } },
+          defaultValues: { billingDetails: { name: me.name, email: me.email || undefined, phone: me.phone } } });
+        $('kc-stripe').classList.remove('hidden'); $('kc-stripe').innerHTML = ''; pe.mount('#kc-stripe');
+        el.querySelector('.kc-pay').classList.add('hidden');
+        unbusy(go); go.innerHTML = `${ic('lock')}Потвърди картата`; go.dataset.go = 'confirm';
+        go.onclick = async (ev) => {
+          ev.stopPropagation();
+          busy(go, 'Проверка на картата…');
+          const res = await stripe.confirmSetup({ elements, redirect: 'if_required', confirmParams: { return_url: location.href.split('#')[0],
+            payment_method_data: { billing_details: { name: me.name, phone: me.phone, email: me.email || undefined, address: { country: 'BG', postal_code: '', city: '', line1: '', line2: '', state: '' } } } } });
+          if (res.error || !res.setupIntent || res.setupIntent.status !== 'succeeded') { unbusy(go); $('kc-err').textContent = (res.error && res.error.message) || 'Картата не беше потвърдена.'; return; }
+          await sendCardRequest(c, { pay: 'card', setupIntent: res.setupIntent.id }, o, go);
+        };
+      } catch (_) { unbusy(go); $('kc-err').textContent = 'Формата за карта не се зареди. Проверете връзката.'; }
+    });
+  }
+  async function sendCardRequest(c, extra, o, btn) {
+    const r = await api('POST', 'card-request', { phone: me.phone, token: me.token, card: c.id, ...extra }).catch(() => ({ status: 0 }));
+    if (r.status !== 200) {
+      unbusy(btn);
+      $('kc-err').textContent = r.status === 0 ? 'Няма връзка.' : r.d && r.d.error === 'too_many' ? 'Имате 3 заявки, които чакат студиото.' : r.d && r.d.error === 'card_required' ? 'Картата не беше потвърдена.' : 'Заявката не успя. Опитайте отново.';
+      return;
+    }
+    myCards = r.d.cards || []; save('cards', myCards);
+    renderCardsPick(); haptic('ok');
+    const cash = extra.pay === 'cash';
+    sheet(`<h3 style="display:flex;align-items:center;gap:10px"><span class="ok-badge">${ic('check')}</span>Картата е заявена</h3>
+      <p>${esc(c.name)}</p>
+      <div class="policy">${ic(cash ? 'clock' : 'shield')}<div>${cash ? `Платете <b>${esc(money(c.cashPrice || c.price))}</b> в брой при следващото посещение — студиото я активира.` : '<b>Сега не се тегли нищо</b> — картата е гаранция. Студиото я активира.'}
+        Часовете от нея може да записвате веднага.</div></div>
+      <div class="acts"><button class="btn" data-go="book">${ic('cal')}${o.then ? 'Към записването' : 'Запази час'}</button><button class="btn quiet" data-close>Затвори</button></div>`, (e) => {
+      if (!e.target.closest('[data-go="book"]')) return;
+      if (o.then) o.then(); else { closeSheet(); goCal(); }
+    });
+  }
+  /* no profile on this phone yet: the first screen (or the sign-in), then the card */
+  async function needProfile(retry) {
+    if (me.name && me.phone && me.termsV === termsVer()) {
+      const was = sheetClick;
+      await hello(true);
+      if (me.token) { retry(); return; }
+      if (sheetClick !== was) return;   // a profile with this phone exists: hello opened the sign-in
+      openLogin({ phone: me.phone });
+      return;
+    }
+    closeSheet();
+    maybeOnboard();
+    toast('Първо Вашите данни — после картата.');
+  }
+  /* the line under the service: my card for it, or the studio's cards for it */
+  function renderCardsPick() {
+    const b = $('cards-pick');
+    if (!b) return;
+    const svc = svcKey();
+    const shop = cardsFor(svc);
+    const left = cardLeft(svc);
+    b.classList.toggle('hidden', !cfg || (!left && !shopCards().length));
+    if (b.classList.contains('hidden')) return;
+    const minP = Math.min(...(shop.length ? shop : shopCards()).map((c) => c.cashPrice || c.price));
+    b.innerHTML = left ? `<span class="kc-ic">${ic('ticket')}</span><span class="svc-txt"><b>${esc(cardTitleFor(svc))}</b><small>Остават ${hoursWord(left)}${svcOf() ? ' за ' + esc(svcOf().name) : ''}</small></span><span class="go">${ic('chev')}</span>`
+      : `<span class="kc-ic">${ic('ticket')}</span><span class="svc-txt"><b>Карти и пакети</b><small>${shop.length ? `По-изгодно от единичен час${minP ? ' · от ' + esc(money(minP)) : ''}` : 'Виж какво предлага студиото'}</small></span><span class="go">${ic('chev')}</span>`;
+  }
+  function cardsSummary() {
+    const act = myCards.filter((c) => c.status === 'active' && !c.done), req = myCards.filter((c) => c.status === 'requested');
+    if (act.length) { const n = act.reduce((k, c) => k + c.left, 0); return `${act.length === 1 ? act[0].title : act.length + ' активни'} · остават ${hoursWord(n)}`; }
+    if (req.length) return req.length === 1 ? 'Заявена · чака студиото' : `${req.length} заявени`;
+    return 'Купете предварително — по-изгодно';
+  }
+  $('cards-pick').onclick = () => openCards({ svc: svcKey() });
+  function askCardNow() {   // before booking: no card for this service, the studio has some, not asked before
+    const svc = svcKey();
+    return Boolean(cfg && cardsFor(svc).length && !cardLeft(svc) && !noAsk.includes(svc) && !askedNow.has(svc));
+  }
+  const askedNow = new Set();
+  function askCard(proceed) {
+    const svc = svcKey();
+    const shop = cardsFor(svc);
+    const minP = Math.min(...shop.map((c) => c.cashPrice || c.price));
+    sheet(`<h3>Ползвате ли карта?</h3>
+      <p class="small">${svcOf() ? `За <b>${esc(svcOf().name)}</b> студиото` : 'Студиото'} има ${shop.length === 1 ? 'карта' : 'карти и пакети'} — по-изгодно от единичен час.</p>
+      <ul class="menu">
+        <li><button data-a="buy">${ic('ticket')}<span>Купи карта или пакет<small>${shop.length === 1 ? esc(shop[0].name) : shop.length + ' варианта'}${minP ? ' · от ' + esc(money(minP)) : ''}</small></span><span class="go">${ic('chev')}</span></button></li>
+        <li><button data-a="code">${ic('tag')}<span>Имам код или ваучер<small>Въвеждате го при записването</small></span><span class="go">${ic('chev')}</span></button></li>
+      </ul>
+      <div class="acts"><button class="btn sec" data-a="single">Не, единично посещение${unitPrice() ? ' · ' + esc(money(unitPrice())) : ''}</button><button class="btn quiet" data-a="back">Назад</button></div>`, async (e) => {
+      const a = e.target.closest('[data-a]');
+      if (!a) return;
+      const k = a.dataset.a;
+      if (k === 'back') { openBook(); return; }
+      askedNow.add(svc);
+      if (k === 'buy') { openCards({ svc, back: () => askCard(proceed), then: () => openBook() }); return; }
+      if (k === 'code') { openBook(); const row = $('code-row'); if (row) { row.classList.add('hidden'); $('code-box').classList.remove('hidden'); $('code-in').focus(); } return; }
+      // a single visit: kept, never asked again for this service
+      noAsk = [...new Set([...noAsk, svc])]; save('noAsk', noAsk);
+      if (me.token) api('POST', 'card-skip', { phone: me.phone, token: me.token, service: svc }).catch(() => {});
+      busy(a, 'Записване…');
+      await proceed();
+    });
+  }
+  // the client's own hours in another calendar take that time too: never two hours at once
+  function freeForMe(day, list) {
+    const len = unitMin() * 60e3;
+    const own = mine.filter((h) => h.status === 'booked' && h.time.startsWith(day) && !(moving && moving.id === h.id)).map((h) => { const s = zonedMs(day, h.time.slice(11), tz()); return [s, s + (h.minutes || unitMin()) * 60e3]; });
+    if (!own.length) return list;
+    return list.filter((t) => { const s = zonedMs(day, t, tz()); return !own.some(([a, b]) => s < b && s + len > a); });
+  }
+
   /* ── offers, gifts and news from the studio (admin → Оферти): a window when the app opens, once each; all of them in
         Моят профил → Подаръци и оферти. As a phone notification only after the client's own yes, asked here, in the app
         (App Store 4.5.4; the same on Android). An Android app older than 1.3 has no push — there the window is the way. ── */
@@ -2050,13 +2331,17 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(cfg.brand.name) +
       `&dates=${z(s)}/${z(s + unitMin() * 60000)}&location=` + encodeURIComponent(cfg.address || '');
   }
-  function showDone(booked, failed) {
+  function showDone(booked, failed, onCard = []) {
     if (booked.length) haptic('ok');
     const taken = failed.filter((f) => f.error === 'taken' || f.error === 'not_offered').map((f) => f.time);
-    sheet(`${booked.length ? `<h3 style="display:flex;align-items:center;gap:10px"><span class="ok-badge">${ic('check')}</span>Записани</h3><ul class="list">${booked.map((t) => `<li><span>${esc(timeLabel(t))}</span>${APP ? '' : `<a class="small" href="${esc(gcalLink(t))}" target="_blank" rel="noopener">Календар</a>`}</li>`).join('')}</ul>
+    const yours = failed.filter((f) => f.error === 'yours').map((f) => f.time);
+    const svc = svcKey(), left = cardLeft(svc);
+    const cardNote = onCard.length ? `<div class="bk-card">${ic('ticket')}<div>${onCard.length === booked.length ? (booked.length === 1 ? 'Часът е' : 'Часовете са') : hoursWord(onCard.length) + ' са'} от картата · ${left ? `остават ${hoursWord(left)}` : 'картата е изчерпана'}.</div></div>` : '';
+    sheet(`${booked.length ? `<h3 style="display:flex;align-items:center;gap:10px"><span class="ok-badge">${ic('check')}</span>Записани</h3>${cardNote}<ul class="list">${booked.map((t) => `<li><span>${esc(timeLabel(t))}${onCard.length && onCard.length < booked.length && onCard.includes(t) ? ' <small class="muted">· с картата</small>' : ''}</span>${APP ? '' : `<a class="small" href="${esc(gcalLink(t))}" target="_blank" rel="noopener">Календар</a>`}</li>`).join('')}</ul>
       <div id="rem-slot"></div>
       ${APP ? '' : `<a class="btn sec" href="${icsFor(booked)}" download="${esc(STUDIO)}-chasove.ics">Добави в календара</a>`}` : ''}
       ${taken.length ? `<h3>${booked.length ? 'Тези не бяха записани' : 'Часът току-що беше зает'}</h3><ul class="list">${taken.map((t) => `<li>${esc(timeLabel(t))}</li>`).join('')}</ul><p class="small muted">Изберете друг свободен час.</p>` : ''}
+      ${yours.length ? `<h3>По това време вече имате час</h3><ul class="list">${yours.map((t) => `<li>${esc(timeLabel(t))}</li>`).join('')}</ul><p class="small muted">Двата часа се застъпват — изберете друго време.</p>` : ''}
       <button class="btn" data-close>Готово</button>`);
     if (booked.length) reminderOffer();
   }
@@ -2145,6 +2430,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <ul class="menu">
         <li><button data-p="mine">${ic('cal')}<span>Моите часове<small>${ahead === 1 ? '1 предстоящ час' : ahead ? ahead + ' предстоящи часа' : 'Няма предстоящи'}</small></span><span class="go">${ic('chev')}</span></button></li>
         ${window.Xems && Xems.on() ? Xems.menuItems() : ''}
+        ${shopCards().length || myCards.some((c) => c.status !== 'canceled') ? `<li><button data-p="cards">${ic('ticket')}<span>Карти и пакети<small>${esc(cardsSummary())}</small></span><span class="go">${ic('chev')}</span></button></li>` : ''}
         ${me.token && promos.length ? `<li><button data-p="promos">${ic('gift')}<span>Подаръци и оферти<small>${promoNew() ? (promoNew() === 1 ? '1 ново' : promoNew() + ' нови') : promos.length === 1 ? '1 активно' : promos.length + ' активни'}</small></span><span class="go">${ic('chev')}</span></button></li>` : ''}
         <li><button data-p="me">${ic('user')}<span>Профил<small>${esc([me.name || 'Още не сте записвали час', APP && nativeLN() ? (remPrefs().hours ? 'напомняния вкл.' : 'без напомняния') : ''].filter(Boolean).join(' · '))}</small></span><span class="go">${ic('chev')}</span></button></li>
         <li><button data-p="studio">${ic('pin')}<span>Студиото<small>${cfg.address ? esc(cfg.address) : 'Адрес, работно време, правила'}</small></span><span class="go">${ic('chev')}</span></button></li>
@@ -2157,6 +2443,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       else if (k === 'studio') openStudioInfo();
       else if (k === 'me') openMe();
       else if (k === 'promos') openPromos();
+      else if (k === 'cards') openCards({ back: openProfile });
     });
     if (window.Xems && Xems.on()) {   // the card may have news: the menu updates itself once it is known
       const before = Xems.menuItems();
@@ -2331,7 +2618,12 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       if (r.d.email) me.email = r.d.email;
       if (r.d.phone) me.phone = r.d.phone;
       save('me', me);
-    } else if (r && r.status === 401) { me.token = ''; save('me', me); mine = []; }
+      myCards = r.d.cards || []; save('cards', myCards);
+      const srv = r.d.noAsk || [];   // a "no" said on this phone before the profile: the studio keeps it too
+      noAsk.filter((x) => !srv.includes(x)).forEach((service) => api('POST', 'card-skip', { phone: me.phone, token: me.token, service }).catch(() => {}));
+      noAsk = [...new Set([...srv, ...noAsk])]; save('noAsk', noAsk);
+      renderCardsPick();
+    } else if (r && r.status === 401) { me.token = ''; save('me', me); mine = []; myCards = []; save('cards', myCards); }
     renderMine();
     if (r && r.status === 200) await syncReminders(askNotify === true);   // the phone's reminders follow the list
     if (window.Xems && Xems.warm) Xems.warm();   // the trainings from the studio's tablet: the progress and the advice follow them
@@ -2666,7 +2958,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <h2>${esc(cfg.brand.name)} · admin</h2><button class="btn mini sec" id="a-out">Изход</button></div></div>
       <div class="wrap" id="a-body"><p class="muted">Зареждане…</p></div>
       <nav class="tabs"><button data-tab="today"><b>${ic('cal')}</b>График</button><button data-tab="clients"><b>${ic('users')}</b>Клиенти</button>
-      <button data-tab="codes"><b>${ic('ticket')}</b>Кодове</button><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
+      <button data-tab="codes"><b>${ic('ticket')}</b>Кодове</button><button data-tab="cards"><b>${ic('card')}</b>Карти</button><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
     brandLogo($('a-logo'));
     root.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
@@ -2698,14 +2990,17 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (!adm) return;
     $('adm').querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === adm.tab));
     $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
-    ({ today: admToday, clients: admClients, codes: admCodes, promos: admPromos, settings: admSettings })[adm.tab]();
+    ({ today: admToday, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, settings: admSettings })[adm.tab]();
   }
 
   /* — the schedule: today first, the next 2 weeks, actions on each hour — */
   function bkDay(b) { return zonedParts(b.start_ms, tz()).ymd; }
+  const admCals = () => adm.state.settings.calendars || [];
   function admToday() {
     const now = Date.now();
-    const list = adm.bookings;
+    const cals = admCals();
+    if (adm.cal && !cals.some((c) => c.id === adm.cal)) adm.cal = '';
+    const list = adm.cal ? adm.bookings.filter((b) => b.cal === adm.cal) : adm.bookings;   // one calendar, or all
     const live = list.filter((b) => b.status === 'booked');
     const week = live.filter((b) => b.start_ms >= now && b.start_ms < now + 7 * 864e5).length;
     const today = live.filter((b) => bkDay(b) === todayYmd()).length;
@@ -2720,6 +3015,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     $('a-body').innerHTML = `<div class="stats"><div class="stat"><b>${today}</b><span>днес</span></div><div class="stat"><b>${week}</b><span>7 дни</span></div>
       <div class="stat"><b>${missed}</b><span>неявявания</span></div></div>
       ${adm.state.google.calendarError && adm.state.google.calendarError !== 'none' ? '<div class="alert">Google Calendar не е свързан правилно — виж Настройки → Google Calendar.</div>' : ''}
+      ${cals.length ? `<div class="cal-tabs" role="tablist">${[{ id: '', name: 'Всички' }, ...cals].map((c) => `<button data-cal="${esc(c.id)}" class="${(adm.cal || '') === c.id ? 'on' : ''}">${esc(c.name)}</button>`).join('')}</div>` : ''}
       <div class="days">${days.map((d) => `<button data-day="${d.ymd}" class="${d.ymd === adm.day ? 'on' : ''}"><i>${WD[new Date(d.ymd + 'T12:00:00Z').getUTCDay()]}</i><b>${+d.ymd.slice(8)}</b><i>${d.n ? d.n + ' ч.' : '—'}</i></button>`).join('')}</div>
       <div class="card"><div class="row" style="justify-content:space-between"><b>${esc(dayLabel(adm.day))}</b>
       <button class="btn mini sec" data-a="refresh" style="flex:none" aria-label="Обнови">↻</button></div>
@@ -2733,7 +3029,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const p = zonedParts(b.start_ms, tz());
     const past = b.start_ms < Date.now();
     const st = b.status === 'canceled' ? `<span class="chip bad">отказан${b.late_cancel ? ' късно' : ''}</span>` : b.status === 'noshow' ? '<span class="chip bad">не дойде</span>' : past ? '<span class="chip ok">проведен</span>' : '';
-    const tags = [b.service_name ? `<span class="chip">${esc(b.service_name)}</span>` : '', b.code ? `<span class="chip">🎟 ${esc(b.code)}</span>` : '', b.card_last4 ? `<span class="chip">💳 ${esc(b.card_last4)}</span>` : '', b.source === 'admin' ? '<span class="chip">ръчно</span>' : ''].join(' ');
+    const calName = b.cal && !adm.cal ? (admCals().find((c) => c.id === b.cal) || {}).name : '';
+    const tags = [calName ? `<span class="chip cal">${esc(calName)}</span>` : '', b.service_name ? `<span class="chip">${esc(b.service_name)}</span>` : '', b.card ? `<span class="chip">${ic('ticket')}${esc(b.card)}</span>` : '', b.code ? `<span class="chip">🎟 ${esc(b.code)}</span>` : '', b.card_last4 ? `<span class="chip">💳 ${esc(b.card_last4)}</span>` : '', b.source === 'admin' ? '<span class="chip">ръчно</span>' : ''].join(' ');
     const phone = esc(b.phone);
     const chargeable = b.card_pm && (b.status === 'noshow' || (b.status === 'canceled' && b.late_cancel));
     return `<div class="bk${b.status === 'canceled' ? ' off' : ''}"><div class="t">${p.hm}</div><div class="who"><b>${esc(b.name || '—')}</b> ${st}<br>
@@ -2746,6 +3043,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   async function todayClick(e) {
     const d = e.target.closest('[data-day]');
     if (d) { adm.day = d.dataset.day; admToday(); return; }
+    const cl = e.target.closest('[data-cal]');
+    if (cl) { adm.cal = cl.dataset.cal; admToday(); return; }
     const a = e.target.closest('[data-a]');
     const bt = e.target.closest('[data-b]');
     if (a && a.dataset.a === 'refresh') { await loadBookings(); admToday(); toast('Обновено'); return; }
@@ -2785,15 +3084,17 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <label class="f hidden" id="n-other">Час (ЧЧ:ММ)<input id="n-hm" type="time" step="300"></label>
       <label class="f">Име<input id="n-name"></label><label class="f">Телефон<input id="n-phone" type="tel" placeholder="0888 123 456"></label>
       <label class="tick"><input type="checkbox" id="n-viber" checked><span>Прати потвърждение и напомняне по Viber</span></label>
+      ${(adm.state.settings.cards || []).length ? '<label class="tick"><input type="checkbox" id="n-card" checked><span>От картата на клиента, ако има (иначе — единично посещение)</span></label>' : ''}
       <p class="err" id="n-err"></p><button class="btn" data-go="save">Запиши</button><button class="btn sec" data-close>Затвори</button>`, async (e) => {
       if (!e.target.closest('[data-go]')) return;
       const t = $('n-time').value || $('n-hm').value;
-      const r = await aapi('POST', 'admin/book', { time: `${day} ${t}`, name: $('n-name').value, phone: $('n-phone').value, viber: $('n-viber').checked, service: $('n-svc') ? $('n-svc').value : undefined });
-      if (r.status !== 200) { $('n-err').textContent = r.d.error === 'taken' ? 'Часът се застъпва с друг.' : r.d.error === 'past' ? 'Часът вече е минал.' : 'Проверете часа, името и телефона.'; return; }
+      const r = await aapi('POST', 'admin/book', { time: `${day} ${t}`, name: $('n-name').value, phone: $('n-phone').value, viber: $('n-viber').checked, service: $('n-svc') ? $('n-svc').value : undefined,
+        useCard: $('n-card') && !$('n-card').checked ? 'none' : undefined });
+      if (r.status !== 200) { $('n-err').textContent = r.d.error === 'taken' ? 'Часът се застъпва с друг.' : r.d.error === 'client_busy' ? 'Клиентът вече има час по това време (в друг календар).' : r.d.error === 'past' ? 'Часът вече е минал.' : 'Проверете часа, името и телефона.'; return; }
       closeSheet();
       await loadBookings();
       admToday();
-      toast('Записан ✓');
+      toast(r.d.onCard ? 'Записан ✓ · от картата на клиента' : 'Записан ✓');
     });
     $('n-time').onchange = () => $('n-other').classList.toggle('hidden', $('n-time').value !== '');
     if ($('n-svc')) $('n-svc').onchange = async () => {   // the free hours of that service's length
@@ -2870,6 +3171,173 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       admCodes();
       toast('Запазено ✓');
     });
+  }
+
+  /* — cards and packages: the requests (activate when paid in cash, or take the sum from the guarantee card), the clients'
+       cards (what is left, extend, refund, cancel), a card sold at the desk, and the kinds the studio sells (text, photo,
+       services × count, a gift, the price and the lower cash price, the days it is valid) — */
+  const CSTAT = { requested: ['чака', 'warn'], active: ['активна', 'ok'], expired: ['изтекла', 'bad'], canceled: ['отказана', 'bad'] };
+  async function admCards() {
+    $('a-body').innerHTML = '<p class="muted">Зареждане…</p>';
+    const r = await aapi('GET', 'admin/cards');
+    if (!adm || adm.tab !== 'cards') return;
+    adm.cards = (r.d && r.d.cards) || []; adm.cardStripe = Boolean(r.d && r.d.stripe);
+    drawCards();
+  }
+  function cardLeftLine(c) { return c.items.map((it) => `${esc(it.name || svcName(it.service))}: <b>${it.left}</b> от ${it.count}${it.booked ? ` (${it.booked} записани)` : ''}`).join(' · '); }
+  const svcName = (id) => ((adm.state.settings.services || []).find((x) => x.id === id) || {}).name || 'Час';
+  function drawCards() {
+    const kinds = adm.state.settings.cards || [];
+    const req = adm.cards.filter((c) => c.status === 'requested');
+    const act = adm.cards.filter((c) => c.status === 'active');
+    const old = adm.cards.filter((c) => c.status === 'expired' || c.status === 'canceled');
+    const row = (c) => `<div class="bk${c.status === 'canceled' || c.status === 'expired' ? ' off' : ''}"><div class="who"><b>${esc(c.name || '—')}</b> <span class="chip ${CSTAT[c.status][1]}">${CSTAT[c.status][0]}</span><br>
+      <a href="tel:${esc(c.phone)}">${esc(c.phone)}</a> · ${esc(c.title)}
+      <div class="small">${cardLeftLine(c)}${c.extra ? ` · ${ic('gift')}${esc(c.extra)}` : ''}</div>
+      <div class="small muted">${c.status === 'requested' ? (c.pay === 'card' ? `Гаранция: ${c.card ? esc(cardName(c.card)) : 'карта'} · ${esc(money(c.price))}` : `В брой: ${esc(money(c.cashPrice || c.price))}`)
+        : `${c.paid ? 'Платени ' + esc(money(c.paid)) + (c.paidHow === 'card' ? ' с карта' : ' в брой') : 'Неплатена'}${c.refunded ? ' · върнати ' + esc(money(c.refunded)) : ''}${c.validTo ? ' · до ' + endDate(c.validTo) : ''}`}</div>
+      <div class="acts">${c.status === 'requested' ? `<button class="btn mini" data-c="activate" data-id="${c.id}">Платено в брой</button>${c.card ? `<button class="btn mini sec" data-c="charge" data-id="${c.id}">Изтегли от картата</button>` : ''}<button class="btn mini sec" data-c="cancel" data-id="${c.id}">Откажи</button>` : ''}
+        ${c.status === 'active' ? `${c.card && !c.charged ? `<button class="btn mini sec" data-c="charge" data-id="${c.id}">Изтегли от картата</button>` : ''}${c.validTo ? `<button class="btn mini sec" data-c="extend" data-id="${c.id}">Удължи</button>` : ''}${c.charged && c.paid > c.refunded ? `<button class="btn mini sec" data-c="refund" data-id="${c.id}">Върни сума</button>` : ''}<button class="btn mini sec" data-c="cancel" data-id="${c.id}">Анулирай</button>` : ''}</div></div></div>`;
+    $('a-body').innerHTML = `
+      ${req.length ? `<p class="sec-title">Заявки · ${req.length}</p><div class="card">${req.map(row).join('')}</div>` : ''}
+      <p class="sec-title">Карти на клиенти</p>
+      <div class="card">${act.length ? act.map(row).join('') : '<p class="empty">Още няма активни карти.</p>'}
+        ${kinds.length ? '<button class="btn sec" data-c="sell">＋ Продай карта на място</button>' : ''}</div>
+      <p class="sec-title">Видове карти и пакети</p>
+      <div class="card">${kinds.length ? kinds.map((k) => `<div class="bk${k.active ? '' : ' off'}"><div class="who"><b>${esc(k.name)}</b> ${k.active ? '' : '<span class="chip">скрита</span>'}
+        <div class="small">${k.items.map((it) => `${it.count} × ${esc(svcName(it.service))}`).join(' · ')}${k.extra ? ' · ' + esc(k.extra) : ''}</div>
+        <div class="small muted">${esc(money(k.price))}${k.cashPrice ? ` · в брой ${esc(money(k.cashPrice))}` : ''}${k.days ? ` · ${k.days} дни` : ' · без срок'}</div>
+        <div class="acts"><button class="btn mini sec" data-kind="${esc(k.id)}">Промени</button></div></div></div>`).join('') : '<p class="empty">Няма карти. Добавете първата — клиентите я виждат в приложението и я заявяват преди записване.</p>'}
+        <button class="btn" data-c="new">＋ Нов вид карта</button></div>
+      ${old.length ? `<details class="card"><summary class="small">Изтекли и отказани (60 дни) · ${old.length}</summary>${old.map(row).join('')}</details>` : ''}
+      <p class="small muted">Плащане: в брой в студиото (с отстъпката) или карта като гаранция — нищо не се тегли, докато не натиснете „Изтегли от картата“. При неявяване или късен отказ часът се брои за използван.</p>`;
+    $('a-body').onclick = cardsClick;
+  }
+  const amt = (v) => (String(v).trim() === '' ? undefined : Number(String(v).replace(',', '.')));   // empty: the suggested sum
+  async function cardsClick(e) {
+    const kb = e.target.closest('[data-kind]');
+    if (kb) { kindSheet((adm.state.settings.cards || []).find((k) => k.id === kb.dataset.kind)); return; }
+    const b = e.target.closest('[data-c]');
+    if (!b) return;
+    const what = b.dataset.c;
+    if (what === 'new') { kindSheet(null); return; }
+    if (what === 'sell') { sellSheet(); return; }
+    const c = adm.cards.find((x) => x.id === b.dataset.id);
+    if (!c) return;
+    const body = { id: c.id, action: what };
+    if (what === 'activate') {
+      const v = prompt('Платена сума в брой (' + (cfg.currency || 'EUR') + ')', String(c.cashPrice || c.price));
+      if (v === null) return;
+      body.amount = amt(v);
+    } else if (what === 'charge') {
+      const v = prompt('Сума за изтегляне от картата на клиента (' + (cfg.currency || 'EUR') + ')', String(c.price));
+      if (v === null) return;
+      body.amount = amt(v);
+    } else if (what === 'refund') {
+      const v = prompt('Сума за връщане по картата', String(Math.round((c.paid - c.refunded) * 100) / 100));
+      if (v === null) return;
+      body.amount = amt(v);
+    } else if (what === 'extend') {
+      const v = prompt('С колко дни да се удължи? (замразяване, болест)', '14');
+      if (v === null) return;
+      body.days = Math.round(Number(v));
+    } else if (what === 'cancel' && !confirm(c.status === 'requested' ? 'Да откажа ли заявката?' : 'Да анулирам ли картата? Записаните от нея бъдещи часове остават, но на единична цена.')) return;
+    busy(b, '…');
+    const r = await aapi('POST', 'admin/card', body);
+    if (r.status === 200) { adm.cards = r.d.cards || []; drawCards(); toast({ activate: 'Активирана ✓', charge: 'Изтеглено ✓ · картата е активна', refund: 'Върнато ✓', extend: 'Удължена ✓', cancel: 'Готово' }[what]); return; }
+    unbusy(b);
+    const er = r.d && r.d.error;
+    toast(er === 'auth' ? 'Банката иска потвърждение от клиента — изтеглете от Stripe или в брой.' : er === 'declined' ? 'Картата отказа плащането.' : er === 'amount' ? 'Невалидна сума.'
+      : er === 'no_card' ? 'Клиентът няма карта като гаранция.' : er === 'days' ? 'Невалиден брой дни.' : er === 'stripe' ? 'Stripe не отговори — опитайте отново.' : 'Не успя.', 5000);
+  }
+  function sellSheet() {
+    const kinds = (adm.state.settings.cards || []);
+    sheet(`<h3>Продай карта на място</h3><p class="small muted">Платена в брой — активна веднага.</p>
+      <label class="f">Карта<select id="s-kind">${kinds.map((k) => `<option value="${esc(k.id)}">${esc(k.name)} · ${esc(money(k.cashPrice || k.price))}</option>`).join('')}</select></label>
+      <label class="f">Телефон<input id="s-phone" type="tel" placeholder="0888 123 456"></label>
+      <label class="f">Име (за нов клиент)<input id="s-name"></label>
+      <label class="f">Платена сума<input id="s-amount" type="number" min="0" step="0.01" inputmode="decimal"></label>
+      <p class="err" id="s-err"></p><button class="btn" data-go="sell">Продай</button><button class="btn sec" data-close>Затвори</button>`, async (e) => {
+      const go = e.target.closest('[data-go]');
+      if (!go) return;
+      busy(go, '…');
+      const r = await aapi('POST', 'admin/card-sell', { card: $('s-kind').value, phone: $('s-phone').value, name: $('s-name').value, amount: $('s-amount').value });
+      if (r.status !== 200) { unbusy(go); $('s-err').textContent = r.d && r.d.error === 'who' ? 'Въведете телефон (и име за нов клиент).' : 'Не успя.'; return; }
+      closeSheet(); adm.cards = r.d.cards || []; drawCards(); toast('Продадена ✓');
+    });
+    const amt = () => { const k = kinds.find((x) => x.id === $('s-kind').value); $('s-amount').value = k ? (k.cashPrice || k.price) : ''; };
+    $('s-kind').onchange = amt; amt();
+  }
+  /* one kind of card: what it holds and what it costs; the photo goes up at once, the rest with „Запази“ */
+  function kindSheet(k) {
+    const svcs = adm.state.settings.services || [];
+    const d = k ? JSON.parse(JSON.stringify(k)) : { id: 'k' + Date.now().toString(36), name: '', text: '', photo: 0, items: [{ service: svcs.length ? svcs[0].id : '', count: 8 }], extra: '', price: 0, cashPrice: 0, days: 60, active: true };
+    const itemRow = (it, i) => `<div class="row kd-it" data-i="${i}">${svcs.length ? `<label class="f" style="flex:2">Услуга<select data-f="service">${svcs.map((x) => `<option value="${esc(x.id)}"${x.id === it.service ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>` : '<span class="f" style="flex:2;align-self:end;padding-bottom:12px">Часове</span>'}
+      <label class="f" style="flex:1">Брой<input data-f="count" type="number" min="1" max="200" value="${it.count}" inputmode="numeric"></label>
+      ${d.items.length > 1 ? `<button class="btn mini sec" data-rm="${i}" style="flex:none;margin-top:28px" aria-label="Махни">${ic('x')}</button>` : ''}</div>`;
+    const read = () => {
+      d.name = $('kd-name').value; d.text = $('kd-text').value; d.extra = $('kd-extra').value;
+      d.price = Number(String($('kd-price').value).replace(',', '.')) || 0; d.cashPrice = Number(String($('kd-cash').value).replace(',', '.')) || 0;
+      d.days = Math.round(Number($('kd-days').value) || 0); d.active = $('kd-on').checked;
+      d.items = [...document.querySelectorAll('.kd-it')].map((r) => ({ service: r.querySelector('[data-f="service"]') ? r.querySelector('[data-f="service"]').value : '', count: Math.round(Number(r.querySelector('[data-f="count"]').value) || 0) }));
+    };
+    const draw = () => { sheet(`<h3>${k ? esc(k.name) : 'Нов вид карта'}</h3>
+      <label class="f">Име (вижда се от клиента)<input id="kd-name" maxlength="60" value="${esc(d.name)}" placeholder="напр. Карта 8 тренировки"></label>
+      <label class="f">Описание<textarea id="kd-text" rows="3" maxlength="1200" placeholder="Какво включва, за кого е">${esc(d.text)}</textarea></label>
+      <div class="kd-photo">${d.photo ? `<img src="${esc(API)}/api/s/card-photo?studio=${encodeURIComponent(STUDIO)}&card=${encodeURIComponent(d.id)}&v=${d.photo}" alt="">` : ''}
+        <label class="btn sec mini" style="flex:none">${ic('camera')}${d.photo ? 'Смени снимката' : 'Добави снимка'}<input type="file" accept="image/png,image/jpeg,image/webp" id="kd-file" hidden></label></div>
+      <p class="sec-title">Включва</p>${d.items.map(itemRow).join('')}
+      ${svcs.length > d.items.length ? '<button class="link" data-go="add-it">＋ още услуга (пакет)</button>' : ''}
+      <label class="f">Подарък или екстра (по желание)<input id="kd-extra" maxlength="160" value="${esc(d.extra)}" placeholder="напр. козметика за 20 €"></label>
+      <div class="row"><label class="f">Цена<input id="kd-price" type="number" min="0" step="0.01" inputmode="decimal" value="${d.price || ''}"></label>
+      <label class="f">В брой (по-ниска)<input id="kd-cash" type="number" min="0" step="0.01" inputmode="decimal" value="${d.cashPrice || ''}" placeholder="без отстъпка"></label></div>
+      <label class="f">Валидна (дни от активирането, 0 = без срок)<input id="kd-days" type="number" min="0" max="730" value="${d.days}" inputmode="numeric"></label>
+      <label class="tick"><input type="checkbox" id="kd-on" ${d.active ? 'checked' : ''}><span>Показва се на клиентите</span></label>
+      <p class="err" id="kd-err"></p>
+      <button class="btn" data-go="save">Запази</button>${k ? '<button class="btn sec" data-go="del">Изтрий вида</button>' : ''}<button class="btn quiet" data-close>Затвори</button>`, async (e) => {
+      const go = e.target.closest('[data-go]');
+      const rm = e.target.closest('[data-rm]');
+      if (rm) { read(); d.items.splice(+rm.dataset.rm, 1); draw(); return; }
+      if (!go) return;
+      read();
+      if (go.dataset.go === 'add-it') { const free = svcs.find((x) => !d.items.some((it) => it.service === x.id)); d.items.push({ service: free ? free.id : '', count: 1 }); draw(); return; }
+      const list = (adm.state.settings.cards || []).filter((x) => x.id !== d.id);
+      if (go.dataset.go === 'del') { if (!confirm('Да изтрия ли този вид? Вече продадените карти остават на клиентите.')) return; }
+      else {
+        if (d.name.trim().length < 2) { $('kd-err').textContent = 'Въведете име.'; return; }
+        if (!d.items.some((it) => it.count > 0)) { $('kd-err').textContent = 'Въведете брой часове.'; return; }
+        if (!(d.price > 0)) { $('kd-err').textContent = 'Въведете цена.'; return; }
+        if (d.cashPrice && d.cashPrice >= d.price) { $('kd-err').textContent = 'Цената в брой трябва да е по-ниска.'; return; }
+        const at = (adm.state.settings.cards || []).findIndex((x) => x.id === d.id);
+        if (at >= 0) list.splice(at, 0, d); else list.push(d);
+      }
+      busy(go, '…');
+      const r = await saveSettings({ cards: list });
+      if (r.status !== 200) { unbusy(go); return; }
+      closeSheet(); drawCards(); toast(go.dataset.go === 'del' ? 'Изтрит' : 'Запазено ✓');
+    }); $('kd-file').onchange = upload; };
+    async function upload(ev) {
+      const file = ev.target.files && ev.target.files[0];
+      if (!file) return;
+      read();
+      const img = new Image();
+      img.onload = async () => {
+        const k2 = Math.min(1, 1200 / Math.max(img.width, img.height));
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k2); c.height = Math.round(img.height * k2);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src);
+        let q = 0.85, url = c.toDataURL('image/jpeg', q);
+        while (url.length > 540000 && q > 0.4) { q -= 0.15; url = c.toDataURL('image/jpeg', q); }
+        const r = await aapi('POST', 'admin/card-photo', { card: d.id, dataUrl: url });
+        if (r.status !== 200) { toast('Снимката не се качи (JPG/PNG).'); return; }
+        d.photo = r.d.photo;
+        if (r.d.settings) { adm.state.settings = r.d.settings; cfg = { ...cfg, ...r.d.settings, google: undefined }; save('cfg', cfg); }
+        draw(); toast('Снимката е качена ✓');
+      };
+      img.src = URL.createObjectURL(file);
+    }
+    draw();
   }
 
   /* — offers, gifts and news: a window in the clients' app when it opens; a phone notification only to those who said
@@ -3026,10 +3494,16 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         <label class="tick"><input type="checkbox" id="r-viber" ${s.viber ? 'checked' : ''}><span>Viber съобщения (само ако имаш компютър с viber-sender)</span></label>
         <label class="tick"><input type="checkbox" id="s-listed" ${s.listed ? 'checked' : ''}><span>Показвай студиото в списъка на приложението (изключено: клиентите го намират само с код или връзка)</span></label>
       </div></details>
+      <details class="sec"><summary>Календари ${(s.calendars || []).length ? '(' + s.calendars.length + ')' : ''}</summary><div>
+        <p class="small muted">Отделни графици за различните услуги — напр. „Тренировки“ и „Процедури“. Час в единия не заема другия, а един клиент не може да запише два часа по едно и също време. С един календар нищо не се попълва.</p>
+        <div id="cal-list">${(s.calendars || []).map(calEdRow).join('')}</div>
+        <button class="btn sec mini" id="cal-add" type="button">＋ Календар</button>
+        <p class="small muted">Google Calendar ID е по желание: празно при първия — този от „Google Calendar“ по-долу. Всяка услуга избира своя календар в „Услуги“.</p>
+      </div></details>
       <details class="sec"><summary>Услуги ${(s.services || []).length ? '(' + s.services.length + ')' : ''}</summary><div>
         <p class="small muted">Видовете часове, които клиентът избира (име, продължителност в минути, цена). Без услуги — един вид час с продължителността и цената от „Часове и график“ и „Студио и външен вид“. Началата на часовете са през ${s.slot.step || s.slot.minutes + s.slot.buffer} мин за всички услуги.</p>
         <div class="svc-ed small muted"><span>Име</span><span>Мин</span><span>Цена</span><span></span></div>
-        <div id="svc-list">${(s.services || []).map(svcEdRow).join('')}</div>
+        <div id="svc-list">${(s.services || []).map((x) => svcEdRow(x, s.calendars || [])).join('')}</div>
         <button class="btn sec mini" id="svc-add" type="button">＋ Услуга</button>
       </div></details>
       <details class="sec"><summary>Вход и приложение</summary><div>
@@ -3114,7 +3588,15 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     $('c-add').onclick = async () => { const d = $('c-day').value; if (!d) return; await saveSettings({ closed: [...new Set([...(s.closed || []), d])].sort() }); admSettings(); };
     body.querySelectorAll('[data-rmday]').forEach((b) => { b.onclick = async () => { await saveSettings({ closed: (s.closed || []).filter((x) => x !== b.dataset.rmday) }); admSettings(); }; });
     $('b-logo').onchange = uploadLogo;
-    $('svc-add').onclick = () => { $('svc-list').insertAdjacentHTML('beforeend', svcEdRow({ id: '', name: '', minutes: s.slot.minutes, price: s.price })); $('svc-list').lastElementChild.querySelector('input').focus();  dirty(true); };
+    $('cal-add').onclick = () => {
+      if ($('cal-list').children.length >= 6) return;
+      if (!$('cal-list').children.length) $('cal-list').insertAdjacentHTML('beforeend', calEdRow({ id: 'c' + (Date.now() - 1).toString(36), name: 'Основен', calendarId: '' }));
+      $('cal-list').insertAdjacentHTML('beforeend', calEdRow({ id: 'c' + Date.now().toString(36), name: '', calendarId: '' }));
+      $('cal-list').lastElementChild.querySelector('input').focus(); syncCalSel(); dirty(true);
+    };
+    $('cal-list').onclick = (e) => { const x = e.target.closest('[data-cal-rm]'); if (x) { x.closest('.cal-ed').remove(); syncCalSel(); dirty(true); } };
+    $('cal-list').addEventListener('input', syncCalSel);
+    $('svc-add').onclick = () => { $('svc-list').insertAdjacentHTML('beforeend', svcEdRow({ id: '', name: '', minutes: s.slot.minutes, price: s.price }, edCals())); $('svc-list').lastElementChild.querySelector('input').focus();  dirty(true); };
     $('svc-list').onclick = (e) => { const x = e.target.closest('[data-svc-rm]'); if (x) { x.closest('.svc-ed').remove(); dirty(true); } };
     const copyText = (t) => { try { navigator.clipboard.writeText(t); toast('Копирано'); } catch (_) { toast('Копирай ръчно'); } };
     $('inv-copy-link').onclick = () => copyText($('inv-link').textContent);
@@ -3173,18 +3655,37 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         links: $('t-links').value.split('\n').map((l) => l.split('|')).filter((p) => p.length >= 2).map((p) => ({ title: p[0].trim(), url: p.slice(1).join('|').trim() })),
         google: { calendarId: $('g-id').value.trim() },
         pinLogin: $('s-pin').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked,
+        calendars: edCals(),
         services: [...body.querySelectorAll('#svc-list .svc-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value,
-          minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')) })).filter((x) => x.name.trim()),
+          minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')),
+          calendar: r.querySelector('[data-f=cal]') ? r.querySelector('[data-f=cal]').value : '' })).filter((x) => x.name.trim()),
       });
       adm.state = (await aapi('GET', 'admin/state')).d;
       admSettings();
       toast('Запазено ✓');
     };
   }
-  function svcEdRow(x) {
+  function svcEdRow(x, cals) {
     return `<div class="svc-ed" data-id="${esc(x.id)}"><input data-f="name" value="${esc(x.name)}" placeholder="напр. EMS тренировка" maxlength="60">
       <input data-f="min" type="number" min="10" max="240" value="${esc(x.minutes)}"><input data-f="price" type="number" min="0" step="0.01" value="${esc(x.price)}">
-      <button class="link" type="button" data-svc-rm aria-label="Махни">×</button></div>`;
+      <button class="link" type="button" data-svc-rm aria-label="Махни">×</button>
+      <select data-f="cal" aria-label="Календар" data-v="${esc(x.calendar || '')}" class="${cals && cals.length > 1 ? '' : 'hidden'}">${calOpts(cals || [], x.calendar)}</select></div>`;
+  }
+  const calOpts = (cals, v) => cals.map((c, i) => `<option value="${esc(c.id)}"${c.id === v || (!v && !i) ? ' selected' : ''}>Календар: ${esc(c.name || '—')}</option>`).join('');
+  function calEdRow(c) {
+    return `<div class="cal-ed" data-id="${esc(c.id)}"><input data-f="name" value="${esc(c.name)}" placeholder="напр. Процедури" maxlength="40">
+      <input data-f="gid" value="${esc(c.calendarId || '')}" placeholder="Google Calendar ID (по желание)" maxlength="200">
+      <button class="link" type="button" data-cal-rm aria-label="Махни">×</button></div>`;
+  }
+  const edCals = () => [...document.querySelectorAll('#cal-list .cal-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value.trim(), calendarId: r.querySelector('[data-f=gid]').value.trim() }))
+    .filter((c) => c.name);
+  function syncCalSel() {   // the services' calendar choice follows the calendars as they are typed
+    const cals = edCals();
+    document.querySelectorAll('#svc-list select[data-f=cal]').forEach((sel) => {
+      const v = sel.value || sel.dataset.v;
+      sel.innerHTML = calOpts(cals, cals.some((c) => c.id === v) ? v : '');
+      sel.classList.toggle('hidden', cals.length < 2);
+    });
   }
   async function saveSettings(part) {
     const r = await aapi('POST', 'admin/settings', { settings: { ...adm.state.settings, ...part } });

@@ -71,14 +71,15 @@ globalThis.fetch = async (input, init = {}) => {
     if (path === 'setup_intents' && method === 'POST') {
       const id = `seti_${setupIntents.size + 1}`;
       setupIntents.set(id, { id, status: 'succeeded', customer: form.get('customer'), created: Math.floor(Date.now() / 1000),
-        metadata: { studio: form.get('metadata[studio]'), phone: form.get('metadata[phone]'), times: form.get('metadata[times]') },
+        metadata: { studio: form.get('metadata[studio]'), phone: form.get('metadata[phone]'), times: form.get('metadata[times]'), card: form.get('metadata[card]') || undefined },
         payment_method: { id: 'pm_1', card: { brand: 'visa', last4: '4242', exp_year: 2031, exp_month: 1 } } });
       return ok({ client_secret: `${id}_secret` });
     }
     if (path.startsWith('setup_intents/') && method === 'GET') return ok(setupIntents.get(path.split('/')[1]));
     if (path.startsWith('setup_intents/')) { setupIntents.get(path.split('/')[1]).metadata.used = '1'; return ok({}); }
     if (path.startsWith('payment_methods/')) return ok({ id: 'pm_1', customer: 'cus_1', card: { brand: 'visa', last4: '4242', exp_year: 2031, exp_month: 1 } });
-    if (path === 'payment_intents') { piCount++; return ok({ status: 'succeeded' }); }
+    if (path === 'payment_intents') { piCount++; return ok({ id: `pi_${piCount}`, status: 'succeeded' }); }
+    if (path === 'refunds') return ok({ id: 're_1', amount: Number(form.get('amount')) });
   }
   if (url === 'https://api.resend.com/emails') { mails.push(JSON.parse(init.body)); return ok({ id: 'm1' }); }
   return new Response('{}', { status: 404 });
@@ -898,6 +899,140 @@ await t('Android push (FCM v1): the app sends its token with os android; cancels
     db.prepare("DELETE FROM clients WHERE phone = '+359877200001'").run();
     db.prepare("DELETE FROM promos").run();
   }
+});
+
+await t('calendars: Тренировки and Процедури apart — one person at a time in each, a client never two hours at once; the day limit per calendar', async () => {
+  const M = { 'X-Master-Key': 'm'.repeat(20) };
+  await api('POST', 'master/studio', { id: 'twocal', name: 'Две', pin: '33333' }, M);
+  const tok = (await api('POST', 'admin/login', { studio: 'twocal', pin: '33333' })).d.token;
+  const h = [['08:00', '20:00']];
+  const s = await api('POST', 'admin/settings', { studio: 'twocal', settings: { brand: { name: 'Две' }, guarantee: 'none', slot: { minutes: 30 },
+    hours: { mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h }, rules: { minNoticeMin: 60, daysAhead: 60, maxPerDay: 1, maxUpcoming: 8 },
+    calendars: [{ id: 'gym', name: 'Тренировки' }, { id: 'proc', name: 'Процедури' }],
+    services: [{ id: 'ems', name: 'EMS', minutes: 30, price: 30, calendar: 'gym' }, { id: 'lim', name: 'Лимфодренаж', minutes: 30, price: 25, calendar: 'proc' }] } }, H(tok));
+  assert.deepEqual(s.d.settings.calendars.map((c) => c.id), ['gym', 'proc']);
+  const cfg = (await api('GET', 'config?studio=twocal')).d;
+  assert.deepEqual(cfg.calendars, [{ id: 'gym', name: 'Тренировки' }, { id: 'proc', name: 'Процедури' }]);   // no Google ids to the app
+  const who = (n, ph) => ({ studio: 'twocal', phone: ph, name: n, terms: true });
+  const A = who('Ана', '0877 300 001'), B = who('Борис', '0877 300 002'), C = who('Цвети', '0877 300 003');
+  const a1 = await api('POST', 'book', { ...A, service: 'ems', times: [`${next} 10:00`] });
+  assert.equal(a1.d.booked.length, 1);
+  const tA = a1.d.token;
+  assert.equal((await api('POST', 'book', { ...B, service: 'lim', times: [`${next} 10:00`] })).d.booked.length, 1);   // another calendar: free
+  const c1 = await api('POST', 'book', { ...C, service: 'ems', times: [`${next} 10:00`] });
+  assert.equal(c1.status, 409); assert.equal(c1.d.failed[0].error, 'taken');   // the same calendar: one at a time
+  const av = (svc) => api('GET', `availability?studio=twocal&month=${next.slice(0, 7)}&service=${svc}`).then((r) => r.d.days[next] || []);
+  assert.ok(!(await av('ems')).includes('10:00')); assert.ok(!(await av('lim')).includes('10:00')); assert.ok((await av('lim')).includes('10:30'));
+  // Ана: a procedure at the time of her training — never; right after it — yes (a training and a procedure the same day)
+  const own = await api('POST', 'book', { ...A, token: tA, service: 'lim', times: [`${next} 10:00`] });
+  assert.equal(own.status, 409); assert.equal(own.d.failed[0].error, 'yours');
+  assert.equal((await api('POST', 'book', { ...A, token: tA, service: 'lim', times: [`${next} 10:30`] })).d.booked.length, 1);
+  assert.equal((await api('POST', 'book', { ...A, token: tA, service: 'ems', times: [`${next} 15:00`] })).d.error, 'max_per_day');   // 1 a day in each
+  // the admin's list: each hour with its calendar; the admin books a client who called — the same rules
+  const list = (await api('GET', 'admin/bookings?studio=twocal', null, H(tok))).d.bookings.filter((x) => x.status === 'booked');
+  assert.deepEqual(list.map((x) => `${x.name} ${x.cal}`).sort(), ['Ана gym', 'Ана proc', 'Борис proc']);
+  assert.equal((await api('POST', 'admin/book', { studio: 'twocal', phone: '0877 300 002', name: 'Борис', time: `${next} 10:15`, service: 'ems' }, H(tok))).d.error, 'client_busy');
+  assert.equal((await api('POST', 'admin/book', { studio: 'twocal', phone: '0877 300 003', name: 'Цвети', time: `${next} 10:00`, service: 'lim' }, H(tok))).d.error, 'taken');
+  assert.equal((await api('POST', 'admin/book', { studio: 'twocal', phone: '0877 300 003', name: 'Цвети', time: `${next} 11:00`, service: 'lim' }, H(tok))).d.ok, true);
+  // a move stays in its own calendar: Борис's procedure to 10:30 is taken there (Ана), to 12:00 is free
+  const bTok = (await api('POST', 'book', { ...B, service: 'lim', times: [`${next} 13:00`] })).d;   // no device token: only the hours
+  void bTok;
+  const anaLim = db.prepare("SELECT b.id FROM bookings b JOIN booking_cal k ON k.booking_id = b.id WHERE b.studio_id = 'twocal' AND b.phone = '+359877300001' AND k.calendar = 'proc'").get();
+  assert.ok(anaLim);
+  assert.equal((await api('POST', 'move', { ...A, token: tA, id: anaLim.id, time: `${next} 11:00` })).status, 409);   // Цвети there
+  assert.equal((await api('POST', 'move', { ...A, token: tA, id: anaLim.id, time: `${next} 12:00` })).d.ok, true);
+  // a studio without calendars: one line, as before (burgas)
+  assert.equal((await api('GET', 'config?studio=burgas')).d.calendars.length, 0);
+});
+
+await t('cards: bought before booking (cash / card as the guarantee), its hours first, beyond them the single price; back on a cancel in time; the studio activates, charges, refunds, extends', async () => {
+  const tok = (await api('POST', 'admin/login', { studio: 'twocal', pin: '33333' })).d.token;
+  const st = (await api('GET', 'admin/state?studio=twocal', null, H(tok))).d.settings;
+  st.cards = [{ id: 'ems2', name: '2 EMS', text: 'Две тренировки.', items: [{ service: 'ems', count: 2 }], price: 50, cashPrice: 45, days: 30 },
+    { id: 'mix', name: 'Пакет Форма', items: [{ service: 'ems', count: 1 }, { service: 'lim', count: 1 }, { service: 'nope', count: 3 }], extra: 'подарък козметика', price: 60 },
+    { id: 'old', name: 'Стара', items: [{ service: 'ems', count: 5 }], price: 100, active: false }];
+  const saved = (await api('POST', 'admin/settings', { studio: 'twocal', settings: st }, H(tok))).d.settings;
+  assert.deepEqual(saved.cards.find((c) => c.id === 'mix').items, [{ service: 'ems', count: 1 }, { service: 'lim', count: 1 }]);   // no such service: dropped
+  assert.deepEqual((await api('GET', 'config?studio=twocal')).d.cards.map((c) => c.id), ['ems2', 'mix']);   // a stopped card is not offered
+  const D = { studio: 'twocal', phone: '0877 300 004', name: 'Деси', terms: true };
+  const first = await api('POST', 'book', { ...D, service: 'lim', times: [`${next} 16:00`] });   // her profile on this phone
+  const tD = first.d.token;
+  assert.equal((await api('POST', 'card-request', { ...D, token: 'x'.repeat(48), card: 'ems2', pay: 'cash' })).status, 401);
+  assert.equal((await api('POST', 'card-request', { ...D, token: tD, card: 'old', pay: 'cash' })).status, 404);
+  assert.equal((await api('POST', 'card-request', { ...D, token: tD, card: 'ems2', pay: 'card' })).status, 503);   // no Stripe in this studio
+  const rq = await api('POST', 'card-request', { ...D, token: tD, card: 'ems2', pay: 'cash' });
+  assert.equal(rq.status, 200);
+  let mine = (await api('POST', 'mine', { ...D, token: tD })).d;
+  assert.equal(mine.cards.length, 1); assert.equal(mine.cards[0].status, 'requested'); assert.equal(mine.cards[0].items[0].left, 2);
+  assert.equal(mine.cards[0].cashPrice, 45);
+  // three trainings: the card pays two, the third is at the single price (the app warns before)
+  const days = [1, 2, 3].map((k) => new Date(Date.parse(`${next}T12:00:00Z`) + k * 864e5).toISOString().slice(0, 10));
+  const bk = await api('POST', 'book', { ...D, token: tD, service: 'ems', times: days.map((d) => `${d} 09:00`) });
+  assert.equal(bk.d.booked.length, 3);
+  assert.deepEqual(bk.d.booked.map((x) => Boolean(x.onCard)), [true, true, false]);
+  assert.equal(bk.d.cards[0].items[0].left, 0); assert.equal(bk.d.cards[0].items[0].booked, 2);
+  const price = (id) => db.prepare('SELECT price FROM booking_meta WHERE booking_id = ?').get(id).price;
+  assert.deepEqual(bk.d.booked.map((x) => price(x.id)), [0, 0, 30]);
+  mine = (await api('POST', 'mine', { ...D, token: tD })).d;
+  assert.equal(mine.hours.filter((x) => x.card === '2 EMS').length, 2);
+  // "no card, thank you" for the procedure: kept, the app does not ask again
+  assert.deepEqual((await api('POST', 'card-skip', { ...D, token: tD, service: 'lim' })).d.noAsk, ['lim']);
+  assert.deepEqual((await api('POST', 'mine', { ...D, token: tD })).d.noAsk, ['lim']);
+  // a cancel in time: the hour is back on the card; the next booking takes it
+  await api('POST', 'cancel', { ...D, token: tD, id: bk.d.booked[0].id });
+  mine = (await api('POST', 'mine', { ...D, token: tD })).d;
+  assert.equal(mine.cards[0].items[0].left, 1);
+  // a single hour by choice ("useCard: none") keeps the card's hour
+  const single = await api('POST', 'book', { ...D, token: tD, service: 'ems', useCard: 'none', times: [`${days[0]} 11:00`] });
+  assert.equal(single.d.booked[0].onCard, undefined);
+  // the studio: the request, then activated (cash, the lower price): the days count from now
+  let cards = (await api('GET', 'admin/cards?studio=twocal', null, H(tok))).d.cards;
+  const mineCard = cards.find((c) => c.phone === '+359877300004');
+  assert.equal(mineCard.status, 'requested'); assert.equal(mineCard.name, 'Деси');
+  assert.equal((await api('POST', 'admin/card', { studio: 'twocal', id: mineCard.id, action: 'charge' }, H(tok))).d.error, 'no_card');   // paid in cash, no card
+  cards = (await api('POST', 'admin/card', { studio: 'twocal', id: mineCard.id, action: 'activate' }, H(tok))).d.cards;
+  const act = cards.find((c) => c.id === mineCard.id);
+  assert.equal(act.status, 'active'); assert.equal(act.paid, 45); assert.equal(act.paidHow, 'cash');
+  assert.ok(Math.abs(act.validTo - (Date.now() + 30 * 864e5)) < 60e3);
+  cards = (await api('POST', 'admin/card', { studio: 'twocal', id: mineCard.id, action: 'extend', days: 7 }, H(tok))).d.cards;
+  assert.ok(Math.abs(cards.find((c) => c.id === mineCard.id).validTo - (Date.now() + 37 * 864e5)) < 60e3);
+  // sold at the desk: active at once; the admin books the client who called — on the card
+  const sell = await api('POST', 'admin/card-sell', { studio: 'twocal', phone: '0877 300 003', card: 'mix' }, H(tok));
+  assert.equal(sell.d.ok, true);
+  const ab = await api('POST', 'admin/book', { studio: 'twocal', phone: '0877 300 003', name: 'Цвети', time: `${days[1]} 14:00`, service: 'lim' }, H(tok));
+  assert.equal(ab.d.onCard, true);
+  const evd = [...events.values()].pop();
+  void evd;
+  // cancel a card: its hours ahead stay booked, at the single price
+  await api('POST', 'admin/card', { studio: 'twocal', id: sell.d.id, action: 'cancel' }, H(tok));
+  assert.equal(db.prepare('SELECT COUNT(*) AS n FROM card_uses WHERE card = ?').get(sell.d.id).n, 0);
+  assert.equal(db.prepare("SELECT status FROM bookings WHERE id = ?").get(ab.d.id).status, 'booked');
+  // with Stripe: the card as the guarantee (nothing taken), then the studio charges it — and refunds a part
+  await api('POST', 'admin/stripe', { studio: 'twocal', publishableKey: 'pk_test_t', secretKey: 'sk_test_t' }, H(tok));
+  const g = await api('POST', 'card-guarantee', { ...D, token: tD, card: 'mix' });
+  assert.ok(g.d.clientSecret);
+  const si = g.d.clientSecret.replace('_secret', '');
+  const before = piCount;
+  const rc = await api('POST', 'card-request', { ...D, token: tD, card: 'mix', pay: 'card', setupIntent: si });
+  assert.equal(rc.status, 200); assert.equal(piCount, before);   // nothing taken
+  assert.equal((await api('POST', 'card-request', { ...D, token: tD, card: 'mix', pay: 'card', setupIntent: si })).status, 402);   // used once
+  cards = (await api('GET', 'admin/cards?studio=twocal', null, H(tok))).d.cards;
+  const cc = cards.find((c) => c.id === rc.d.id);
+  assert.equal(cc.status, 'requested'); assert.equal(cc.card.last4, '4242');
+  cards = (await api('POST', 'admin/card', { studio: 'twocal', id: cc.id, action: 'charge' }, H(tok))).d.cards;
+  assert.equal(piCount, before + 1);
+  const ch = cards.find((c) => c.id === cc.id);
+  assert.equal(ch.status, 'active'); assert.equal(ch.paid, 60); assert.equal(ch.paidHow, 'card'); assert.equal(ch.charged, true);
+  assert.equal((await api('POST', 'admin/card', { studio: 'twocal', id: cc.id, action: 'charge' }, H(tok))).status, 409);   // never twice
+  assert.equal((await api('POST', 'admin/card', { studio: 'twocal', id: cc.id, action: 'refund', amount: 100 }, H(tok))).status, 400);
+  cards = (await api('POST', 'admin/card', { studio: 'twocal', id: cc.id, action: 'refund', amount: 20 }, H(tok))).d.cards;
+  assert.equal(cards.find((c) => c.id === cc.id).refunded, 20);
+  // the client takes a request back; "delete my data" leaves the studio's record without the name
+  const r2 = await api('POST', 'card-request', { ...D, token: tD, card: 'ems2', pay: 'cash' });
+  assert.equal((await api('POST', 'card-cancel', { ...D, token: tD, id: r2.d.id })).d.cards.some((c) => c.id === r2.d.id), false);
+  await api('POST', 'forget', { ...D, token: tD });
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM client_cards WHERE phone = '+359877300004'").get().n, 0);
+  assert.equal(db.prepare('SELECT paid FROM client_cards WHERE id = ?').get(cc.id).paid, 60);
 });
 
 console.log(`\n${passed} проверки минаха`);

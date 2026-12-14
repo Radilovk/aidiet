@@ -33,7 +33,13 @@ export const DEFAULT_SETTINGS = {
   // — per studio, all OFF by default (the studios before them work exactly as they did) —
   pinLogin: false,                              // the client signs in with phone + their own 4-digit PIN (no code by Viber / e-mail)
   locked: false,                                // the app stays on this studio: no "Смени студио", no other studio's link moves it
-  services: [],                                 // { id, name, minutes, price } chosen before the hour; [] = one kind (slot.minutes, price)
+  services: [],                                 // { id, name, minutes, price, calendar } chosen before the hour; [] = one kind (slot.minutes, price)
+  // the studio's own calendars (e.g. Тренировки, Процедури): one person at a time in each, and an hour taken in one does
+  // not take the others; each service lives in one. [] or one = the one line of hours, as before. The first is the main.
+  calendars: [],                                // { id, name, calendarId } (calendarId: its own Google Calendar, optional)
+  // cards and packages the client buys before booking (in cash at the studio, or with a card as the guarantee):
+  // { id, name, text, photo, items: [{ service, count }], extra, price, cashPrice, days, active }
+  cards: [],
   nutrition: true,                              // "Хранене за целите" (ON for every studio; the studio may turn it off): goals, foods / the day / supplements (AI) + Nutriin
 };
 
@@ -53,22 +59,72 @@ function socialOf(v) {
   return { web: url(o.web), facebook: url(o.facebook, /(^|\.)(facebook\.com|fb\.com)$/i), instagram: url(o.instagram, /(^|\.)instagram\.com$/i) };
 }
 
-/** the studio's services, checked: up to 12, unique ids, a length the schedule can hold */
-function normalizeServices(list, slotMinutes) {
+/** the studio's services, checked: up to 12, unique ids, a length the schedule can hold, a calendar of the studio's */
+function normalizeServices(list, slotMinutes, calendars = []) {
   const out = [];
   const seen = new Set();
+  const cals = calendars.map((c) => c.id);
   for (const x of Array.isArray(list) ? list : []) {
     const name = str(x && x.name, 60);
     if (!name) continue;
     let id = /^[a-z0-9-]{1,24}$/.test(String(x.id || '')) ? String(x.id) : '';
     if (!id || seen.has(id)) { let i = out.length + 1; while (seen.has(`s${i}`)) i++; id = `s${i}`; }
     seen.add(id);
-    out.push({ id, name, minutes: int(x.minutes, 10, 240, slotMinutes), price: Math.max(0, Math.round(Number(x.price) * 100) / 100 || 0) });
+    const svc = { id, name, minutes: int(x.minutes, 10, 240, slotMinutes), price: money(x.price) };
+    if (cals.length > 1) svc.calendar = cals.includes(String(x.calendar || '')) ? String(x.calendar) : cals[0];
+    out.push(svc);
     if (out.length >= 12) break;
   }
   return out;
 }
 
+/** the studio's calendars: up to 6, unique ids; one alone is no split at all */
+function normalizeCalendars(list) {
+  const out = [];
+  const seen = new Set();
+  for (const x of Array.isArray(list) ? list : []) {
+    const name = str(x && x.name, 40);
+    if (!name) continue;
+    let id = /^[a-z0-9-]{1,24}$/.test(String(x.id || '')) ? String(x.id) : '';
+    if (!id || seen.has(id)) { let i = out.length + 1; while (seen.has(`c${i}`)) i++; id = `c${i}`; }
+    seen.add(id);
+    out.push({ id, name, calendarId: str(x.calendarId, 200) });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+
+/** cards and packages: up to 20; each holds hours of the studio's services ('' = the one kind of hour, no services) */
+function normalizeCards(list, services) {
+  const out = [];
+  const seen = new Set();
+  const svcIds = services.map((x) => x.id);
+  for (const x of Array.isArray(list) ? list : []) {
+    const name = str(x && x.name, 60);
+    if (!name) continue;
+    let id = /^[a-z0-9-]{1,24}$/.test(String(x.id || '')) ? String(x.id) : '';
+    if (!id || seen.has(id)) { let i = out.length + 1; while (seen.has(`k${i}`)) i++; id = `k${i}`; }
+    const items = [];
+    for (const it of Array.isArray(x.items) ? x.items : []) {
+      const service = svcIds.length ? String((it && it.service) || '') : '';
+      if (svcIds.length && !svcIds.includes(service)) continue;
+      const count = int(it && it.count, 1, 200, 0);
+      if (!count || items.some((y) => y.service === service)) continue;
+      items.push({ service, count });
+      if (items.length >= 6) break;
+    }
+    if (!items.length) continue;
+    seen.add(id);
+    const price = money(x.price);
+    const cash = money(x.cashPrice);
+    out.push({ id, name, text: str(x.text, 1200), photo: int(x.photo, 0, 1e9, 0), items, extra: str(x.extra, 160),
+      price, cashPrice: cash && cash < price ? cash : 0, days: int(x.days, 0, 730, 0), active: x.active !== false });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+
+const money = (v) => Math.max(0, Math.round(Number(v) * 100) / 100 || 0);
 const str = (v, max) => String(v == null ? '' : v).trim().slice(0, max);
 const digits = (v) => (/^\d{3,12}$/.test(String(v == null ? '' : v)) ? String(v) : '');
 const int = (v, min, max, dflt) => {
@@ -90,6 +146,8 @@ export function normalizeSettings(raw) {
     const list = Array.isArray(s.hours && s.hours[day]) ? s.hours[day] : (s.hours ? [] : d.hours[day]);
     hours[day] = list.map((p) => [hm(p && p[0]), hm(p && p[1])]).filter((p) => p[0] && p[1] && p[0] < p[1]).slice(0, 4);
   }
+  const cals = normalizeCalendars(s.calendars);
+  const services = normalizeServices(s.services, int(sl.minutes, 10, 240, d.slot.minutes), cals.length > 1 ? cals : []);
   let tz = str(s.timezone, 64) || d.timezone;
   try { new Intl.DateTimeFormat('en', { timeZone: tz }); } catch (_) { tz = d.timezone; }
   return {
@@ -136,7 +194,9 @@ export function normalizeSettings(raw) {
     pinLogin: s.pinLogin === true,
     locked: s.locked === true,
     nutrition: s.nutrition !== false,   // on unless the studio turned it off
-    services: normalizeServices(s.services, int(sl.minutes, 10, 240, d.slot.minutes)),
+    calendars: cals.length > 1 ? cals : [],
+    services,
+    cards: normalizeCards(s.cards, services),
     notice: {
       id: int(s.notice && s.notice.id, 0, 4e9, 0),
       text: str(s.notice && s.notice.text, 300),
@@ -149,5 +209,7 @@ export function normalizeSettings(raw) {
 export function publicSettings(st, version, hasStripe, now = Date.now()) {
   const { google, notice, ...rest } = st;
   const live = notice.text && (!notice.until || notice.until > now);   // an ended message is not sent
-  return { ...rest, version, card: hasStripe && st.guarantee !== 'none', calendar: Boolean(google.calendarId), notice: live ? notice : null };
+  rest.calendars = st.calendars.map(({ id, name }) => ({ id, name }));   // their Google ids stay with the studio
+  rest.cards = st.cards.filter((c) => c.active);
+  return { ...rest, version, cardPay: Boolean(hasStripe), card: hasStripe && st.guarantee !== 'none', calendar: Boolean(google.calendarId), notice: live ? notice : null };
 }
