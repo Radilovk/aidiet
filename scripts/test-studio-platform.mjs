@@ -621,6 +621,19 @@ await t('what applies to whom: the page and the server have one table; a man, an
   assert.deepEqual(normalizeNutriInput({ goals: ['cellulite', 'tone'], sex: '' }).goals, ['tone']);   // the sex unknown: no sex-specific answer
 });
 
+await t('the day and the supplements are guarded too: a vegetarian with lactose never gets curd, fish or whey', async () => {
+  const { cleanNutri, fallbackNutri } = await import('../studio-platform/nutrition.js');
+  const i = normalizeNutriInput({ goals: ['fat'], sex: 'F', age: '35-44', diet: 'vegetarian', intol: ['lactose'] });
+  const ai = { summary: 'x', green: [{ name: 'Леща' }, { name: 'Тофу' }, { name: 'Броколи' }], red: [{ name: 'Захар' }, { name: 'Сокове' }],
+    day: [{ title: 'Закуска', text: 'Кисело мляко с овес' }, { title: 'След тренировка', text: 'Извара или риба' }, { title: 'Обяд', text: 'Зеленчуци и леща' }],
+    supplements: [{ name: 'Омега-3 (рибено масло)', why: 'сърце' }, { name: 'Суроватъчен протеин', why: 'протеин' }, { name: 'Витамин D', why: 'зима' }] };
+  for (const d of [cleanNutri(ai, i), fallbackNutri(i)]) {
+    const txt = JSON.stringify([d.green, d.yellow, d.day, d.supplements.map((x) => x.name)]).toLowerCase();
+    for (const bad of ['кисело мляко', 'извара', 'риба', 'пилешко', 'суроват']) assert.ok(!txt.includes(bad), bad + ' for a vegetarian with lactose: ' + txt);
+    assert.ok(d.day.length >= 3 && d.day.every((x) => x.text), 'the day stays whole');
+  }
+});
+
 await t('the scale in the food advice: bands and rounded targets only, in the prompt and in the cache key', async () => {
   const { nutriPrompt, nutriKey } = await import('../studio-platform/nutrition.js');
   const base = { goals: ['fat'], sex: 'F', age: '35-44' };

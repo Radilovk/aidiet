@@ -1449,7 +1449,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (r.status === 0) { openBook('Няма връзка. Опитайте отново.'); return; }
     const errs = { terms: 'Моля, приемете условията.', card_required: 'Нужна е карта като гаранция.', code: 'Кодът не важи — махнах го.',
       code_used: 'Кодът е изчерпан — махнах го.', calendar: 'Календарът на студиото не отговаря. Опитайте след малко.', stripe: 'Проблем с картата. Опитайте отново.',
-      who: 'Проверете името и телефона.', pin_required: 'Измислете ПИН от 4 цифри — с него влизате от друг телефон.', max_per_day: `Най-много ${cfg.rules.maxPerDay} час(а) на ден.`, max_upcoming: `Най-много ${cfg.rules.maxUpcoming} предстоящи часа.` };
+      who: 'Проверете името и телефона.', pin_required: 'Измислете ПИН от 4 цифри — с него влизате от друг телефон.', max_per_day: `Най-много ${cfg.rules.maxPerDay === 1 ? '1 час' : cfg.rules.maxPerDay + ' часа'} на ден.`, max_upcoming: `Най-много ${cfg.rules.maxUpcoming === 1 ? '1 предстоящ час' : cfg.rules.maxUpcoming + ' предстоящи часа'}.` };
     if (d.error) {
       if (d.error === 'code' || d.error === 'code_used') { me.code = null; save('me', me); }
       if (d.error === 'card_required') { if (me.card) { me.card = null; save('me', me); } cardStep(true); return; }
@@ -1865,7 +1865,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     // (address, hours, rules, help, privacy, another studio) — every rare thing lives one level down, never as its own row
     const el = sheet(`<h3>Моят профил</h3>
       <ul class="menu">
-        <li><button data-p="mine">${ic('cal')}<span>Моите часове<small>${ahead ? ahead + ' предстоящи' : 'Няма предстоящи'}</small></span><span class="go">${ic('chev')}</span></button></li>
+        <li><button data-p="mine">${ic('cal')}<span>Моите часове<small>${ahead === 1 ? '1 предстоящ час' : ahead ? ahead + ' предстоящи часа' : 'Няма предстоящи'}</small></span><span class="go">${ic('chev')}</span></button></li>
         ${window.Xems && Xems.on() ? Xems.menuItems() : ''}
         <li><button data-p="me">${ic('user')}<span>Профил<small>${esc([me.name || 'Още не сте записвали час', APP && nativeLN() ? (remPrefs().hours ? 'напомняния вкл.' : 'без напомняния') : ''].filter(Boolean).join(' · '))}</small></span><span class="go">${ic('chev')}</span></button></li>
         <li><button data-p="studio">${ic('pin')}<span>Студиото<small>${cfg.address ? esc(cfg.address) : 'Адрес, работно време, правила'}</small></span><span class="go">${ic('chev')}</span></button></li>
@@ -1921,7 +1921,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <label class="tick"><input type="checkbox" id="rp-hours" ${p.hours ? 'checked' : ''}><span>Преди всеки час<small class="muted" style="display:block">Вечерта преди в 19:00${h ? ` и ${h} ч. преди` : ''}</small></span></label>
       <label class="tick"><input type="checkbox" id="rp-week" ${p.weekly ? 'checked' : ''}><span>Седмицата и съвети<small class="muted" style="display:block">В неделя в 18:00 — седмицата спрямо целта; след тренировка — едно кратко напомняне</small></span></label>
       <div id="rp-fs"></div>` : ''}
-      <p class="small muted">Данните се пазят на устройството и в студиото ${esc(cfg.brand.name)} — само за записванията Ви. Можете да ги изтриете по всяко време.</p>
+      <p class="small muted">Данните се пазят на устройството и в студиото ${esc(cfg.brand.name)} — само за часовете Ви. Можете да ги изтриете по всяко време.</p>
       <button class="btn sec" data-back>Назад</button>
       ${me.token ? `<button class="btn quiet xdel" data-go="forget">${ic('trash')}Изтрий данните ми</button>` : ''}`, (e) => {
       if (e.target.closest('[data-back]')) { openProfile(); return; }
@@ -2532,7 +2532,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       const list = adm.clients.filter((c) => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, '') || '~'));
       $('c-list').innerHTML = list.slice(0, 200).map((c) => `<div class="bk"><div class="who"><b>${esc(c.name || '—')}</b>
         ${c.missed ? `<span class="chip bad">${c.missed} неявяв.</span>` : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(c.phone)}">Viber</a>` : ''}
-        <div class="small muted">${c.done} проведени · ${c.ahead} предстоящи${c.card_last4 ? ' · 💳 ' + esc(c.card_last4) : ''}${c.code ? ' · 🎟 ' + esc(c.code) : ''}${adm.state.settings.pinLogin ? (c.pin ? ' · ПИН ✓' : ' · без ПИН') : ''}</div>
+        <div class="small muted">${c.done === 1 ? '1 проведен' : c.done + ' проведени'} · ${c.ahead === 1 ? '1 предстоящ' : c.ahead + ' предстоящи'}${c.card_last4 ? ' · 💳 ' + esc(c.card_last4) : ''}${c.code ? ' · 🎟 ' + esc(c.code) : ''}${adm.state.settings.pinLogin ? (c.pin ? ' · ПИН ✓' : ' · без ПИН') : ''}</div>
         ${adm.state.settings.pinLogin && c.pin ? `<div class="acts"><button class="btn mini sec" data-pinreset="${esc(c.phone)}">Нулирай ПИН</button></div>` : ''}</div></div>`).join('') || '<p class="empty">Няма клиенти.</p>';
     };
     $('c-list').onclick = async (e) => {
@@ -2881,7 +2881,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     ['desk', 'Седяща работа'], ['stress', 'Стрес или лош сън'], ['sensitive', 'Чувствителност към тока'], ['postpartum', 'Раждане през последната година']];
   const CONTRA = [['pregnancy', 'Бременност'], ['implant', 'Пейсмейкър или метален имплант'], ['cardiovascular', 'Сърдечно заболяване'],
     ['circulation', 'Тромбоза или разширени вени'], ['hernia', 'Херния'], ['cancer', 'Онкологично заболяване'], ['bleeding', 'Склонност към кървене'],
-    ['epilepsy', 'Епилепсия'], ['neurological', 'Неврологично заболяване'], ['recent_surgery', 'Операция скоро'], ['skin_lesion', 'Рани по кожата'],
+    ['epilepsy', 'Епилепсия'], ['neurological', 'Неврологично заболяване'], ['recent_surgery', 'Скорошна операция'], ['skin_lesion', 'Рани по кожата'],
     ['kidney', 'Бъбречно заболяване'], ['tuberculosis', 'Туберкулоза']];
   const { ic, esc } = A;
   const key = (n) => `st:${A.studio()}:xems:${n}`;

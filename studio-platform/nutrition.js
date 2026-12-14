@@ -158,6 +158,34 @@ export function breaks(name, i) {
   if (i.diet === 'vegan' && (has(STEMS.eggs) || (has(STEMS.lactose) && !has(FREE)) || has(['мед ', 'мед,', 'пчелен']))) return 'vegan';
   return '';
 }
+/* the day, safe for this person: the protein choices that break nothing (diet, intolerances) — used when the model's line
+   names something the client cannot eat, and for the answer without AI */
+const PICK = {
+  breakfast: ['яйца', 'кисело мляко', 'тофу', 'хумус'],
+  snack: ['плод', 'кисело мляко', 'шепа ядки', 'моркови с хумус'],
+  post: ['извара', 'риба', 'пилешко', 'яйца', 'тофу', 'бобови храни'],
+};
+const pickFor = (slot, i, n) => PICK[slot].filter((x) => !breaks(x, i)).slice(0, n);
+const orList = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' или ' + l[l.length - 1] : l[0] || '');
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+const SAFE_DAY = [
+  [/закуск/i, (i) => cap(orList(pickFor('breakfast', i, 2))) + ', с плод или зеленчук.'],
+  [/междин|снак/i, (i) => cap(orList(pickFor('snack', i, 3))) + '.'],
+  [/обяд/i, () => 'Половин чиния зеленчуци, протеин и малко ориз или картофи.'],
+  [/преди/i, () => 'Леко хапване 1–2 часа преди.'],
+  [/след/i, (i) => 'Протеин до час след нея: ' + orList(pickFor('post', i, 3)) + '.'],
+  [/вечер/i, () => 'Протеин и зеленчуци, 2–3 часа преди сън.'],
+  [/вода/i, () => 'Около 30 мл на кг, повече в деня на тренировка.'],
+];
+function safeDayText(title, i) { const r = SAFE_DAY.find(([re]) => re.test(title)); return r ? r[1](i) : ''; }
+/* the supplements, said for this person: no fish oil for a vegetarian, no whey for a vegan or with lactose */
+function fitSupplement(x, i) {
+  const plant = i.diet === 'vegetarian' || i.diet === 'vegan';
+  if ((plant || i.intol.includes('fish')) && /омега|рибен/i.test(x.name)) return { name: 'Омега-3 от водорасли', why: 'без риба', caution: x.caution };
+  if ((i.diet === 'vegan' || i.intol.includes('lactose')) && /суроват|протеин на прах|whey/i.test(x.name)) return { name: 'Растителен протеин', why: x.why, caution: 'грах, ориз или соя' };
+  if (breaks(x.name, i)) return null;
+  return x;
+}
 const OWN = { lactose: 'Мляко и млечни', gluten: 'Хляб и паста с глутен', nuts: 'Ядки и тахан', eggs: 'Яйца', fish: 'Риба и морски дарове' };
 
 const s = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -184,6 +212,9 @@ export function cleanNutri(raw, i) {
   out.yellow = out.yellow.filter((x) => !breaks(x.name, i));
   const own = i.intol.map((k) => ({ name: OWN[k], why: 'непоносимост или алергия', own: true }));
   out.red = [...own, ...out.red.filter((x) => !own.length || !i.intol.some((k) => breaks(x.name, { ...i, intol: [k], diet: 'omni' })))];
+  // the day and the supplements too: a line that names what the client cannot eat is said again safely (or goes)
+  out.day = out.day.map((x) => (breaks(x.text, i) ? { ...x, text: safeDayText(x.title, i) } : x)).filter((x) => x.text);
+  out.supplements = out.supplements.map((x) => fitSupplement(x, i)).filter(Boolean);
   // no doses: a "500 mg" slipped in goes
   out.supplements = out.supplements.map((x) => ({ ...x, why: x.why.replace(/\d+\s*(mg|мг|mcg|мкг|iu|ме|г)\b/gi, '').trim() }));
   return out;
@@ -212,7 +243,7 @@ export function fallbackNutri(i) {
       ['Вода', 'Около 30 мл на кг, повече в деня на тренировка.']],
     supplements: [['Витамин D', 'често нисък зимата', 'с лекар при хронично заболяване'], ['Магнезий', 'мускули и сън', 'с лекар при бъбречен проблем'],
       ['Омега-3', 'ако рядко ядете риба', 'с лекар при лекарства за кръвта'],
-      [muscle ? 'Суроватъчен протеин' : 'Протеин на прах', 'когато не стигате протеина', 'без лактоза при непоносимост']],
+      [muscle ? 'Суроватъчен протеин' : 'Протеин на прах', 'когато не стигате протеина', 'не замества храненето']],
   };
   const raw = {
     summary: base.summary,
