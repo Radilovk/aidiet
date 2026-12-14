@@ -89,7 +89,7 @@ await page.route('https://aidiet.radilov-k.workers.dev/**', async (route) => {
 });
 const ln = () => page.evaluate(() => JSON.parse(localStorage.getItem('__ln')));
 let fails = 0;
-const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, '—', e.message.split('\n')[0]); await page.screenshot({ path: `${OUT}/app-fail-${name.replace(/\W+/g, '_')}.png` });
+const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, '—', e.message.split('\n')[0], (String(e.stack).match(/test-studio-ui-app.mjs:\d+/) || [''])[0]); await page.screenshot({ path: `${OUT}/app-fail-${name.replace(/\W+/g, '_')}.png` });
   await page.evaluate(() => { try { window.StudioApp.closeSheet(); } catch (_) {} document.querySelectorAll('.viewer, .upcoming').forEach((x) => x.remove()); }).catch(() => {}); await page.waitForTimeout(400); } };   // one failure does not take the next steps with it
 const eq = (a, b, m) => { if (a !== b) throw new Error(`${m}: ${a} ≠ ${b}`); };
 
@@ -369,6 +369,15 @@ await step('XEMS module: off by default; with the studio code — Моят пр�
   await page.waitForFunction(() => !JSON.parse(localStorage.getItem('__ln')).pending.some((n) => n.id >= 1920000000));
   await page.click('.sheet [data-back]');
   await page.click('.sheet [data-close]');
+  // the scale (from the trainer's tablet, found by the phone) shapes the food advice: bands and targets go, no exact numbers
+  await page.click('#fab'); await page.click('[data-p=xems-card]'); await page.waitForSelector('.sheet .xfood');
+  const [req] = await Promise.all([page.waitForRequest((r) => r.url().includes('/api/s/nutrition')), page.click('.sheet .xfood')]);
+  const body = JSON.parse(req.postData()).body;
+  eq(body && body.src, 'scale', 'the scale in the advice'); eq(body.fat, 'ok', 'fat band (24% for a woman)');
+  if (!body.kcal || body.kcal % 100 || JSON.stringify(body).includes('71')) throw new Error('exact numbers to the server: ' + JSON.stringify(body));
+  await page.waitForSelector('.sheet .nf-scale');
+  await page.screenshot({ path: `${OUT}/app-n-scale.png` });
+  await page.evaluate(() => window.StudioApp.closeSheet());
 });
 await step('every link stays in the app: rules, studio buttons, help — a full-screen page with Close; a sheet under it stays', async () => {
   await page.route('https://biocode.website/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Помощ</h1>' }));
@@ -519,8 +528,31 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.locator('.sheet .xfood').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/app-n-hub.png` });
   await page.click('.sheet .xfood');   // no goals yet: the profile first, then straight to the advice
-  await page.waitForSelector('.xchip[data-g=fat]');
+  // the sex first: until it is known, nothing that depends on it is offered
+  await page.waitForSelector('.sheet .xwait');
   await page.waitForSelector('.sheet .xtip:has-text("Изберете целите си")');
+  eq(await page.locator('.xchip[data-g]').count(), 0, 'goals before the sex');
+  // what applies to whom: a man never sees cellulite, a birth, a pregnancy or the menopause
+  await page.click('.xchip[data-k=sex][data-v=M]');
+  await page.waitForSelector('.xchip[data-g=fat]');
+  const womenOnly = '.xchip[data-g=cellulite], .xchip[data-v=postpartum], .xchip[data-v=pregnancy], .xchip[data-v=menopause]';
+  eq(await page.locator(womenOnly).count(), 0, 'women-only answers offered to a man');
+  await page.screenshot({ path: `${OUT}/app-n0-man.png` });
+  await page.click('.xchip[data-k=sex][data-v=F]');
+  await page.fill('#x-by', '1960'); await page.locator('#x-by').dispatchEvent('change');   // 66: the menopause, not a birth or a pregnancy
+  await page.waitForSelector('.xchip[data-v=pregnancy]', { state: 'detached' });
+  await page.waitForSelector('.xchip[data-v=menopause]');
+  eq(await page.locator('.xchip[data-v=postpartum], .xchip[data-v=pregnancy]').count(), 0, 'a birth / pregnancy offered at 66');
+  await page.fill('#x-by', '1990'); await page.locator('#x-by').dispatchEvent('change');   // 36: all of them
+  await page.waitForSelector('.xchip[data-v=pregnancy]');
+  await page.click('.xchip[data-k=diet][data-v=vegan]');   // a vegan: no lactose, eggs or fish to be intolerant to
+  eq(await page.locator('.xchip[data-k=intol][data-v=lactose], .xchip[data-k=intol][data-v=eggs], .xchip[data-k=intol][data-v=fish]').count(), 0, 'animal foods as an intolerance for a vegan');
+  await page.click('.xchip[data-k=diet][data-v=vegan]');
+  await page.fill('#x-h', '170'); await page.fill('#x-w', '50'); await page.locator('#x-w').dispatchEvent('change');   // BMI 17: no weight loss
+  await page.waitForSelector('.xchip[data-g=fat]', { state: 'detached' });   // the form follows the weight
+  eq(await page.locator('.xchip[data-g=fat], .xchip[data-g=belly]').count(), 0, 'weight loss offered under BMI 18.5');
+  await page.fill('#x-w', ''); await page.locator('#x-w').dispatchEvent('change');
+  await page.waitForSelector('.xchip[data-g=fat]');
   if (await page.locator('.xchip[data-k=focus]').count() || await page.locator('.xchip[data-h]').count()) throw new Error('EMS questions without XEMS (they would go nowhere)');
   await page.click('.sheet .xphone [data-info=phone]');   // an "i": its own window over the sheet
   await page.waitForSelector('.imodal h4:has-text("Къде са данните")');
@@ -535,7 +567,7 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.locator('.xchip[data-g=fat]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/app-n0-goals.png` });
   if (!(await page.locator('.xchip[data-g=energy]').isDisabled())) throw new Error('a fourth goal');
-  await page.click('.xchip[data-k=sex][data-v=F]'); await page.fill('#x-by', '1990'); await page.fill('#x-h', '165'); await page.fill('#x-w', '68');
+  await page.fill('#x-by', '1990'); await page.fill('#x-h', '165'); await page.fill('#x-w', '68');
   await page.click('.xchip[data-k=diet][data-v=vegetarian]'); await page.click('.xchip[data-k=intol][data-v=lactose]'); await page.click('.xchip[data-k=fcond][data-v=bp]');
   if (await page.locator('#x-consent').count()) throw new Error('the XEMS consent without XEMS');
   await page.screenshot({ path: `${OUT}/app-n1-goals.png`, fullPage: true });
@@ -548,7 +580,7 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.click('.imodal [data-ix]');
   const green = await page.locator('.sheet .nf-green .nf-f').allTextContents();
   if (green.some((x) => /Кисело мляко|Пилешко|Скумрия/.test(x))) throw new Error('lactose/meat in green: ' + green);
-  eq(await page.locator('.sheet .nf-red .nf-f.own').count(), 1, 'their own "не понасяте"');
+  eq(await page.locator('.sheet .nf-red .nf-f.own').count(), 1, 'their own intolerance');
   await page.click('.sheet .nf-green .nf-f >> nth=1');   // a tap tells why
   if (!(await page.locator('.sheet .nf-green .nf-why').textContent()).trim()) throw new Error('no reason on tap');
   await page.waitForSelector('.sheet .nf-day .ico');

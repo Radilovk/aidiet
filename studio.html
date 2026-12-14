@@ -419,15 +419,20 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .xchip { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--slot-line); background: var(--card); color: var(--text); font-size: 14px; font-weight: 600; cursor: pointer; transition: transform .12s, background .15s; }
 .xchip:active { transform: scale(.96); }
 .xchip[aria-pressed="true"] { background: color-mix(in srgb, var(--brand) 10%, var(--card)); border-color: var(--brand); color: var(--brand); }
-.xnums { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.xnums { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; align-items: end; }
+.xnum { white-space: nowrap; }
 .xnum span { display: flex; align-items: center; gap: 4px; }
 .xnum em { font-style: normal; color: var(--muted); font-size: 13px; }
 .sheet .sec-title { margin: 16px 0 8px; }
 .xtiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .xchip:disabled { opacity: .38; cursor: default; }
+.xwait { margin: 4px 0 0; font-size: 13px; }
 .xhint { font-size: 12px; color: var(--muted); margin: 6px 0 0; min-height: 16px; }
 .nf-goals { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 4px; }
 .nf-goals span { padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--brand); background: color-mix(in srgb, var(--brand) 11%, transparent); }
+.nf-scale { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 5px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+  background: color-mix(in srgb, var(--brand) 9%, transparent); color: var(--brand); }
+.nf-scale .i { width: 16px; height: 16px; }
 .nf-lead { font-size: 16px; line-height: 1.45; font-weight: 600; margin: 14px 2px 4px; letter-spacing: -.01em; }
 .nf-tl { display: grid; gap: 14px; padding: 14px; border-radius: 20px; background: var(--soft); }
 .nf-g h4 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--dot); }
@@ -1444,7 +1449,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (r.status === 0) { openBook('Няма връзка. Опитайте отново.'); return; }
     const errs = { terms: 'Моля, приемете условията.', card_required: 'Нужна е карта като гаранция.', code: 'Кодът не важи — махнах го.',
       code_used: 'Кодът е изчерпан — махнах го.', calendar: 'Календарът на студиото не отговаря. Опитайте след малко.', stripe: 'Проблем с картата. Опитайте отново.',
-      who: 'Проверете името и телефона.', pin_required: 'Измислете ПИН от 4 цифри — с него влизате от друг телефон.', max_per_day: `Най-много ${cfg.rules.maxPerDay} час(а) на ден.`, max_upcoming: `Най-много ${cfg.rules.maxUpcoming} предстоящи часа.` };
+      who: 'Проверете името и телефона.', pin_required: 'Измислете ПИН от 4 цифри — с него влизате от друг телефон.', max_per_day: `Най-много ${cfg.rules.maxPerDay === 1 ? '1 час' : cfg.rules.maxPerDay + ' часа'} на ден.`, max_upcoming: `Най-много ${cfg.rules.maxUpcoming === 1 ? '1 предстоящ час' : cfg.rules.maxUpcoming + ' предстоящи часа'}.` };
     if (d.error) {
       if (d.error === 'code' || d.error === 'code_used') { me.code = null; save('me', me); }
       if (d.error === 'card_required') { if (me.card) { me.card = null; save('me', me); } cardStep(true); return; }
@@ -1860,7 +1865,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     // (address, hours, rules, help, privacy, another studio) — every rare thing lives one level down, never as its own row
     const el = sheet(`<h3>Моят профил</h3>
       <ul class="menu">
-        <li><button data-p="mine">${ic('cal')}<span>Моите часове<small>${ahead ? ahead + ' предстоящи' : 'Няма предстоящи'}</small></span><span class="go">${ic('chev')}</span></button></li>
+        <li><button data-p="mine">${ic('cal')}<span>Моите часове<small>${ahead === 1 ? '1 предстоящ час' : ahead ? ahead + ' предстоящи часа' : 'Няма предстоящи'}</small></span><span class="go">${ic('chev')}</span></button></li>
         ${window.Xems && Xems.on() ? Xems.menuItems() : ''}
         <li><button data-p="me">${ic('user')}<span>Профил<small>${esc([me.name || 'Още не сте записвали час', APP && nativeLN() ? (remPrefs().hours ? 'напомняния вкл.' : 'без напомняния') : ''].filter(Boolean).join(' · '))}</small></span><span class="go">${ic('chev')}</span></button></li>
         <li><button data-p="studio">${ic('pin')}<span>Студиото<small>${cfg.address ? esc(cfg.address) : 'Адрес, работно време, правила'}</small></span><span class="go">${ic('chev')}</span></button></li>
@@ -1916,7 +1921,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <label class="tick"><input type="checkbox" id="rp-hours" ${p.hours ? 'checked' : ''}><span>Преди всеки час<small class="muted" style="display:block">Вечерта преди в 19:00${h ? ` и ${h} ч. преди` : ''}</small></span></label>
       <label class="tick"><input type="checkbox" id="rp-week" ${p.weekly ? 'checked' : ''}><span>Седмицата и съвети<small class="muted" style="display:block">В неделя в 18:00 — седмицата спрямо целта; след тренировка — едно кратко напомняне</small></span></label>
       <div id="rp-fs"></div>` : ''}
-      <p class="small muted">Данните се пазят на устройството и в студиото ${esc(cfg.brand.name)} — само за записванията Ви. Можете да ги изтриете по всяко време.</p>
+      <p class="small muted">Данните се пазят на устройството и в студиото ${esc(cfg.brand.name)} — само за часовете Ви. Можете да ги изтриете по всяко време.</p>
       <button class="btn sec" data-back>Назад</button>
       ${me.token ? `<button class="btn quiet xdel" data-go="forget">${ic('trash')}Изтрий данните ми</button>` : ''}`, (e) => {
       if (e.target.closest('[data-back]')) { openProfile(); return; }
@@ -2527,7 +2532,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       const list = adm.clients.filter((c) => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, '') || '~'));
       $('c-list').innerHTML = list.slice(0, 200).map((c) => `<div class="bk"><div class="who"><b>${esc(c.name || '—')}</b>
         ${c.missed ? `<span class="chip bad">${c.missed} неявяв.</span>` : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(c.phone)}">Viber</a>` : ''}
-        <div class="small muted">${c.done} проведени · ${c.ahead} предстоящи${c.card_last4 ? ' · 💳 ' + esc(c.card_last4) : ''}${c.code ? ' · 🎟 ' + esc(c.code) : ''}${adm.state.settings.pinLogin ? (c.pin ? ' · ПИН ✓' : ' · без ПИН') : ''}</div>
+        <div class="small muted">${c.done === 1 ? '1 проведен' : c.done + ' проведени'} · ${c.ahead === 1 ? '1 предстоящ' : c.ahead + ' предстоящи'}${c.card_last4 ? ' · 💳 ' + esc(c.card_last4) : ''}${c.code ? ' · 🎟 ' + esc(c.code) : ''}${adm.state.settings.pinLogin ? (c.pin ? ' · ПИН ✓' : ' · без ПИН') : ''}</div>
         ${adm.state.settings.pinLogin && c.pin ? `<div class="acts"><button class="btn mini sec" data-pinreset="${esc(c.phone)}">Нулирай ПИН</button></div>` : ''}</div></div>`).join('') || '<p class="empty">Няма клиенти.</p>';
     };
     $('c-list').onclick = async (e) => {
@@ -2852,8 +2857,9 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const API = 'https://license.biocode-bg.com';
   /* the goals: up to 3 that go together (owner, 2026-12). The studio's tablet (XEMS) knows one — the first that it knows
      (or the nearest) goes there as "goal"; all of them stay on the phone as "goals". */
-  const GOALS = [['fat', 'Отслабване'], ['tone', 'Стягане и тонус'], ['belly', 'Плосък корем'], ['cellulite', 'Антицелулитен ефект'], ['drain', 'Отводняване'],
-    ['muscle', 'Мускулна маса и сила'], ['back', 'Здрав гръб и стойка'], ['massage', 'Възстановяване'], ['energy', 'Енергия и по-малко стрес'], ['antiage', 'Стегната кожа и подмладяване']];
+  const GOALS = [['fat', 'Отслабване'], ['tone', 'Стягане и тонус'], ['belly', 'Плосък корем'], ['cellulite', 'Антицелулитен ефект'],
+    ['drain', 'Отводняване'], ['muscle', 'Мускулна маса и сила'], ['back', 'Здрав гръб и стойка'], ['massage', 'Възстановяване'],
+    ['energy', 'Енергия и по-малко стрес'], ['antiage', 'Стегната кожа и подмладяване']];
   const GOAL_CONFLICTS = [['muscle', 'fat'], ['muscle', 'belly'], ['muscle', 'drain']];   // the same as studio-platform/nutrition.js
   const MAX_GOALS = 3;
   const XEMS_GOALS = ['tone', 'fat', 'cellulite', 'drain', 'massage'];
@@ -2862,22 +2868,56 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const xemsGoal = (gs) => gs.find((g) => XEMS_GOALS.includes(g)) || NEAR[gs[0]] || '';
   const conflictOf = (g, gs) => { const c = GOAL_CONFLICTS.find((x) => x.includes(g) && gs.includes(x[0] === g ? x[1] : x[0])); return c ? (c[0] === g ? c[1] : c[0]) : ''; };
   /* the food side of the profile (studios with "Хранене за целите"): kept on the phone only */
-  const FCOND = [['diabetes', 'Диабет или инсулинова резистентност'], ['bp', 'Високо кръвно'], ['thyroid', 'Щитовидна жлеза'], ['gut', 'Стомах, рефлукс или подуване'],
-    ['cholesterol', 'Висок холестерол'], ['anemia', 'Анемия'], ['menopause', 'Менопауза']];
+  const FCOND = [['diabetes', 'Диабет или инсулинова резистентност'], ['bp', 'Високо кръвно налягане'], ['thyroid', 'Заболяване на щитовидната жлеза'],
+    ['gut', 'Стомах, рефлукс или подуване'], ['cholesterol', 'Висок холестерол'], ['anemia', 'Анемия'], ['menopause', 'Менопауза']];
   const FSTOP = [['pregnancy', 'Бременност или кърмене'], ['kidney', 'Бъбречно заболяване']];   // without XEMS (else: the EMS health answer)
   const NCOND = [['desk', 'Седяща работа'], ['stress', 'Стрес или лош сън'], ['postpartum', 'Раждане през последната година']];   // without XEMS
   const DIET = [['omni', 'Ям всичко'], ['vegetarian', 'Вегетарианско'], ['vegan', 'Веганско']];
   const INTOL = [['lactose', 'Лактоза'], ['gluten', 'Глутен'], ['nuts', 'Ядки'], ['eggs', 'Яйца'], ['fish', 'Риба и морски дарове']];
-  const FITNESS = [['low', 'Рядко'], ['mid', '1–2 пъти седмично'], ['high', 'Тренирам редовно']];
+  const FITNESS = [['low', 'Рядко'], ['mid', '1–2 пъти седмично'], ['high', '3 и повече пъти седмично']];
+  const SEX = [['F', 'Жена'], ['M', 'Мъж']];
   const FOCUS = [['abs', 'Корем'], ['glutes', 'Седалище'], ['legs', 'Бедра'], ['arms', 'Ръце'], ['back', 'Гръб'], ['chest', 'Гърди']];
   const COND = [['back', 'Болки в кръста'], ['neck', 'Врат и рамене'], ['knees', 'Колене'], ['injury', 'Стара травма'],
     ['desk', 'Седяща работа'], ['stress', 'Стрес или лош сън'], ['sensitive', 'Чувствителност към тока'], ['postpartum', 'Раждане през последната година']];
   const CONTRA = [['pregnancy', 'Бременност'], ['implant', 'Пейсмейкър или метален имплант'], ['cardiovascular', 'Сърдечно заболяване'],
     ['circulation', 'Тромбоза или разширени вени'], ['hernia', 'Херния'], ['cancer', 'Онкологично заболяване'], ['bleeding', 'Склонност към кървене'],
-    ['epilepsy', 'Епилепсия'], ['neurological', 'Неврологично заболяване'], ['recent_surgery', 'Операция скоро'], ['skin_lesion', 'Рани по кожата'],
+    ['epilepsy', 'Епилепсия'], ['neurological', 'Неврологично заболяване'], ['recent_surgery', 'Скорошна операция'], ['skin_lesion', 'Рани по кожата'],
     ['kidney', 'Бъбречно заболяване'], ['tuberculosis', 'Туберкулоза']];
   const { ic, esc } = A;
   const key = (n) => `st:${A.studio()}:xems:${n}`;
+  /* which answer applies to whom (owner, 2026-12): an option that cannot be true for this person is never offered and never kept
+     — by sex, age, BMI and the diet chosen before it. The same table is APPLIES in studio-platform/nutrition.js (the server drops
+     the same answers); scripts/test-studio-platform.mjs checks that they match. Unknown age or BMI → not excluded; unknown sex →
+     the sex-specific ones wait (the form asks the sex first). */
+  const APPLIES = {
+    cellulite: { sex: 'F' },
+    menopause: { sex: 'F', age: [38, 120] },
+    pregnancy: { sex: 'F', age: [14, 52] },
+    postpartum: { sex: 'F', age: [16, 52] },
+    fat: { bmi: [18.5, 99] },
+    belly: { bmi: [18.5, 99] },
+    lactose: { diet: ['omni', 'vegetarian'] },
+    eggs: { diet: ['omni', 'vegetarian'] },
+    fish: { diet: ['omni'] },
+  };
+  const ageOf = (p) => { const a = p.by ? new Date().getFullYear() - p.by : 0; return a >= 14 && a <= 110 ? a : 0; };   // a half-typed year is no age
+  const bmiOf = (p) => (p.h >= 120 && p.h <= 230 && p.w >= 35 && p.w <= 250 ? p.w / ((p.h / 100) ** 2) : 0);
+  function applies(id, p) {
+    const r = APPLIES[id];
+    if (!r) return true;
+    if (r.sex && p.sex !== r.sex) return false;
+    const age = ageOf(p), bmi = bmiOf(p);
+    if (r.age && age && (age < r.age[0] || age > r.age[1])) return false;
+    if (r.bmi && bmi && (bmi < r.bmi[0] || bmi > r.bmi[1])) return false;
+    if (r.diet && !r.diet.includes(p.diet || 'omni')) return false;
+    return true;
+  }
+  function fitProfile(p) {   // every answer that no longer applies goes (sex, year, height, weight or diet changed)
+    for (const k of ['goals', 'cond', 'fcond', 'contra', 'intol', 'focus']) if (Array.isArray(p[k])) p[k] = p[k].filter((id) => applies(id, p));
+    if (p.goal && !applies(p.goal, p)) p.goal = '';
+    if (Array.isArray(p.goals)) p.goal = xemsGoal(p.goals);
+    return p;
+  }
   const load = (n, d) => { try { const v = JSON.parse(localStorage.getItem(key(n)) || 'null'); return v == null ? d : v; } catch (_) { return d; } };
   const save = (n, v) => { try { localStorage.setItem(key(n), JSON.stringify(v)); } catch (_) {} };
   const xems = () => { const c = A.cfg(); return Boolean(c && c.xems); };          // the studio's tablet: the card, the reports, the profile there
@@ -2915,7 +2955,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const cardId = () => { const m = card && card.url && /\/c\/([A-Za-z0-9_-]+)/.exec(card.url); return m ? m[1] : ''; };
 
   /* ── the profile for the trainings ── */
-  const prof = () => Object.assign({ focus: [], cond: [], contra: [], fcond: [], intol: [] }, load('profile', {}));
+  const prof = () => fitProfile(Object.assign({ focus: [], cond: [], contra: [], fcond: [], intol: [] }, load('profile', {})));
   const sent = () => load('sent', null);
   const labels = (list, vals) => list.filter((o) => (vals || []).includes(o[0])).map((o) => o[1]);
   /* pregnancy or the kidneys: the food is for a doctor (the EMS health answer, or the food conditions without XEMS) */
@@ -3237,6 +3277,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     muscle: 'Протеин във всяко хранене и без пропуснати хранения — мускулите растат от достатъчно храна.' };
   /* ── "i": a short explanation in its own window, over whatever is open ── */
   const INFO = {
+    intol: ['Непоносимост или алергия', 'Храни, които тялото Ви не понася добре или на които сте алергични. Махаме ги от съветите.\nПри алергия с тежка реакция — винаги по указанията на лекаря.'],
     goals: ['Цели', 'Първата е основната — по нея се смятат калориите.\nНякои цели искат обратното: мускулната маса — повече храна, отслабването — по-малко. Затова не вървят заедно.'],
     phone: ['Къде са данните', 'Профилът е на телефона Ви. За съветите към сървъра отиват само категории — цели, възраст, режим, непоносимости. Без име и телефон.\nКъм Nutriin — само ако го изберете Вие.'],
     food: ['Как са направени', 'По целите, режима, непоносимостите и това, което сте отбелязали в профила. Промените ли профила — съветите се обновяват.\nОриентир за здравословно хранене, не лечение. При заболяване, лекарства, бременност или кърмене — първо с лекар.'],
@@ -3264,15 +3305,18 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   }, true);
 
   /* Профил за тренировките: view or edit; the health answer needs its own consent */
-  let st = null, health = null, thenFood = false;
+  let st = null, health = null, thenFood = false, depLast = '';
+  /* the answers: only those that apply to this person (APPLIES) */
   function chips(k, list, multi) {
-    return `<div class="xchips">${list.map((o) => { const onn = multi ? (st[k] || []).includes(o[0]) : st[k] === o[0];
+    const opts = list.filter((o) => applies(o[0], st));
+    if (!opts.length) return '';
+    return `<div class="xchips">${opts.map((o) => { const onn = multi ? (st[k] || []).includes(o[0]) : st[k] === o[0];
       return `<button type="button" class="xchip" data-k="${k}" data-v="${o[0]}"${multi ? ' data-m="1"' : ''} aria-pressed="${onn}">${o[1]}</button>`; }).join('')}</div>`;
   }
   function goalChips() {
     const gs = goalsOf(st);
     let hint = '';
-    const html = GOALS.map(([id, name]) => {
+    const html = GOALS.filter((g) => applies(g[0], st)).map(([id, name]) => {
       const onn = gs.includes(id);
       const clash = !onn && conflictOf(id, gs);
       const full = !onn && gs.length >= MAX_GOALS;
@@ -3291,6 +3335,33 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     st.healthNo = health === false;
     if (health !== true) st.contra = [];
   }
+  /* what depends on the sex, the age, the BMI and the diet: rebuilt in place when they change (the fields keep the focus) */
+  function depHtml() {
+    const sub = (t) => ` <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· ${t}</span>`;
+    let h = '';
+    if (!st.sex) {
+      h += `<p class="xhint xwait">Изберете пол — въпросите след това са според него.</p>`;
+    } else {
+      h += `<p class="sec-title">Цели${sub('до ' + MAX_GOALS)}${infoBtn('goals')}</p>${goalChips()}
+      <p class="sec-title">Колко често спортувате</p>${chips('fit', FITNESS, false)}`;
+      if (xems()) {
+        h += `<p class="sec-title">Зони за акцент${sub('няколко')}</p>${chips('focus', FOCUS, true)}
+        <p class="sec-title">Какво да имаме предвид${sub('ако има')}</p>${chips('cond', COND, true)}${nutri() ? chips('fcond', FCOND, true) : ''}`;
+      } else {
+        h += `<p class="sec-title">Какво да имаме предвид${sub('ако има')}</p>${chips('cond', NCOND, true)}${chips('fcond', [...FCOND, ...FSTOP], true)}`;
+      }
+      if (nutri()) h += `<p class="sec-title">Хранене</p>${chips('diet', DIET, false)}
+        <p class="sec-title">Непоносимост или алергия${sub('ако има')}${infoBtn('intol')}</p>${chips('intol', INTOL, true)}`;
+    }
+    if (xems() && st.sex) {
+      h += `<p class="sec-title">Има ли медицинска причина да не тренирате с EMS?</p>
+      <div class="xchips"><button type="button" class="xchip" data-h="0" aria-pressed="${health === false}">Не</button><button type="button" class="xchip" data-h="1" aria-pressed="${health === true}">Да или не знам</button></div>
+      ${health === true ? `${chips('contra', CONTRA, true)}<p class="small muted">Ще го обсъдим с Вас преди тренировката.</p>` : ''}
+      <label class="f">Нещо друго, което да знаем<textarea id="x-note" maxlength="300" style="min-height:64px" placeholder="по желание">${esc(st.note || '')}</textarea></label>
+      ${health === true ? `<label class="tick"><input type="checkbox" id="x-consent"><span>${st.sex === 'F' ? 'Съгласна' : 'Съгласен'} съм данните за здравето ми да се изпратят на ${esc(A.cfg().brand.name)}, само за безопасна тренировка.</span></label>` : ''}`;
+    }
+    return h;
+  }
   function openData(edit) {
     if (!st || !edit) { st = prof(); health = (st.contra || []).length ? true : st.healthNo ? false : null; }
     const c = contact();
@@ -3308,29 +3379,30 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       if (thenFood) html += `<div class="xtip" style="margin:0 0 10px">${ic('apple')}<span>Изберете целите си<small>После съветите за храненето са готови.</small></span></div>`;
       html += xems() ? `<p class="small muted" style="margin-top:0">Помага на треньора да настрои интензитета, зоните и почивките спрямо Вас. Отива само в ${esc(A.cfg().brand.name)}.</p>`
         : `<p class="small muted xphone" style="margin-top:0">Остава на телефона Ви${infoBtn('phone')}</p>`;
-      html += `<p class="sec-title">За Вас</p>${chips('sex', [['F', 'Жена'], ['M', 'Мъж']], false)}
-        <div class="xnums">${num('x-by', 'Година на раждане', '', st.by, 1920, 2016)}${num('x-h', 'Ръст', 'см', st.h, 100, 230)}${num('x-w', 'Тегло', 'кг', st.w, 30, 250)}</div>
-        <p class="sec-title">Цели <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· до ${MAX_GOALS}</span>${infoBtn('goals')}</p>${goalChips()}
-        <p class="sec-title">Колко често спортувате</p>${chips('fit', FITNESS, false)}`;
-      if (xems()) {
-        html += `<p class="sec-title">Зони за акцент <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· няколко</span></p>${chips('focus', FOCUS, true)}
-        <p class="sec-title">Какво да имаме предвид <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· няколко</span></p>${chips('cond', COND, true)}${nutri() ? chips('fcond', FCOND, true) : ''}`;
-      } else {
-        html += `<p class="sec-title">Какво да имаме предвид <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· ако има</span></p>${chips('cond', NCOND, true)}${chips('fcond', [...FCOND, ...FSTOP], true)}`;
-      }
-      if (nutri()) html += `<p class="sec-title">Хранене</p>${chips('diet', DIET, false)}<p class="sec-title">Не понасям</p>${chips('intol', INTOL, true)}`;
-      if (xems()) {
-        html += `<p class="sec-title">Има ли медицинска причина да не тренирате с EMS?</p>
-        <div class="xchips"><button type="button" class="xchip" data-h="0" aria-pressed="${health === false}">Не</button><button type="button" class="xchip" data-h="1" aria-pressed="${health === true}">Да или не знам</button></div>
-        ${health === true ? `${chips('contra', CONTRA, true)}<p class="small muted">Ще го обсъдим с Вас преди тренировката.</p>` : ''}
-        <label class="f">Нещо друго, което да знаем<textarea id="x-note" maxlength="300" style="min-height:64px" placeholder="по желание">${esc(st.note || '')}</textarea></label>
-        ${health === true ? `<label class="tick"><input type="checkbox" id="x-consent"><span>Съгласен/на съм данните за здравето ми да се изпратят на ${esc(A.cfg().brand.name)}, само за безопасна тренировка.</span></label>` : ''}`;
-      }
+      // the order follows what decides what: sex and age first — the rest is asked only once they are known (APPLIES)
+      const sub = (t) => ` <span class="muted" style="text-transform:none;letter-spacing:0;font-weight:500">· ${t}</span>`;
+      html += `<p class="sec-title">За Вас</p>${chips('sex', SEX, false)}
+        <div class="xnums">${num('x-by', 'Година на раждане', '', st.by, 1925, new Date().getFullYear() - 14)}${num('x-h', 'Ръст', 'см', st.h, 120, 230)}${num('x-w', 'Тегло', 'кг', st.w, 35, 250)}</div>`;
+      depLast = depHtml();
+      html += `<div id="x-dep">${depLast}</div>`;
       html += `
         <p class="err" id="x-err"></p>
         <div class="acts"><button class="btn" data-go="send">Запази профила</button><button class="btn quiet" data-xb>Назад</button></div>`;
     }
     A.sheet(html, onClick(edit));
+    if (edit) ['x-by', 'x-h', 'x-w'].forEach((id) => {   // the year, height and weight decide what applies: the form follows them
+      const el = document.getElementById(id);
+      if (!el) return;
+      let t = 0;
+      const follow = () => {   // rebuilt only when something changes: a tap that blurs the field must still land on its chip
+        clearTimeout(t);
+        collect(); fitProfile(st);
+        const d = document.getElementById('x-dep'), h = depHtml();
+        if (d && h !== depLast) { d.innerHTML = h; depLast = h; }
+      };
+      el.addEventListener('input', () => { clearTimeout(t); t = setTimeout(follow, 450); });   // while typing: once it stops
+      el.addEventListener('change', follow);
+    });
   }
   const onClick = (edit) => async (e) => {
     if (e.target.closest('[data-xb]')) { if (edit && sent()) openData(false); else A.openMe(); return; }
@@ -3348,6 +3420,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       }
       else if (chip.dataset.m) { const l = st[chip.dataset.k] || []; const i = l.indexOf(chip.dataset.v); if (i >= 0) l.splice(i, 1); else l.push(chip.dataset.v); st[chip.dataset.k] = l; }
       else st[chip.dataset.k] = st[chip.dataset.k] === chip.dataset.v ? '' : chip.dataset.v;
+      fitProfile(st);
       openData(true);
       const sh = document.querySelector('.sheet'); if (sh) sh.scrollTop = y;
       return;
@@ -3358,6 +3431,11 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const err = document.getElementById('x-err');
     const c = contact();
     if (!c.name || !c.phone) { err.textContent = 'Първо запишете час — така студиото има името и телефона Ви.'; return; }
+    if (!st.sex) { err.textContent = 'Изберете пол.'; return; }
+    const yr = new Date().getFullYear();
+    if (st.by && (st.by < 1925 || st.by > yr - 14)) { err.textContent = 'Проверете годината на раждане.'; return; }
+    if ((st.h && (st.h < 120 || st.h > 230)) || (st.w && (st.w < 35 || st.w > 250))) { err.textContent = 'Проверете ръста и теглото.'; return; }
+    fitProfile(st);
     if (!xems()) {   // no tablet: the profile stays on the phone (the food advice gets only its categories)
       st.goal = xemsGoal(goalsOf(st));
       save('profile', st); save('sent', Date.now());
@@ -3401,7 +3479,24 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const age = p.by ? new Date().getFullYear() - p.by : 0;
     const band = !age ? '' : age < 25 ? '<25' : age < 35 ? '25-34' : age < 45 ? '35-44' : age < 55 ? '45-54' : age < 65 ? '55-64' : '65+';
     return { goals: goalsOf(p), sex: p.sex || '', age: band, fit: p.fit || '', diet: p.diet || 'omni', intol: (p.intol || []).slice().sort(),
-      cond: [...(p.fcond || []), ...(p.cond || []).filter((c) => SAFE_COND.includes(c))].sort() };
+      cond: [...(p.fcond || []), ...(p.cond || []).filter((c) => SAFE_COND.includes(c))].sort(), body: bodyOf(p) };
+  }
+  /* the body for the advice: the studio's scale (from the trainer's tablet, found by the phone / e-mail) — else the profile.
+     Only bands and rounded targets go to the server (a few kinds of people share one cached answer; no exact numbers). */
+  function bodyOf(p) {
+    const fp = foodPlan();
+    if (!fp.kcal) return null;
+    const f = load('food', null), own = fp.scaleAt && f && f.id === cardId() ? f : null;
+    const lim = p.sex === 'M' ? [8, 20] : [21, 33];   // body fat %: below / within / above the healthy range (adults)
+    return {
+      src: own ? 'scale' : 'profile',
+      fat: own && own.fat > 0 ? (own.fat < lim[0] ? 'low' : own.fat > lim[1] ? 'high' : 'ok') : '',
+      visc: own && own.visc >= 10 ? 'high' : '',
+      water: fp.lowWater ? 'low' : '',
+      trend: own && typeof fp.trend === 'number' ? (fp.trend <= -0.2 ? 'down' : fp.trend >= 0.2 ? 'up' : 'flat') : '',
+      kcal: Math.round(fp.kcal / 100) * 100,
+      protein: Math.round(fp.protein / 10) * 10,
+    };
   }
   /* the foods as a traffic light: a tap on a food tells why */
   const gList = (cls, title, list) => (list && list.length ? `<div class="nf-g ${cls}"><h4>${title}</h4><div class="nf-chips">${list.map((x) =>
@@ -3425,6 +3520,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <div class="xtile">${ic('egg')}<b>${fp.protein}<em>г</em></b><small>протеин</small></div><div class="xtile">${ic('drop')}<b>${String(fp.water).replace('.', ',')}<em>л</em></b><small>вода</small></div></div>`;
     }
     if (!d) return html + `<div class="nf-tl" style="margin-top:14px">${[70, 55, 62].map((w) => `<div class="nf-skel" style="width:${w}%"></div>`).join('')}</div>`;
+    if (fp.scaleAt) html += `<p class="nf-scale">${ic('scale')}<span>Съобразено с кантара от ${esc(new Date(fp.scaleAt).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' }))}</span></p>`;
     if (d.summary) html += `<p class="nf-lead">${esc(d.summary)}</p>`;
     html += `<p class="sec-title">Храни${infoBtn('colors')}</p><div class="nf-tl">${gList('nf-green', 'Препоръчани', d.green)}${gList('nf-yellow', 'С мярка', d.yellow)}${gList('nf-red', 'Избягвайте', d.red)}</div>`;
     if ((d.day || []).length) html += `<p class="sec-title">Денят</p><div class="nf-day">${d.day.map((x) =>
@@ -3441,6 +3537,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       A.sheet(`<h3>Хранене за моите цели</h3><div class="policy">${ic('info')}<div>При ${stop} храненето се определя с лекар или диетолог.</div></div>${back}`, (e) => { if (e.target.closest('[data-xb]')) A.openProfile(); });
       return;
     }
+    if (cardId()) await loadFood().catch(() => false);   // the latest from the scale first
     const input = nutriInput();
     const k = JSON.stringify(input);
     const c = load('nutri', null);

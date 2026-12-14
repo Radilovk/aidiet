@@ -8,7 +8,7 @@
  * Ориентир, не медицински съвет (App Store 1.4.1): без диагнози, лечение и дози.
  */
 
-export const NUTRI_VERSION = 4;
+export const NUTRI_VERSION = 6;
 export const NUTRI_TTL_SEC = 30 * 24 * 3600;
 
 /* the goals of the studio app (studio.html, the XEMS module) and which cannot go together */
@@ -26,6 +26,29 @@ export const FOOD_COND = {
   stress: 'stress or poor sleep', desk: 'sedentary job',
 };
 const AGE = ['<25', '25-34', '35-44', '45-54', '55-64', '65+'];
+/* which answer applies to whom (owner, 2026-12) — the same table as APPLIES in studio.html (scripts/test-studio-platform.mjs
+   checks they match). The server has the sex and the age band, not the BMI: it drops what cannot be true for the person. */
+export const APPLIES = {
+  cellulite: { sex: 'F' },
+  menopause: { sex: 'F', age: [38, 120] },
+  pregnancy: { sex: 'F', age: [14, 52] },
+  postpartum: { sex: 'F', age: [16, 52] },
+  fat: { bmi: [18.5, 99] },
+  belly: { bmi: [18.5, 99] },
+  lactose: { diet: ['omni', 'vegetarian'] },
+  eggs: { diet: ['omni', 'vegetarian'] },
+  fish: { diet: ['omni'] },
+};
+const BAND = { '<25': [0, 24], '25-34': [25, 34], '35-44': [35, 44], '45-54': [45, 54], '55-64': [55, 64], '65+': [65, 120] };
+export function appliesTo(id, who) {
+  const r = APPLIES[id];
+  if (!r) return true;
+  if (r.sex && who.sex !== r.sex) return false;
+  const b = BAND[who.age];
+  if (r.age && b && (b[1] < r.age[0] || b[0] > r.age[1])) return false;
+  if (r.diet && !r.diet.includes(who.diet || 'omni')) return false;
+  return true;
+}
 const FIT = ['low', 'mid', 'high'];
 
 const pickList = (v, allowed, max) => (Array.isArray(v) ? [...new Set(v.map(String).filter((x) => allowed.includes(x)))].slice(0, max) : []);
@@ -34,24 +57,59 @@ const pickList = (v, allowed, max) => (Array.isArray(v) ? [...new Set(v.map(Stri
 export function normalizeNutriInput(b) {
   const goals = pickList(b && b.goals, Object.keys(GOALS), 3);
   for (const [a, c] of GOAL_CONFLICTS) if (goals.includes(a) && goals.includes(c)) goals.splice(goals.indexOf(c), 1);   // never both
-  if (!goals.length) return null;
-  return {
-    goals,
+  const who = {
     sex: ['F', 'M'].includes(b.sex) ? b.sex : '',
     age: AGE.includes(b.age) ? b.age : '',
-    fit: FIT.includes(b.fit) ? b.fit : '',
     diet: Object.keys(DIETS).includes(b.diet) ? b.diet : 'omni',
-    intol: pickList(b.intol, Object.keys(INTOL), 5).sort(),
-    cond: pickList(b.cond, Object.keys(FOOD_COND), 10).sort(),
   };
+  const fits = (id) => appliesTo(id, who);   // a man's "cellulite", a vegan's "eggs": never kept, never sent to the AI
+  const kept = goals.filter(fits);
+  if (!kept.length) return null;
+  return {
+    goals: kept,
+    sex: who.sex,
+    age: who.age,
+    fit: FIT.includes(b.fit) ? b.fit : '',
+    diet: who.diet,
+    intol: pickList(b.intol, Object.keys(INTOL), 5).filter(fits).sort(),
+    cond: pickList(b.cond, Object.keys(FOOD_COND), 10).filter(fits).sort(),
+    body: normalizeBody(b.body),
+  };
+}
+/* the body: the studio's scale (from the trainer's tablet) or the profile — only bands and rounded targets */
+function normalizeBody(x) {
+  if (!x || typeof x !== 'object') return null;
+  const one = (v, ok) => (ok.includes(v) ? v : '');
+  const kcal = Math.round(Number(x.kcal) / 100) * 100, protein = Math.round(Number(x.protein) / 10) * 10;
+  const body = {
+    src: x.src === 'scale' ? 'scale' : 'profile',
+    fat: one(x.fat, ['low', 'ok', 'high']), visc: one(x.visc, ['high']), water: one(x.water, ['low']), trend: one(x.trend, ['down', 'up', 'flat']),
+    kcal: kcal >= 1200 && kcal <= 4500 ? kcal : 0,
+    protein: protein >= 40 && protein <= 260 ? protein : 0,
+  };
+  if (body.src === 'profile') { body.fat = ''; body.visc = ''; body.water = ''; body.trend = ''; }   // only the scale measures these
+  return body.kcal || body.fat || body.visc || body.water || body.trend ? body : null;
 }
 export const ageBand = (age) => (!age ? '' : age < 25 ? '<25' : age < 35 ? '25-34' : age < 45 ? '35-44' : age < 55 ? '45-54' : age < 65 ? '55-64' : '65+');
 
 /** the cache key: the same categories, the same answer */
 export async function nutriKey(input) {
-  const canon = JSON.stringify([NUTRI_VERSION, input.goals, input.sex, input.age, input.fit, input.diet, input.intol, input.cond]);
+  const canon = JSON.stringify([NUTRI_VERSION, input.goals, input.sex, input.age, input.fit, input.diet, input.intol, input.cond, input.body || null]);
   const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(canon));
   return 'studio:nutri:' + [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('').slice(0, 40);
+}
+
+function bodyLines(i) {
+  const b = i.body;
+  if (!b) return '';
+  const out = [];
+  if (b.src === 'scale') {
+    const m = [b.fat && `body fat ${{ low: 'below', ok: 'within', high: 'above' }[b.fat]} the healthy range`, b.visc && 'visceral fat high',
+      b.water && 'body water low', b.trend && `weight ${{ down: 'going down', up: 'going up', flat: 'stable' }[b.trend]} over the last weeks`].filter(Boolean);
+    if (m.length) out.push(`Measured on the studio's body-composition scale: ${m.join('; ')}. Let this shape the choices (e.g. visceral fat → fewer sugars and refined carbs, more fibre; low body water → water and watery foods; fat below range → no restriction).`);
+  }
+  if (b.kcal) out.push(`Daily target (computed from ${b.src === 'scale' ? 'the scale' : 'height, weight, age and activity'}): about ${b.kcal} kcal${b.protein ? ` and ${b.protein} g protein` : ''}. The amounts in "day" must add up to roughly this.`);
+  return out.length ? out.join('\n') + '\n' : '';
 }
 
 export function nutriPrompt(i) {
@@ -61,7 +119,7 @@ export function nutriPrompt(i) {
 Client: ${who}. Goals (in order of priority): ${i.goals.map((g) => GOALS[g]).join('; ')}.
 Diet: ${DIETS[i.diet]}. Intolerances / allergies: ${i.intol.length ? i.intol.map((x) => INTOL[x]).join(', ') : 'none'}.
 To keep in mind: ${i.cond.length ? i.cond.map((x) => FOOD_COND[x]).join(', ') : 'nothing special'}.
-
+${bodyLines(i)}
 Write in Bulgarian (Cyrillic) like a good coach talks: short, warm, exact everyday words; no filler, no "важно е да", no exclamation marks. Foods that are easy to buy in Bulgaria. No diagnoses, no treatment, no medication advice, no doses. Name foods, not nutrients.
 Return JSON only:
 {
@@ -100,6 +158,35 @@ export function breaks(name, i) {
   if (i.diet === 'vegan' && (has(STEMS.eggs) || (has(STEMS.lactose) && !has(FREE)) || has(['мед ', 'мед,', 'пчелен']))) return 'vegan';
   return '';
 }
+/* the day, safe for this person: the protein choices that break nothing (diet, intolerances) — used when the model's line
+   names something the client cannot eat, and for the answer without AI */
+const PICK = {
+  breakfast: ['яйца', 'кисело мляко', 'тофу', 'хумус'],
+  snack: ['плод', 'кисело мляко', 'шепа ядки', 'моркови с хумус'],
+  post: ['извара', 'риба', 'пилешко', 'яйца', 'тофу', 'бобови храни'],
+};
+const pickFor = (slot, i, n) => PICK[slot].filter((x) => !breaks(x, i)).slice(0, n);
+const orList = (l) => (l.length > 1 ? l.slice(0, -1).join(', ') + ' или ' + l[l.length - 1] : l[0] || '');
+const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+/** @type {{ re: RegExp, text: (i: any) => string }[]} */
+const SAFE_DAY = [
+  { re: /закуск/i, text: (i) => cap(orList(pickFor('breakfast', i, 2))) + ', с плод или зеленчук.' },
+  { re: /междин|снак/i, text: (i) => cap(orList(pickFor('snack', i, 3))) + '.' },
+  { re: /обяд/i, text: () => 'Половин чиния зеленчуци, протеин и малко ориз или картофи.' },
+  { re: /преди/i, text: () => 'Леко хапване 1–2 часа преди.' },
+  { re: /след/i, text: (i) => 'Протеин до час след нея: ' + orList(pickFor('post', i, 3)) + '.' },
+  { re: /вечер/i, text: () => 'Протеин и зеленчуци, 2–3 часа преди сън.' },
+  { re: /вода/i, text: () => 'Около 30 мл на кг, повече в деня на тренировка.' },
+];
+function safeDayText(title, i) { const r = SAFE_DAY.find((x) => x.re.test(title)); return r ? r.text(i) : ''; }
+/* the supplements, said for this person: no fish oil for a vegetarian, no whey for a vegan or with lactose */
+function fitSupplement(x, i) {
+  const plant = i.diet === 'vegetarian' || i.diet === 'vegan';
+  if ((plant || i.intol.includes('fish')) && /омега|рибен/i.test(x.name)) return { name: 'Омега-3 от водорасли', why: 'без риба', caution: x.caution };
+  if ((i.diet === 'vegan' || i.intol.includes('lactose')) && /суроват|протеин на прах|whey/i.test(x.name)) return { name: 'Растителен протеин', why: x.why, caution: 'грах, ориз или соя' };
+  if (breaks(x.name, i)) return null;
+  return x;
+}
 const OWN = { lactose: 'Мляко и млечни', gluten: 'Хляб и паста с глутен', nuts: 'Ядки и тахан', eggs: 'Яйца', fish: 'Риба и морски дарове' };
 
 const s = (v, max) => String(v == null ? '' : v).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -124,8 +211,11 @@ export function cleanNutri(raw, i) {
   // the guard: a food the client cannot eat leaves green / yellow; their own "не за вас" leads the red list
   out.green = out.green.filter((x) => !breaks(x.name, i));
   out.yellow = out.yellow.filter((x) => !breaks(x.name, i));
-  const own = i.intol.map((k) => ({ name: OWN[k], why: 'не понасяте', own: true }));
+  const own = i.intol.map((k) => ({ name: OWN[k], why: 'непоносимост или алергия', own: true }));
   out.red = [...own, ...out.red.filter((x) => !own.length || !i.intol.some((k) => breaks(x.name, { ...i, intol: [k], diet: 'omni' })))];
+  // the day and the supplements too: a line that names what the client cannot eat is said again safely (or goes)
+  out.day = out.day.map((x) => (breaks(x.text, i) ? { ...x, text: safeDayText(x.title, i) } : x)).filter((x) => x.text);
+  out.supplements = out.supplements.map((x) => fitSupplement(x, i)).filter(Boolean);
   // no doses: a "500 mg" slipped in goes
   out.supplements = out.supplements.map((x) => ({ ...x, why: x.why.replace(/\d+\s*(mg|мг|mcg|мкг|iu|ме|г)\b/gi, '').trim() }));
   return out;
@@ -154,7 +244,7 @@ export function fallbackNutri(i) {
       ['Вода', 'Около 30 мл на кг, повече в деня на тренировка.']],
     supplements: [['Витамин D', 'често нисък зимата', 'с лекар при хронично заболяване'], ['Магнезий', 'мускули и сън', 'с лекар при бъбречен проблем'],
       ['Омега-3', 'ако рядко ядете риба', 'с лекар при лекарства за кръвта'],
-      [muscle ? 'Суроватъчен протеин' : 'Протеин на прах', 'когато не стигате протеина', 'без лактоза при непоносимост']],
+      [muscle ? 'Суроватъчен протеин' : 'Протеин на прах', 'когато не стигате протеина', 'не замества храненето']],
   };
   const raw = {
     summary: base.summary,
