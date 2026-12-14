@@ -8,7 +8,7 @@
  * Ориентир, не медицински съвет (App Store 1.4.1): без диагнози, лечение и дози.
  */
 
-export const NUTRI_VERSION = 9;
+export const NUTRI_VERSION = 10;
 export const NUTRI_TTL_SEC = 30 * 24 * 3600;
 
 /* the goals of the studio app (studio.html, the XEMS module) and which cannot go together */
@@ -124,7 +124,8 @@ Write in Bulgarian (Cyrillic) like a good coach talks: short, warm, exact everyd
 Every reason is a plain, true food fact a dietitian would sign (fibre fills you up, salt holds water, protein keeps muscle).
 No promises or results («ще стопи мазнините», «ще изглади целулита»), no vague scare words («химия», «токсини», «детокс», «вредни»
 without saying why), no claims about stress, hormones or organs that food alone does not do.
-"why" and "caution": lowercase, no full stop at the end.
+"why" and "caution": lowercase, no full stop at the end. A caution only when it concerns this client (no lactose warning for someone without
+an intolerance, no pregnancy note for a man). No doses or dose changes.
 Address the client formally, always: «Вие», plural imperatives («Яжте», «Комбинирайте», «Пийте») — never «ти» or singular imperatives («Яж», «Комбинирай»). Standard Bulgarian spelling (броколи, not брокколи). Foods that are easy to buy in Bulgaria. No diagnoses, no treatment, no medication advice, no doses. Name foods, not nutrients.
 Return JSON only:
 {
@@ -226,7 +227,8 @@ export function cleanNutri(raw, i) {
   const fix = (t) => String(t || '').replace(/([бБ])рокколи/g, '$1роколи').replace(/(^|[.!?]\s+)(Яж|Пий|Комбинирай|Избирай|Добавяй|Ограничи|Избягвай|Включи|Хапни|Опитай)(?=[\s,])/g, '$1$2те');
   out.summary = fix(out.summary);
   for (const k of ['green', 'yellow', 'red']) out[k] = out[k].map((x) => ({ ...x, name: fix(x.name), why: low(fix(x.why)) }));
-  out.day = out.day.map((x) => ({ ...x, text: fix(x.text) }));
+  out.day = out.day.map((x) => ({ ...x, text: fix(x.text).replace(/\.\s*$/, '') }));   // a day line is a phrase, like the rest
+  if (out.summary && !/[.!?]$/.test(out.summary)) out.summary += '.';   // the lead is a sentence
   out.supplements = out.supplements.map((x) => ({ ...x, why: low(fix(x.why)), caution: low(fix(x.caution)) }));
   // no doses: a "500 mg" slipped in goes
   out.supplements = out.supplements.map((x) => ({ ...x, why: x.why.replace(/\d+\s*(mg|мг|mcg|мкг|iu|ме|г)\b/gi, '').trim() }));
@@ -253,7 +255,7 @@ export function fallbackNutri(i) {
       ['Преди тренировка', 'Леко хапване 1–2 часа преди.'],
       ['След тренировка', 'Протеин до час след нея: извара, риба, пилешко.'],
       ['Вечеря', 'Протеин и зеленчуци, 2–3 часа преди сън.'],
-      ['Вода', 'Около 30 мл на кг, повече в деня на тренировка.']],
+      ['Вода', 'Около 30 мл на кг, повече в деня на тренировка']],
     supplements: [['Витамин D', 'често нисък зимата', 'с лекар при хронично заболяване'], ['Магнезий', 'мускули и сън', 'с лекар при бъбречен проблем'],
       ['Омега-3', 'ако рядко ядете риба', 'с лекар при лекарства за кръвта'],
       [muscle ? 'Суроватъчен протеин' : 'Протеин на прах', 'когато не стигате протеина', 'не замества храненето']],
