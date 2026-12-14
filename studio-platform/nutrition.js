@@ -8,7 +8,7 @@
  * Ориентир, не медицински съвет (App Store 1.4.1): без диагнози, лечение и дози.
  */
 
-export const NUTRI_VERSION = 8;
+export const NUTRI_VERSION = 9;
 export const NUTRI_TTL_SEC = 30 * 24 * 3600;
 
 /* the goals of the studio app (studio.html, the XEMS module) and which cannot go together */
@@ -121,6 +121,10 @@ Diet: ${DIETS[i.diet]}. Intolerances / allergies: ${i.intol.length ? i.intol.map
 To keep in mind: ${i.cond.length ? i.cond.map((x) => FOOD_COND[x]).join(', ') : 'nothing special'}.
 ${bodyLines(i)}
 Write in Bulgarian (Cyrillic) like a good coach talks: short, warm, exact everyday words; no filler, no "важно е да", no exclamation marks.
+Every reason is a plain, true food fact a dietitian would sign (fibre fills you up, salt holds water, protein keeps muscle).
+No promises or results («ще стопи мазнините», «ще изглади целулита»), no vague scare words («химия», «токсини», «детокс», «вредни»
+without saying why), no claims about stress, hormones or organs that food alone does not do.
+"why" and "caution": lowercase, no full stop at the end.
 Address the client formally, always: «Вие», plural imperatives («Яжте», «Комбинирайте», «Пийте») — never «ти» or singular imperatives («Яж», «Комбинирай»). Standard Bulgarian spelling (броколи, not брокколи). Foods that are easy to buy in Bulgaria. No diagnoses, no treatment, no medication advice, no doses. Name foods, not nutrients.
 Return JSON only:
 {
@@ -218,11 +222,12 @@ export function cleanNutri(raw, i) {
   out.day = out.day.map((x) => (breaks(x.text, i) ? { ...x, text: safeDayText(x.title, i) } : x)).filter((x) => x.text);
   out.supplements = out.supplements.map((x) => fitSupplement(x, i)).filter(Boolean);
   // the polite form and the spelling, whatever the model wrote
+  const low = (t) => String(t || '').replace(/^([А-ЯA-Z])(?=[а-яa-z])/, (c) => c.toLowerCase()).replace(/\.\s*$/, '');   // a reason is a phrase
   const fix = (t) => String(t || '').replace(/([бБ])рокколи/g, '$1роколи').replace(/(^|[.!?]\s+)(Яж|Пий|Комбинирай|Избирай|Добавяй|Ограничи|Избягвай|Включи|Хапни|Опитай)(?=[\s,])/g, '$1$2те');
   out.summary = fix(out.summary);
-  for (const k of ['green', 'yellow', 'red']) out[k] = out[k].map((x) => ({ ...x, name: fix(x.name), why: fix(x.why) }));
+  for (const k of ['green', 'yellow', 'red']) out[k] = out[k].map((x) => ({ ...x, name: fix(x.name), why: low(fix(x.why)) }));
   out.day = out.day.map((x) => ({ ...x, text: fix(x.text) }));
-  out.supplements = out.supplements.map((x) => ({ ...x, why: fix(x.why), caution: fix(x.caution) }));
+  out.supplements = out.supplements.map((x) => ({ ...x, why: low(fix(x.why)), caution: low(fix(x.caution)) }));
   // no doses: a "500 mg" slipped in goes
   out.supplements = out.supplements.map((x) => ({ ...x, why: x.why.replace(/\d+\s*(mg|мг|mcg|мкг|iu|ме|г)\b/gi, '').trim() }));
   return out;
@@ -265,8 +270,9 @@ export function fallbackNutri(i) {
 export function proofPrompt(d) {
   const { summary, green, yellow, red, day, supplements } = d;
   return `You are a native Bulgarian copy editor. Below is JSON with short texts a client will read in a fitness studio app.
-Correct ONLY the Bulgarian: gender, number and article agreement (e.g. «един зелен ябълка» → «една зелена ябълка»), prepositions
-(«с задушени» → «със задушени»), spelling, punctuation, and the polite form (always «Вие» and plural imperatives, never «ти»).
+Correct ONLY the Bulgarian: gender, number and article agreement (e.g. «един зелен ябълка» → «една зелена ябълка»; «10 броя бадема» →
+«10 бадема»), prepositions («с задушени» → «със задушени»), spelling, punctuation, and the polite form (always «Вие» and plural
+imperatives, never «ти»). "why" and "caution" start with a lowercase letter and have no full stop at the end.
 Write numbers with units the Bulgarian way («2,5 л», «30 г»). Do not change the meaning, the foods, the amounts, the order or the number of items;
 do not add or remove anything. Keep every key. Return the JSON only.
 
