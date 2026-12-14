@@ -743,4 +743,74 @@ await t('nutriin: the App Store page once Apple knows the app; cached', async ()
   } finally { globalThis.fetch = prev; }
 });
 
+await t('offers: to all / chosen / filtered clients; the window in the app for each, a phone notification only to those who said yes', async () => {
+  const { generateKeyPairSync } = globalThis.process.getBuiltinModule('node:crypto');
+  const { privateKey } = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+  const a = { studio: 'burgas', phone: '0877 100 001', name: 'Оферта Едно', terms: true, code: 'FREE' };
+  const b = { studio: 'burgas', phone: '0877 100 002', name: 'Оферта Две', terms: true, code: 'FREE' };
+  const free = (await api('GET', `availability?studio=burgas&month=${next.slice(0, 7)}`)).d.days[next];
+  const ta = (await api('POST', 'book', { ...a, times: [`${next} ${free[0]}`] })).d.token;
+  const tb = (await api('POST', 'book', { ...b, times: [`${next} ${free[1]}`] })).d.token;
+  await api('POST', 'push', { ...a, token: ta, push: 'a1'.repeat(32) });
+  await api('POST', 'push', { ...b, token: tb, push: 'b2'.repeat(32) });
+  // a client who came 60 days ago and not since: «not seen for 30 days»
+  const old = Date.now() - 60 * 864e5;
+  db.prepare("INSERT INTO clients (studio_id, phone, name, created_at) VALUES ('burgas', '+359877100003', 'Отдавна', ?)").run(old - 864e5);
+  db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, created_at, changed_at) VALUES ('old1', 'burgas', ?, ?, 'booked', '+359877100003', 'Отдавна', ?, ?)").run(old, old + 18e5, old, old);
+  assert.equal((await api('POST', 'inbox', { ...a, token: 'x'.repeat(48) })).status, 401);   // only the client's own device
+  let ia = (await api('POST', 'inbox', { ...a, token: ta })).d;
+  assert.deepEqual(ia.promos, []); assert.equal(ia.optin, null);   // not asked yet
+  assert.equal((await api('POST', 'inbox', { ...a, token: ta, optin: true })).d.optin, true);   // a said yes, b did not
+  const cnt = (aud) => api('POST', 'admin/promo-count', { studio: 'burgas', audience: aud }, H(admin)).then((r) => r.d);
+  const away = await cnt({ type: 'filter', filter: { away: 30 } });
+  assert.ok(away.n >= 1);
+  const both = await cnt({ type: 'phones', phones: [a.phone, b.phone] });
+  assert.equal(both.n, 2); assert.equal(both.push, 0);   // no APNs key: nobody by phone
+  assert.equal((await cnt({ type: 'filter', filter: { ahead: true, none: true } })).n >= 2, true);   // hours ahead, none done yet
+  assert.equal((await cnt({ type: 'filter', filter: { visits: 1, ahead: true } })).n, 0);
+  // a gift with a code that does not exist: refused; nobody chosen: refused
+  assert.equal((await api('POST', 'admin/promo', { studio: 'burgas', kind: 'gift', title: 'Подарък', body: 'За Вас', action: 'code', code: 'NOPE', audience: { type: 'all' } }, H(admin))).status, 400);
+  assert.equal((await api('POST', 'admin/promo', { studio: 'burgas', title: 'X', body: 'Y', audience: { type: 'phones', phones: ['0800'] } }, H(admin))).d.error, 'nobody');
+  const sent = [];
+  const before = globalThis.fetch;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    if (!url.startsWith('https://api.push.apple.com/3/device/')) return before(input, init);
+    sent.push({ token: url.split('/').pop(), body: JSON.parse(init.body) });
+    return new Response('', { status: 200 });
+  };
+  try {
+    env.APNS_KEY_P8 = privateKey.export({ type: 'pkcs8', format: 'pem' }); env.APNS_KEY_ID = 'KEY1234567'; env.APNS_TEAM_ID = 'TEAM123456';
+    assert.equal((await cnt({ type: 'phones', phones: [a.phone, b.phone] })).push, 1);
+    const g = await api('POST', 'admin/promo', { studio: 'burgas', kind: 'gift', title: 'Подарък за Вас', body: 'Безплатна тренировка с код.', action: 'code', code: 'FREE',
+      push: true, days: 7, audience: { type: 'phones', phones: [a.phone, b.phone] } }, H(admin));
+    assert.equal(g.status, 200); assert.equal(g.d.n, 2); assert.equal(g.d.pushed, 1);
+    assert.equal(sent.length, 1); assert.equal(sent[0].token, 'a1'.repeat(32));   // only the one who said yes
+    assert.equal(sent[0].body.kind, 'promo'); assert.equal(sent[0].body.aps.alert.title, 'Подарък за Вас');
+    ia = (await api('POST', 'inbox', { ...a, token: ta })).d;
+    assert.equal(ia.promos.length, 1); assert.equal(ia.promos[0].code, 'FREE'); assert.equal(ia.promos[0].seen, false);
+    assert.equal((await api('POST', 'inbox', { ...b, token: tb })).d.promos.length, 1);   // the window: b too
+    const c3 = (await api('POST', 'hello', { studio: 'burgas', phone: '0877 100 004', name: 'Трети' })).d;
+    if (c3 && c3.token) assert.equal((await api('POST', 'inbox', { studio: 'burgas', phone: '0877 100 004', token: c3.token })).d.promos.length, 0);   // not chosen
+    ia = (await api('POST', 'inbox', { ...a, token: ta, seen: g.d.id })).d;
+    assert.equal(ia.promos[0].seen, true);
+    ia = (await api('POST', 'inbox', { ...a, token: ta, use: g.d.id })).d;
+    assert.equal(ia.promos[0].used, true);
+    const news = await api('POST', 'admin/promo', { studio: 'burgas', kind: 'news', title: 'Нов уред', body: 'Вече имаме и колело.', audience: { type: 'all' } }, H(admin));
+    assert.equal(news.status, 200); assert.equal(sent.length, 1);   // no push asked
+    const list = (await api('GET', 'admin/promos?studio=burgas', null, H(admin))).d.promos;
+    const gl = list.find((x) => x.id === g.d.id);
+    assert.equal(gl.seenN, 1); assert.equal(gl.usedN, 1); assert.equal(gl.pushed, 1); assert.equal(gl.to, 2);
+    await api('POST', 'admin/promo-stop', { studio: 'burgas', id: g.d.id }, H(admin));
+    assert.deepEqual((await api('POST', 'inbox', { ...b, token: tb })).d.promos.map((x) => x.title), ['Нов уред']);   // stopped: gone; «all»: here
+    await api('POST', 'forget', { ...a, token: ta });
+    assert.equal(db.prepare("SELECT COUNT(*) AS n FROM promo_optin WHERE phone = '+359877100001'").get().n, 0);
+  } finally {
+    globalThis.fetch = before; delete env.APNS_KEY_P8; delete env.APNS_KEY_ID; delete env.APNS_TEAM_ID;
+    db.prepare("DELETE FROM bookings WHERE phone LIKE '+35987710000%'").run();   // the later tests count the hours ahead
+    db.prepare("DELETE FROM clients WHERE phone LIKE '+35987710000%'").run();
+    db.prepare("DELETE FROM promos").run();
+  }
+});
+
 console.log(`\n${passed} проверки минаха`);

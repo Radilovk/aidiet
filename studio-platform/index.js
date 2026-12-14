@@ -12,6 +12,7 @@
 import { normalizeSettings, publicSettings } from './settings.js';
 import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, tzOffset } from './slots.js';
 import { pushTo, pushReady, savePushToken, forgetPushTokens } from './push.js';
+import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
 import { normalizeNutriInput, nutritionFor } from './nutrition.js';
 
@@ -479,6 +480,17 @@ function hourLabel(st, ms) {
 }
 
 /** POST /api/s/push — this phone's push token (studio app 1.2+): { phone, token (the client's), push, on } */
+/** POST /api/s/inbox { phone, token, seen?: id, use?: id, optin?: bool } — the client's offers and gifts; marks one seen /
+ *  used, or keeps their yes / no to offers as phone notifications; always answers with what runs for them now */
+async function handleInbox(env, studio, b) {
+  const client = await ownClient(env, studio, b);
+  if (!client) return err('token', 401);
+  if (b.seen) await clientPromoSeen(env, studio, client.phone, b.seen, 'seen');
+  if (b.use) await clientPromoSeen(env, studio, client.phone, b.use, 'use');
+  if (typeof b.optin === 'boolean') await clientPromoOptin(env, studio, client.phone, b.optin);
+  return json(await clientInbox(env, studio, client.phone));
+}
+
 async function handlePush(env, studio, b) {
   const client = await ownClient(env, studio, b);
   if (!client) return err('token', 401);
@@ -873,6 +885,7 @@ async function handleForget(env, ctx, studio, b) {
   await db.prepare('DELETE FROM clients WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
   if (studio.settings.pinLogin) await db.prepare('DELETE FROM client_pins WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
   await forgetPushTokens(env, studio.id, client.phone);
+  await forgetPromos(env, studio.id, client.phone);
   if (env.page_content) await env.page_content.delete(`studio:consent:${studio.id}:${client.phone}`).catch(() => {});
   await bumpRev(env, studio.id);
   ctx.waitUntil((async () => {
@@ -1235,6 +1248,14 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
       .bind(studio.id, Date.now()).all()).results || []).map((r) => r.phone);
     return json({ ok: true, sent: await pushTo(env, studio, phones, { body: text, extra: { kind: 'notice' } }) });
   }
+  // offers, gifts and news (admin → Оферти): a window in the app; a phone notification only to clients who said yes
+  if (path === 'promos') return json({ promos: await adminPromoList(env, studio), pushLive: pushReady(env) });
+  if (path === 'promo-count') return json(await adminPromoCount(env, studio, b, normPhone));
+  if (path === 'promo') {
+    const r = await adminPromoCreate(env, ctx, studio, b, normPhone, newId);
+    return r.error ? err(r.error) : json({ ok: true, ...r });
+  }
+  if (path === 'promo-stop') { await adminPromoStop(env, studio, b.id); return json({ ok: true }); }
   if (path === 'push') return json({ live: pushReady(env), devices: ((await env.STUDIO_DB.prepare('SELECT COUNT(*) AS n FROM push_tokens WHERE studio_id = ?').bind(studio.id).first()) || {}).n || 0 });
   if (path === 'clients') {   // the studio's clients, newest first, with their hours
     const rows = (await env.STUDIO_DB.prepare(
@@ -1386,6 +1407,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       case 'move': return await handleMove(env, ctx, studio, body);
       case 'forget': return await handleForget(env, ctx, studio, body);
       case 'push': return await handlePush(env, studio, body);
+      case 'inbox': return await handleInbox(env, studio, body);
       case 'hello': return await handleHello(env, studio, body);
       case 'pin': return await handlePinSet(env, studio, body);
       case 'profile': return await handleProfile(env, studio, body);

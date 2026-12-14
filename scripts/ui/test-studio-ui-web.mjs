@@ -126,6 +126,15 @@ await step('admin: new code', async () => {
 await step('admin: settings — rename, change hour length, save', async () => {
   await page.click('[data-tab=settings]');
   await page.screenshot({ path: `${OUT}/5-settings.png`, fullPage: true });
+  // the Save bar: not there until something changes; «Откажи» brings the old values back
+  if (await page.locator('#s-bar.on').count()) throw new Error('the Save bar shows with nothing changed');
+  await page.fill('#s-buf', '7');
+  await page.waitForSelector('#s-bar.on');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/5a-savebar.png` });
+  await page.click('#s-undo');
+  await page.waitForSelector('#s-bar:not(.on)', { state: 'attached' });
+  if ((await page.inputValue('#s-buf')) === '7') throw new Error('«Откажи» kept the change');
   await page.fill('#s-min', '20');
   await page.click('summary:has-text("Студио")');
   await page.fill('#b-name2', 'XBODY Бургас Център');
@@ -142,6 +151,30 @@ await step('admin: the invitation (code, link, message) for the clients', async 
   if (!msg.includes('код: burgas') || !msg.includes('Център')) throw new Error('message: ' + msg);   // the studio's current name
   await page.screenshot({ path: `${OUT}/5b-invite.png` });
 });
+await step('admin: an offer — a gift with a code to the clients with an hour ahead; the count before sending', async () => {
+  await page.click('[data-tab=promos]');
+  await page.waitForSelector('#pr-new');
+  await page.screenshot({ path: `${OUT}/5c-promos-empty.png` });
+  await page.click('#pr-new');
+  await page.waitForSelector('.sheet .pk-tiles');
+  await page.fill('#pd-title', 'Подарък за Вас');
+  await page.fill('#pd-body', 'Следващата тренировка е от нас — вземете кода и запазете час.');
+  await page.click('.sheet [data-aud=filter]');
+  await page.check('.sheet [data-f=ahead]');
+  await page.waitForFunction(() => /\d/.test((document.querySelector('.sheet .pd-n') || {}).textContent || '') && !/…/.test(document.querySelector('.sheet .pd-n').textContent));
+  const n = Number((await page.textContent('.sheet .pd-n b')).trim());
+  if (n < 1) throw new Error('nobody with an hour ahead: ' + n);
+  if (!(await page.locator('#pd-push').isDisabled())) throw new Error('a phone notification offered without APNs');
+  for (const [i, f] of [[1, 0], [2, 0.5], [3, 1]]) {   // the sheet in three views (a fixed sheet does not print as a full page)
+    await page.evaluate((x) => { const sh = document.querySelector('.sheet'); sh.scrollTop = (sh.scrollHeight - sh.clientHeight) * x; }, f);
+    await page.waitForTimeout(200);
+    await page.screenshot({ path: `${OUT}/5d-promo-new-${i}.png` });
+  }
+  await page.click('.sheet [data-go=pd-send]');
+  await page.waitForSelector('text=Изпратено');
+  await page.waitForSelector('#a-body .pm-row:has-text("Подарък за Вас") .pr-stats');
+  await page.screenshot({ path: `${OUT}/5e-promos.png` });
+});
 await step('admin: close a day', async () => {
   await page.click('[data-tab=today]');
   await page.click('[data-a=close-day]');
@@ -153,6 +186,27 @@ await step('back to the client: new name, new hour length', async () => {
   await page.waitForSelector('text=20 мин');
 });
 await page.screenshot({ path: `${OUT}/6-client-after.png`, fullPage: true });
+await step('the client: the gift as a window when the page opens; one tap takes the code; then it is in Моят профил', async () => {
+  await page.reload();
+  await page.waitForSelector('.pmodal .pm-card h3:has-text("Подарък за Вас")');
+  if (await page.locator('.pm-ask').count()) throw new Error('the phone notification asked on the web (no push there)');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: `${OUT}/7-gift.png` });
+  await page.click('.pmodal [data-pm=code]');
+  await page.waitForSelector('text=Подаръкът е при Вас');
+  await page.waitForSelector('.pmodal', { state: 'detached' });
+  const me = await page.evaluate(() => JSON.parse(localStorage.getItem(Object.keys(localStorage).find((k) => k.endsWith(':me')))));
+  if (!me.code || !me.code.code) throw new Error('the code was not taken');
+  const used = db.prepare("SELECT act FROM promo_seen").all();
+  if (!used.some((x) => x.act === 'use')) throw new Error('not marked used: ' + JSON.stringify(used));
+  await page.reload();   // seen: not again
+  await page.waitForTimeout(1500);
+  if (await page.locator('.pmodal').count()) throw new Error('the same gift twice');
+  await page.click('#fab');
+  await page.click('.sheet [data-p=promos]');
+  await page.waitForSelector('.sheet .pm-row');
+  await page.screenshot({ path: `${OUT}/8-gifts-list.png` });
+});
 console.log('page errors:', errors.length ? errors : 'none');
 const rows = db.prepare("SELECT status, source, name FROM bookings").all();
 console.log('bookings:', JSON.stringify(rows));
