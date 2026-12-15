@@ -1045,7 +1045,7 @@ await t('activity for the trainer: a day summary from the phone, cleaned, at mos
   assert.equal((await api('GET', 'config?studio=act')).d.activity, true);   // on by default
   const z = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)).replace(', ', ' ');
   let at = Math.ceil((Date.now() + 2 * 3600e3) / 1800e3) * 1800e3;   // an hour later today-ish (the next half hour in 2 h)
-  while (z(at).slice(11) >= '23:30' && at - 1800e3 > Date.now() + 300e3) at -= 1800e3;   // the last slot ends by 23:59
+  while ((z(at).slice(0, 10) !== z(Date.now()).slice(0, 10) || z(at).slice(11) >= '23:30') && at - 1800e3 > Date.now() + 300e3) at -= 1800e3;   // today, ending by 23:59   // the last slot ends by 23:59
   const E = { studio: 'act', phone: '0877 500 001', name: 'Ема', terms: true };
   const bk = await api('POST', 'book', { ...E, times: [z(at)] });
   assert.equal(bk.d.booked.length, 1, JSON.stringify(bk.d));
@@ -1095,7 +1095,7 @@ await t('activity → the studio\'s tablet (XEMS code): the saved summary goes t
     hours: { mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h }, rules: { minNoticeMin: 0, daysAhead: 30, maxPerDay: 4, maxUpcoming: 8 } } }, H(tok));
   const z = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)).replace(', ', ' ');
   let at = Math.ceil((Date.now() + 2 * 3600e3) / 1800e3) * 1800e3;
-  while (z(at).slice(11) >= '23:30' && at - 1800e3 > Date.now() + 300e3) at -= 1800e3;
+  while ((z(at).slice(0, 10) !== z(Date.now()).slice(0, 10) || z(at).slice(11) >= '23:30') && at - 1800e3 > Date.now() + 300e3) at -= 1800e3;   // today, ending by 23:59
   const bk = await api('POST', 'book', { studio: 'actx', phone: '0877 500 002', name: 'Ива Петрова', email: 'Iva@Example.com', terms: true, times: [z(at)] });
   const T = { studio: 'actx', phone: '0877 500 002', token: bk.d.token };
   const sent = [];
