@@ -16,7 +16,7 @@ export { fcmSetup } from './push.js';
 import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
 import { normalizeNutriInput, nutritionFor } from './nutrition.js';
-import { saveActivity, activityForBookings, activityOf, forgetActivity } from './activity.js';
+import { saveActivity, activityForBookings, activityOf, forgetActivity, toTablet } from './activity.js';
 import { cardsOf, pickCards, useCard, releaseCard, cardOfBookings, cardSkips, cardSkip, clientCardRequest, clientCardGuarantee, clientCardCancel, adminCards, adminCard, adminCardSell, forgetCards } from './cards.js';
 
 const CORS = {
@@ -562,13 +562,19 @@ async function handlePush(env, studio, b) {
 }
 
 /** the phone's activity for the trainer (activity.js): the app sends it only before a booked hour; „Спри“ deletes it */
-async function handleActivity(env, studio, path, b) {
+async function handleActivity(env, studio, path, b, ctx) {
   const client = await ownClient(env, studio, b);
   if (!client) return err('token', 401);
-  if (path === 'activity-off') { await forgetActivity(env, studio, client.phone); return json({ ok: true }); }
+  if (path === 'activity-off') {
+    await forgetActivity(env, studio, client.phone);
+    ctx.waitUntil(toTablet(studio, client, { forget: true }));
+    return json({ ok: true });
+  }
   if (!studio.settings.activity) return err('off', 403);
   const os = b.os === 'ios' || b.os === 'android' ? b.os : '';
-  return json(await saveActivity(env, studio, client.phone, b.data, { checkin: b.checkin === true, os }));
+  const r = await saveActivity(env, studio, client.phone, b.data, { checkin: b.checkin === true, os });
+  ctx.waitUntil(toTablet(studio, client, r));   // the studio's tablet (XEMS) takes it with its inbox poll
+  return json({ ok: r.ok, at: r.at, kept: r.kept || undefined });
 }
 
 /** the client's cards: ask for one (cash / the card as the guarantee), take a request back, "no card for this service" */
@@ -1011,6 +1017,7 @@ async function handleForget(env, ctx, studio, b) {
     .bind(anon, studio.id, client.phone).run();
   await forgetCards(env, studio, client.phone, anon);
   await forgetActivity(env, studio, client.phone);
+  ctx.waitUntil(toTablet(studio, client, { forget: true }));   // and on the studio's tablet
   await db.prepare('DELETE FROM clients WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
   if (studio.settings.pinLogin) await db.prepare('DELETE FROM client_pins WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
   await forgetPushTokens(env, studio.id, client.phone);
@@ -1618,7 +1625,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       case 'push': return await handlePush(env, studio, body);
       case 'inbox': return await handleInbox(env, studio, body);
       case 'card-request': case 'card-guarantee': case 'card-cancel': case 'card-skip': return await handleClientCard(env, studio, path, body);
-      case 'activity': case 'activity-off': return await handleActivity(env, studio, path, body);
+      case 'activity': case 'activity-off': return await handleActivity(env, studio, path, body, ctx);
       case 'hello': return await handleHello(env, studio, body);
       case 'pin': return await handlePinSet(env, studio, body);
       case 'profile': return await handleProfile(env, studio, body);

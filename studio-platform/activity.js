@@ -70,7 +70,36 @@ export async function saveActivity(env, studio, phone, raw, { checkin = false, o
   if (Math.random() < 0.02) {   // the old days go now and then (no cron needed)
     await db.prepare('DELETE FROM client_activity WHERE studio_id = ? AND at < ?').bind(studio.id, now - KEEP_DAYS * 864e5).run().catch(() => {});
   }
-  return { ok: true, at: now };
+  return { ok: true, at: now, day, data: merged, checkin: Boolean(checkin) };
+}
+
+/* ── the studio's tablet (XEMS, studio.settings.xems = its code): the same day summary goes to the tablet's server
+      (license.biocode-bg.com /v1/activity), which hands it to the tablets with their usual inbox poll. One request per
+      saved summary (a few per training), never for a "kept" one; found there by the same e-mail / phone hashes the
+      client card uses ("xems-card:" + e-mail / the phone's last 9 digits). ── */
+export const XEMS_API = 'https://license.biocode-bg.com';
+async function xemsHash(v) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('xems-card:' + v));
+  return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, '0')).join('');
+}
+export async function xemsKeys(client) {
+  const email = String(client.email || '').trim().toLowerCase();
+  let d = String(client.phone || '').replace(/\D/g, '');
+  if (d.length > 9) d = d.slice(-9);
+  return { ek: email.indexOf('@') > 0 ? await xemsHash(email) : '', pk: d.length >= 7 ? await xemsHash(d) : '' };
+}
+/** saved (`r` from saveActivity) → the tablet; or forget: true. Never throws: the tablet is a bonus, not the booking. */
+export async function toTablet(studio, client, r, fetchFn = fetch) {
+  const code = studio.settings.xems;
+  if (!code || !client) return false;
+  if (!r.forget && (!r.data || r.kept)) return false;
+  try {
+    const { ek, pk } = await xemsKeys(client);
+    if (!ek && !pk) return false;
+    const body = r.forget ? { studio: code, ek, pk, forget: true } : { studio: code, ek, pk, day: r.day, data: r.data, checkin: r.checkin || undefined };
+    const res = await fetchFn(XEMS_API + '/v1/activity', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    return res.ok;
+  } catch (_) { return false; }
 }
 
 const row = (r) => ({ day: r.day, at: r.at, checkin: r.checkin || null, os: r.os || '', ...JSON.parse(r.data || '{}') });
