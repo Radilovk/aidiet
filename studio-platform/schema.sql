@@ -184,3 +184,17 @@ CREATE TABLE IF NOT EXISTS card_uses (
   service TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS card_uses_card ON card_uses (card);
+
+-- the phone's activity for the trainer (Apple Health / Health Connect, only after the client said yes in the app):
+-- one summary per client and day, sent only before a booked hour (activity.js); kept 90 days, gone with "Изтрий данните ми"
+CREATE TABLE IF NOT EXISTS client_activity (
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  day TEXT NOT NULL,                -- YYYY-MM-DD in the studio's time zone
+  data TEXT NOT NULL,               -- JSON: steps, kcal, sleep, rhr/hrv (+ their 14-day norm), workouts in 48 h, weight
+  at INTEGER NOT NULL,              -- when the phone read it
+  checkin INTEGER,                  -- "Пристигнах" (ms)
+  os TEXT,
+  PRIMARY KEY (studio_id, phone, day)
+);
+CREATE INDEX IF NOT EXISTS client_activity_at ON client_activity (studio_id, at);

@@ -6,6 +6,11 @@
 	     hours ahead) — normal alerts, no Time Sensitive, no background modes -->
 	<key>aps-environment</key>
 	<string>production</string>
+	<!-- Apple Health: read only (studio.html „Активност за треньора“, after the client says yes); no clinical records -->
+	<key>com.apple.developer.healthkit</key>
+	<true/>
+	<key>com.apple.developer.healthkit.access</key>
+	<array/>
 	<!-- the studio links (biocode.website/studio.html?…) open in the app when it is installed -->
 	<key>com.apple.developer.associated-domains</key>
 	<array>

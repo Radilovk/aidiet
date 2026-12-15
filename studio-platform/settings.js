@@ -40,6 +40,7 @@ export const DEFAULT_SETTINGS = {
   // cards and packages the client buys before booking (in cash at the studio, or with a card as the guarantee):
   // { id, name, text, photo, items: [{ service, count }], extra, price, cashPrice, days, active }
   cards: [],
+  activity: true,                               // the phone's activity for the trainer (activity.js; the client says yes in the app)
   nutrition: true,                              // "Хранене за целите" (ON for every studio; the studio may turn it off): goals, foods / the day / supplements (AI) + Nutriin
 };
 
@@ -194,6 +195,7 @@ export function normalizeSettings(raw) {
     pinLogin: s.pinLogin === true,
     locked: s.locked === true,
     nutrition: s.nutrition !== false,   // on unless the studio turned it off
+    activity: s.activity !== false,     // "Активност за треньора" (Apple Health / Health Connect, the app only): on unless turned off
     calendars: cals.length > 1 ? cals : [],
     services,
     cards: normalizeCards(s.cards, services),

@@ -241,6 +241,17 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .kc-opt span { flex: 1; display: grid; gap: 2px; line-height: 1.3; }
 .kc-opt small { color: var(--muted); font-size: 13px; }
 .kc-opt em { font-style: normal; font-weight: 700; }
+.checkin-row .btn, .checkin-btn { flex-direction: column; gap: 2px; width: 100%; }
+.checkin-btn { margin-top: 10px; }
+.checkin-row .btn small, .checkin-btn small { font-weight: 400; font-size: 12px; opacity: .85; }
+.act-offer { margin-top: 10px; }
+.act-line { display: flex; flex-wrap: wrap; gap: 4px 10px; margin: 4px 0 2px; padding: 6px 10px; border-radius: 10px; background: var(--soft, rgba(127,127,127,.08)); font-size: 13px; cursor: pointer; border: 0; color: inherit; text-align: left; width: 100%; font-family: inherit; }
+.act-line span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.act-line .i { width: 14px; height: 14px; color: var(--brand); }
+.act-line .warn { color: var(--warn, #b45309); font-weight: 600; }
+.act-line .muted { color: var(--muted); }
+.act-days { list-style: none; padding: 0; margin: 8px 0; display: grid; gap: 6px; }
+.act-days li { display: grid; grid-template-columns: 70px 1fr; gap: 8px; font-size: 14px; padding: 6px 0; border-top: 1px solid var(--line); }
 .bk-card { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; margin: 8px 0; border-radius: 14px; background: rgba(var(--brand-rgb, 211, 47, 47), .08); font-size: 14px; line-height: 1.4; }
 .bk-card svg { width: 18px; height: 18px; flex: none; color: var(--brand); margin-top: 1px; }
 .bk-card.warn { background: rgba(245, 158, 11, .14); }
@@ -922,6 +933,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     <p class="hero" id="s-hero"></p>
     <div class="facts" id="s-facts"></div>
     <button type="button" class="next-btn hidden" id="next-btn"></button>
+    <button type="button" class="btn checkin-btn hidden" id="checkin-btn"></button>
   </section>
   <section class="card note hidden" id="s-msg"></section>
 
@@ -1038,6 +1050,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
     plate: '<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/>',
     moon: '<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>',
+    steps: '<path d="M8 3c1.7 0 2.5 1.8 2.5 4S9.6 11 8 11 5.5 9.2 5.5 7 6.3 3 8 3zM5.8 13h4.4l-.3 2.3A2.2 2.2 0 0 1 7.7 17h0a2.2 2.2 0 0 1-2.2-2zM16 8c1.7 0 2.5 1.8 2.5 4s-.9 4-2.5 4-2.5-1.8-2.5-4S14.3 8 16 8zm-2.2 10h4.4l-.3 1.3A2.2 2.2 0 0 1 15.7 21h0a2.2 2.2 0 0 1-2.2-2z"/>',
+    heart: '<path d="M12 20s-7.5-4.4-7.5-10A4.3 4.3 0 0 1 12 7.3 4.3 4.3 0 0 1 19.5 10c0 5.6-7.5 10-7.5 10z"/><path d="M4.5 12.5h4l1.5-3 2.5 5 1.5-2h5.5"/>',
     apple: '<path d="M12 7.5c-1.6-1-4.5-1.2-6 .8-1.8 2.4-.8 7 1.4 9.6 1.3 1.5 2.6 1.6 4.6.9 2 .7 3.3.6 4.6-.9 2.2-2.6 3.2-7.2 1.4-9.6-1.5-2-4.4-1.8-6-.8z"/><path d="M12 7.5c0-2 1-3.6 3-4"/>',
     bolt: '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>',
     spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
@@ -1940,6 +1954,168 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       }
     } catch (e) { console.warn('reminders', e); }
   }
+  /* ── the phone's activity for the trainer (the app only; Apple Health on iPhone, Health Connect on Android) ──
+     Only after the client says yes. Only day summaries (steps and active kcal so far today, the 7-day step average,
+     last night's sleep, resting heart rate and HRV with the client's own 14-day norm, workouts in 48 h, the latest
+     weight). Sent ONLY before a booked hour: when the app is opened in the 3 hours before it — at most every 90 minutes
+     — and with „Пристигнах“. Never in the background, never a stream: a few requests per training. „Спри“ deletes it. */
+  const HEALTH_READ = ['steps', 'calories', 'sleep', 'restingHeartRate', 'heartRateVariability', 'weight', 'workouts'];
+  const healthPlugin = () => (APP && window.Capacitor.Plugins && window.Capacitor.Plugins.Health) || null;
+  const healthName = () => (platform() === 'ios' ? 'Apple Health' : 'Health Connect');
+  let actSt = load('act', {});   // { on, at (last send), last (what was sent), checked (booking id), asked }
+  const actSave = (p) => { actSt = { ...actSt, ...p }; save('act', actSt); };
+  const actOffered = () => Boolean(healthPlugin() && cfg && cfg.activity && me.token);
+  const actOn = () => Boolean(actOffered() && actSt.on);
+  const hourStart = (h) => zonedMs(h.time.slice(0, 10), h.time.slice(11), tz());
+  function actHour(before, after) {   // my booked hour starting in [now - after, now + before]
+    const now = Date.now();
+    return mine.filter((h) => h.status === 'booked').map((h) => ({ h, s: hourStart(h) }))
+      .filter((x) => x.s - now <= before && now - x.s <= after).sort((a, b) => a.s - b.s)[0] || null;
+  }
+  async function readActivity() {
+    const H = healthPlugin();
+    const now = new Date(), t0 = new Date(now); t0.setHours(0, 0, 0, 0);
+    const iso = (d) => new Date(d).toISOString();
+    const out = {};
+    const tryit = async (fn) => { try { await fn(); } catch (_) {} };
+    const sum = async (type, from, to) => {
+      const r = await H.queryAggregated({ dataType: type, startDate: iso(from), endDate: iso(to), bucket: 'hour', aggregation: 'sum' });
+      return ((r && r.samples) || []).map((x) => ({ t: Date.parse(x.startDate), v: Number(x.value) || 0 }));
+    };
+    await tryit(async () => { const v = (await sum('steps', t0, now)).reduce((a, x) => a + x.v, 0); if (v > 0) out.steps = Math.round(v); });
+    await tryit(async () => {   // the 7 full days before today: the average of the days with any steps (a day without the phone does not count)
+      const by = {};
+      (await sum('steps', t0.getTime() - 7 * 864e5, t0)).forEach((x) => { const d = new Date(x.t).toDateString(); by[d] = (by[d] || 0) + x.v; });
+      const days = Object.values(by).filter((v) => v > 300);
+      if (days.length >= 3) out.steps7 = Math.round(days.reduce((a, v) => a + v, 0) / days.length);
+    });
+    await tryit(async () => { const v = (await sum('calories', t0, now)).reduce((a, x) => a + x.v, 0); if (v > 0) out.kcal = Math.round(v); });
+    await tryit(async () => {   // last night: what ended in the last 20 hours, without the awake / in-bed parts
+      const r = await H.readSamples({ dataType: 'sleep', startDate: iso(now - 20 * 3600e3), endDate: iso(now), limit: 100 });
+      let min = 0;
+      ((r && r.samples) || []).forEach((s) => {
+        let m = Number(s.value) || 0;
+        if (s.hasStageData && Array.isArray(s.stages)) m = s.stages.reduce((a, st) => (st.stage === 'awake' || st.stage === 'inBed' ? a : a + (Number(st.durationMinutes) || 0)), 0);
+        if (m > 0) min += m;
+      });
+      if (min >= 60) out.sleep = Math.round(min / 6) / 10;
+    });
+    const latestAndNorm = async (type, key) => {   // the newest value (≤ 36 h) and the average of the 14 days before it
+      const r = await H.readSamples({ dataType: type, startDate: iso(now - 15 * 864e5), endDate: iso(now), limit: 1000 });
+      const xs = ((r && r.samples) || []).map((s) => ({ t: Date.parse(s.startDate), v: Number(s.value) })).filter((x) => x.v > 0).sort((a, b) => a.t - b.t);
+      if (!xs.length) return;
+      const last = xs[xs.length - 1];
+      if (now - last.t < 36 * 3600e3) out[key] = Math.round(last.v);
+      const before = xs.filter((x) => x.t < last.t - 12 * 3600e3);
+      if (before.length >= 4) out[key + '14'] = Math.round(before.reduce((a, x) => a + x.v, 0) / before.length);
+    };
+    await tryit(() => latestAndNorm('restingHeartRate', 'rhr'));
+    await tryit(() => latestAndNorm('heartRateVariability', 'hrv'));
+    await tryit(async () => {
+      const r = await H.readSamples({ dataType: 'weight', startDate: iso(now - 30 * 864e5), endDate: iso(now), limit: 100 });
+      const xs = ((r && r.samples) || []).filter((s) => Number(s.value) > 0).sort((a, b) => Date.parse(a.startDate) - Date.parse(b.startDate));
+      if (xs.length) { const w = xs[xs.length - 1]; out.weight = Math.round(Number(w.value) * 10) / 10; out.weightAt = Date.parse(w.startDate); }
+    });
+    await tryit(async () => {
+      const r = await H.queryWorkouts({ startDate: iso(now - 48 * 3600e3), endDate: iso(now), limit: 20 });
+      const ws = ((r && r.workouts) || []).map((w) => ({ type: String(w.workoutType || 'other').replace(/[^a-zA-Z_]/g, '').slice(0, 40) || 'other',
+        min: Math.round((Number(w.duration) || 0) / 60), kcal: Math.round(Number(w.totalEnergyBurned) || 0), end: Date.parse(w.endDate) }))
+        .filter((w) => w.min >= 5 && w.end).sort((a, b) => b.end - a.end).slice(0, 5);
+      if (ws.length) out.workouts = ws;
+    });
+    return out;
+  }
+  let actBusy = false;
+  async function sendActivity(checkin) {
+    if (!actOn() || actBusy) return null;
+    actBusy = true;
+    try {
+      const data = await readActivity();
+      const r = await api('POST', 'activity', { phone: me.phone, token: me.token, os: platform(), checkin: checkin || undefined, data }).catch(() => null);
+      if (!r || r.status !== 200) return null;
+      actSave({ at: Date.now(), last: data });
+      return data;
+    } finally { actBusy = false; }
+  }
+  /* on opening the app: only in the 3 hours before a booked hour (or its first 30 minutes), at most every 90 minutes */
+  function activityOnOpen() {
+    if (!actOn()) return;
+    if (!actHour(3 * 3600e3, 30 * 60e3)) return;
+    if (actSt.at && Date.now() - actSt.at < 90 * 60e3) return;
+    sendActivity(false);
+  }
+  /* „Пристигнах“: on the next-hour line from an hour before it until 15 minutes after its start */
+  function checkinHour() { const x = actOn() && actHour(60 * 60e3, 15 * 60e3); return x && actSt.checked !== x.h.id ? x.h : null; }
+  async function doCheckin(btn) {
+    const h = checkinHour();
+    if (!h) return;
+    busy(btn, '…');
+    const d = await sendActivity(true);
+    if (!d) { unbusy(btn); toast('Не се изпрати. Проверете връзката.'); return; }
+    actSave({ checked: h.id }); haptic('ok');
+    toast('Добре дошли! Треньорът вижда активността Ви за днес.', 3500);
+    renderMineList();
+  }
+  const fmtN = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');   // 8 000 never splits
+  function actSummary(d) {   // the client's own words for what the trainer sees
+    if (!d) return '';
+    return [d.steps != null ? `${fmtN(d.steps)} крачки` : '', d.sleep ? `сън ${String(d.sleep).replace('.', ',')} ч` : '', d.rhr ? `пулс в покой ${d.rhr}` : '',
+      d.workouts ? `${d.workouts.length === 1 ? '1 тренировка' : d.workouts.length + ' тренировки'} за 48 ч` : ''].filter(Boolean).join(' · ');
+  }
+  function openActivity(back) {
+    if (!actOffered()) return;
+    const on = actSt.on;
+    sheet(`<h3>Активност за треньора</h3>
+      <p class="small">${esc(healthName())} пази крачките, съня и пулса от телефона${platform() === 'ios' ? ' и Apple Watch' : ' и от часовника или гривната Ви (Samsung, Garmin, Fitbit, Xiaomi…)'}. Треньорът на ${esc(cfg.brand.name)} вижда обобщението и настройва тренировката според деня Ви.</p>
+      <ul class="kc-holds">
+        <li>${ic('steps')}<span>Крачки и активни калории днес, средно за седмицата</span></li>
+        <li>${ic('moon')}<span>Сънят миналата нощ</span></li>
+        <li>${ic('heart')}<span>Пулс в покой и HRV спрямо Вашата норма</span></li>
+        <li>${ic('fire')}<span>Тренировки през последните 48 часа, теглото</span></li>
+      </ul>
+      <div class="policy">${ic('shield')}<div><b>Само преди Ваш час</b> — когато отворите приложението до 3 часа преди него и с „Пристигнах“. Никога на заден план. Вижда го само студиото; изтрива се със „Спри“.</div></div>
+      ${on && actSt.at ? `<p class="small muted">Последно изпратено: ${esc(new Date(actSt.at).toLocaleString('bg-BG', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}${actSt.last && actSummary(actSt.last) ? ' — ' + esc(actSummary(actSt.last)) : ''}</p>` : ''}
+      <p class="err" id="act-err" role="alert"></p>
+      <div class="acts">${on ? `<button class="btn sec" data-a="off">${ic('trash')}Спри и изтрий</button>` : `<button class="btn" data-a="on">${ic('check')}Свържи ${esc(healthName())}</button>`}
+      <button class="btn quiet" data-a="back">${back ? 'Назад' : on ? 'Затвори' : 'Не сега'}</button></div>`, async (e) => {
+      const a = e.target.closest('[data-a]');
+      if (!a) return;
+      if (a.dataset.a === 'back') { if (back) back(); else closeSheet(); return; }
+      busy(a, '…');
+      if (a.dataset.a === 'off') {
+        await api('POST', 'activity-off', { phone: me.phone, token: me.token }).catch(() => null);
+        actSave({ on: false, at: 0, last: null, checked: null });
+        toast('Спряно. Изпратеното е изтрито.');
+        openActivity(back); return;
+      }
+      const H = healthPlugin();
+      try {
+        const av = await H.isAvailable();
+        if (!av || !av.available) {
+          unbusy(a);
+          $('act-err').textContent = platform() === 'ios' ? 'Apple Health не е достъпно на този телефон.' : 'Няма Health Connect. Инсталирайте го от Google Play (на Android 14+ е вграден) и опитайте отново.';
+          return;
+        }
+        const st = await H.requestAuthorization({ read: HEALTH_READ });
+        if (platform() !== 'ios' && !((st && st.readAuthorized) || []).length) { unbusy(a); $('act-err').textContent = 'Не е разрешен достъп до данните.'; return; }
+      } catch (_) { unbusy(a); $('act-err').textContent = 'Връзката не успя. Опитайте отново.'; return; }
+      actSave({ on: true, asked: true });
+      haptic('ok');
+      if (actHour(3 * 3600e3, 30 * 60e3)) await sendActivity(false);
+      toast(`${healthName()} е свързано ✓`);
+      openActivity(back);
+    });
+  }
+  /* once, after a booking in the app: the offer (a "no" is not asked again) */
+  function activityOffer() {
+    const slot = document.getElementById('rem-slot');
+    if (!slot || !actOffered() || actSt.on || actSt.asked) return;
+    actSave({ asked: true });
+    slot.insertAdjacentHTML('afterend', `<div class="policy act-offer">${ic('steps')}<div><b>Активност за треньора</b><br>Крачките, сънят и пулсът от ${esc(healthName())} — треньорът настройва тренировката според деня Ви.
+      <br><button class="link" id="act-go">Свържи</button></div></div>`);
+    $('act-go').onclick = () => openActivity();
+  }
+
   /* ── cards and packages (the studio's own, admin → Карти): bought BEFORE booking — paid in cash at the studio (the lower
         price) or with a card left as the guarantee (nothing is taken now). A booking takes the card's hours first; an hour
         beyond them is at the single price, and the app says so before. Without a card the client is asked once per
@@ -2343,7 +2519,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       ${taken.length ? `<h3>${booked.length ? 'Тези не бяха записани' : 'Часът току-що беше зает'}</h3><ul class="list">${taken.map((t) => `<li>${esc(timeLabel(t))}</li>`).join('')}</ul><p class="small muted">Изберете друг свободен час.</p>` : ''}
       ${yours.length ? `<h3>По това време вече имате час</h3><ul class="list">${yours.map((t) => `<li>${esc(timeLabel(t))}</li>`).join('')}</ul><p class="small muted">Двата часа се застъпват — изберете друго време.</p>` : ''}
       <button class="btn" data-close>Готово</button>`);
-    if (booked.length) reminderOffer();
+    if (booked.length) { reminderOffer(); activityOffer(); }
   }
 
   /* ── first open: the data once, as in XBody. Shown while there is no booking history on this phone and no data yet. ── */
@@ -2484,6 +2660,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       ${me.card ? `<li><span class="muted">Карта</span><span>${esc(cardName(me.card))}</span></li>` : ''}${codeOk(me.code) ? `<li><span class="muted">Код</span><span>${esc(me.code.code)}</span></li>` : ''}</ul>
       ${cfg.pinLogin && me.token ? `<ul class="menu"><li><button data-go="pin-change">${ic('lock')}<span>ПИН за вход<small>Смяна на ПИН-а</small></span><span class="go">${ic('chev')}</span></button></li></ul>` : ''}
       ${window.Xems && Xems.on() ? `<ul class="menu">${Xems.dataItem()}</ul>` : ''}
+      ${actOffered() ? `<ul class="menu"><li><button data-go="act">${ic('steps')}<span>Активност за треньора<small>${actSt.on ? esc(healthName()) + ' · свързано' : 'Крачки, сън, пулс от ' + esc(healthName())}</small></span><span class="go">${ic('chev')}</span></button></li></ul>` : ''}
       ${ln ? `<p class="sec-title" style="margin:18px 0 0">Известия</p>
       <label class="tick"><input type="checkbox" id="rp-hours" ${p.hours ? 'checked' : ''}><span>Преди всеки час<small class="muted" style="display:block">Вечерта преди в 19:00${h ? ` и ${h} ч. преди` : ''}</small></span></label>
       <label class="tick"><input type="checkbox" id="rp-week" ${p.weekly ? 'checked' : ''}><span>Седмицата и съвети<small class="muted" style="display:block">В неделя в 18:00 — седмицата спрямо целта; след тренировка — едно кратко напомняне</small></span></label>
@@ -2494,6 +2671,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       if (e.target.closest('[data-back]')) { openProfile(); return; }
       if (e.target.closest('[data-go=forget]')) { closeSheet(); $('forget').click(); return; }
       if (e.target.closest('[data-go=pin-change]')) { openPinChange(); return; }
+      if (e.target.closest('[data-go=act]')) { openActivity(openMe); return; }
       const x = e.target.closest('[data-p]');
       if (x && x.dataset.p.startsWith('xems-') && window.Xems) { Xems.open(x.dataset.p); return; }
       const sv = e.target.closest('[data-go=md-save]');
@@ -2581,6 +2759,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <div class="up-prep"><span>${ic('drop')}Вода</span><span>${ic('user')}Удобни дрехи</span><span>${ic('clock')}Ела 5 мин по-рано</span></div>
       <div class="up-acts">
         <button class="btn up-ok" data-up="ok">${ic('check')}Ще дойда</button>
+        ${checkinHour() && checkinHour().id === h.id ? `<button class="btn sec" data-up="here">${ic('steps')}Пристигнах</button>` : ''}
         ${mapLink() ? `<a class="btn sec" href="${esc(mapLink())}">${ic('nav')}Навигация</a>` : ''}
         ${late ? '' : `<button class="btn quiet" data-up="change">Промени или откажи</button>`}
       </div></div>`;
@@ -2591,6 +2770,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       if (!acked.includes(h.id)) { acked.push(h.id); save('acked', acked.slice(-50)); }
       close();
       if (b.dataset.up === 'change') openOwn(mine.find((x) => x.id === h.id));
+      else if (b.dataset.up === 'here') doCheckin(null);   // at the studio: the activity with the arrival (the trainer sees it)
       else haptic('ok');
     });
     const close = () => { clearInterval(upTimer); el.classList.add('out'); setTimeout(() => el.remove(), 240); };
@@ -2643,11 +2823,14 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       $('next-btn').innerHTML = `${ic('cal')}<span><small>Следващ час</small><strong>${esc(timeLabel(n.time))}</strong></span><span class="go">${ic('chev')}</span>`;
       $('next-btn').dataset.day = n.time.slice(0, 10);
     }
+    const ci = n && checkinHour() && checkinHour().id === n.id;   // „Пристигнах“: from an hour before the training
+    $('checkin-btn').classList.toggle('hidden', !ci);
+    if (ci) $('checkin-btn').innerHTML = `<span class="row" style="gap:8px">${ic('steps')}Пристигнах</span><small>треньорът вижда активността Ви днес</small>`;
     const rel = (t) => { const d = Math.round((zonedMs(t.slice(0, 10), '12:00', tz()) - zonedMs(todayYmd(), '12:00', tz())) / 864e5); return d === 0 ? 'днес' : d === 1 ? 'утре' : `след ${d} дни`; };
     const MON = ['яну', 'фев', 'мар', 'апр', 'май', 'юни', 'юли', 'авг', 'сеп', 'окт', 'ное', 'дек'];
     $('mine').innerHTML = n ? `<li class="next" style="border-top:0"><div class="date"><i>${MON[+n.time.slice(5, 7) - 1]}</i><b>${+n.time.slice(8, 10)}</b></div>
         <div class="what"><b>${esc(n.time.slice(11))} · ${esc(rel(n.time))}</b><small>${esc(dayLabel(n.time.slice(0, 10)))}${n.late ? ' · под ' + cfg.rules.freeCancelHours + ' ч до часа' : ''}</small></div>
-        <button class="btn mini sec" data-own="${esc(n.id)}">Промени</button></li>` +
+        <button class="btn mini sec" data-own="${esc(n.id)}">Промени</button></li>${checkinHour() && checkinHour().id === n.id ? `<li class="checkin-row" style="border-top:0"><button class="btn" data-checkin>${ic('steps')}Пристигнах<small>треньорът вижда активността Ви днес</small></button></li>` : ''}` +
       sorted.slice(1).map((h) => `<li><div class="when"><b>${esc(timeLabel(h.time))}</b>${h.late ? '<small>под ' + cfg.rules.freeCancelHours + ' ч до часа</small>' : ''}</div>
       <button class="btn mini sec" data-own="${esc(h.id)}">Промени</button></li>`).join('') : '<li class="muted small" style="border-top:0">Нямате предстоящи часове.</li>';
   }
@@ -2687,9 +2870,17 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
 
   function openMine() {
     sheet(`<h3>Моите часове</h3><ul class="mine">${$('mine').innerHTML}</ul>${$('mine-extra').textContent ? `<p class="small muted">${esc($('mine-extra').textContent)}</p>` : ''}
-      <button class="btn sec" data-close>Затвори</button>`, (e) => { const b = e.target.closest('[data-own]'); if (b) openOwn(mine.find((h) => h.id === b.dataset.own)); });
+      <button class="btn sec" data-close>Затвори</button>`, (e) => {
+      if (e.target.closest('[data-checkin]')) { closeSheet(); doCheckin(null); return; }
+      const b = e.target.closest('[data-own]'); if (b) openOwn(mine.find((h) => h.id === b.dataset.own));
+    });
   }
-  $('mine').onclick = (e) => { const b = e.target.closest('[data-own]'); if (b) openOwn(mine.find((h) => h.id === b.dataset.own)); };
+  $('checkin-btn').onclick = (e) => doCheckin(e.currentTarget);
+  $('mine').onclick = (e) => {
+    const ci = e.target.closest('[data-checkin]');
+    if (ci) { doCheckin(ci); return; }
+    const b = e.target.closest('[data-own]'); if (b) openOwn(mine.find((h) => h.id === b.dataset.own));
+  };
 
   function openOwn(h) {
     if (!h) return;
@@ -3025,6 +3216,64 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <button class="btn sec" data-a="close-day">${closed ? 'Отвори деня отново' : 'Затвори деня (почивка)'}</button></div>`;
     $('a-body').onclick = todayClick;
   }
+  /* — the phone's activity before the hour (the client said yes in the app; Apple Health / Health Connect): what the
+       trainer needs — how active the day was so far, how the night and the heart look against the client's own norm,
+       what was trained in 48 h. "Внимание" only for a clearly weaker recovery (resting pulse ≥ 5 above the norm, HRV
+       ≥ 20% below it, sleep under 6 h) — a hint for the intensity, not a diagnosis. — */
+  const WK_BG = { running: 'бягане', walking: 'ходене', hiking: 'преход', cycling: 'колоездене', bikingStationary: 'колело', swimming: 'плуване',
+    swimmingPool: 'плуване', strengthTraining: 'силова', traditionalStrengthTraining: 'силова', functionalStrengthTraining: 'функционална',
+    weightlifting: 'фитнес', crossTraining: 'кростренинг', highIntensityIntervalTraining: 'HIIT', yoga: 'йога', pilates: 'пилатес', dance: 'танци',
+    soccer: 'футбол', tennis: 'тенис', basketball: 'баскетбол', volleyball: 'волейбол', elliptical: 'елиптична', rowing: 'гребане', boxing: 'бокс',
+    martialArts: 'бойни изкуства', mixedCardio: 'кардио', coreTraining: 'коремни', stairClimbing: 'стълби', flexibility: 'разтягане' };
+  const nfmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u00a0');
+  const dec = (v) => String(v).replace('.', ',');
+  function actLevel(steps) { return steps == null ? '' : steps < 3000 ? 'ниска' : steps < 7500 ? 'умерена' : steps < 12000 ? 'висока' : 'много висока'; }
+  function actWarn(a) {
+    const w = [];
+    if (a.rhr && a.rhr14 && a.rhr - a.rhr14 >= 5) w.push(`пулс в покой +${a.rhr - a.rhr14}`);
+    if (a.hrv && a.hrv14 && a.hrv <= a.hrv14 * 0.8) w.push(`HRV −${Math.round(100 - (100 * a.hrv) / a.hrv14)}%`);
+    if (a.sleep && a.sleep < 6) w.push(`сън ${dec(a.sleep)} ч`);
+    return w;
+  }
+  const agoTxt = (t) => { const m = Math.round((Date.now() - t) / 60e3); return m < 2 ? 'сега' : m < 60 ? `преди ${m} мин` : m < 1440 ? `преди ${Math.round(m / 60)} ч` : endDate(t); };
+  function wkTxt(w) { const h = Math.round((Date.now() - w.end) / 3600e3); return `${WK_BG[w.type] || 'тренировка'} ${w.min} мин ${h < 20 ? `преди ${Math.max(1, h)} ч` : 'вчера'}`; }
+  function actLine(b) {
+    const a = b.act;
+    if (!a) return '';
+    const warn = actWarn(a);
+    const bits = [
+      a.steps != null ? `<span>${ic('steps')}${nfmt(a.steps)}${a.steps7 ? ` <i class="muted">/ ${nfmt(a.steps7)}</i>` : ''}</span>` : '',
+      a.sleep ? `<span>${ic('moon')}${dec(a.sleep)} ч</span>` : '',
+      a.rhr ? `<span>${ic('heart')}${a.rhr}${a.rhr14 ? ` <i class="muted">норма ${a.rhr14}</i>` : ''}</span>` : '',
+      a.workouts && a.workouts.length ? `<span>${ic('fire')}${esc(wkTxt(a.workouts[0]))}</span>` : '',
+      warn.length ? `<span class="warn">${ic('info')}Внимание: ${esc(warn.join(', '))}</span>` : '',
+      `<span class="muted">${a.checkin ? 'пристигна · ' : ''}${esc(agoTxt(a.at))}</span>`,
+    ].filter(Boolean).join('');
+    return `<button class="act-line" data-act="${esc(b.id)}" aria-label="Активност">${bits}</button>`;
+  }
+  async function openAct(b) {
+    const a = b.act;
+    const rows = [
+      ['Активност днес', a.steps != null ? `${actLevel(a.steps)} · ${nfmt(a.steps)} крачки${a.steps7 ? ` (средно ${nfmt(a.steps7)} на ден)` : ''}${a.kcal ? ` · ${nfmt(a.kcal)} активни kcal` : ''}` : '—'],
+      ['Сън', a.sleep ? `${dec(a.sleep)} ч миналата нощ` : '—'],
+      ['Пулс в покой', a.rhr ? `${a.rhr} уд/мин${a.rhr14 ? ` · норма ${a.rhr14}` : ''}` : '—'],
+      ['HRV', a.hrv ? `${a.hrv} ms${a.hrv14 ? ` · норма ${a.hrv14}` : ''}` : '—'],
+      ['Тренировки 48 ч', a.workouts && a.workouts.length ? a.workouts.map(wkTxt).join('; ') : 'няма записани'],
+      ['Тегло', a.weight ? `${dec(a.weight)} кг${a.weightAt ? ' · ' + endDate(a.weightAt) : ''}` : '—'],
+    ];
+    const warn = actWarn(a);
+    sheet(`<h3>${esc(b.name || '—')}</h3><p class="small muted">${a.os === 'ios' ? 'Apple Health' : a.os === 'android' ? 'Health Connect' : 'Телефонът'} · ${esc(agoTxt(a.at))}${a.checkin ? ' · пристигна' : ''}</p>
+      ${warn.length ? `<div class="bk-card warn">${ic('info')}<div><b>По-слабо възстановяване от обичайното</b> — ${esc(warn.join(', '))}. Помислете за по-лек интензитет.</div></div>` : ''}
+      <ul class="list">${rows.map(([k, v]) => `<li><span class="muted">${k}</span><span style="text-align:right">${esc(v)}</span></li>`).join('')}</ul>
+      <p class="sec-title">Последните дни</p><div id="act-hist"><p class="muted small">Зареждане…</p></div>
+      <button class="btn sec" data-close>Затвори</button>`);
+    const r = await aapi('GET', `admin/activity?phone=${encodeURIComponent(b.phone)}&days=14`);
+    const el = $('act-hist');
+    if (!el) return;
+    const days = (r.d && r.d.days) || [];
+    el.innerHTML = days.length ? `<ul class="act-days">${days.map((d) => `<li><b>${esc(dayLabel(d.day).replace(/,.*/, ''))} ${+d.day.slice(8)}.${d.day.slice(5, 7)}</b><span>${esc([d.steps != null ? nfmt(d.steps) + ' крачки' : '', d.sleep ? 'сън ' + dec(d.sleep) + ' ч' : '', d.rhr ? 'пулс ' + d.rhr : '', d.hrv ? 'HRV ' + d.hrv : ''].filter(Boolean).join(' · ') || '—')}</span></li>`).join('')}</ul>` : '<p class="muted small">Няма други дни.</p>';
+  }
+
   function bkRow(b) {
     const p = zonedParts(b.start_ms, tz());
     const past = b.start_ms < Date.now();
@@ -3034,7 +3283,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const phone = esc(b.phone);
     const chargeable = b.card_pm && (b.status === 'noshow' || (b.status === 'canceled' && b.late_cancel));
     return `<div class="bk${b.status === 'canceled' ? ' off' : ''}"><div class="t">${p.hm}</div><div class="who"><b>${esc(b.name || '—')}</b> ${st}<br>
-      <a href="tel:${phone}">${phone}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(b.phone)}">Viber</a>` : ''}<div class="small">${tags}</div>
+      <a href="tel:${phone}">${phone}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(b.phone)}">Viber</a>` : ''}<div class="small">${tags}</div>${actLine(b)}
       <div class="acts">${b.status === 'booked' && past ? `<button class="btn mini sec" data-b="noshow" data-id="${b.id}">Не дойде</button>` : ''}
       ${b.status === 'booked' && !past ? `<button class="btn mini sec" data-b="cancel" data-id="${b.id}">Откажи</button>` : ''}
       ${b.status === 'noshow' ? `<button class="btn mini sec" data-b="restore" data-id="${b.id}">Дойде</button>` : ''}
@@ -3045,6 +3294,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (d) { adm.day = d.dataset.day; admToday(); return; }
     const cl = e.target.closest('[data-cal]');
     if (cl) { adm.cal = cl.dataset.cal; admToday(); return; }
+    const ac = e.target.closest('[data-act]');
+    if (ac) { const bk = adm.bookings.find((x) => x.id === ac.dataset.act); if (bk && bk.act) openAct(bk); return; }
     const a = e.target.closest('[data-a]');
     const bt = e.target.closest('[data-b]');
     if (a && a.dataset.a === 'refresh') { await loadBookings(); admToday(); toast('Обновено'); return; }
@@ -3509,6 +3760,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <details class="sec"><summary>Вход и приложение</summary><div>
         <label class="tick"><input type="checkbox" id="s-pin" ${s.pinLogin ? 'checked' : ''}><span>Вход с телефон и ПИН<small class="muted" style="display:block">Клиентът си избира 4-цифрен ПИН при регистрацията и влиза с него от всеки телефон — без кодове по Viber или имейл. Забравен ПИН: Клиенти → „Нулирай ПИН“.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Активност за треньора<small class="muted" style="display:block">В приложението клиентът може да свърже Apple Health / Health Connect: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
         <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
       </div></details>
       <details class="sec" data-own><summary>Покана на клиенти</summary><div>
@@ -3654,7 +3906,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         xems: $('t-xems').value.trim().toLowerCase(),
         links: $('t-links').value.split('\n').map((l) => l.split('|')).filter((p) => p.length >= 2).map((p) => ({ title: p[0].trim(), url: p.slice(1).join('|').trim() })),
         google: { calendarId: $('g-id').value.trim() },
-        pinLogin: $('s-pin').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked,
+        pinLogin: $('s-pin').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, activity: $('s-act').checked,
         calendars: edCals(),
         services: [...body.querySelectorAll('#svc-list .svc-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value,
           minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')),
@@ -3727,6 +3979,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     renderBar();
     if (APP) setupNotificationTaps(nativeLN());   // a tap on a reminder that opened the app is handled too
     upcomingOnOpen();
+    activityOnOpen();
     setTimeout(promoOnOpen, 900);   // a gift or an offer from the studio: after the page has settled, never over another window
     checkApkUpdate();
     // the studio's own entrance (web only, never in the store app): <studio>.xbody.online/admin or …/studio.html?s=…&admin
@@ -3739,7 +3992,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && view && !adm) {
       ensureMonth(ymOf(view.y, view.m)).then(renderCal);
-      if (Date.now() - lastMine > 120e3) { lastMine = Date.now(); refreshMine().then(upcomingOnOpen).then(promoOnOpen); } else { upcomingOnOpen(); promoOnOpen(); }
+      if (Date.now() - lastMine > 120e3) { lastMine = Date.now(); refreshMine().then(upcomingOnOpen).then(promoOnOpen).then(activityOnOpen); } else { upcomingOnOpen(); promoOnOpen(); activityOnOpen(); }
     }
   });
   let lastMine = Date.now();

@@ -12,6 +12,7 @@
   - the launch screen: the template puts the splash as android:background of every view, so Android stretched it
     into a title bar on top ("XB-Studio" + a flattened logo); now it is the window background only, with no title bar
   - every launch logo is a vector (sharp on any screen): the Android 12+ splash icon, the window background, Capacitor's splash
+  - Health Connect (activity for the trainer): only the 7 read permissions the page uses, minSdk 26, the privacy page
   - push from the studio (FCM): android-extra/google-services.json (the Firebase project's Android app com.biocode.studios;
     client config, not a secret) goes to android/app/ — the template then applies the google-services plugin; the
     notifications' default icon (the calendar glyph) and channel ("news", created by the page) in the manifest
@@ -136,6 +137,41 @@ if 'USE_FULL_SCREEN_INTENT' not in text:
 if 'SCHEDULE_EXACT_ALARM' not in text:
     text = text.replace('</manifest>', f'    {remove}\n</manifest>', 1)
 manifest.write_text(text, encoding="utf-8")
+
+# Apple Health's twin on Android — Health Connect (@capgo/capacitor-health), read only, for „Активност за треньора":
+# the plugin declares read AND write for ~25 kinds; only the 7 the page reads stay (Google asks why each one is there),
+# the rest go from the merged manifest. Health Connect needs minSdk 26; its permission screen shows our privacy policy.
+HEALTH_KEEP = {
+    "android.permission.health.READ_STEPS", "android.permission.health.READ_ACTIVE_CALORIES_BURNED",
+    "android.permission.health.READ_SLEEP", "android.permission.health.READ_RESTING_HEART_RATE",
+    "android.permission.health.READ_HEART_RATE_VARIABILITY", "android.permission.health.READ_WEIGHT",
+    "android.permission.health.READ_EXERCISE",
+}
+hc = Path("node_modules/@capgo/capacitor-health/android/src/main/AndroidManifest.xml")
+if not hc.exists():
+    sys.exit("@capgo/capacitor-health not installed — run npm ci")
+declared = sorted(set(re.findall(r'android\.permission\.health\.[A-Z0-9_]+', hc.read_text(encoding="utf-8"))))
+if HEALTH_KEEP - set(declared):
+    sys.exit(f"Health plugin no longer declares {sorted(HEALTH_KEEP - set(declared))} — check its version")
+text = manifest.read_text(encoding="utf-8")
+drop = [f'    <uses-permission android:name="{p}" tools:node="remove" />' for p in declared
+        if p not in HEALTH_KEEP and f'android:name="{p}" tools:node="remove"' not in text]
+if drop:
+    text = text.replace("</manifest>", "\n".join(drop) + "\n</manifest>", 1)
+manifest.write_text(text, encoding="utf-8")
+variables = Path("android/variables.gradle")
+vg = variables.read_text(encoding="utf-8")
+m = re.search(r"minSdkVersion\s*=\s*(\d+)", vg)
+if not m:
+    sys.exit("minSdkVersion not found in android/variables.gradle")
+if int(m.group(1)) < 26:
+    variables.write_text(vg[:m.start(1)] + "26" + vg[m.end(1):], encoding="utf-8")
+strings = res / "values" / "strings.xml"
+sx = strings.read_text(encoding="utf-8")
+if "health_connect_privacy_policy_url" not in sx:
+    sx = sx.replace("</resources>", '    <string name="health_connect_privacy_policy_url">https://biocode.website/studio-privacy.html</string>\n</resources>', 1)
+    strings.write_text(sx, encoding="utf-8")
+print(f"android: Health Connect — kept {len(HEALTH_KEEP)} read permissions, removed {len(drop)}; minSdk >= 26")
 
 g = gradle.read_text(encoding="utf-8")
 code = os.environ.get("STUDIO_V_CODE")

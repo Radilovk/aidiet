@@ -1035,4 +1035,52 @@ await t('cards: bought before booking (cash / card as the guarantee), its hours 
   assert.equal(db.prepare('SELECT paid FROM client_cards WHERE id = ?').get(cc.id).paid, 60);
 });
 
+await t('activity for the trainer: a day summary from the phone, cleaned, at most every 5 min (the check-in always); with the hour in admin; the tablet; „Спри“ and "Изтрий данните ми" delete it', async () => {
+  const M = { 'X-Master-Key': 'm'.repeat(20) };
+  await api('POST', 'master/studio', { id: 'act', name: 'Акт', pin: '44444' }, M);
+  const tok = (await api('POST', 'admin/login', { studio: 'act', pin: '44444' })).d.token;
+  const h = [['00:00', '23:59']];
+  await api('POST', 'admin/settings', { studio: 'act', settings: { brand: { name: 'Акт' }, guarantee: 'none', slot: { minutes: 30 },
+    hours: { mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h }, rules: { minNoticeMin: 0, daysAhead: 30, maxPerDay: 4, maxUpcoming: 8 } } }, H(tok));
+  assert.equal((await api('GET', 'config?studio=act')).d.activity, true);   // on by default
+  const z = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)).replace(', ', ' ');
+  const at = Math.ceil((Date.now() + 2 * 3600e3) / 1800e3) * 1800e3;   // an hour later today-ish (the next half hour in 2 h)
+  const E = { studio: 'act', phone: '0877 500 001', name: 'Ема', terms: true };
+  const bk = await api('POST', 'book', { ...E, times: [z(at)] });
+  assert.equal(bk.d.booked.length, 1);
+  const T = { studio: 'act', phone: E.phone, token: bk.d.token };
+  assert.equal((await api('POST', 'activity', { studio: 'act', phone: E.phone, token: 'x', data: { steps: 1 } })).status, 401);
+  const now = Date.now();
+  const r1 = await api('POST', 'activity', { ...T, os: 'ios', data: { steps: 8450.4, steps7: 7300, kcal: 320, sleep: 6.54, rhr: 61, rhr14: 57, hrv: 38, hrv14: 46, weight: 72.35,
+    workouts: [{ type: 'running', min: 42, kcal: 410, end: now - 20 * 3600e3 }, { type: 'x;drop', min: 0, end: now }], junk: 'no', steps2: 5 } });
+  assert.equal(r1.status, 200); assert.ok(r1.d.at);
+  const row = db.prepare("SELECT * FROM client_activity WHERE studio_id = 'act'").get();
+  const d = JSON.parse(row.data);
+  assert.equal(d.steps, 8450); assert.equal(d.sleep, 6.5); assert.equal(d.weight, 72.4); assert.equal(d.junk, undefined);
+  assert.deepEqual(d.workouts, [{ type: 'running', min: 42, kcal: 410, end: now - 20 * 3600e3 }]);   // the empty one dropped
+  // again within 5 minutes: not written; the check-in is
+  const r2 = await api('POST', 'activity', { ...T, data: { steps: 9000 } });
+  assert.equal(r2.d.kept, true);
+  assert.equal(JSON.parse(db.prepare("SELECT data FROM client_activity WHERE studio_id = 'act'").get().data).steps, 8450);
+  await api('POST', 'activity', { ...T, checkin: true, data: { steps: 9100 } });
+  const r3 = db.prepare("SELECT * FROM client_activity WHERE studio_id = 'act'").get();
+  assert.equal(JSON.parse(r3.data).steps, 9100); assert.ok(r3.checkin);
+  // the trainer: with the hour in the schedule; the tablet: the client's days
+  const list = (await api('GET', 'admin/bookings?studio=act', null, H(tok))).d.bookings;
+  assert.equal(list[0].act.steps, 9100); assert.equal(list[0].act.rhr14, 57); assert.ok(list[0].act.checkin);
+  const tab = await api('GET', `admin/activity?studio=act&phone=${encodeURIComponent('0877 500 001')}`, null, H(tok));
+  assert.equal(tab.d.days.length, 1); assert.equal(tab.d.days[0].hrv, 38);
+  assert.equal((await api('GET', 'admin/activity?studio=act&phone=0877500001', null, {})).status, 401);
+  // the studio turned it off: nothing is taken
+  await api('POST', 'admin/settings', { studio: 'act', settings: { ...(await api('GET', 'admin/state?studio=act', null, H(tok))).d.settings, activity: false } }, H(tok));
+  assert.equal((await api('GET', 'config?studio=act')).d.activity, false);
+  assert.equal((await api('POST', 'activity', { ...T, checkin: true, data: { steps: 1 } })).status, 403);
+  // „Спри“ in the app deletes every day; "Изтрий данните ми" too
+  await api('POST', 'activity-off', T);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM client_activity WHERE studio_id = 'act'").get().n, 0);
+  db.prepare("INSERT INTO client_activity (studio_id, phone, day, data, at) VALUES ('act', '+359877500001', '2026-01-01', '{}', 1)").run();
+  await api('POST', 'forget', T);
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM client_activity WHERE studio_id = 'act'").get().n, 0);
+});
+
 console.log(`\n${passed} проверки минаха`);

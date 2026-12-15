@@ -57,6 +57,17 @@ Apple, отговори за App Store Connect, демо студио, текс�
 известия за реклама (само напомняне за собствен час), има изтриване на данни в приложението, политика и страница за
 помощ, манифест за поверителност в пакета, без проследяване, и демо студио за ревюиращия.
 
+## Активност за треньора — Apple Health / Health Connect (от версия 1.4)
+- Плъгинът `@capgo/capacitor-health` (само **четене**): на iPhone — Apple Health (HealthKit: `ios-extra/App.entitlements`,
+  `NSHealthShareUsageDescription` в `scripts/patch-ios.py`, HealthKit.framework в `scripts/add-entitlements.rb`, Health/Fitness
+  в `PrivacyInfo.xcprivacy`; Bundle ID-то получава HEALTHKIT в стъпката „Възможности“ на iOS workflow-а); на Android —
+  Health Connect (`scripts/patch-android.py`: само 7-те вида за четене, без запис, minSdk 26, екранът с политиката).
+- Страницата (`studio.html`) показва „Активност за треньора“ само в приложение с плъгина — по-стари версии и браузърът не
+  го виждат. Кога се чете и изпраща (само преди записан час, рядко) — `studio-platform/README.md`.
+- App Store Connect → App Privacy: добави **Health** и **Fitness** (App Functionality, свързани, без проследяване) —
+  таблицата в `APP-STORE-SUBMISSION.md`, раздел 3. Google Play (ако приложението отиде там): Health Connect иска
+  декларация в Play Console за всеки вид данни.
+
 ## Android
 - Actions → **„Студио приложение — Android“** → Run workflow → от Artifacts свали `studio-app-apk` и го инсталирай на
   Android (разрешаваш „инсталиране от неизвестен източник“) — това е за пробване.

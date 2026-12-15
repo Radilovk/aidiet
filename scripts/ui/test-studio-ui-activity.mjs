@@ -1,0 +1,256 @@
+// The phone's activity for the trainer (studio.html, the store app) in a real browser against the real API (an in-memory D1):
+// a fake phone with Capacitor + the Health plugin (Apple Health / Health Connect). The offer once after a booking, the
+// consent sheet, the first send right away (the hour is near); NO second send within 90 minutes on reopening, one after;
+// „Пристигнах“; the admin's line under the hour (the warning for a weaker recovery) and its detail with the days; „Спри и
+// изтрий“; the studio's switch off → nothing offered; a browser without the plugin → nothing offered. Screenshots 390 px.
+//   PLAYWRIGHT_MODULES=/opt/node-tools node scripts/ui/test-studio-ui-activity.mjs      (UI_PLATFORM=android: Health Connect)
+import { readFileSync, mkdirSync } from 'node:fs';
+import { DatabaseSync } from 'node:sqlite';
+import { createRequire } from 'node:module';
+import { tmpdir } from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { createServer } from 'node:http';
+const ROOT = fileURLToPath(new URL('../../', import.meta.url));
+const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.json': 'application/json', '.png': 'image/png', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
+const server = createServer((rq, rs) => {
+  const p = decodeURIComponent(new URL(rq.url, 'http://x').pathname);
+  try { const b = readFileSync(join(ROOT, p.replace(/^\/+/, '').replace(/\.\.+/g, ''))); rs.writeHead(200, { 'Content-Type': TYPES[p.slice(p.lastIndexOf('.'))] || 'application/octet-stream' }); rs.end(b); }
+  catch (_) { rs.writeHead(404); rs.end(); }
+});
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const PAGE = `http://127.0.0.1:${server.address().port}/studio.html?s=fit`;
+const { chromium } = createRequire(process.env.PLAYWRIGHT_MODULES ? process.env.PLAYWRIGHT_MODULES + '/' : import.meta.url)('playwright');
+const { handleStudioApi } = await import('../../studio-platform/index.js');
+const OUT = process.env.UI_SHOTS || join(tmpdir(), 'studio-ui-shots');
+mkdirSync(OUT, { recursive: true });
+const PLATFORM = process.env.UI_PLATFORM === 'android' ? 'android' : 'ios';
+const HNAME = PLATFORM === 'ios' ? 'Apple Health' : 'Health Connect';
+
+const db = new DatabaseSync(':memory:');
+db.exec(readFileSync(join(ROOT, 'studio-platform/schema.sql'), 'utf8'));
+const stmt = (sql, args = []) => ({ bind: (...a) => stmt(sql, a), first: async () => db.prepare(sql).get(...args) ?? null,
+  all: async () => ({ results: db.prepare(sql).all(...args) }), run: async () => ({ meta: { changes: db.prepare(sql).run(...args).changes } }) });
+const store = new Map();
+const env = { STUDIO_DB: { prepare: (s) => stmt(s), batch: async (l) => { for (const s of l) await s.run(); } },
+  page_content: { get: async (k) => store.get(k) ?? null, put: async (k, v) => store.set(k, v), delete: async (k) => store.delete(k) },
+  STUDIO_MASTER_KEY: 'm'.repeat(20) };
+globalThis.fetch = async () => new Response('{}', { status: 404 });
+const call = async (method, path, body, headers = {}) => {
+  const r = await handleStudioApi(new Request('https://w/api/s/' + path, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: method === 'GET' ? undefined : JSON.stringify(body) }), env, { waitUntil() {} });
+  return r.json();
+};
+await call('POST', 'master/studio', { id: 'fit', name: 'XBODY Фит', pin: '13579' }, { 'X-Master-Key': 'm'.repeat(20) });
+const tok = (await call('POST', 'admin/login', { studio: 'fit', pin: '13579' })).token;
+const day = [['00:00', '23:30']];   // open all day: the first free hour is always within the next 45 minutes
+await call('POST', 'admin/settings', { studio: 'fit', settings: { brand: { name: 'XBODY Фит', color: '#d32f2f' }, address: 'ул. Пробна 1', price: 25,
+  slot: { minutes: 30 }, hours: { mon: day, tue: day, wed: day, thu: day, fri: day, sat: day, sun: day },
+  rules: { minNoticeMin: 15, daysAhead: 14, maxPerDay: 3, maxUpcoming: 6, freeCancelHours: 24 }, guarantee: 'none' } }, { Authorization: 'Bearer ' + tok });
+
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, timeout: 60000 });
+let fails = 0;
+const errors = [];
+let posts = 0;   // POST /api/s/activity — what the server gets from the phone
+async function newPage(phone) {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  if (phone) await ctx.addInitScript((plat) => {
+    const H = Date.now(), h = 3600e3;
+    const at = (ms) => new Date(ms).toISOString();
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    window.__hc = { reads: 0, asked: 0 };
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => plat, Plugins: {
+      LocalNotifications: { checkPermissions: async () => ({ display: 'denied' }), requestPermissions: async () => ({ display: 'denied' }), getPending: async () => ({ notifications: [] }), cancel: async () => {}, schedule: async () => {} },
+      Health: {
+        isAvailable: async () => ({ available: true }),
+        requestAuthorization: async ({ read }) => { window.__hc.asked++; return { readAuthorized: read, readDenied: [] }; },
+        queryAggregated: async ({ dataType, startDate, endDate }) => {
+          window.__hc.reads++;
+          const a = Date.parse(startDate), b = Date.parse(endDate);
+          if (dataType === 'steps' && b - a > 30 * h) return { samples: Array.from({ length: 7 }, (_, i) => ({ startDate: at(a + i * 864e5 + 12 * h), value: 8000 })) };   // the week: 8 000 a day
+          if (dataType === 'steps') return { samples: [{ startDate: at(t0.getTime()), value: 4000 }, { startDate: at(t0.getTime() + h), value: 2450 }] };   // today 6 450
+          if (dataType === 'calories') return { samples: [{ startDate: at(t0.getTime()), value: 310 }] };
+          return { samples: [] };
+        },
+        readSamples: async ({ dataType }) => {
+          window.__hc.reads++;
+          if (dataType === 'sleep') return { samples: [{ startDate: at(H - 10 * h), endDate: at(H - 3 * h), value: 420, hasStageData: true,
+            stages: [{ stage: 'deep', durationMinutes: 90 }, { stage: 'light', durationMinutes: 250 }, { stage: 'awake', durationMinutes: 20 }, { stage: 'rem', durationMinutes: 50 }] }] };   // 6,5 h asleep
+          const norm = (v, last) => ({ samples: [...Array.from({ length: 10 }, (_, i) => ({ startDate: at(H - (i + 2) * 864e5), value: v })), { startDate: at(H - 2 * h), value: last }] });
+          if (dataType === 'restingHeartRate') return norm(55, 62);   // +7 over the norm: the warning
+          if (dataType === 'heartRateVariability') return norm(50, 45);   // −10%: no warning
+          if (dataType === 'weight') return { samples: [{ startDate: at(H - 2 * 864e5), value: 72.4 }] };
+          return { samples: [] };
+        },
+        queryWorkouts: async () => { window.__hc.reads++; return { workouts: [{ workoutType: 'running', duration: 1800, totalEnergyBurned: 280, startDate: at(H - 5.5 * h), endDate: at(H - 5 * h) }] }; },
+      } } };
+  }, PLATFORM);
+  const page = await ctx.newPage();
+  page.setDefaultTimeout(8000);
+  page.on('pageerror', (e) => errors.push(e.message));
+  page.on('dialog', (d) => d.accept(d.defaultValue()));
+  await page.route('https://aidiet.radilov-k.workers.dev/**', async (route) => {
+    const rq = route.request();
+    if (rq.method() === 'POST' && /\/api\/s\/activity\b/.test(rq.url()) && !/activity-off/.test(rq.url())) posts++;
+    const r = await handleStudioApi(new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: ['GET', 'HEAD'].includes(rq.method()) ? undefined : rq.postData() }), env, { waitUntil() {} });
+    const headers = {}; r.headers.forEach((v, k) => { headers[k] = v; });
+    await route.fulfill({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()) });
+  });
+  return page;
+}
+let page = await newPage(true);
+const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, '—', e.message.split('\n')[0], (String(e.stack).match(/test-studio-ui-activity.mjs:\d+/) || [''])[0]); await page.screenshot({ path: `${OUT}/act-fail-${name.replace(/\W+/g, '_')}.png` }).catch(() => {}); } };
+const eq = (a, b, m) => { if (a !== b) throw new Error(`${m}: ${a} ≠ ${b}`); };
+const row = () => { const r = db.prepare("SELECT * FROM client_activity WHERE studio_id = 'fit' ORDER BY at DESC").get(); return r ? { ...r, data: JSON.parse(r.data) } : null; };
+const shot = async (name, dark) => { await page.emulateMedia({ colorScheme: dark ? 'dark' : 'light' }); await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/${name}.png` }); };
+const waitFor = async (fn, what, ms = 6000) => { const t = Date.now(); while (!(await fn())) { if (Date.now() - t > ms) throw new Error('timed out: ' + what); await page.waitForTimeout(100); } };
+
+await page.goto(PAGE);
+await step('book the nearest hour in the app → the offer once, under the reminders', async () => {
+  await page.waitForSelector('#onb:not(.hidden)');
+  await page.fill('#onb-name', 'Иван Петров'); await page.fill('#onb-phone', '0888 111 222'); await page.fill('#onb-email', 'ivan@example.com'); await page.check('#onb-terms'); await page.click('#onb-go');
+  await page.waitForSelector('#onb', { state: 'hidden' });
+  await page.waitForSelector('#cal-card.folded #cal-open, #cal-card:not(.folded) .day.has');
+  if (await page.locator('#cal-card.folded').count()) await page.click('#cal-open');
+  await page.locator('.day.has').first().click();
+  await page.locator('[data-slot]').first().click();
+  await page.click('#bar-go');
+  await page.click('[data-go=book]');
+  await page.waitForSelector('text=Записани');
+  await page.waitForSelector('.act-offer');
+  if (!(await page.innerText('.act-offer')).includes(HNAME)) throw new Error('the offer does not name ' + HNAME);
+  eq(posts, 0, 'sent before the consent');
+  await shot('act-1-offer');
+});
+await step('the consent sheet: what, when, who; connect → asked once, sent right away (the hour is near)', async () => {
+  await page.click('#act-go');
+  await page.waitForSelector(`.sheet [data-a=on]:has-text("${HNAME}")`);
+  const t = await page.innerText('.sheet');
+  for (const w of ['Крачки', 'Сънят', 'Пулс в покой', 'Само преди Ваш час', 'Никога на заден план', 'Спри']) if (!t.includes(w)) throw new Error('the sheet lacks: ' + w);
+  await shot('act-2-consent');
+  await shot('act-2-consent-dark', true);
+  await page.click('.sheet [data-a=on]');
+  await page.waitForSelector('.sheet [data-a=off]');
+  eq(await page.evaluate(() => window.__hc.asked), 1, 'the permission asked');
+  await waitFor(() => posts === 1 && row(), 'the first send');
+  const r = row();
+  const d = r.data;
+  eq(d.steps, 6450, 'steps'); eq(d.steps7, 8000, 'steps7'); eq(d.kcal, 310, 'kcal'); eq(d.sleep, 6.5, 'sleep');
+  eq(d.rhr, 62, 'rhr'); eq(d.rhr14, 55, 'rhr14'); eq(d.hrv, 45, 'hrv'); eq(d.hrv14, 50, 'hrv14'); eq(d.weight, 72.4, 'weight');
+  eq(d.workouts && d.workouts[0].type, 'running', 'workout'); eq(d.workouts[0].min, 30, 'workout minutes');
+  eq(r.os, PLATFORM, 'os'); if (r.checkin) throw new Error('a check-in');
+  if (!/Последно изпратено/.test(await page.innerText('.sheet')) || !/6\u00a0450 крачки/.test(await page.innerText('.sheet'))) throw new Error('the sheet does not say what was sent');
+  await shot('act-3-connected');
+  await page.click('.sheet [data-a=back]');
+});
+await step('reopening the app within 90 minutes: no second send; after 90 minutes: one', async () => {
+  await page.reload();
+  await page.waitForSelector('#s-name:has-text("XBODY Фит")');
+  await page.waitForTimeout(1500);
+  eq(posts, 1, 'a second send within 90 minutes');
+  await page.evaluate(() => { const k = 'st:fit:act'; const v = JSON.parse(localStorage.getItem(k)); v.at = Date.now() - 100 * 60e3; localStorage.setItem(k, JSON.stringify(v)); });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));   // back to the app (the 2-minute refresh may skip a reload)
+  await page.reload();
+  await page.waitForSelector('#s-name:has-text("XBODY Фит")');
+  await waitFor(() => posts === 2, 'the send after 90 minutes');
+  await page.waitForTimeout(800);
+  eq(posts, 2, 'more than one send on reopening');
+});
+await step('„Пристигнах“ on the hour\'s full screen (opened near the hour) and in the list: sends with the check-in, then goes', async () => {
+  await page.waitForSelector('.upcoming [data-up=here]');
+  await shot('act-4-upcoming');
+  await shot('act-4-upcoming-dark', true);
+  await page.click('.upcoming [data-up=ok]');   // "Ще дойда": the screen goes, the list keeps „Пристигнах“
+  await page.waitForSelector('.upcoming', { state: 'detached' });
+  await page.waitForSelector('#checkin-btn:not(.hidden)');
+  await shot('act-4-checkin-dark', true);
+  await shot('act-4-checkin');
+  eq(posts, 2, 'sent by "Ще дойда"');
+  await page.click('#checkin-btn');
+  await page.waitForSelector('text=Добре дошли');
+  await waitFor(() => row().checkin > 0, 'the check-in');
+  eq(posts, 3, 'the sends');
+  await page.waitForSelector('#checkin-btn.hidden', { state: 'attached' });
+  await page.waitForTimeout(3600);   // the toast goes
+});
+
+// the admin (a browser on the tablet / the computer: no Health plugin there → nothing offered to a client)
+const app = page;
+page = await newPage(false);
+await step('a browser without the plugin: no offer, no menu row', async () => {
+  await page.goto(PAGE);
+  await page.waitForSelector('#onb:not(.hidden)');
+  await page.fill('#onb-name', 'Мария Колева'); await page.fill('#onb-phone', '0888 333 444'); await page.fill('#onb-email', 'maria@example.com'); await page.check('#onb-terms'); await page.click('#onb-go');
+  await page.waitForSelector('#onb', { state: 'hidden' });
+  await page.click('#fab'); await page.click('[data-p=me]');
+  await page.waitForSelector('.sheet [data-go=forget]');
+  if (await page.locator('.sheet [data-go=act]').count()) throw new Error('offered without the plugin');
+  await page.click('.sheet [data-back]'); await page.click('.sheet [data-close]').catch(() => {});
+});
+await step('admin: the line under the hour (steps / the week, sleep, the pulse against the norm, the warning, arrived)', async () => {
+  for (let i = 0; i < 7; i++) await page.click('#logo');
+  await page.waitForSelector('.pin input');
+  await page.keyboard.type('13579');
+  await page.waitForSelector('#adm .stats');
+  const hourDay = db.prepare("SELECT start_ms FROM bookings WHERE studio_id='fit' AND status='booked' ORDER BY start_ms").get().start_ms;
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(hourDay);
+  await page.click(`.days [data-day="${ymd}"]`);
+  await page.waitForSelector('.act-line');
+  const t = (await page.innerText('.act-line')).replace(/\u00a0/g, ' ');
+  for (const w of ['6 450', '8 000', '6,5 ч', '62', 'норма 55', 'бягане 30 мин', 'Внимание: пулс в покой +7', 'пристигна']) if (!t.includes(w)) throw new Error(`the line lacks "${w}": ${t}`);
+  if (/HRV/.test(t)) throw new Error('HRV −10% is not a warning');
+  await shot('act-5-admin-line');
+  await shot('act-5-admin-line-dark', true);
+  await page.emulateMedia({ colorScheme: 'light' });
+});
+await step('admin: the detail — the level, the norm, the recovery hint, the days', async () => {
+  await page.click('.act-line');
+  await page.waitForSelector('.sheet .act-days li');
+  const t = (await page.innerText('.sheet')).replace(/\u00a0/g, ' ');
+  for (const w of ['умерена · 6 450 крачки (средно 8 000 на ден) · 310 активни kcal', '62 уд/мин · норма 55', '45 ms · норма 50', '72,4 кг', 'По-слабо възстановяване', apple()]) if (!t.includes(w)) throw new Error(`the detail lacks "${w}"`);
+  eq(await page.locator('.sheet .act-days li').count(), 1, 'the days');
+  await shot('act-6-admin-detail');
+  await shot('act-6-admin-detail-dark', true);
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.click('.sheet [data-close]');
+});
+const adminPage = page;
+function apple() { return PLATFORM === 'ios' ? 'Apple Health' : 'Health Connect'; }
+
+await step('the client: „Спри и изтрий“ → the server forgets it, nothing more is sent', async () => {
+  page = app;
+  await page.click('#fab'); await page.click('[data-p=me]');
+  await page.waitForSelector(`.sheet [data-go=act]:has-text("свързано")`);
+  await page.click('.sheet [data-go=act]');
+  await page.click('.sheet [data-a=off]');
+  await page.waitForSelector('text=Спряно');
+  await page.waitForSelector(`.sheet [data-a=on]`);
+  eq(db.prepare("SELECT COUNT(*) AS n FROM client_activity WHERE studio_id='fit'").get().n, 0, 'rows left');
+  const before = posts;
+  await page.reload();
+  await page.waitForSelector('#s-name:has-text("XBODY Фит")');
+  await page.waitForTimeout(1200);
+  eq(posts, before, 'sent after stop');
+  if (await page.locator('#checkin-btn:not(.hidden), .upcoming [data-up=here]').count()) throw new Error('„Пристигнах“ after stop');
+});
+await step('the studio switches it off (Настройки → Вход и приложение) → the app offers nothing', async () => {
+  page = adminPage;
+  await page.click('[data-tab=settings]');
+  await page.click('summary:has-text("Вход и приложение")');
+  if (!(await page.isChecked('#s-act'))) throw new Error('off by default');
+  await page.uncheck('#s-act');
+  await page.click('#s-save');
+  await page.waitForSelector('text=Запазено');
+  eq((await call('GET', 'config?studio=fit')).activity, false, 'config');
+  page = app;
+  await page.reload();
+  await page.waitForSelector('#s-name:has-text("XBODY Фит")');
+  await page.click('#fab'); await page.click('[data-p=me]');
+  await page.waitForSelector('.sheet [data-go=forget]');
+  if (await page.locator('.sheet [data-go=act]').count()) throw new Error('offered while the studio has it off');
+});
+
+if (errors.length) { fails++; console.log('✗ page errors:', errors.slice(0, 5).join(' | ')); }
+await browser.close();
+server.close();
+console.log(fails ? `\n❌ ${fails} проверки на активността паднаха` : `\n✅ Активност за треньора (${HNAME}): всички проверки минаха`);
+process.exit(fails ? 1 : 0);

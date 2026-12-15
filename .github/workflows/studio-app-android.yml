@@ -108,6 +108,11 @@ jobs:
             "$BT/aapt2" dump resources "$APK" | grep -q 'string/google_app_id' || { echo "::error::Няма Firebase (google_app_id) в пакета — известията от студиото няма да работят"; exit 1; }
             echo "Firebase: ✓ (известия от студиото)"
           fi
+          # Health Connect (активност за треньора): само четене, само 7-те вида
+          perms=$("$BT/aapt2" dump permissions "$APK")
+          echo "$perms" | grep -q 'android.permission.health.READ_STEPS' || { echo "::error::Няма Health Connect (READ_STEPS) в пакета"; exit 1; }
+          if echo "$perms" | grep -q 'android.permission.health.WRITE_'; then echo "::error::Health Connect: има разрешение за запис — трябва само четене"; exit 1; fi
+          echo "Health Connect: ✓ ($(echo "$perms" | grep -c 'permission.health.READ_') вида, само четене)"
           echo "APK: $(du -h "$APK" | cut -f1)"
 
       - uses: actions/upload-artifact@v4
