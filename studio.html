@@ -1954,13 +1954,14 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       }
     } catch (e) { console.warn('reminders', e); }
   }
-  /* ── the phone's activity for the trainer (the app only; Apple Health on iPhone, Health Connect on Android) ──
+  /* ── the phone's activity for the trainer (the Android app only: Health Connect. Never on iPhone — the owner's decision:
+        no Apple Health, nothing that brings an extra App Review; the iOS build has no Health plugin either) ──
      Only after the client says yes. Only day summaries (steps and active kcal so far today, the 7-day step average,
      last night's sleep, resting heart rate and HRV with the client's own 14-day norm, workouts in 48 h, the latest
      weight). Sent ONLY before a booked hour: when the app is opened in the 3 hours before it — at most every 90 minutes
      — and with „Пристигнах“. Never in the background, never a stream: a few requests per training. „Спри“ deletes it. */
   const HEALTH_READ = ['steps', 'calories', 'sleep', 'restingHeartRate', 'heartRateVariability', 'weight', 'workouts'];
-  const healthPlugin = () => (APP && window.Capacitor.Plugins && window.Capacitor.Plugins.Health) || null;
+  const healthPlugin = () => (APP && platform() === 'android' && window.Capacitor.Plugins && window.Capacitor.Plugins.Health) || null;
   const healthName = () => (platform() === 'ios' ? 'Apple Health' : 'Health Connect');
   let actSt = load('act', {});   // { on, at (last send), last (what was sent), checked (booking id), asked }
   const actSave = (p) => { actSt = { ...actSt, ...p }; save('act', actSt); };
@@ -3760,7 +3761,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <details class="sec"><summary>Вход и приложение</summary><div>
         <label class="tick"><input type="checkbox" id="s-pin" ${s.pinLogin ? 'checked' : ''}><span>Вход с телефон и ПИН<small class="muted" style="display:block">Клиентът си избира 4-цифрен ПИН при регистрацията и влиза с него от всеки телефон — без кодове по Viber или имейл. Забравен ПИН: Клиенти → „Нулирай ПИН“.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
-        <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Активност за треньора<small class="muted" style="display:block">В приложението клиентът може да свърже Apple Health / Health Connect: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Активност за треньора<small class="muted" style="display:block">В приложението за Android клиентът може да свърже Health Connect: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
         <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
       </div></details>
       <details class="sec" data-own><summary>Покана на клиенти</summary><div>

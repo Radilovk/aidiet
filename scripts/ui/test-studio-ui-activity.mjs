@@ -3,7 +3,8 @@
 // consent sheet, the first send right away (the hour is near); NO second send within 90 minutes on reopening, one after;
 // „Пристигнах“; the admin's line under the hour (the warning for a weaker recovery) and its detail with the days; „Спри и
 // изтрий“; the studio's switch off → nothing offered; a browser without the plugin → nothing offered. Screenshots 390 px.
-//   PLAYWRIGHT_MODULES=/opt/node-tools node scripts/ui/test-studio-ui-activity.mjs      (UI_PLATFORM=android: Health Connect)
+// Android only (Health Connect): an iPhone — even one with a Health plugin — is offered nothing (no Apple Health, no extra App Review).
+//   PLAYWRIGHT_MODULES=/opt/node-tools node scripts/ui/test-studio-ui-activity.mjs
 import { readFileSync, mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { createRequire } from 'node:module';
@@ -24,8 +25,8 @@ const { chromium } = createRequire(process.env.PLAYWRIGHT_MODULES ? process.env.
 const { handleStudioApi } = await import('../../studio-platform/index.js');
 const OUT = process.env.UI_SHOTS || join(tmpdir(), 'studio-ui-shots');
 mkdirSync(OUT, { recursive: true });
-const PLATFORM = process.env.UI_PLATFORM === 'android' ? 'android' : 'ios';
-const HNAME = PLATFORM === 'ios' ? 'Apple Health' : 'Health Connect';
+const PLATFORM = 'android';
+const HNAME = 'Health Connect';
 
 const db = new DatabaseSync(':memory:');
 db.exec(readFileSync(join(ROOT, 'studio-platform/schema.sql'), 'utf8'));
@@ -51,7 +52,7 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 let fails = 0;
 const errors = [];
 let posts = 0;   // POST /api/s/activity — what the server gets from the phone
-async function newPage(phone) {
+async function newPage(phone, plat = PLATFORM) {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   if (phone) await ctx.addInitScript((plat) => {
     const H = Date.now(), h = 3600e3;
@@ -83,7 +84,7 @@ async function newPage(phone) {
         },
         queryWorkouts: async () => { window.__hc.reads++; return { workouts: [{ workoutType: 'running', duration: 1800, totalEnergyBurned: 280, startDate: at(H - 5.5 * h), endDate: at(H - 5 * h) }] }; },
       } } };
-  }, PLATFORM);
+  }, plat);
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   page.on('pageerror', (e) => errors.push(e.message));
@@ -247,6 +248,35 @@ await step('the studio switches it off (Настройки → Вход и пр�
   await page.click('#fab'); await page.click('[data-p=me]');
   await page.waitForSelector('.sheet [data-go=forget]');
   if (await page.locator('.sheet [data-go=act]').count()) throw new Error('offered while the studio has it off');
+});
+
+await step('iPhone (even with a Health plugin): no offer after booking, no menu row, nothing sent', async () => {
+  page = await newPage(true, 'ios');
+  const before = posts;
+  await page.goto(PAGE);
+  await page.waitForSelector('#onb:not(.hidden)');
+  await page.fill('#onb-name', 'Петя Илиева'); await page.fill('#onb-phone', '0888 555 666'); await page.fill('#onb-email', 'petya@example.com'); await page.check('#onb-terms'); await page.click('#onb-go');
+  await page.waitForSelector('#onb', { state: 'hidden' });
+  db.exec("UPDATE studios SET settings = json_set(settings, '$.activity', json('true')) WHERE id = 'fit'");   // on again for the studio
+  await page.reload();
+  await page.waitForSelector('#s-name:has-text("XBODY Фит")');
+  await page.waitForSelector('#cal-card.folded #cal-open, #cal-card:not(.folded) .day.has');
+  if (await page.locator('#cal-card.folded').count()) await page.click('#cal-open');
+  await page.locator('.day.has').first().click();
+  await page.locator('[data-slot]').first().click();
+  await page.click('#bar-go');
+  await page.click('[data-go=book]');
+  await page.waitForSelector('text=Записани');
+  await page.waitForTimeout(600);
+  if (await page.locator('.act-offer').count()) throw new Error('offered on iPhone');
+  await page.click('.sheet [data-close], .sheet .btn').catch(() => {});
+  await page.evaluate(() => { try { window.StudioApp.closeSheet(); } catch (_) {} document.querySelectorAll('.upcoming').forEach((x) => x.remove()); });
+  await page.click('#fab'); await page.click('[data-p=me]');
+  await page.waitForSelector('.sheet [data-go=forget]');
+  if (await page.locator('.sheet [data-go=act]').count()) throw new Error('the menu row on iPhone');
+  if (await page.locator('#checkin-btn:not(.hidden)').count()) throw new Error('„Пристигнах“ on iPhone');
+  eq(await page.evaluate(() => window.__hc.reads + window.__hc.asked), 0, 'Health touched on iPhone');
+  eq(posts, before, 'sent from iPhone');
 });
 
 if (errors.length) { fails++; console.log('✗ page errors:', errors.slice(0, 5).join(' | ')); }
