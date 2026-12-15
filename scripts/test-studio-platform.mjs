@@ -1083,4 +1083,45 @@ await t('activity for the trainer: a day summary from the phone, cleaned, at mos
   assert.equal(db.prepare("SELECT COUNT(*) AS n FROM client_activity WHERE studio_id = 'act'").get().n, 0);
 });
 
+await t('activity → the studio\'s tablet (XEMS code): the saved summary goes to license /v1/activity by the card hashes; not a kept one; „Спри“ and "Изтрий" forget it there too', async () => {
+  const { createHash } = await import('node:crypto');
+  const hx = (v) => createHash('sha256').update('xems-card:' + v).digest('hex');
+  const M = { 'X-Master-Key': 'm'.repeat(20) };
+  await api('POST', 'master/studio', { id: 'actx', name: 'АктX', pin: '44445' }, M);
+  const tok = (await api('POST', 'admin/login', { studio: 'actx', pin: '44445' })).d.token;
+  const h = [['00:00', '23:59']];
+  await api('POST', 'admin/settings', { studio: 'actx', settings: { brand: { name: 'АктX' }, guarantee: 'none', slot: { minutes: 30 }, xems: 'xbody',
+    hours: { mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h }, rules: { minNoticeMin: 0, daysAhead: 30, maxPerDay: 4, maxUpcoming: 8 } } }, H(tok));
+  const z = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)).replace(', ', ' ');
+  const at = Math.ceil((Date.now() + 2 * 3600e3) / 1800e3) * 1800e3;
+  const bk = await api('POST', 'book', { studio: 'actx', phone: '0877 500 002', name: 'Ива Петрова', email: 'Iva@Example.com', terms: true, times: [z(at)] });
+  const T = { studio: 'actx', phone: '0877 500 002', token: bk.d.token };
+  const sent = [];
+  const before = globalThis.fetch;
+  globalThis.fetch = async (u, init = {}) => { if (String(u).startsWith('https://license.biocode-bg.com/')) { sent.push({ u: String(u), b: JSON.parse(init.body) }); return new Response('{"ok":true}'); } return before(u, init); };
+  try {
+    const flush = async () => { await Promise.all(waits.splice(0)); };
+    await api('POST', 'activity', { ...T, os: 'android', data: { steps: 6450, sleep: 5.5, rhr: 62, rhr14: 55 } }); await flush();
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].u, 'https://license.biocode-bg.com/v1/activity');
+    assert.deepEqual(Object.keys(sent[0].b).sort(), ['data', 'day', 'ek', 'pk', 'studio']);
+    assert.equal(sent[0].b.studio, 'xbody'); assert.equal(sent[0].b.ek, hx('iva@example.com')); assert.equal(sent[0].b.pk, hx('877500002'));
+    assert.equal(sent[0].b.data.steps, 6450); assert.match(sent[0].b.day, /^\d{4}-\d\d-\d\d$/);
+    await api('POST', 'activity', { ...T, data: { steps: 7000 } }); await flush();   // within 5 min: kept here, nothing to the tablet
+    assert.equal(sent.length, 1);
+    await api('POST', 'activity', { ...T, checkin: true, data: { steps: 7100 } }); await flush();
+    assert.equal(sent.length, 2); assert.equal(sent[1].b.checkin, true); assert.equal(sent[1].b.data.sleep, 5.5);   // the merged day
+    await api('POST', 'activity-off', T); await flush();
+    assert.deepEqual(sent[2].b, { studio: 'xbody', ek: hx('iva@example.com'), pk: hx('877500002'), forget: true });
+    await api('POST', 'forget', T); await flush();
+    assert.equal(sent[3].b.forget, true);
+    // a studio without a tablet code: nothing leaves (the 'act' studio of the test before)
+    const n = sent.length;
+    const bk2 = await api('POST', 'book', { studio: 'act', phone: '0877 500 003', name: 'Без Таблет', terms: true, times: [z(at + 3600e3)] });
+    await api('POST', 'admin/settings', { studio: 'act', settings: { ...(await api('GET', 'admin/state?studio=act', null, H((await api('POST', 'admin/login', { studio: 'act', pin: '44444' })).d.token))).d.settings, activity: true } }, H((await api('POST', 'admin/login', { studio: 'act', pin: '44444' })).d.token));
+    await api('POST', 'activity', { studio: 'act', phone: '0877 500 003', token: bk2.d.token, data: { steps: 1000 } }); await flush();
+    assert.equal(sent.length, n);
+  } finally { globalThis.fetch = before; }
+});
+
 console.log(`\n${passed} проверки минаха`);
