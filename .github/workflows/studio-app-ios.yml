@@ -96,8 +96,6 @@ jobs:
       # push + връзките към студиата: Bundle ID-то трябва да ги има, преди да се направи профилът
       - name: Възможности на Bundle ID (през API)
         working-directory: .
-        env:
-          APP_CAPABILITIES: PUSH_NOTIFICATIONS,ASSOCIATED_DOMAINS,HEALTHKIT   # HealthKit: „Активност за треньора“ (Apple Health, само четене)
         run: node scripts/apple-connect.mjs capability
 
       - name: Сертификат и профил за App Store (през API)
@@ -134,8 +132,12 @@ jobs:
           echo "$ents" | grep -q 'aps-environment' || { echo "::error::Подписаното приложение няма разрешение за push"; exit 1; }
           echo "$ents" | grep -q 'applinks:biocode.website' || { echo "::error::Подписаното приложение няма връзките към biocode.website"; exit 1; }
           [ -f "$APP/studio.wav" ] || { echo "::error::Няма звука studio.wav в пакета"; exit 1; }
-          echo "$ents" | grep -q 'com.apple.developer.healthkit' || { echo "::error::Подписаното приложение няма разрешение за Apple Health"; exit 1; }
-          /usr/libexec/PlistBuddy -c 'Print :NSHealthShareUsageDescription' "$APP/Info.plist" >/dev/null || { echo "::error::Няма обяснение за Apple Health"; exit 1; }
+          # без Apple Health на iPhone (решение на собственика: нищо, което носи допълнителен преглед и риск в App Review);
+          # „Активност за треньора“ е само в Android (Health Connect) — плъгинът е изключен с ios.includePlugins
+          if echo "$ents" | grep -qi 'healthkit' || /usr/libexec/PlistBuddy -c 'Print :NSHealthShareUsageDescription' "$APP/Info.plist" >/dev/null 2>&1 \
+             || otool -L "$APP/App" | grep -q HealthKit || ls "$APP/Frameworks" 2>/dev/null | grep -qi health; then
+            echo "::error::В пакета за iPhone има Apple Health (HealthKit) — не трябва"; exit 1
+          fi
           echo "Пакетът е наред: $(basename "$APP")"
 
       - name: Качване в App Store Connect (TestFlight)
