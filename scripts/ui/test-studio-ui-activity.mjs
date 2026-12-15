@@ -271,7 +271,11 @@ await step('iPhone (even with a Health plugin): no offer after booking, no menu 
   if (await page.locator('.act-offer').count()) throw new Error('offered on iPhone');
   await page.click('.sheet [data-close], .sheet .btn').catch(() => {});
   await page.evaluate(() => { try { window.StudioApp.closeSheet(); } catch (_) {} document.querySelectorAll('.upcoming').forEach((x) => x.remove()); });
-  await page.click('#fab'); await page.click('[data-p=me]');
+  for (let i = 0; i < 3 && !(await page.locator('.sheet [data-go=forget]').count()); i++) {   // a closing sheet can eat the first tap (slow CI)
+    await page.waitForTimeout(400);
+    await page.click('#fab'); await page.click('[data-p=me]').catch(() => {});
+    await page.waitForSelector('.sheet [data-go=forget]', { timeout: 4000 }).catch(() => {});
+  }
   await page.waitForSelector('.sheet [data-go=forget]');
   if (await page.locator('.sheet [data-go=act]').count()) throw new Error('the menu row on iPhone');
   if (await page.locator('#checkin-btn:not(.hidden)').count()) throw new Error('„Пристигнах“ on iPhone');
