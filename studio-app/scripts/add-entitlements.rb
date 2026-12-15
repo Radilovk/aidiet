@@ -1,6 +1,6 @@
 #!/usr/bin/env ruby
 # The app's entitlements and its own notification sound, for the App target (Release and Debug):
-#   ios-extra/App.entitlements → ios/App/App/App.entitlements  (push: aps-environment; associated domains: biocode.website)
+#   ios-extra/App.entitlements → ios/App/App/App.entitlements  (push: aps-environment; associated domains: biocode.website; HealthKit)
 #   ios-extra/studio.wav       → the app bundle                 (the soft chime of the reminders and push notifications)
 # The Bundle ID needs the same capabilities (apple-connect.mjs capability — the iOS workflow runs it before signing),
 # so that the App Store profile made for each build carries them.
@@ -21,5 +21,9 @@ if group.files.none? { |f| f.path == 'studio.wav' }
   target.resources_build_phase.add_file_reference(group.new_file('studio.wav'))
 end
 target.build_configurations.each { |c| c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements' }
+# HealthKit (Apple Health, read only): the system framework the Health plugin uses
+unless target.frameworks_build_phase.files_references.compact.any? { |f| f.path.to_s.include?('HealthKit.framework') }
+  target.add_system_framework('HealthKit')
+end
 project.save
-puts 'App.entitlements (push, associated domains) and studio.wav set for the App target'
+puts 'App.entitlements (push, associated domains, HealthKit), HealthKit.framework and studio.wav set for the App target'

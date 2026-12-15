@@ -16,6 +16,7 @@ export { fcmSetup } from './push.js';
 import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
 import { normalizeNutriInput, nutritionFor } from './nutrition.js';
+import { saveActivity, activityForBookings, activityOf, forgetActivity } from './activity.js';
 import { cardsOf, pickCards, useCard, releaseCard, cardOfBookings, cardSkips, cardSkip, clientCardRequest, clientCardGuarantee, clientCardCancel, adminCards, adminCard, adminCardSell, forgetCards } from './cards.js';
 
 const CORS = {
@@ -560,6 +561,16 @@ async function handlePush(env, studio, b) {
   return json({ ok: true, live: os === 'android' ? fcmReady(env) : apnsReady(env) });
 }
 
+/** the phone's activity for the trainer (activity.js): the app sends it only before a booked hour; „Спри“ deletes it */
+async function handleActivity(env, studio, path, b) {
+  const client = await ownClient(env, studio, b);
+  if (!client) return err('token', 401);
+  if (path === 'activity-off') { await forgetActivity(env, studio, client.phone); return json({ ok: true }); }
+  if (!studio.settings.activity) return err('off', 403);
+  const os = b.os === 'ios' || b.os === 'android' ? b.os : '';
+  return json(await saveActivity(env, studio, client.phone, b.data, { checkin: b.checkin === true, os }));
+}
+
 /** the client's cards: ask for one (cash / the card as the guarantee), take a request back, "no card for this service" */
 async function handleClientCard(env, studio, path, b) {
   const client = await ownClient(env, studio, b);
@@ -999,6 +1010,7 @@ async function handleForget(env, ctx, studio, b) {
   await db.prepare("UPDATE bookings SET name = '', phone = ?, card_pm = '', card_last4 = '', stripe_customer = '' WHERE studio_id = ? AND phone = ?")
     .bind(anon, studio.id, client.phone).run();
   await forgetCards(env, studio, client.phone, anon);
+  await forgetActivity(env, studio, client.phone);
   await db.prepare('DELETE FROM clients WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
   if (studio.settings.pinLogin) await db.prepare('DELETE FROM client_pins WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
   await forgetPushTokens(env, studio.id, client.phone);
@@ -1324,12 +1336,14 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
         for (const x of rr.results || []) cals[x.booking_id] = x.calendar;
       }
     }
-    const cards = st.cards.length ? await cardOfBookings(env, rows.map((r) => r.id)) : {};
+    const cards = await cardOfBookings(env, rows.map((r) => r.id));   // also when the studio no longer sells that card
+    const act = st.activity ? await activityForBookings(env, studio, rows.filter((r) => r.start_ms > Date.now() - 3 * 864e5 && r.status !== 'canceled')) : {};
     return json({ bookings: rows.map((r) => ({
       ...r,
       ...(meta[r.id] ? { service: meta[r.id].service, service_name: meta[r.id].service_name, price: meta[r.id].price } : {}),
       ...(st.calendars.length ? { cal: st.calendars.some((c) => c.id === cals[r.id]) ? cals[r.id] : mainCal(st) } : {}),
       ...(cards[r.id] ? { card: cards[r.id].title } : {}),
+      ...(act[r.id] ? { act: act[r.id] } : {}),
     })) });
   }
   if (path === 'booking') {   // { id, action: cancel | noshow | restore }
@@ -1439,6 +1453,12 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     if (!phone || !(await getClient(env, studio.id, phone))) return err('who');
     await setPin(env, studio.id, phone, '');
     return json({ ok: true });
+  }
+  // the phone's activity of one client (the trainer's detail; the tablet with the studio's admin token): ?phone=
+  if (path === 'activity') {
+    const phone = normPhone(url.searchParams.get('phone') || b.phone);
+    if (!phone) return err('who');
+    return json({ phone, days: await activityOf(env, studio, phone, Number(url.searchParams.get('days')) || 30) });
   }
   // cards and packages (admin → Карти): the clients' requests and cards; a card's photo
   if (path === 'cards') return json({ cards: await adminCards(env, studio), stripe: hasStripe(studio) });
@@ -1598,6 +1618,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       case 'push': return await handlePush(env, studio, body);
       case 'inbox': return await handleInbox(env, studio, body);
       case 'card-request': case 'card-guarantee': case 'card-cancel': case 'card-skip': return await handleClientCard(env, studio, path, body);
+      case 'activity': case 'activity-off': return await handleActivity(env, studio, path, body);
       case 'hello': return await handleHello(env, studio, body);
       case 'pin': return await handlePinSet(env, studio, body);
       case 'profile': return await handleProfile(env, studio, body);
