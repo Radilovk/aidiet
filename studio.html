@@ -2103,8 +2103,18 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     renderMineList();
   }
   /* Android 1.5+: 10 minutes before each hour the app itself reads Health Connect in the background and sends the day
-     (XbArrive: an alarm + ArriveReceiver) — nothing on the screen, nothing to tap; re-planned whenever the hours change */
-  const arrivePlug = () => (APP && isAndroid() && window.Capacitor.Plugins && window.Capacitor.Plugins.XbArrive) || null;
+     (XbArrive: an alarm + ArriveReceiver); iPhone 1.4+: Apple Health wakes the app before the hour (XbArrive.swift —
+     background delivery + refresh). Nothing on the screen, nothing to tap; re-planned whenever the hours change.
+     An older iPhone build has no XbArrive: its calls fail quietly (the page still sends when opened and on „Пристигнах“). */
+  let arriveIos = null;
+  const arrivePlug = () => {
+    if (!APP || !window.Capacitor) return null;
+    if (isAndroid()) return (window.Capacitor.Plugins && window.Capacitor.Plugins.XbArrive) || null;
+    if (platform() !== 'ios') return null;
+    if (window.Capacitor.Plugins && window.Capacitor.Plugins.XbArrive) return window.Capacitor.Plugins.XbArrive;
+    if (!arriveIos && typeof window.Capacitor.registerPlugin === 'function') arriveIos = window.Capacitor.registerPlugin('XbArrive');
+    return arriveIos;
+  };
   function arrivePlan() {
     const X = arrivePlug();
     if (!X) return;

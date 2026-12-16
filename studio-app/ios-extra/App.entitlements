@@ -11,6 +11,9 @@
 	<true/>
 	<key>com.apple.developer.healthkit.access</key>
 	<array/>
+	<!-- Apple Health wakes the app on new steps before a booked hour (XbArrive.swift): the day reaches the trainer without a tap -->
+	<key>com.apple.developer.healthkit.background-delivery</key>
+	<true/>
 	<!-- the studio links (biocode.website/studio.html?…) open in the app when it is installed -->
 	<key>com.apple.developer.associated-domains</key>
 	<array>

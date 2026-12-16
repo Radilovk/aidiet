@@ -1,0 +1,266 @@
+import BackgroundTasks
+import Capacitor
+import Foundation
+import HealthKit
+
+/*
+ „Активност за треньора“ without the client — the iPhone twin of Android's ArrivePlugin / ArriveReceiver.
+ iOS has no exact alarm for an app, so the phone wakes the app by itself:
+   - Apple Health's background delivery: new steps / active energy (at most hourly — Apple's limit for steps);
+   - a background refresh asked for 15 minutes before each booked hour (iOS decides the exact moment).
+ On each wake: if a booked hour starts within the next 3 hours (or started ≤ 5 minutes ago), the same day summary as the
+ page (studio.html readActivity) is read from Apple Health and posted to /api/s/activity — at most every 40 minutes, so the
+ last one before the hour is fresh. Nothing on the screen. Apple Health is readable only while the phone is unlocked
+ (its data is encrypted when locked): a wake on a locked phone reads nothing and sends nothing.
+ The page calls plan() with the hours whenever they change and cancel() on „Спри и изтрий“.
+*/
+
+final class XbArriveCore {
+    static let shared = XbArriveCore()
+    static let taskId = "com.biocode.studios.arrive"
+    private let key = "xb_arrive"
+    private let store = HKHealthStore()
+    private var queries: [HKObserverQuery] = []
+    private let lock = NSLock()
+    private var sending = false
+
+    /// AppDelegate didFinishLaunching (also when iOS relaunches the app in the background for a wake)
+    func boot() {
+        BGTaskScheduler.shared.register(forTaskWithIdentifier: XbArriveCore.taskId, using: nil) { task in
+            guard let t = task as? BGAppRefreshTask else { task.setTaskCompleted(success: false); return }
+            self.refresh(t)
+        }
+        if config() != nil { observe(); schedule() }
+    }
+
+    func config() -> [String: Any]? {
+        guard let c = UserDefaults.standard.dictionary(forKey: key), let url = c["url"] as? String, !url.isEmpty else { return nil }
+        return c
+    }
+
+    func plan(url: String, studio: String, phone: String, token: String, at: [Double]) -> Int {
+        let now = Date().timeIntervalSince1970 * 1000
+        let next = Array(at.filter { $0 > now - 15 * 60e3 }.sorted().prefix(20))
+        UserDefaults.standard.set(["url": url, "studio": studio, "phone": phone, "token": token, "at": next], forKey: key)
+        observe()
+        schedule()
+        return next.count
+    }
+
+    func cancel() {
+        UserDefaults.standard.removeObject(forKey: key)
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: XbArriveCore.taskId)
+        lock.lock()
+        let qs = queries
+        queries = []
+        lock.unlock()
+        for q in qs { store.stop(q) }
+        store.disableAllBackgroundDelivery { _, _ in }
+    }
+
+    private func observe() {
+        guard HKHealthStore.isHealthDataAvailable() else { return }
+        lock.lock()
+        let started = !queries.isEmpty
+        lock.unlock()
+        if started { return }
+        for id in [HKQuantityTypeIdentifier.stepCount, .activeEnergyBurned] {
+            guard let type = HKQuantityType.quantityType(forIdentifier: id) else { continue }
+            let q = HKObserverQuery(sampleType: type, predicate: nil) { _, done, error in
+                if error != nil { done(); return }
+                self.maybeSend { done() }
+            }
+            lock.lock()
+            queries.append(q)
+            lock.unlock()
+            store.execute(q)
+            store.enableBackgroundDelivery(for: type, frequency: .hourly) { _, _ in }
+        }
+    }
+
+    /// the background refresh: 15 minutes before the next booked hour that has not started yet
+    private func schedule() {
+        BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: XbArriveCore.taskId)
+        guard let c = config(), let at = c["at"] as? [Double] else { return }
+        let now = Date().timeIntervalSince1970 * 1000
+        guard let t = at.first(where: { $0 + 10 * 60e3 > now + 60e3 }) else { return }   // t = the hour − 10 minutes
+        let r = BGAppRefreshTaskRequest(identifier: XbArriveCore.taskId)
+        r.earliestBeginDate = Date(timeIntervalSince1970: max(now + 60e3, t - 5 * 60e3) / 1000)
+        try? BGTaskScheduler.shared.submit(r)
+    }
+
+    private func refresh(_ task: BGAppRefreshTask) {
+        schedule()
+        task.expirationHandler = { task.setTaskCompleted(success: false) }
+        maybeSend { task.setTaskCompleted(success: true) }
+    }
+
+    /// within 3 hours before a booked hour (or ≤ 5 minutes after it started), at most every 40 minutes
+    func maybeSend(_ done: @escaping () -> Void) {
+        guard let c = config(), let at = c["at"] as? [Double], let url = URL(string: c["url"] as? String ?? "") else { done(); return }
+        let now = Date().timeIntervalSince1970 * 1000
+        let near = at.contains { t in let hour = t + 10 * 60e3; return now >= hour - 3 * 3600e3 && now <= hour + 5 * 60e3 }
+        let last = UserDefaults.standard.double(forKey: key + ".sent")
+        lock.lock()
+        let go = near && now - last > 40 * 60e3 && !sending
+        if go { sending = true }
+        lock.unlock()
+        guard go else { done(); return }
+        DispatchQueue.global(qos: .utility).async {
+            let data = self.read()
+            let finish = { self.lock.lock(); self.sending = false; self.lock.unlock(); done() }
+            guard !data.isEmpty else { finish(); return }
+            let body: [String: Any] = ["studio": c["studio"] ?? "", "phone": c["phone"] ?? "", "token": c["token"] ?? "", "os": "ios", "data": data]
+            var req = URLRequest(url: url, timeoutInterval: 10)
+            req.httpMethod = "POST"
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try? JSONSerialization.data(withJSONObject: body)
+            URLSession.shared.dataTask(with: req) { _, resp, _ in
+                if let h = resp as? HTTPURLResponse, h.statusCode < 500 { UserDefaults.standard.set(now, forKey: self.key + ".sent") }
+                finish()
+            }.resume()
+        }
+    }
+
+    // ── the day, as the page reads it (studio.html readActivity / ArriveReceiver.read) ──
+
+    private func wait(_ f: (@escaping () -> Void) -> Void) {
+        let s = DispatchSemaphore(value: 0)
+        f { s.signal() }
+        _ = s.wait(timeout: .now() + 8)
+    }
+
+    private func sum(_ id: HKQuantityTypeIdentifier, _ unit: HKUnit, _ a: Date, _ b: Date) -> Double? {
+        guard let type = HKQuantityType.quantityType(forIdentifier: id) else { return nil }
+        var out: Double?
+        wait { signal in
+            let q = HKStatisticsQuery(quantityType: type, quantitySamplePredicate: HKQuery.predicateForSamples(withStart: a, end: b),
+                                      options: .cumulativeSum) { _, st, _ in
+                out = st?.sumQuantity()?.doubleValue(for: unit)
+                signal()
+            }
+            store.execute(q)
+        }
+        return out
+    }
+
+    private func samples(_ type: HKSampleType, _ a: Date, _ b: Date) -> [HKSample] {
+        var out: [HKSample] = []
+        wait { signal in
+            let q = HKSampleQuery(sampleType: type, predicate: HKQuery.predicateForSamples(withStart: a, end: b), limit: 1000,
+                                  sortDescriptors: [NSSortDescriptor(key: HKSampleSortIdentifierStartDate, ascending: true)]) { _, s, _ in
+                out = s ?? []
+                signal()
+            }
+            store.execute(q)
+        }
+        return out
+    }
+
+    /// the newest value (≤ 36 h) and the average of the 14 days before it
+    private func latestAndNorm(_ out: inout [String: Any], _ key: String, _ id: HKQuantityTypeIdentifier, _ unit: HKUnit, _ now: Date) {
+        guard let type = HKQuantityType.quantityType(forIdentifier: id) else { return }
+        let xs = samples(type, now.addingTimeInterval(-15 * 86400), now).compactMap { s -> (Double, Double)? in
+            guard let q = s as? HKQuantitySample else { return nil }
+            let v = q.quantity.doubleValue(for: unit)
+            return v > 0 ? (q.endDate.timeIntervalSince1970, v) : nil
+        }
+        guard let last = xs.last else { return }
+        if now.timeIntervalSince1970 - last.0 < 36 * 3600 { out[key] = Int(last.1.rounded()) }
+        let older = xs.filter { $0.0 < last.0 - 12 * 3600 }
+        if older.count >= 4 { out[key + "14"] = Int((older.map { $0.1 }.reduce(0, +) / Double(older.count)).rounded()) }
+    }
+
+    func read() -> [String: Any] {
+        var out: [String: Any] = [:]
+        let now = Date()
+        let cal = Calendar.current
+        let t0 = cal.startOfDay(for: now)
+        if let v = sum(.stepCount, .count(), t0, now), v > 0 { out["steps"] = Int(v.rounded()) }
+        var total = 0.0, days = 0
+        for d in 1...7 {   // the 7 full days before today: the average of the days with any steps
+            guard let a = cal.date(byAdding: .day, value: -d, to: t0), let b = cal.date(byAdding: .day, value: 1, to: a) else { continue }
+            if let v = sum(.stepCount, .count(), a, b), v > 300 { total += v; days += 1 }
+        }
+        if days >= 3 { out["steps7"] = Int((total / Double(days)).rounded()) }
+        if let v = sum(.activeEnergyBurned, .kilocalorie(), t0, now), v > 0 { out["kcal"] = Int(v.rounded()) }
+        if let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) {   // last night: what ended in the last 20 hours
+            let ss = samples(type, now.addingTimeInterval(-20 * 3600), now).compactMap { $0 as? HKCategorySample }
+            let span = { (s: [HKCategorySample]) in s.reduce(0.0) { $0 + $1.endDate.timeIntervalSince($1.startDate) / 60 } }
+            // asleep (1 unspecified, 3 core, 4 deep, 5 REM); only "in bed" (0) when a source gives nothing else; never awake (2)
+            let asleep = ss.filter { [1, 3, 4, 5].contains($0.value) }
+            let min = asleep.isEmpty ? span(ss.filter { $0.value == 0 }) : span(asleep)
+            if min >= 60 { out["sleep"] = (min / 6).rounded() / 10 }
+        }
+        latestAndNorm(&out, "rhr", .restingHeartRate, HKUnit.count().unitDivided(by: .minute()), now)
+        latestAndNorm(&out, "hrv", .heartRateVariabilitySDNN, .secondUnit(with: .milli), now)
+        if let type = HKQuantityType.quantityType(forIdentifier: .bodyMass),
+           let w = samples(type, now.addingTimeInterval(-30 * 86400), now).last as? HKQuantitySample {
+            out["weight"] = (w.quantity.doubleValue(for: .gramUnit(with: .kilo)) * 10).rounded() / 10
+            out["weightAt"] = Int(w.endDate.timeIntervalSince1970 * 1000)
+        }
+        let ws: [[String: Any]] = samples(HKObjectType.workoutType(), now.addingTimeInterval(-48 * 3600), now).compactMap { s in
+            guard let w = s as? HKWorkout else { return nil }
+            let min = Int(w.endDate.timeIntervalSince(w.startDate) / 60)
+            if min < 5 { return nil }   // as the page: short ones are not a workout
+            return ["type": XbArriveCore.typeOf(w.workoutActivityType), "min": min, "end": Int(w.endDate.timeIntervalSince1970 * 1000)]
+        }
+        if !ws.isEmpty { out["workouts"] = ws }
+        return out
+    }
+
+    static func typeOf(_ t: HKWorkoutActivityType) -> String {
+        switch t {
+        case .running: return "running"
+        case .walking: return "walking"
+        case .cycling: return "cycling"
+        case .traditionalStrengthTraining, .functionalStrengthTraining: return "strength"
+        case .swimming: return "swimming"
+        case .yoga: return "yoga"
+        case .highIntensityIntervalTraining: return "hiit"
+        default: return "other"
+        }
+    }
+}
+
+/// the page's side: the same calls as Android's XbArrive (status / background / plan / cancel)
+@objc(XbArrivePlugin)
+public class XbArrivePlugin: CAPPlugin, CAPBridgedPlugin {
+    public let identifier = "XbArrivePlugin"
+    public let jsName = "XbArrive"
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "status", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "background", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "plan", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
+    ]
+
+    /// Apple never tells an app whether reading is allowed — the Health permission already covers the background
+    @objc func status(_ call: CAPPluginCall) {
+        call.resolve(["available": HKHealthStore.isHealthDataAvailable(), "granted": true])
+    }
+
+    @objc func background(_ call: CAPPluginCall) {
+        call.resolve(["granted": true])
+    }
+
+    /// {url, studio, phone, token, at: [ms, …]} — at = each booked hour − 10 minutes (as on Android)
+    @objc func plan(_ call: CAPPluginCall) {
+        let at = (call.options["at"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.doubleValue }
+        let n = XbArriveCore.shared.plan(url: call.getString("url") ?? "", studio: call.getString("studio") ?? "",
+                                         phone: call.getString("phone") ?? "", token: call.getString("token") ?? "", at: at)
+        call.resolve(["planned": n])
+    }
+
+    @objc func cancel(_ call: CAPPluginCall) {
+        XbArriveCore.shared.cancel()
+        call.resolve()
+    }
+}
+
+/// the app's own plugin goes in with the bridge (Main.storyboard points here — add-entitlements.rb / patch-ios.py)
+class XbBridgeViewController: CAPBridgeViewController {
+    override open func capacitorDidLoad() {
+        bridge?.registerPluginInstance(XbArrivePlugin())
+    }
+}
