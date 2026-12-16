@@ -8,7 +8,7 @@
 require 'fileutils'
 require 'xcodeproj'
 
-%w[App.entitlements studio.wav].each do |f|
+%w[App.entitlements studio.wav XbArrive.swift].each do |f|
   abort "ios-extra/#{f} not found" unless File.exist?("ios-extra/#{f}")
   FileUtils.cp("ios-extra/#{f}", "ios/App/App/#{f}")
 end
@@ -20,10 +20,17 @@ group.new_file('App.entitlements') if group.files.none? { |f| f.path == 'App.ent
 if group.files.none? { |f| f.path == 'studio.wav' }
   target.resources_build_phase.add_file_reference(group.new_file('studio.wav'))
 end
+# XbArrive.swift: „Активност за треньора“ by itself before a booked hour (the app's own plugin + the background wake)
+if group.files.none? { |f| f.path == 'XbArrive.swift' }
+  target.source_build_phase.add_file_reference(group.new_file('XbArrive.swift'))
+end
 target.build_configurations.each { |c| c.build_settings['CODE_SIGN_ENTITLEMENTS'] = 'App/App.entitlements' }
 # HealthKit (Apple Health, read only): the system framework the Health plugin uses
 unless target.frameworks_build_phase.files_references.compact.any? { |f| f.path.to_s.include?('HealthKit.framework') }
   target.add_system_framework('HealthKit')
 end
+unless target.frameworks_build_phase.files_references.compact.any? { |f| f.path.to_s.include?('BackgroundTasks.framework') }
+  target.add_system_framework('BackgroundTasks')
+end
 project.save
-puts 'App.entitlements (push, associated domains, HealthKit), HealthKit.framework and studio.wav set for the App target'
+puts 'App.entitlements (push, associated domains, HealthKit + background delivery), XbArrive.swift, HealthKit/BackgroundTasks and studio.wav set for the App target'

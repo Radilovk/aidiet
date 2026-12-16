@@ -8,6 +8,8 @@ Run in studio-app/ after `npx cap add ios`. Only changes what is needed (idempot
   - the name under the icon: "XB-Studio" (short enough not to be cut)
   - Apple Health: why the app reads it (NSHealthShareUsageDescription; read only)
   - AppDelegate: hands the APNs device token to Capacitor's push plugin (the two methods its docs ask for)
+  - „Активност за треньора“ by itself (XbArrive.swift): a background refresh before each booked hour (fetch +
+    BGTaskSchedulerPermittedIdentifiers), XbArriveCore.boot() at launch, the bridge with the app's own plugin
 """
 import plistlib
 import sys
@@ -28,15 +30,20 @@ info["CFBundleDisplayName"] = "XB-Studio"
 # Apple Health, read only: „Активност за треньора“ (only after the client says yes; only before a booked hour)
 info["NSHealthShareUsageDescription"] = (
     "XB-Studio reads your steps, active energy, sleep, resting heart rate, HRV, workouts and weight from Apple Health "
-    "and sends a short summary of your day to your studio's trainer before your booked session, so the training "
-    "can match how you feel. You choose what to share and can stop at any time.")
+    "and sends a short summary of your day to your studio's trainer before your booked session (also with the app closed, "
+    "after you connect it), so the training can match how you feel. It also tunes your nutrition tips. You choose what to "
+    "share and can stop at any time.")
 # Apple requires it because the Health library has write calls; the app never writes (requestAuthorization: read only)
 info["NSHealthUpdateUsageDescription"] = (
     "XB-Studio only reads from Apple Health and never writes to it.")
 
+# before a booked hour the app reads the day by itself (XbArrive.swift): iOS's background refresh + Health's delivery
+info["UIBackgroundModes"] = sorted(set(info.get("UIBackgroundModes", [])) | {"fetch"})
+info["BGTaskSchedulerPermittedIdentifiers"] = ["com.biocode.studios.arrive"]
+
 with plist_path.open("wb") as f:
     plistlib.dump(info, f)
-print("Info.plist: encryption flag, arm64, portrait, display name, Apple Health texts")
+print("Info.plist: encryption flag, arm64, portrait, display name, Apple Health texts, background refresh")
 
 # push: the device token (or the failure) goes to @capacitor/push-notifications
 delegate = Path("ios/App/App/AppDelegate.swift")
@@ -57,3 +64,24 @@ if "capacitorDidRegisterForRemoteNotifications" not in src:
     src = src[:end] + methods + src[end:]
     delegate.write_text(src)
     print("AppDelegate.swift: push token methods")
+
+# XbArrive: registered at launch — also when iOS starts the app in the background for a wake (before the launch ends)
+src = delegate.read_text()
+if "XbArriveCore.shared.boot()" not in src:
+    anchor = "didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {"
+    if anchor not in src:
+        sys.exit("AppDelegate.swift: didFinishLaunching not found")
+    src = src.replace(anchor, anchor + "\n        XbArriveCore.shared.boot()", 1)
+    delegate.write_text(src)
+    print("AppDelegate.swift: XbArriveCore.shared.boot()")
+
+# the bridge that adds the app's own plugin (XbBridgeViewController in XbArrive.swift)
+board = Path("ios/App/App/Base.lproj/Main.storyboard")
+sb = board.read_text()
+if "XbBridgeViewController" not in sb:
+    old = 'customClass="CAPBridgeViewController" customModule="Capacitor"'
+    if old not in sb:
+        sys.exit("Main.storyboard: the Capacitor bridge view controller not found")
+    sb = sb.replace(old, 'customClass="XbBridgeViewController" customModule="App" customModuleProvider="target"', 1)
+    board.write_text(sb)
+    print("Main.storyboard: XbBridgeViewController")

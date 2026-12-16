@@ -25,8 +25,8 @@ const { chromium } = createRequire(process.env.PLAYWRIGHT_MODULES ? process.env.
 const { handleStudioApi } = await import('../../studio-platform/index.js');
 const OUT = process.env.UI_SHOTS || join(tmpdir(), 'studio-ui-shots');
 mkdirSync(OUT, { recursive: true });
-const PLATFORM = 'android';
-const HNAME = 'Health Connect';
+const PLATFORM = process.env.STUDIO_ACT_PLATFORM || 'android';   // ios: the same background plan (XbArrive.swift, 1.4+)
+const HNAME = PLATFORM === 'ios' ? 'Apple Health' : 'Health Connect';
 
 const db = new DatabaseSync(':memory:');
 db.exec(readFileSync(join(ROOT, 'studio-platform/schema.sql'), 'utf8'));

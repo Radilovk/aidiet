@@ -212,10 +212,13 @@ try {
         'This data is used only for the user\'s own trainings: no ads, no tracking, no analytics, not shared with third parties',
         'other than the studio\'s own training system. It is described in the privacy policy and in the App Privacy answers.',
         '',
-        'Apple Health (read only, optional): "Моят профил" -> "Профил" -> "Активност за треньора" -> "Свържи Apple Health".',
-        'Only after that tap, and only before the user\'s own booked appointment, the app reads a day summary (steps, sleep,',
-        'resting heart rate, HRV, workouts, weight) and sends it only to the user\'s studio so the trainer can set the EMS session',
-        'intensity. No ads, never shared or sold, never written to Health. "Спри и изтрий" deletes it at once.',
+        'Apple Health (read only, optional): "Моят профил" -> "Лични данни и известия" -> "Активност за треньора" -> "Свържи Apple Health".',
+        'Only after that tap, and only in the 3 hours before the user\'s own booked appointment, the app reads a day summary',
+        '(steps, sleep, resting heart rate, HRV, workouts, weight) and sends it only to the user\'s studio so the trainer can set',
+        'the EMS session intensity. Since 1.4 this also works with the app closed: HealthKit background delivery (new steps)',
+        'and a background app refresh before the appointment wake the app, which reads and sends the summary without any screen,',
+        'so the client does not have to open the app before each session. Nothing is read or sent outside that window or',
+        'without the consent. No ads, never shared or sold, never written to Health. "Спри и изтрий" stops it and deletes it at once.',
         '',
         'Privacy policy, support and rules: "Моят профил" and the buttons at the top of the studio page.',
         'The only notifications are reminders for the user\'s own booked appointments.',
@@ -276,7 +279,7 @@ try {
       const loc = locs.find((l) => l.attributes.locale === locale) || locs[0];
       await api('PATCH', `/v1/appStoreVersionLocalizations/${loc.id}`, { data: { type: 'appStoreVersionLocalizations', id: loc.id, attributes: {
         description: T.description, keywords: T.keywords, promotionalText: T.promo, supportUrl: T.support, marketingUrl: T.marketing || 'https://biocode.website/studio-support.html',
-        ...(vers.length > 1 ? { whatsNew: process.env.WHATS_NEW || 'Activity for the trainer (optional): connect Apple Health and your trainer sees your steps, sleep and resting pulse before your session, to match the training to your day. A reminder 10 minutes before your session with an "I have arrived" button.' } : {}) } } });
+        ...(vers.length > 1 ? { whatsNew: process.env.WHATS_NEW || 'Activity for the trainer now works without opening the app: once you have connected Apple Health, your day reaches your trainer before your session by itself. Nutrition tips also use your steps and weight from Apple Health.' } : {}) } } });
     });
     await step('авторско право', async () => {
       await api('PATCH', `/v1/appStoreVersions/${ver.id}`, { data: { type: 'appStoreVersions', id: ver.id, attributes: { copyright: `${new Date().getFullYear()} Biocode` } } });

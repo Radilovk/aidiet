@@ -1093,8 +1093,14 @@ await t('activity for the trainer: a day summary from the phone, cleaned, at mos
   assert.equal(d.steps, 8450); assert.equal(d.sleep, 6.5); assert.equal(d.weight, 72.4); assert.equal(d.junk, undefined);
   assert.deepEqual(d.workouts, [{ type: 'running', min: 42, kcal: 410, end: now - 20 * 3600e3 }]);   // the empty one dropped
   // again within 5 minutes: not written; the check-in is
-  const r2 = await api('POST', 'activity', { ...T, data: { steps: 9000 } });
-  assert.equal(r2.d.kept, true);
+  const r2 = await api('POST', 'activity', { ...T, auto: true, data: { steps: 9000 } });   // the shortcut's automation: the hour is in 2 h → let through (then the 5 minutes)
+  assert.equal(r2.d.kept, true); assert.equal(r2.d.skipped, undefined);
+  db.prepare("UPDATE bookings SET start_ms = start_ms + 4 * 3600000 WHERE studio_id = 'act'").run();   // no hour within 3 h: an automation's send is dropped
+  assert.equal((await api('POST', 'activity', { ...T, auto: 'Yes', checkin: true, data: { steps: 1 } })).d.skipped, 'no_hour');
+  db.prepare("UPDATE bookings SET start_ms = start_ms - 4 * 3600000 WHERE studio_id = 'act'").run();
+  db.prepare("UPDATE client_activity SET studio_id = 'act-x' WHERE studio_id = 'act'").run();   // as after „Спри и изтрий“: the automation's send does not bring it back
+  assert.equal((await api('POST', 'activity', { ...T, auto: true, checkin: true, data: { steps: 1 } })).d.skipped, 'stopped');
+  db.prepare("UPDATE client_activity SET studio_id = 'act' WHERE studio_id = 'act-x'").run();
   assert.equal(JSON.parse(db.prepare("SELECT data FROM client_activity WHERE studio_id = 'act'").get().data).steps, 8450);
   await api('POST', 'activity', { ...T, checkin: true, data: { steps: 9100 } });
   const r3 = db.prepare("SELECT * FROM client_activity WHERE studio_id = 'act'").get();
