@@ -30,6 +30,9 @@ info["NSHealthShareUsageDescription"] = (
     "XB-Studio reads your steps, active energy, sleep, resting heart rate, HRV, workouts and weight from Apple Health "
     "and sends a short summary of your day to your studio's trainer before your booked session, so the training "
     "can match how you feel. You choose what to share and can stop at any time.")
+# Apple requires it because the Health library has write calls; the app never writes (requestAuthorization: read only)
+info["NSHealthUpdateUsageDescription"] = (
+    "XB-Studio only reads from Apple Health and never writes to it.")
 
 with plist_path.open("wb") as f:
     plistlib.dump(info, f)
