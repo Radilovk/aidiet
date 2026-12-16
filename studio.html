@@ -1894,6 +1894,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     } catch (_) {}
   }
   async function syncReminders(ask) {
+    try { arrivePlan(); } catch (_) {}
     const ln = nativeLN();
     if (!ln || !cfg) return;
     try {
@@ -2074,6 +2075,17 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     toast('Добре дошли! Треньорът вижда активността Ви за днес.', 3500);
     renderMineList();
   }
+  /* Android 1.5+: 10 minutes before each hour the app itself reads Health Connect in the background and sends the day
+     (XbArrive: an alarm + ArriveReceiver) — nothing on the screen, nothing to tap; re-planned whenever the hours change */
+  const arrivePlug = () => (APP && isAndroid() && window.Capacitor.Plugins && window.Capacitor.Plugins.XbArrive) || null;
+  function arrivePlan() {
+    const X = arrivePlug();
+    if (!X) return;
+    if (!actOn()) { X.cancel().catch(() => {}); return; }
+    const now = Date.now();
+    const at = mine.filter((x) => x.status === 'booked').map((h) => hourStart(h) - 10 * 60e3).filter((t) => t > now + 30e3).sort((a, b) => a - b).slice(0, 20);
+    X.plan({ url: `${API}/api/s/activity?studio=${encodeURIComponent(STUDIO)}`, studio: STUDIO, phone: me.phone, token: me.token, at }).catch(() => {});
+  }
   /* the reminder 10 minutes before (its „Пристигнах“ or a tap on it): the day goes with the arrival; not connected → the offer */
   function arrived(id) {
     if (actOn()) { if (checkinHour()) doCheckin(null); else sendActivity(true); return; }
@@ -2101,6 +2113,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       if (a.dataset.a === 'off') {
         await api('POST', 'activity-off', { phone: me.phone, token: me.token }).catch(() => null);
         actSave({ on: false, at: 0, last: null, checked: null });
+        arrivePlan();
         toast('Спряно. Изпратеното е изтрито.');
         openActivity(back); return;
       }
@@ -2123,6 +2136,9 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         if (platform() !== 'ios' && !((st && st.readAuthorized) || []).length) { unbusy(a); $('act-err').textContent = 'Не е разрешен достъп до данните.'; return; }
       } catch (_) { unbusy(a); $('act-err').textContent = 'Връзката не успя. Опитайте отново.'; return; }
       actSave({ on: true, asked: true });
+      const X = arrivePlug();   // Android: "in the background" too (Health Connect's own screen, once) — then nothing more to do
+      if (X) { const st = await X.status().catch(() => null); if (st && st.available && !st.granted) await X.background().catch(() => null); }
+      arrivePlan();
       haptic('ok');
       if (actHour(3 * 3600e3, 30 * 60e3)) await sendActivity(false);
       toast(`${healthName()} е свързано ✓`);

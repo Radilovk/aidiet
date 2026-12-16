@@ -60,7 +60,10 @@ async function newPage(phone, plat = PLATFORM, noHealth = false) {
     const t0 = new Date(); t0.setHours(0, 0, 0, 0);
     window.__hc = { reads: 0, asked: 0 };
     window.__ln = { sched: [], types: [], on: {} };
+    window.__xa = { plans: [], bg: 0, cancels: 0 };
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => plat, Plugins: {
+      XbArrive: { status: async () => ({ available: true, granted: window.__xa.bg > 0 }), background: async () => { window.__xa.bg++; return { granted: true }; },
+        plan: async (o) => { window.__xa.plans.push(o); return { planned: o.at.length }; }, cancel: async () => { window.__xa.cancels++; } },
       LocalNotifications: { checkPermissions: async () => ({ display: 'granted' }), requestPermissions: async () => ({ display: 'granted' }), getPending: async () => ({ notifications: [] }), cancel: async () => {},
         schedule: async ({ notifications }) => { window.__ln.sched = notifications; }, registerActionTypes: async ({ types }) => { window.__ln.types = types; },
         addListener: (ev, fn) => { window.__ln.on[ev] = fn; return { remove() {} }; } },
@@ -148,6 +151,11 @@ await step('the consent sheet: what, when, who; connect → asked once, sent rig
   eq(d.rhr, 62, 'rhr'); eq(d.rhr14, 55, 'rhr14'); eq(d.hrv, 45, 'hrv'); eq(d.hrv14, 50, 'hrv14'); eq(d.weight, 72.4, 'weight');
   eq(d.workouts && d.workouts[0].type, 'running', 'workout'); eq(d.workouts[0].min, 30, 'workout minutes');
   eq(r.os, PLATFORM, 'os'); if (r.checkin) throw new Error('a check-in');
+  const xa = await page.evaluate(() => window.__xa);   // Android: "in the background" asked once, the alarm 10 min before the hour
+  eq(xa.bg, 1, 'the background permission asked');
+  const plan = xa.plans[xa.plans.length - 1];
+  const hs = db.prepare("SELECT start_ms FROM bookings WHERE studio_id='fit' AND status='booked' ORDER BY start_ms").get().start_ms;
+  if (!plan || plan.at[0] !== hs - 10 * 60e3 || !plan.token || !/\/api\/s\/activity/.test(plan.url)) throw new Error('the background alarm: ' + JSON.stringify(plan));
   if (!/Последно:/.test(await page.innerText('.sheet')) || !/6\u00a0450 крачки/.test(await page.innerText('.sheet'))) throw new Error('the sheet does not say what was sent');
   await shot('act-3-connected');
   await page.click('.sheet [data-a=back]');
@@ -236,6 +244,7 @@ await step('the client: „Спри и изтрий“ → the server forgets it
   await page.click('.sheet [data-go=act]');
   await page.click('.sheet [data-a=off]');
   await page.waitForSelector('text=Спряно');
+  if (!(await page.evaluate(() => window.__xa.cancels))) throw new Error('the background alarms not cancelled');
   await page.waitForSelector(`.sheet [data-a=on]`);
   eq(db.prepare("SELECT COUNT(*) AS n FROM client_activity WHERE studio_id='fit'").get().n, 0, 'rows left');
   const before = posts;

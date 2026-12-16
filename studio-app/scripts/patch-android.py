@@ -96,7 +96,7 @@ styles.write_text(st, encoding="utf-8")
 # full-screen reminders: our MainActivity (over the lock screen only for a full-screen reminder) and the plugin
 java_dir = Path("android/app/src/main/java/com/biocode/studios")
 java_dir.mkdir(parents=True, exist_ok=True)
-for f in ("MainActivity.java", "FullScreenPlugin.java"):
+for f in ("MainActivity.java", "FullScreenPlugin.java", "ArrivePlugin.java", "ArriveReceiver.java"):
     shutil.copyfile(Path("android-extra") / f, java_dir / f)
 lnm = Path("node_modules/@capacitor/local-notifications/android/src/main/kotlin/com/capacitorjs/plugins/localnotifications/LocalNotificationManager.kt")
 code = lnm.read_text(encoding="utf-8")
@@ -147,6 +147,8 @@ HEALTH_KEEP = {
     "android.permission.health.READ_HEART_RATE_VARIABILITY", "android.permission.health.READ_WEIGHT",
     "android.permission.health.READ_EXERCISE",
 }
+# 10 minutes before a booked hour the app reads the day by itself (ArriveReceiver): Health Connect's "in the background"
+HEALTH_BG = "android.permission.health.READ_HEALTH_DATA_IN_BACKGROUND"
 hc = Path("node_modules/@capgo/capacitor-health/android/src/main/AndroidManifest.xml")
 if not hc.exists():
     sys.exit("@capgo/capacitor-health not installed — run npm ci")
@@ -158,7 +160,17 @@ drop = [f'    <uses-permission android:name="{p}" tools:node="remove" />' for p 
         if p not in HEALTH_KEEP and f'android:name="{p}" tools:node="remove"' not in text]
 if drop:
     text = text.replace("</manifest>", "\n".join(drop) + "\n</manifest>", 1)
+if HEALTH_BG not in text:
+    text = text.replace("</manifest>", f'    <uses-permission android:name="{HEALTH_BG}" />\n</manifest>', 1)
+if "ArriveReceiver" not in text:
+    text = text.replace("</application>", '    <receiver android:name=".ArriveReceiver" android:exported="false" />\n    </application>', 1)
 manifest.write_text(text, encoding="utf-8")
+# ArrivePlugin / ArriveReceiver call Health Connect directly (the plugin keeps it to itself)
+appg = Path("android/app/build.gradle")
+ag = appg.read_text(encoding="utf-8")
+if "connect-client" not in ag:
+    ag = re.sub(r"dependencies\s*\{", "dependencies {\n    implementation 'androidx.health.connect:connect-client:1.1.0'\n    implementation 'org.jetbrains.kotlinx:kotlinx-coroutines-android:1.11.0'", ag, count=1)
+    appg.write_text(ag, encoding="utf-8")
 variables = Path("android/variables.gradle")
 vg = variables.read_text(encoding="utf-8")
 m = re.search(r"minSdkVersion\s*=\s*(\d+)", vg)
