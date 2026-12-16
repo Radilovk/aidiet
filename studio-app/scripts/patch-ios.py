@@ -6,6 +6,7 @@ Run in studio-app/ after `npx cap add ios`. Only changes what is needed (idempot
   - UIRequiredDeviceCapabilities armv7 → arm64  (the template still says armv7; App Store Connect wants 64-bit)
   - iPhone only, portrait  (no iPad screenshots / layouts to maintain)
   - the name under the icon: "XB-Studio" (short enough not to be cut)
+  - Apple Health: why the app reads it (NSHealthShareUsageDescription; read only)
   - AppDelegate: hands the APNs device token to Capacitor's push plugin (the two methods its docs ask for)
 """
 import plistlib
@@ -24,10 +25,15 @@ info["UIRequiredDeviceCapabilities"] = ["arm64"]
 info["UISupportedInterfaceOrientations"] = ["UIInterfaceOrientationPortrait"]
 info.pop("UISupportedInterfaceOrientations~ipad", None)
 info["CFBundleDisplayName"] = "XB-Studio"
+# Apple Health, read only: „Активност за треньора“ (only after the client says yes; only before a booked hour)
+info["NSHealthShareUsageDescription"] = (
+    "XB-Studio reads your steps, active energy, sleep, resting heart rate, HRV, workouts and weight from Apple Health "
+    "and sends a short summary of your day to your studio's trainer before your booked session, so the training "
+    "can match how you feel. You choose what to share and can stop at any time.")
 
 with plist_path.open("wb") as f:
     plistlib.dump(info, f)
-print("Info.plist: encryption flag, arm64, portrait, display name")
+print("Info.plist: encryption flag, arm64, portrait, display name, Apple Health texts")
 
 # push: the device token (or the failure) goes to @capacitor/push-notifications
 delegate = Path("ios/App/App/AppDelegate.swift")

@@ -58,6 +58,8 @@
 | Contact Info → Email Address (по желание) | Да | App Functionality | Да | **Не** |
 | Financial Info → Payment Info (карта през Stripe, ако студиото иска) | Да | App Functionality | Да | **Не** |
 | Identifiers → User ID (ключ на устройството) | Да | App Functionality | Да | **Не** |
+| Health & Fitness → **Health** (пулс в покой, HRV, сън, тегло — само ако клиентът свърже Apple Health) | Да | App Functionality | Да | **Не** |
+| Health & Fitness → **Fitness** (крачки, активни калории, тренировки — същото) | Да | App Functionality | Да | **Не** |
 Всичко останало (местоположение, използване, диагностика, реклама) — **не се събира**. *Tracking:* **No**.
 
 **Age Rating** — отговори честно на въпросника; приложението няма насилие, хазарт, неограничен достъп до интернет
@@ -103,6 +105,13 @@ No tracking, no ads, no analytics. Notifications are local only: reminders for t
 only if the user ticks "Седмицата и съвети" (off by default), a Sunday summary of the user's own trainings against their
 goal and one practical tip after a booked appointment (e.g. "drink water"). Never promotional (Guideline 4.5.4).
 The studios' own admin tools are web-only and are not part of this app.
+Apple Health (HealthKit, read only, optional): "Моят профил" -> "Профил" -> "Активност за треньора" -> "Свържи Apple
+Health". Only after the user taps it, and only before the user's own booked appointment (when the app is opened in the
+3 hours before it, and when the user taps "Пристигнах" / "I have arrived" on the reminder 10 minutes before), the app reads a day summary — steps and active
+energy so far today, last night's sleep, resting heart rate and HRV against the user's own 14-day average, workouts in
+the last 48 hours, the latest weight — and sends it to the user's studio, so the trainer can adjust the intensity of
+the in-person EMS session. Never in the background, never for advertising, not shared with anyone else (Guideline
+5.1.3). "Спри и изтрий" deletes it from the server at once. The app never writes to Apple Health.
 Contact: radilov.k@gmail.com
 ```
 И **прикачи кратко видео** (екранен запис на iPhone, 40–60 сек) на тези стъпки — решава езиковата бариера.
