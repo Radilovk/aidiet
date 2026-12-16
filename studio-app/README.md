@@ -57,13 +57,12 @@ Apple, отговори за App Store Connect, демо студио, текс�
 известия за реклама (само напомняне за собствен час), има изтриване на данни в приложението, политика и страница за
 помощ, манифест за поверителност в пакета, без проследяване, и демо студио за ревюиращия.
 
-## Активност за треньора — само Android (Health Connect, от APK 1.4)
-- Плъгинът `@capgo/capacitor-health` (само **четене**) е **само в Android**: Health Connect (`scripts/patch-android.py`:
-  само 7-те вида за четене, без запис, minSdk 26, екранът с политиката). APK-то се разпространява от GitHub — без преглед в магазин.
-- **iPhone — без Apple Health, нарочно** (решение на собственика: нищо, което носи допълнителен преглед в App Store и риск
-  приложението да бъде спряно). `capacitor.config.json` → `ios.includePlugins` изключва плъгина, а iOS workflow-ът спира
-  билда, ако в пакета има HealthKit. Живото iOS приложение зарежда страницата, но без плъгина функцията не се показва.
-  Ако някога се реши обратното: entitlement, `NSHealthShareUsageDescription`, Health/Fitness в App Privacy и нов преглед.
+## Активност за треньора — Android (Health Connect, APK 1.4+) и iPhone (Apple Health, версия 1.3 — в App Review)
+- Плъгинът `@capgo/capacitor-health` (само **четене**): Android — Health Connect (`scripts/patch-android.py`: само 7-те
+  вида за четене, без запис, minSdk 26, екранът с политиката; APK-то е от GitHub — без преглед в магазин); iPhone —
+  HealthKit (entitlement, `NSHealthShareUsageDescription`, Health/Fitness в `PrivacyInfo.xcprivacy` и в App Privacy,
+  бележките за прегледа в `APP-STORE-SUBMISSION.md`). iOS workflow-ът спира билд без тях.
+- До одобрението живото iPhone приложение няма плъгина: временният път е Apple „Бързи команди“ (`STUDIO_SHORTCUT.md`).
 - Страницата (`studio.html`) показва „Активност за треньора“ само в приложение с плъгина — iPhone, по-стари APK и браузърът
   не го виждат. Кога се чете и изпраща (само преди записан час, рядко) — `studio-platform/README.md`. Google Play (ако
   приложението отиде там): Health Connect иска декларация в Play Console за всеки вид данни.

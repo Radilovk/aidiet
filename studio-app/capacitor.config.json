@@ -14,15 +14,7 @@
   },
   "ios": {
     "contentInset": "never",
-    "backgroundColor": "#f6f6f8",
-    "includePlugins": [
-      "@capacitor/app",
-      "@capacitor/haptics",
-      "@capacitor/local-notifications",
-      "@capacitor/push-notifications",
-      "@capacitor/splash-screen"
-    ],
-    "_note": "includePlugins: the iPhone app has no Apple Health (no HealthKit, no extra App Review); the Health plugin is Android only. A new iOS plugin goes here."
+    "backgroundColor": "#f6f6f8"
   },
   "android": {
     "allowMixedContent": false,
