@@ -512,7 +512,8 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 @keyframes mIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sheet.swap > *, .m-in { animation: none; } }
 .xchip:active { transform: scale(.96); }
-.xchip[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 9%, var(--card)); border-color: var(--text); color: var(--text); }   /* a choice, not a warning: never red */
+.xchip[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 8%, var(--card)); border-color: color-mix(in srgb, var(--text) 62%, transparent); color: var(--text);
+  box-shadow: inset 0 0 0 .5px color-mix(in srgb, var(--text) 62%, transparent); }   /* a choice, not a warning: never red */
 .xnums { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; align-items: end; }
 .xnum { white-space: nowrap; }
 .xnum span { display: flex; align-items: center; gap: 4px; }
@@ -524,9 +525,10 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .xhint { font-size: 12px; color: var(--muted); margin: 6px 0 0; min-height: 16px; }
 .nf-goals { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 4px; }
 /* food is green, supplements amber — never the studio's own colour (red reads as "something is wrong" — owner, 2026-12) */
-:root { --food: #12935A; --supp: #B7791F; }
-@media (prefers-color-scheme: dark) { :root { --food: #34D399; --supp: #FACC15; } }
-.nf-goals span { padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--food) 16%, transparent); }
+:root { --food: #12935A; --supp: #B7791F; --stop: #D14343; }
+@media (prefers-color-scheme: dark) { :root { --food: #3FC68A; --supp: #F2C14E; --stop: #F07171; } }
+.nf-goals span { padding: 4px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--food) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--food) 26%, transparent); }
 .nf-scale { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 5px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
   background: color-mix(in srgb, var(--food) 12%, transparent); color: var(--text); }
 .nf-scale .i { width: 16px; height: 16px; color: var(--food); }
@@ -539,19 +541,21 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
   background: color-mix(in srgb, var(--dot) 10%, var(--card, #fff)); color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .nf-f.own { color: var(--dot); font-weight: 600; }
 .nf-f.on { background: var(--dot); border-color: var(--dot); color: #fff; }
+@media (prefers-color-scheme: dark) { .nf-f.on { color: #0E1512; } }   /* the light dark-mode tones need dark text */
 .nf-why { font-size: 13px; color: var(--muted); margin: 8px 2px 0; min-height: 0; }
 .nf-why:empty { display: none; }
-.nf-green { --dot: #23955a; } .nf-yellow { --dot: #c98a00; } .nf-red { --dot: #d14343; }
+.nf-green { --dot: var(--food); } .nf-yellow { --dot: var(--supp); } .nf-red { --dot: var(--stop); }   /* one green, one amber, one red on the whole screen */
 .nf-day { position: relative; display: grid; gap: 2px; }
-.nf-day::before { content: ''; position: absolute; left: 17px; top: 18px; bottom: 18px; width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--food) 28%, transparent); }
+.nf-day::before { content: ''; position: absolute; left: 17px; top: 18px; bottom: 18px; width: 2px; border-radius: 2px;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--food) 40%, transparent), color-mix(in srgb, var(--food) 14%, transparent)); }
 .nf-day > div { position: relative; display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; padding: 6px 0; }
-.nf-day .ico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--card, #fff); color: var(--food); box-shadow: 0 0 0 2px color-mix(in srgb, var(--food) 32%, transparent); }
+.nf-day .ico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--food) 10%, var(--card, #fff)); color: var(--food); box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--food) 30%, transparent); }
 .nf-day .ico .i { width: 18px; height: 18px; }
 .nf-day b { display: block; font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 1px; }
 .nf-day span { font-size: 15px; line-height: 1.35; }
 .nf-sup { display: grid; gap: 6px; }
 .nf-sup div { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--soft); font-size: 14px; }
-.nf-sup .i { color: var(--supp); flex: none; width: 18px; height: 18px; }
+.nf-sup .i { color: var(--supp); flex: none; width: 30px; height: 30px; padding: 6px; border-radius: 50%; background: color-mix(in srgb, var(--supp) 13%, transparent); }
 .nf-sup small { color: var(--muted); }
 .nf-note { font-size: 12px; color: var(--muted); text-align: center; margin: 14px 8px 0; }
 /* an offer, a gift, news from the studio: a glass card over a soft veil; the picture says what it is */
@@ -720,7 +724,7 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .ni-sub { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 13px; color: var(--muted); margin: 0 0 4px; }
 .btn.ni, .btn.ni:not(.sec):not(.danger):not(.quiet) { background: linear-gradient(120deg, #0A6B66 0%, #14935A 55%, #22B35E 100%) !important; box-shadow: 0 12px 26px -12px rgba(10,107,102,.7) !important; color: #fff; }
 .xtile { text-align: center; padding: 14px 6px; border-radius: 16px; background: var(--soft); }
-.xtile .i { color: var(--food); width: 22px; height: 22px; }
+.xtile .i { color: var(--food); width: 32px; height: 32px; padding: 7px; border-radius: 50%; background: color-mix(in srgb, var(--food) 12%, transparent); }
 .xtile b { display: block; font-size: 22px; margin-top: 4px; }
 .xtile b em { font-style: normal; font-size: 14px; margin-left: 2px; }
 .xtile small { font-size: 11px; color: var(--muted); }
