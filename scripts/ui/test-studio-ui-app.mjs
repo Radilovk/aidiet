@@ -267,7 +267,7 @@ await step('no hidden admin in the app: 7 taps on the logo do nothing', async ()
   await page.waitForTimeout(400);
   if (await page.locator('.pin input').count()) throw new Error('the admin code form opened in the app');
 });
-await step('profile button bottom right: menu → studio (map link, hours) → back → my data → back; sits above the booking bar', async () => {
+await step('profile button bottom right: menu (no studio row — the main screen foot) → my data → back; sits above the booking bar', async () => {
   await page.reload();
   await slots();
   await page.waitForSelector('#fab:not(.hidden)');
@@ -275,19 +275,23 @@ await step('profile button bottom right: menu → studio (map link, hours) → b
   await page.click('#fab');
   await page.waitForSelector('.sheet .menu');
   await page.screenshot({ path: `${OUT}/app-5-menu.png` });
-  eq(await page.locator('.sheet .menu > li').count(), 4, 'menu rows (no XEMS, the food on): часове · прогрес · профил · студиото');
-  await page.click('[data-p=studio]');
-  await page.waitForSelector('.hrs');
-  if (!(await page.locator('.sheet a[href*="maps"]').count())) throw new Error('no navigation link');
-  eq(await page.locator('.hrs tr').count(), 7, 'hours rows');
-  for (const sel of ['[data-p=terms]', 'a[href*="studio-support"]', 'a[href*="studio-privacy"]', '[data-p=switch]']) {
-    if (!(await page.locator('.sheet ' + sel).count())) throw new Error('the studio sheet lacks ' + sel);
+  eq(await page.locator('.sheet .menu > li').count(), 3, 'menu rows (no XEMS, the food on): часове · цели и план · лични данни');
+  eq(await page.locator('.sheet [data-p=studio]').count(), 0, 'no studio row in the menu');
+  // the studio lives in the main screen's foot: hours, map, rules, help, privacy, another studio
+  await page.click('.sheet [data-close]');
+  for (const sel of ['#sf-card a[href*="maps"]', '#sf-list [data-sf=terms]', '#sf-list a[href*="studio-support"]', '#sf-list a[href*="studio-privacy"]', '#sfoot #switch']) {
+    if (!(await page.locator(sel).count())) throw new Error('the foot lacks ' + sel);
   }
+  await page.click('#sf-card [data-sf=hours]');
+  await page.waitForSelector('.sheet .hrs');
+  eq(await page.locator('.hrs tr').count(), 7, 'hours rows');
   await page.screenshot({ path: `${OUT}/app-6-studio.png` });
-  await page.click('[data-back]');
+  await page.click('.sheet [data-close]');
+  await page.click('#fab');
   await page.waitForSelector('.sheet .menu');
   await page.click('[data-p=me]');
-  await page.waitForSelector('.sheet h3:has-text("Профил")');
+  await page.waitForSelector('.sheet h3:has-text("Лични данни и известия")');
+  eq(await page.locator('.sheet [data-p=xems-data]').count(), 0, 'the goals are not in the personal data');
   await page.waitForSelector('#rp-hours');   // the notifications live in Профил now
   await page.screenshot({ path: `${OUT}/app-7-mydata.png` });
   await page.click('[data-back]');
@@ -300,7 +304,7 @@ await step('profile button bottom right: menu → studio (map link, hours) → b
   if (fab.y + fab.height > bar.y) throw new Error('the profile button hides behind the booking bar: fab ' + fab.y + '+' + fab.height + ' bar ' + bar.y + '+' + bar.height);
   await page.screenshot({ path: `${OUT}/app-8-fab-bar.png` });
 });
-await step('XEMS module: off by default; with the studio code — Моите цели и план (week, food advice, body analysis, trainings) and За тренировките in Профил (health only with its own consent)', async () => {
+await step('XEMS module: off by default; with the studio code — Моите цели и план (week, food advice, body analysis, trainings) with Моите цели as its first card (health only with its own consent)', async () => {
   await page.click('#fab');
   if (await page.locator('[data-p=xems-data]').count() && (await page.locator('[data-p=xems-data]').textContent()).includes('Профил за тренировките')) throw new Error('the trainer profile without an XEMS code');
   await page.click('.sheet [data-close]');
@@ -328,7 +332,7 @@ await step('XEMS module: off by default; with the studio code — Моите ц�
   await page.click('#fab');
   await page.waitForSelector('[data-p=xems-card]:not([disabled])');
   await page.screenshot({ path: `${OUT}/app-x1-menu.png` });
-  eq(await page.locator('.sheet .menu > li').count(), 4, 'menu rows with XEMS: часове · прогрес · профил · студиото');
+  eq(await page.locator('.sheet .menu > li').count(), 3, 'menu rows with XEMS: часове · цели и план · лични данни');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('__ln')).pending.some((n) => n.id === 1919999000));   // the profile is empty
   const pn = (await ln()).pending.find((n) => n.id === 1919999000);
   if (zonedParts(pn.at, 'Europe/Sofia').hm !== '19:00' || !/профил.* за тренировките/i.test(pn.body)) throw new Error('profile reminder: ' + JSON.stringify(pn));
@@ -340,7 +344,7 @@ await step('XEMS module: off by default; with the studio code — Моите ц�
   await page.waitForSelector('.sheet .xadvs .xadv[open] p');
   await page.waitForSelector('.sheet .xfood[data-go=nutri]:has-text("Съвети за хранене")');   // the food is one card (on for every studio)
   eq(await page.locator('.sheet h3').first().textContent(), 'Моите цели и план', 'the sheet\'s name');
-  eq(await page.locator('.sheet .xfood').evaluateAll((a) => a.map((b) => b.dataset.go).join(' ')), 'nutri body report', 'food, body, trainings');
+  eq(await page.locator('.sheet .xfood').evaluateAll((a) => a.map((b) => b.dataset.go).join(' ')), 'mygoals nutri body report', 'goals, food, body, trainings');
   await page.waitForSelector('.sheet [data-go=body]:has-text("мазнини 24\u00a0% · мускули 44,5\u00a0кг")');
   await page.waitForSelector('.sheet [data-go=report]:has-text("Дренаж · 190 kcal")');
   await page.screenshot({ path: `${OUT}/app-x2-progress.png`, fullPage: true });
@@ -353,9 +357,8 @@ await step('XEMS module: off by default; with the studio code — Моите ц�
   await page.click('.viewer [data-vx]');
   await page.waitForSelector('.viewer', { state: 'detached' });
   await page.waitForSelector('.sheet .xweek');   // the hub is still there under the page
-  await page.click('[data-xb]');
-  await page.click('[data-p=me]');
-  await page.click('[data-p=xems-data]');
+  await page.waitForSelector('.sheet .xfood[data-go=mygoals]:has-text("Моите цели")');   // the goals' profile is the plan's first card
+  await page.click('.sheet [data-go=mygoals]');
   await page.waitForFunction(() => document.getElementById('x-by') && document.getElementById('x-by').value === '1988');   // from the web profile
   await page.waitForSelector('.sheet .xtip:has-text("Попълнихме от предишния Ви профил")');
   eq(await page.locator('.xchip[data-k=focus][data-v=glutes]').getAttribute('aria-pressed'), 'true', 'focus from the web profile');
@@ -374,7 +377,9 @@ await step('XEMS module: off by default; with the studio code — Моите ц�
   eq(sent.length, 1, 'sent'); eq(sent[0].profile.healthConsent, true, 'consent flag'); eq(sent[0].studio, 'xbody', 'studio code');
   if (sent[0].key.length !== 64) throw new Error('the key is not a hash');
   await page.waitForFunction(() => !JSON.parse(localStorage.getItem('__ln')).pending.some((n) => n.id === 1919999000));   // sent: no reminder
-  await page.click('.sheet [data-xb]');   // back to Профил: "Седмицата и съвети" adds the advice to the phone's reminders
+  await page.click('.sheet [data-xb]');   // back to the plan, then the menu → Лични данни и известия: "Седмицата и съвети" adds the advice to the reminders
+  await page.waitForSelector('.sheet .xweek');
+  await page.click('.sheet [data-xb]'); await page.click('[data-p=me]');
   await page.check('#rp-week');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('__ln')).pending.some((n) => n.id >= 1920000000 && n.id < 1950000000));
   const all = (await ln()).pending;
@@ -414,11 +419,9 @@ await step('every link stays in the app: rules, studio buttons, help — a full-
   await page.waitForSelector('.viewer-body h4');
   await page.screenshot({ path: `${OUT}/app-rules.png` });
   await page.click('.viewer [data-vx]'); await page.waitForSelector('.viewer', { state: 'detached' });
-  await page.click('#fab'); await page.click('[data-p=studio]'); await page.click('.sheet a[href*="studio-support"]');
+  await page.click('#sf-list a[href*="studio-support"]');
   await page.waitForSelector('.viewer iframe');
   await page.click('.viewer [data-vx]'); await page.waitForSelector('.viewer', { state: 'detached' });
-  if (!(await page.locator('.sheet .hrs').count())) throw new Error('the studio sheet under the page closed');
-  await page.click('.sheet [data-back]'); await page.click('.sheet [data-close]');
   eq(ctx.pages().length, pages, 'a new browser tab/screen was opened');
 });
 await step('upcoming hour: a full screen on opening the app before the training; "Ще дойда" — not again', async () => {

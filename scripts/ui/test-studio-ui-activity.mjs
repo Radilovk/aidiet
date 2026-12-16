@@ -203,7 +203,7 @@ await step('a browser without the plugin: no offer, no menu row', async () => {
   await page.fill('#onb-name', 'Мария Колева'); await page.fill('#onb-phone', '0888 333 444'); await page.fill('#onb-email', 'maria@example.com'); await page.check('#onb-terms'); await page.click('#onb-go');
   await page.waitForSelector('#onb', { state: 'hidden' });
   await page.click('#fab'); await page.click('[data-p=me]');
-  await page.waitForSelector('.sheet h3:has-text("Профил")');
+  await page.waitForSelector('.sheet h3:has-text("Лични данни и известия")');
   if (await page.locator('.sheet [data-go=act]').count()) throw new Error('offered without the plugin');
   await page.click('.sheet [data-back]'); await page.click('.sheet [data-close]').catch(() => {});
 });
@@ -267,7 +267,7 @@ await step('the studio switches it off (Настройки → Вход и пр�
   await page.reload();
   await page.waitForSelector('#s-name:has-text("XBODY Фит")');
   await page.click('#fab'); await page.click('[data-p=me]');
-  await page.waitForSelector('.sheet h3:has-text("Профил")');
+  await page.waitForSelector('.sheet h3:has-text("Лични данни и известия")');
   if (await page.locator('.sheet [data-go=act]').count()) throw new Error('offered while the studio has it off');
 });
 
@@ -292,12 +292,12 @@ await step('iPhone without the Health plugin and without the shortcut link: no o
   if (await page.locator('.act-offer').count()) throw new Error('offered on iPhone');
   await page.click('.sheet [data-close], .sheet .btn').catch(() => {});
   await page.evaluate(() => { try { window.StudioApp.closeSheet(); } catch (_) {} document.querySelectorAll('.upcoming').forEach((x) => x.remove()); });
-  for (let i = 0; i < 3 && !(await page.locator('.sheet h3:has-text("Профил")').count()); i++) {   // a closing sheet can eat the first tap (slow CI)
+  for (let i = 0; i < 3 && !(await page.locator('.sheet h3:has-text("Лични данни и известия")').count()); i++) {   // a closing sheet can eat the first tap (slow CI)
     await page.waitForTimeout(400);
     await page.click('#fab'); await page.click('[data-p=me]').catch(() => {});
-    await page.waitForSelector('.sheet h3:has-text("Профил")', { timeout: 4000 }).catch(() => {});
+    await page.waitForSelector('.sheet h3:has-text("Лични данни и известия")', { timeout: 4000 }).catch(() => {});
   }
-  await page.waitForSelector('.sheet h3:has-text("Профил")');
+  await page.waitForSelector('.sheet h3:has-text("Лични данни и известия")');
   if (await page.locator('.sheet [data-go=act]').count()) throw new Error('the menu row on iPhone');
 
   eq(posts, before, 'sent from iPhone');
