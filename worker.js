@@ -74,9 +74,9 @@ var require_day_adherence = __commonJS({
         return rec && rec.plannedCalories || null;
       }
       function extraCalsOf(rec) {
-        return (rec && rec.extraMeals || []).reduce(function(s, em) {
-          if (em.isAddedToPlan && !em.countCalories) return s;
-          return s + (em.calories || 0);
+        return (rec && rec.extraMeals || []).reduce(function(s2, em) {
+          if (em.isAddedToPlan && !em.countCalories) return s2;
+          return s2 + (em.calories || 0);
         }, 0);
       }
       function activityRawPctOf(ec) {
@@ -105,8 +105,8 @@ var require_day_adherence = __commonJS({
         var eveDone = !!(ec && (ec.activityLevel != null || ec.emotionalBalance != null || ec.waterIntake != null));
         var closed = !isToday || eveDone;
         var parts = [];
-        var add = function(k, frac, text2, note, pending) {
-          parts.push({ k, w: W[k], got: Math.max(0, Math.min(1, frac)) * W[k], text: text2 || "", note: note || "", pending: !!pending });
+        var add = function(k, frac, text3, note, pending) {
+          parts.push({ k, w: W[k], got: Math.max(0, Math.min(1, frac)) * W[k], text: text3 || "", note: note || "", pending: !!pending });
         };
         var slots = planMealSlots2(rec);
         var calMap = rec.mealCalories || {};
@@ -257,15 +257,15 @@ var require_goal_model = __commonJS({
         gain: "\u043F\u043E\u043A\u0430\u0447\u0432\u0430\u043D\u0435 \u043D\u0430 \u043C\u0443\u0441\u043A\u0443\u043B\u043D\u0430 \u043C\u0430\u0441\u0430",
         maintain: "\u0437\u0430\u0434\u044A\u0440\u0436\u0430\u043D\u0435"
       };
-      function norm2(s) {
-        return String(s == null ? "" : s).trim().toLowerCase().replace(/\s+/g, " ");
+      function norm2(s2) {
+        return String(s2 == null ? "" : s2).trim().toLowerCase().replace(/\s+/g, " ");
       }
       function list4(v) {
         if (Array.isArray(v)) return v;
         if (v == null || v === "") return [];
         return String(v).split(/[+,;]/);
       }
-      function num2(v) {
+      function num3(v) {
         var n = parseFloat(String(v == null ? "" : v).replace(",", "."));
         return isFinite(n) && n > 0 ? n : null;
       }
@@ -294,10 +294,10 @@ var require_goal_model = __commonJS({
           else unmapped.push(String(raw).trim());
         });
         var fromText = [];
-        var text2 = norm2([goalOther].concat(unmapped).join(" "));
-        if (text2) {
+        var text3 = norm2([goalOther].concat(unmapped).join(" "));
+        if (text3) {
           TEXT_RULES.forEach(function(rule) {
-            if (rule[0].test(text2) && codes.indexOf(rule[1]) === -1 && fromText.indexOf(rule[1]) === -1) fromText.push(rule[1]);
+            if (rule[0].test(text3) && codes.indexOf(rule[1]) === -1 && fromText.indexOf(rule[1]) === -1) fromText.push(rule[1]);
           });
         }
         fromText.forEach(add);
@@ -306,8 +306,8 @@ var require_goal_model = __commonJS({
       function bodyContext(f) {
         var bmi = f.weightKg && f.heightCm ? f.weightKg / Math.pow(f.heightCm / 100, 2) : null;
         var male = f.sex === "M";
-        var waist = num2(f.waistCm);
-        var bf = num2(f.bodyFatPct);
+        var waist = num3(f.waistCm);
+        var bf = num3(f.bodyFatPct);
         var older = (f.age || 0) >= 65;
         var byBmi = 0;
         if (bmi != null) {
@@ -707,8 +707,8 @@ var require_goal_focus = __commonJS({
         return "health";
       }
       function sportDaysOf(label) {
-        var s = String(label || "");
-        return /Висока|атлет/i.test(s) ? 6 : /Средна/i.test(s) ? 3 : /Ниска/i.test(s) ? 1.5 : 0;
+        var s2 = String(label || "");
+        return /Висока|атлет/i.test(s2) ? 6 : /Средна/i.test(s2) ? 3 : /Ниска/i.test(s2) ? 1.5 : 0;
       }
       function profileOf(userData) {
         var ud = userData || {};
@@ -885,11 +885,11 @@ var require_goal_focus = __commonJS({
           c.inConclusions = true;
           return { tone: c.tone, text: c.note };
         });
-        (o.signals || []).forEach(function(s) {
-          if (conclusions.length < 3 && s && s.text && !conclusions.some(function(c) {
-            return c.text.indexOf(s.text) !== -1;
+        (o.signals || []).forEach(function(s2) {
+          if (conclusions.length < 3 && s2 && s2.text && !conclusions.some(function(c) {
+            return c.text.indexOf(s2.text) !== -1;
           })) {
-            conclusions.push({ tone: s.level === "warn" ? "warn" : "neutral", text: s.text });
+            conclusions.push({ tone: s2.level === "warn" ? "warn" : "neutral", text: s2.text });
           }
         });
         var lead = cards[0];
@@ -1023,11 +1023,11 @@ var require_goal_focus = __commonJS({
           if (def.requireAny && !def.requireAny.some(function(k) {
             return comp[k];
           })) return null;
-          var wsum = parts.reduce(function(s, k) {
-            return s + def.parts[k];
+          var wsum = parts.reduce(function(s2, k) {
+            return s2 + def.parts[k];
           }, 0);
-          var value = Math.round(parts.reduce(function(s, k) {
-            return s + comp[k].v * def.parts[k];
+          var value = Math.round(parts.reduce(function(s2, k) {
+            return s2 + comp[k].v * def.parts[k];
           }, 0) / wsum);
           var weakest = parts.slice().sort(function(a, b) {
             return comp[a].v - comp[b].v;
@@ -1154,10 +1154,10 @@ var require_goal_focus = __commonJS({
         });
         var boost = {};
         var why = {};
-        var add = function(k, pts, text2) {
+        var add = function(k, pts, text3) {
           w[k] += pts;
           boost[k] = (boost[k] || 0) + pts;
-          if (text2 && (!why[k] || pts >= why[k].pts)) why[k] = { pts, text: text2 };
+          if (text3 && (!why[k] || pts >= why[k].pts)) why[k] = { pts, text: text3 };
         };
         (p.lead || []).slice(0, 3).forEach(function(m, i) {
           var f = [1, 0.7, 0.5][i], t = ADH_LEAD[m];
@@ -1645,7 +1645,7 @@ var require_rewards_engine = __commonJS({
         inviteLandingTitle: "\u041F\u043E\u043A\u0430\u043D\u0430 \u043E\u0442 \u043F\u0440\u0438\u044F\u0442\u0435\u043B",
         inviteLandingText: "\u041E\u0442\u0441\u0442\u044A\u043F\u043A\u0430 \u043E\u0442 {pct}% \u0437\u0430 \u043F\u044A\u0440\u0432\u0438\u044F \u0442\u0438 \u043F\u043B\u0430\u043D. \u0429\u0435 \u0441\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0438 \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u043D\u043E \u043F\u0440\u0438 \u043F\u043B\u0430\u0449\u0430\u043D\u0435."
       };
-      function text2(key, vars) {
+      function text3(key, vars) {
         var t = TEXTS[key] == null ? "" : String(TEXTS[key]);
         return t.replace(/\{(\w+)\}/g, function(_, k) {
           return vars && vars[k] != null ? vars[k] : "";
@@ -1670,13 +1670,13 @@ var require_rewards_engine = __commonJS({
           });
           if (str3(o.word)) t.word = cleanWord(o.word) || t.word;
         });
-        STREAKS.forEach(function(s, i) {
+        STREAKS.forEach(function(s2, i) {
           ["moment", "text", "share"].forEach(function(k) {
-            s[k] = d.s[i][k];
+            s2[k] = d.s[i][k];
           });
-          var o = c && c.streaks && c.streaks[s.days] || {};
+          var o = c && c.streaks && c.streaks[s2.days] || {};
           ["moment", "text", "share"].forEach(function(k) {
-            if (str3(o[k])) s[k] = str3(o[k]);
+            if (str3(o[k])) s2[k] = str3(o[k]);
           });
         });
         CHALLENGES.forEach(function(ch, i) {
@@ -1786,8 +1786,8 @@ var require_rewards_engine = __commonJS({
         var p = String(k).split("-");
         return Date.UTC(+p[0], +p[1] - 1, +p[2]);
       }
-      function msToKey(ms) {
-        var d = new Date(ms);
+      function msToKey(ms2) {
+        var d = new Date(ms2);
         return d.getUTCFullYear() + "-" + zp2(d.getUTCMonth() + 1) + "-" + zp2(d.getUTCDate());
       }
       function localKey(d) {
@@ -1859,8 +1859,8 @@ var require_rewards_engine = __commonJS({
         }).sort();
         if (!keys.length) return [];
         var out = [];
-        for (var ms = keyToMs(keys[0]), end = keyToMs(todayKey); ms <= end; ms += DAY) {
-          var k = msToKey(ms);
+        for (var ms2 = keyToMs(keys[0]), end = keyToMs(todayKey); ms2 <= end; ms2 += DAY) {
+          var k = msToKey(ms2);
           var rec = gameData[k];
           var eng = null, sc = null;
           if (rec) {
@@ -1959,19 +1959,19 @@ var require_rewards_engine = __commonJS({
           tooFast = (ref.kg - last.kg) / ref.kg * 100 / weeks > 1;
         }
         var reached = [];
-        WEIGHT_STEPS.forEach(function(s) {
-          if (pct < s) return;
+        WEIGHT_STEPS.forEach(function(s2) {
+          if (pct < s2) return;
           var at = null;
           for (var j = 0; j < list4.length; j++) {
-            if ((startKg - list4[j].kg) / startKg * 100 * sign >= s) {
+            if ((startKg - list4[j].kg) / startKg * 100 * sign >= s2) {
               at = list4[j].at;
               break;
             }
           }
-          reached.push({ pct: s, at });
+          reached.push({ pct: s2, at });
         });
-        var next = WEIGHT_STEPS.filter(function(s) {
-          return pct < s;
+        var next = WEIGHT_STEPS.filter(function(s2) {
+          return pct < s2;
         })[0] || null;
         return {
           dir,
@@ -2040,11 +2040,11 @@ var require_rewards_engine = __commonJS({
               held++;
               milestones.push({ id: "shield:" + d.key, kind: "shield", key: d.key, big: false });
             }
-            STREAKS.forEach(function(s) {
-              if (streak2 === s.days && !firstReach["streak" + s.days]) {
-                firstReach["streak" + s.days] = true;
-                res.points.bonus += s.bonus;
-                milestones.push({ id: "streak:" + s.days, kind: s.habit ? "habit" : "streak", key: d.key, days: s.days, big: s.big, bonus: s.bonus });
+            STREAKS.forEach(function(s2) {
+              if (streak2 === s2.days && !firstReach["streak" + s2.days]) {
+                firstReach["streak" + s2.days] = true;
+                res.points.bonus += s2.bonus;
+                milestones.push({ id: "streak:" + s2.days, kind: s2.habit ? "habit" : "streak", key: d.key, days: s2.days, big: s2.big, bonus: s2.bonus });
               }
             });
           } else if (!isToday) {
@@ -2271,7 +2271,7 @@ var require_rewards_engine = __commonJS({
         THEMES,
         codeFor,
         normCode: normCode2,
-        text: text2,
+        text: text3,
         applyContent,
         imageFor,
         CHALLENGES,
@@ -2619,25 +2619,25 @@ var require_base64 = __commonJS({
           }
           return length / 4 * 3 | 0;
         };
-        Coder2.prototype.decodedLength = function(s) {
-          return this.maxDecodedLength(s.length - this._getPaddingLength(s));
+        Coder2.prototype.decodedLength = function(s2) {
+          return this.maxDecodedLength(s2.length - this._getPaddingLength(s2));
         };
-        Coder2.prototype.decode = function(s) {
-          if (s.length === 0) {
+        Coder2.prototype.decode = function(s2) {
+          if (s2.length === 0) {
             return new Uint8Array(0);
           }
-          var paddingLength = this._getPaddingLength(s);
-          var length = s.length - paddingLength;
+          var paddingLength = this._getPaddingLength(s2);
+          var length = s2.length - paddingLength;
           var out = new Uint8Array(this.maxDecodedLength(length));
           var op = 0;
           var i = 0;
           var haveBad = 0;
           var v0 = 0, v1 = 0, v2 = 0, v3 = 0;
           for (; i < length - 4; i += 4) {
-            v0 = this._decodeChar(s.charCodeAt(i + 0));
-            v1 = this._decodeChar(s.charCodeAt(i + 1));
-            v2 = this._decodeChar(s.charCodeAt(i + 2));
-            v3 = this._decodeChar(s.charCodeAt(i + 3));
+            v0 = this._decodeChar(s2.charCodeAt(i + 0));
+            v1 = this._decodeChar(s2.charCodeAt(i + 1));
+            v2 = this._decodeChar(s2.charCodeAt(i + 2));
+            v3 = this._decodeChar(s2.charCodeAt(i + 3));
             out[op++] = v0 << 2 | v1 >>> 4;
             out[op++] = v1 << 4 | v2 >>> 2;
             out[op++] = v2 << 6 | v3;
@@ -2647,19 +2647,19 @@ var require_base64 = __commonJS({
             haveBad |= v3 & INVALID_BYTE;
           }
           if (i < length - 1) {
-            v0 = this._decodeChar(s.charCodeAt(i));
-            v1 = this._decodeChar(s.charCodeAt(i + 1));
+            v0 = this._decodeChar(s2.charCodeAt(i));
+            v1 = this._decodeChar(s2.charCodeAt(i + 1));
             out[op++] = v0 << 2 | v1 >>> 4;
             haveBad |= v0 & INVALID_BYTE;
             haveBad |= v1 & INVALID_BYTE;
           }
           if (i < length - 2) {
-            v2 = this._decodeChar(s.charCodeAt(i + 2));
+            v2 = this._decodeChar(s2.charCodeAt(i + 2));
             out[op++] = v1 << 4 | v2 >>> 2;
             haveBad |= v2 & INVALID_BYTE;
           }
           if (i < length - 3) {
-            v3 = this._decodeChar(s.charCodeAt(i + 3));
+            v3 = this._decodeChar(s2.charCodeAt(i + 3));
             out[op++] = v2 << 6 | v3;
             haveBad |= v3 & INVALID_BYTE;
           }
@@ -2686,16 +2686,16 @@ var require_base64 = __commonJS({
           result += (96 - c & c - 123) >>> 8 & -INVALID_BYTE + c - 97 + 26;
           return result;
         };
-        Coder2.prototype._getPaddingLength = function(s) {
+        Coder2.prototype._getPaddingLength = function(s2) {
           var paddingLength = 0;
           if (this._paddingCharacter) {
-            for (var i = s.length - 1; i >= 0; i--) {
-              if (s[i] !== this._paddingCharacter) {
+            for (var i = s2.length - 1; i >= 0; i--) {
+              if (s2[i] !== this._paddingCharacter) {
                 break;
               }
               paddingLength++;
             }
-            if (s.length < 4 || paddingLength > 2) {
+            if (s2.length < 4 || paddingLength > 2) {
               throw new Error("Base64Coder: incorrect padding");
             }
           }
@@ -2710,8 +2710,8 @@ var require_base64 = __commonJS({
       return stdCoder.encode(data);
     }
     exports.encode = encode2;
-    function decode(s) {
-      return stdCoder.decode(s);
+    function decode(s2) {
+      return stdCoder.decode(s2);
     }
     exports.decode = decode;
     var URLSafeCoder = (
@@ -2748,8 +2748,8 @@ var require_base64 = __commonJS({
       return urlSafeCoder.encode(data);
     }
     exports.encodeURLSafe = encodeURLSafe;
-    function decodeURLSafe(s) {
-      return urlSafeCoder.decode(s);
+    function decodeURLSafe(s2) {
+      return urlSafeCoder.decode(s2);
     }
     exports.decodeURLSafe = decodeURLSafe;
     exports.encodedLength = function(length) {
@@ -2758,8 +2758,8 @@ var require_base64 = __commonJS({
     exports.maxDecodedLength = function(length) {
       return stdCoder.maxDecodedLength(length);
     };
-    exports.decodedLength = function(s) {
-      return stdCoder.decodedLength(s);
+    exports.decodedLength = function(s2) {
+      return stdCoder.decodedLength(s2);
     };
   }
 });
@@ -3101,12 +3101,12 @@ var require_sha256 = __commonJS({
       }
       exports2.hmac = hmac;
       function fillBuffer(buffer, hmac2, info, counter) {
-        var num2 = counter[0];
-        if (num2 === 0) {
+        var num3 = counter[0];
+        if (num3 === 0) {
           throw new Error("hkdf: cannot expand more");
         }
         hmac2.reset();
-        if (num2 > 1) {
+        if (num3 > 1) {
           hmac2.update(buffer);
         }
         if (info) {
@@ -3340,9 +3340,9 @@ var require_dist = __commonJS({
 });
 
 // node_modules/@anthropic-ai/sdk/tools/agent-toolset/sync-interval.mjs
-function checkMemorySyncInterval(ms, option) {
-  if (!(ms >= MIN_MEMORY_SYNC_INTERVAL_MS)) {
-    throw new AnthropicError(`${option} must be at least ${MIN_MEMORY_SYNC_INTERVAL_MS}ms (got ${ms}); to run without memory sync, pass \`memorySyncIntervalMs: null\` to the worker instead`);
+function checkMemorySyncInterval(ms2, option) {
+  if (!(ms2 >= MIN_MEMORY_SYNC_INTERVAL_MS)) {
+    throw new AnthropicError(`${option} must be at least ${MIN_MEMORY_SYNC_INTERVAL_MS}ms (got ${ms2}); to run without memory sync, pass \`memorySyncIntervalMs: null\` to the worker instead`);
   }
 }
 var DEFAULT_MEMORY_SYNC_INTERVAL_MS, MIN_MEMORY_SYNC_INTERVAL_MS;
@@ -3865,11 +3865,11 @@ var FINAL_DIRECTOR_RESPONSE_SCHEMA = {
   required: ["verdict", "qualityScore", "headline", "clientMessage"]
 };
 function buildMealPlanChunkSchema(startDay, endDay) {
-  const s = Number(startDay) || 1;
-  const e = Number(endDay) || s;
+  const s2 = Number(startDay) || 1;
+  const e = Number(endDay) || s2;
   const properties = {};
   const required = [];
-  for (let d = s; d <= e; d++) {
+  for (let d = s2; d <= e; d++) {
     const dayKey = `day${d}`;
     properties[dayKey] = {
       type: "object",
@@ -4044,8 +4044,8 @@ function hasContent(value) {
 }
 function esc(value) {
   if (value == null || value === "") return "";
-  const s = Array.isArray(value) ? value.filter(Boolean).join("+") : String(value).trim();
-  return s.replace(/\|/g, "/").replace(/\n+/g, " ").replace(/\s+/g, " ");
+  const s2 = Array.isArray(value) ? value.filter(Boolean).join("+") : String(value).trim();
+  return s2.replace(/\|/g, "/").replace(/\n+/g, " ").replace(/\s+/g, " ");
 }
 function getExcludedKeys(data, opts = {}) {
   const excluded = new Set(METADATA_KEYS);
@@ -4356,12 +4356,12 @@ function formatPromptValue(value) {
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
-function estimateTokenCount(text2) {
-  if (!text2) return 0;
-  const cyrillicChars = (text2.match(/[\u0400-\u04FF]/g) || []).length;
-  const cyrillicRatio = cyrillicChars / text2.length;
+function estimateTokenCount(text3) {
+  if (!text3) return 0;
+  const cyrillicChars = (text3.match(/[\u0400-\u04FF]/g) || []).length;
+  const cyrillicRatio = cyrillicChars / text3.length;
   const charsPerToken = 4 - cyrillicRatio;
-  return Math.ceil(text2.length / charsPerToken);
+  return Math.ceil(text3.length / charsPerToken);
 }
 
 // analytics-compression.js
@@ -4573,9 +4573,9 @@ function calcStreak(days, todayKey) {
 }
 function compactDayLine(d, todayKey) {
   if (!d.rec) return `${d.key.slice(5)}:\u2014`;
-  const s = calcDayScore(d.rec, todayKey);
-  const bal = s.calorieBalance === "surplus" ? "+" : s.calorieBalance === "deficit" ? "-" : "=";
-  return `${d.key.slice(5)}:${s.score ?? "\u2014"}/${s.engPct}/${s.junkCount}/${bal}${Math.abs(s.calorieDelta)}`;
+  const s2 = calcDayScore(d.rec, todayKey);
+  const bal = s2.calorieBalance === "surplus" ? "+" : s2.calorieBalance === "deficit" ? "-" : "=";
+  return `${d.key.slice(5)}:${s2.score ?? "\u2014"}/${s2.engPct}/${s2.junkCount}/${bal}${Math.abs(s2.calorieDelta)}`;
 }
 function adherenceOptions(userData, gameData = null, todayKey = dateKey()) {
   if (!userData || typeof userData !== "object") return {};
@@ -4595,30 +4595,30 @@ function weekPlanAdherence(gameData = {}, opts = {}, todayKey = dateKey()) {
   const endKey = closed ? todayKey : dateKey(y);
   const days = buildLast7Days(gameData, endKey).filter((d) => d.key >= keys[0]);
   if (!days.length) return null;
-  const sum = days.reduce((s, d) => s + (d.rec ? DayAdh.compute(d.rec, { todayKey, key: d.key, ...opts })?.pct || 0 : 0), 0);
+  const sum = days.reduce((s2, d) => s2 + (d.rec ? DayAdh.compute(d.rec, { todayKey, key: d.key, ...opts })?.pct || 0 : 0), 0);
   return Math.round(sum / days.length);
 }
 function buildAnalyticsSummary(gameData = {}, gameWeeklyAI = {}, opts = {}) {
   const todayKey = dateKey();
   const days = buildLast7Days(gameData, todayKey);
   const weekScores = days.map((d) => d.rec ? calcDayScore(d.rec, todayKey) : null);
-  const validScores = weekScores.filter((s) => s?.score != null);
-  const avgScore = validScores.length ? Math.round(validScores.reduce((a, s) => a + s.score, 0) / validScores.length * 10) / 10 : null;
+  const validScores = weekScores.filter((s2) => s2?.score != null);
+  const avgScore = validScores.length ? Math.round(validScores.reduce((a, s2) => a + s2.score, 0) / validScores.length * 10) / 10 : null;
   const engForAvg = days.filter((d) => d.rec).map((d) => calcDayScore(d.rec, todayKey).engPct);
   const engagementPct = engForAvg.length ? Math.round(engForAvg.reduce((a, b) => a + b, 0) / engForAvg.length) : 0;
   const extraCalsByDay = days.map((d) => {
     if (!d.rec?.extraMeals) return 0;
-    return d.rec.extraMeals.reduce((s, em) => {
-      if (em.isAddedToPlan && !em.countCalories) return s;
-      return s + (em.calories || 0);
+    return d.rec.extraMeals.reduce((s2, em) => {
+      if (em.isAddedToPlan && !em.countCalories) return s2;
+      return s2 + (em.calories || 0);
     }, 0);
   });
-  const totalExtraCals = extraCalsByDay.reduce((s, v) => s + v, 0);
+  const totalExtraCals = extraCalsByDay.reduce((s2, v) => s2 + v, 0);
   const calBalanceByDay = days.map((d) => {
     const adh = d.key < todayKey ? dayMealAdherence(d.rec) : null;
     return adh != null && adh >= 50 ? calcDayScore(d.rec, todayKey).calorieDelta : 0;
   });
-  const netCalBalance = calBalanceByDay.reduce((s, v) => s + v, 0);
+  const netCalBalance = calBalanceByDay.reduce((s2, v) => s2 + v, 0);
   const mealAdh = days.map((d) => {
     const v = dayMealAdherence(d.rec);
     return d.key < todayKey || v === 100 ? v : null;
@@ -4658,12 +4658,12 @@ function buildAnalyticsSummary(gameData = {}, gameWeeklyAI = {}, opts = {}) {
     });
   });
   const pastScores = weekScores.slice(0, -1);
-  const firstHalf = pastScores.slice(0, Math.floor(pastScores.length / 2)).filter((s) => s?.score != null);
-  const lastHalf = pastScores.slice(Math.ceil(pastScores.length / 2)).filter((s) => s?.score != null);
+  const firstHalf = pastScores.slice(0, Math.floor(pastScores.length / 2)).filter((s2) => s2?.score != null);
+  const lastHalf = pastScores.slice(Math.ceil(pastScores.length / 2)).filter((s2) => s2?.score != null);
   let trend = "flat";
   if (lastHalf.length && firstHalf.length) {
-    const lh = lastHalf.reduce((a, s) => a + s.score, 0) / lastHalf.length;
-    const fh = firstHalf.reduce((a, s) => a + s.score, 0) / firstHalf.length;
+    const lh = lastHalf.reduce((a, s2) => a + s2.score, 0) / lastHalf.length;
+    const fh = firstHalf.reduce((a, s2) => a + s2.score, 0) / firstHalf.length;
     if (lh > fh + 0.3) trend = "up";
     else if (fh > lh + 0.3) trend = "down";
   }
@@ -4911,8 +4911,8 @@ function mergePatchDocument(clientData, patched) {
 // client-card.js
 var esc2 = (value) => {
   if (value == null || value === "") return "";
-  const s = Array.isArray(value) ? value.filter(Boolean).join("+") : String(value).trim();
-  return s.replace(/\|/g, "/").replace(/\n+/g, " ").replace(/\s+/g, " ");
+  const s2 = Array.isArray(value) ? value.filter(Boolean).join("+") : String(value).trim();
+  return s2.replace(/\|/g, "/").replace(/\n+/g, " ").replace(/\s+/g, " ");
 };
 function serializeAnalysisAdmin(analysis) {
   if (!analysis) return "";
@@ -4945,11 +4945,11 @@ function serializePlanSummary(summary) {
     summary.overview ? `ov=${esc2(String(summary.overview).slice(0, 300))}` : ""
   ].filter(Boolean).join("\n");
 }
-function serializeList(items, max = 12) {
-  if (!items) return "";
-  if (Array.isArray(items)) return items.slice(0, max).map((i) => esc2(typeof i === "string" ? i : i?.text || i?.name || JSON.stringify(i))).join("+");
-  if (typeof items === "object") return esc2(JSON.stringify(items).slice(0, 400));
-  return esc2(String(items).slice(0, 400));
+function serializeList(items2, max = 12) {
+  if (!items2) return "";
+  if (Array.isArray(items2)) return items2.slice(0, max).map((i) => esc2(typeof i === "string" ? i : i?.text || i?.name || JSON.stringify(i))).join("+");
+  if (typeof items2 === "object") return esc2(JSON.stringify(items2).slice(0, 400));
+  return esc2(String(items2).slice(0, 400));
 }
 function serializePsychology(psychology) {
   if (!psychology) return "";
@@ -5166,9 +5166,9 @@ function selectChatSections(message, mode = "consultation") {
 function assembleChatContextPrompt(sections, selectedIds) {
   const lines = ["#CC chat v1 \u2014 NPCF \u043A\u043E\u043D\u0442\u0435\u043A\u0441\u0442"];
   for (const id of selectedIds) {
-    const text2 = sections[id];
-    if (!text2) continue;
-    lines.push(`##[${id}]`, text2);
+    const text3 = sections[id];
+    if (!text3) continue;
+    lines.push(`##[${id}]`, text3);
   }
   return lines.join("\n");
 }
@@ -5185,11 +5185,11 @@ function buildChatContext(userData, plan, message, mode = "consultation") {
 }
 
 // fitness/normalize.js
-function normalizeText(text2) {
-  return String(text2 || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9а-я\s-]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim();
+function normalizeText(text3) {
+  return String(text3 || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9а-я\s-]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim();
 }
-function tokenize(text2) {
-  const norm2 = normalizeText(text2);
+function tokenize(text3) {
+  const norm2 = normalizeText(text3);
   return norm2 ? norm2.split(" ") : [];
 }
 var BODY_PART_MATCH_ALIASES = {
@@ -5346,8 +5346,8 @@ function exerciseNameLookupKey(name) {
 }
 
 // fitness/exercise-labels-bg.js
-function norm(text2) {
-  return String(text2 || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s-]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim();
+function norm(text3) {
+  return String(text3 || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9\s-]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ").trim();
 }
 var BG_TEXT_FIXES = (
   /** @type {[RegExp, string][]} */
@@ -5626,8 +5626,8 @@ function fixBadAiName(ai, canonical2) {
   }
   return t;
 }
-function sanitizeBgText(text2) {
-  let t = String(text2 ?? "");
+function sanitizeBgText(text3) {
+  let t = String(text3 ?? "");
   for (const [re2, rep] of BG_TEXT_FIXES) t = t.replace(re2, rep);
   return t;
 }
@@ -5978,9 +5978,9 @@ var FREE_TEXT_GEAR_HINTS = [
   { keys: ["\u043F\u0435\u0439\u043A\u0430", "bench"], gear: [GEAR_BENCH] },
   { keys: ["\u0441\u0442\u043E\u043B", "chair"], gear: [GEAR_CHAIR] }
 ];
-function gearFromFreeText(text2) {
+function gearFromFreeText(text3) {
   const out = /* @__PURE__ */ new Set();
-  const n = normalizeText(text2);
+  const n = normalizeText(text3);
   if (!n) return out;
   for (const { keys, gear } of FREE_TEXT_GEAR_HINTS) {
     if (keys.some((k) => n.includes(normalizeText(k)))) {
@@ -6132,12 +6132,12 @@ function applyMetadataCorrections(raw, meta = {}) {
   };
 }
 function expandEquipmentAnswers(equipmentAnswers) {
-  const items = [];
+  const items2 = [];
   for (const a of equipmentAnswers || []) {
     if (!a || a === "\u0414\u0440\u0443\u0433\u043E") continue;
-    items.push(a);
+    items2.push(a);
   }
-  return items;
+  return items2;
 }
 function resolveAllowedGear(equipmentAnswers = [], pickedItems = []) {
   const gymKey = normalizeText(GYM_EQUIPMENT_OPTION);
@@ -6151,8 +6151,8 @@ function resolveAllowedGear(equipmentAnswers = [], pickedItems = []) {
       if (/elliptical|bike|ergometer|stepmill|skierg/i.test(h)) gear.add(GEAR_CARDIO_MACHINE);
     }
   }
-  const items = expandEquipmentAnswers(equipmentAnswers);
-  for (const answer of items) {
+  const items2 = expandEquipmentAnswers(equipmentAnswers);
+  for (const answer of items2) {
     const key = normalizeText(answer);
     if (key === pickerKey) continue;
     if (key === gymKey || key.includes("\u0437\u0430\u043B\u0430") || key.includes("gym")) return null;
@@ -6246,8 +6246,8 @@ var R = {
   easyVariant: /\b(assisted|kneeling push|knee push|wall push|incline push|on knees|modified|chair squat|box squat|sit to stand|band assisted)\b/,
   hardBw: /\b(decline push|diamond|close grip push|wide push|spiderman|pike push|deep|hindu|t push|staggered push|reverse grip push)\b/
 };
-function has(re2, s) {
-  return re2.test(s);
+function has(re2, s2) {
+  return re2.test(s2);
 }
 function equipKind(eq) {
   if (!eq || eq === "body weight") return "bodyweight";
@@ -6681,9 +6681,9 @@ function sanitizeFlags(flags = []) {
   const allowed = new Set(EFP_FLAGS);
   const out = [];
   for (const f of flags) {
-    const s = String(f || "").trim();
-    if (!s) continue;
-    if (allowed.has(s) || s.startsWith("needs_")) out.push(s);
+    const s2 = String(f || "").trim();
+    if (!s2) continue;
+    if (allowed.has(s2) || s2.startsWith("needs_")) out.push(s2);
   }
   return [...new Set(out)].slice(0, 12);
 }
@@ -6737,8 +6737,8 @@ function kvMetadataWins(kvRow, bundledRow) {
 }
 function effectiveKvMetadata(bundled = {}, kv = {}) {
   const out = {};
-  for (const [id, row] of Object.entries(kv || {})) {
-    if (kvMetadataWins(row, bundled?.[id])) out[id] = row;
+  for (const [id, row2] of Object.entries(kv || {})) {
+    if (kvMetadataWins(row2, bundled?.[id])) out[id] = row2;
   }
   return out;
 }
@@ -7088,8 +7088,8 @@ function buildExerciseCatalogSnippet(index, profile, allowedEquipment = null, op
     if (!groups.has(g)) groups.set(g, []);
     groups.get(g).push(entry);
   }
-  for (const items of groups.values()) {
-    items.sort((a, b) => {
+  for (const items2 of groups.values()) {
+    items2.sort((a, b) => {
       const pref = compareExercisePreference(a, b, profile);
       if (pref !== 0) return pref;
       return (a.name || "").localeCompare(b.name || "");
@@ -7106,9 +7106,9 @@ function buildExerciseCatalogSnippet(index, profile, allowedEquipment = null, op
   for (const g of orderedGroups) {
     const remaining = maxTotal - total;
     if (remaining <= 0) break;
-    const items = groups.get(g);
-    if (!items?.length) continue;
-    const slice = items.slice(0, Math.min(maxPerGroup, remaining));
+    const items2 = groups.get(g);
+    if (!items2?.length) continue;
+    const slice = items2.slice(0, Math.min(maxPerGroup, remaining));
     const part = slice.map((e) => e.name).join(", ");
     lines.push(`${g}: ${part}`);
     total += slice.length;
@@ -7439,9 +7439,9 @@ var ZONE_PATTERNS = [
   { re: /ръце|бицепс|трицепс/, patterns: ["triceps", "biceps"] },
   { re: /прасц/, patterns: ["calf"] }
 ];
-function parseZones(text2 = "") {
+function parseZones(text3 = "") {
   const out = [];
-  for (const part of String(text2).toLowerCase().split(/[,;/\n]+/)) {
+  for (const part of String(text3).toLowerCase().split(/[,;/\n]+/)) {
     for (const z of ZONE_PATTERNS) {
       if (z.re.test(part)) {
         out.push(...z.patterns);
@@ -7476,8 +7476,8 @@ function composeWeek(client) {
       general: [[2, 0], [3, 0], [3, 1], [3, 2], [4, 2]],
       endurance: [[1, 1], [2, 1], [2, 2], [2, 3], [3, 3]]
     };
-    const row = (table2[goal] || table2.general)[Math.min(4, Math.max(0, n - 2))];
-    [S, C] = row;
+    const row2 = (table2[goal] || table2.general)[Math.min(4, Math.max(0, n - 2))];
+    [S, C] = row2;
     if (n === 1) {
       S = 1;
       C = 0;
@@ -7773,15 +7773,15 @@ var ODD_NAMES = /^(swimming|elevator|cocoons|bottoms up|butt ups|body up|flag|st
 function oddity(entry) {
   const n = normalizeText(entry.name);
   const tokens = n.split(" ").length;
-  let s = Math.max(0, tokens - 3);
-  if (ODD_NAMES.test(n)) s += 8;
-  if (STAPLES.has(n)) s -= 3;
-  if (/\b(upright row|good morning|behind neck|behind head)\b/.test(n)) s += 2;
-  if (/\bv \d\b|\bpov\b|arm blaster|with towel|\(|\)|variation|version/.test(n)) s += 4;
-  if (/\b(exercise ball|stability ball|on ball|bosu|suspended|on bench|from bench|on box|with rope attachment)\b/.test(n)) s += 2;
-  if (/\b(one arm|single arm|alternate|alternating|one leg|single leg|twisting|rotation|kneeling)\b/.test(n)) s += 1;
-  if (/\b(reverse grip|close grip|wide grip|decline|guillotine|pin|board|jm|anti gravity|bradford|frankenstein|potty|zercher|jefferson|speed|sprint|skier|pirate|stalder|london|rocky|kick out)\b/.test(n)) s += 2;
-  return s;
+  let s2 = Math.max(0, tokens - 3);
+  if (ODD_NAMES.test(n)) s2 += 8;
+  if (STAPLES.has(n)) s2 -= 3;
+  if (/\b(upright row|good morning|behind neck|behind head)\b/.test(n)) s2 += 2;
+  if (/\bv \d\b|\bpov\b|arm blaster|with towel|\(|\)|variation|version/.test(n)) s2 += 4;
+  if (/\b(exercise ball|stability ball|on ball|bosu|suspended|on bench|from bench|on box|with rope attachment)\b/.test(n)) s2 += 2;
+  if (/\b(one arm|single arm|alternate|alternating|one leg|single leg|twisting|rotation|kneeling)\b/.test(n)) s2 += 1;
+  if (/\b(reverse grip|close grip|wide grip|decline|guillotine|pin|board|jm|anti gravity|bradford|frankenstein|potty|zercher|jefferson|speed|sprint|skier|pirate|stalder|london|rocky|kick out)\b/.test(n)) s2 += 2;
+  return s2;
 }
 function loadRank(kind, role, client, env) {
   const beginner = client.effLevel === 1;
@@ -7808,8 +7808,8 @@ function violatesRestrictions(entry, shape, client) {
   for (const inj of r.injuries) {
     if (inj.patterns.includes(shape.pattern)) return true;
     if (inj.names?.test(n)) return true;
-    const cap = inj.maxDiffPatterns?.[shape.pattern];
-    if (cap && (entry.diff ?? 2) > cap) return true;
+    const cap2 = inj.maxDiffPatterns?.[shape.pattern];
+    if (cap2 && (entry.diff ?? 2) > cap2) return true;
   }
   for (const a of r.avoid) {
     if (a.patterns?.includes(shape.pattern)) return true;
@@ -7954,10 +7954,10 @@ function fitSessionTime(exercises, minutes) {
     if (!over()) break;
     ex.restSeconds = Math.min(ex.restSeconds, restFloor[ex.role] ?? 45);
   }
-  for (const cap of [3, 2]) {
+  for (const cap2 of [3, 2]) {
     for (const ex of out) {
       if (!over()) break;
-      if (ex.sets > cap) ex.sets = cap;
+      if (ex.sets > cap2) ex.sets = cap2;
     }
   }
   while (over() && out.length > 3) out.splice(out.length - 1, 1);
@@ -7966,7 +7966,7 @@ function fitSessionTime(exercises, minutes) {
 function pickByPattern(pool, patterns, client, count2, { dayUsed, weekUsed = null, filter = () => true, sortKey = null }) {
   const out = [];
   const seenTargets = /* @__PURE__ */ new Set();
-  const list4 = pool.map((e) => ({ e, s: exerciseShape(e) })).filter(({ e, s }) => patterns.includes(s.pattern) && !dayUsed.has(e.id) && !violatesRestrictions(e, s, client) && filter(e, s)).sort((a, b) => (weekUsed ? Number(weekUsed.has(a.e.id)) - Number(weekUsed.has(b.e.id)) : 0) || (sortKey ? sortKey(a.e) - sortKey(b.e) : 0) || oddity(a.e) - oddity(b.e) || a.e.name.localeCompare(b.e.name));
+  const list4 = pool.map((e) => ({ e, s: exerciseShape(e) })).filter(({ e, s: s2 }) => patterns.includes(s2.pattern) && !dayUsed.has(e.id) && !violatesRestrictions(e, s2, client) && filter(e, s2)).sort((a, b) => (weekUsed ? Number(weekUsed.has(a.e.id)) - Number(weekUsed.has(b.e.id)) : 0) || (sortKey ? sortKey(a.e) - sortKey(b.e) : 0) || oddity(a.e) - oddity(b.e) || a.e.name.localeCompare(b.e.name));
   const baseName = (e) => normalizeText(e.name.replace(/\(.*?\)|\bv\.?\s*\d+\b/g, ""));
   const seenNames = /* @__PURE__ */ new Set();
   const take = (e) => {
@@ -8180,7 +8180,7 @@ function buildTrainingProgram({
       return { day: d.day, focus: "\u041F\u043E\u0447\u0438\u0432\u043A\u0430 \u2014 \u043B\u0435\u043A\u043E \u0445\u043E\u0434\u0435\u043D\u0435 \u0438 \u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435", type: "rest", durationMin: 0, warmup: [], exercises: [], cooldown: [] };
     }
     const dayUsed = /* @__PURE__ */ new Set();
-    let items = [];
+    let items2 = [];
     let focus = "";
     let region = "full";
     if (d.kind === "S") {
@@ -8191,7 +8191,7 @@ function buildTrainingProgram({
       for (const slot of ordered.slice(0, budget)) {
         const patterns = expandSlotPatterns(slot, prio);
         let got = pickExercise(pool, patterns, slot.role, client, { dayUsed, weekUsed, env }) || (slot.role === "main" || slot.role === "sec" ? pickExercise(pool, patterns, "acc", client, { dayUsed, weekUsed, env }) : null);
-        const fallback = !got ? pickExercise(pool, ACC_FALLBACK.filter((p) => !items.some((it) => it.pattern === p)), "acc", client, { dayUsed, weekUsed, env }) : null;
+        const fallback = !got ? pickExercise(pool, ACC_FALLBACK.filter((p) => !items2.some((it) => it.pattern === p)), "acc", client, { dayUsed, weekUsed, env }) : null;
         const chosen = got || fallback;
         if (!chosen) {
           issues.push(`${d.day}: \u043D\u044F\u043C\u0430 \u0443\u043F\u0440\u0430\u0436\u043D\u0435\u043D\u0438\u0435 \u0437\u0430 ${slot.role} [${patterns.join(", ")}]`);
@@ -8201,31 +8201,31 @@ function buildTrainingProgram({
         dayUsed.add(got.entry.id);
         weekUsed.add(got.entry.id);
         const dose = doseFor(client.goal, slot.role, client.effLevel, { name: got.entry.name, rpeCap: client.restrictions.rpeCap, isHold: got.entry.exerciseType === "duration" });
-        items.push({ entry: got.entry, role: slot.role, pattern: got.pattern, ...dose, notes: "" });
+        items2.push({ entry: got.entry, role: slot.role, pattern: got.pattern, ...dose, notes: "" });
       }
       if (["fat_loss", "general", "recomp"].includes(client.goal) && client.minutes >= 45 && !counts.C && !counts.I) {
         const fin = cardioSession(pool, client, 18, dayUsed, weekUsed)[0];
-        if (fin) items.push({ ...fin, reps: "8-10 \u043C\u0438\u043D", role: "finisher", notes: "\u0424\u0438\u043D\u0438\u0448\u044A\u0440: \u0440\u0430\u0432\u043D\u043E\u043C\u0435\u0440\u043D\u043E \u0442\u0435\u043C\u043F\u043E, \u0437\u043E\u043D\u0430 2\u20133." });
+        if (fin) items2.push({ ...fin, reps: "8-10 \u043C\u0438\u043D", role: "finisher", notes: "\u0424\u0438\u043D\u0438\u0448\u044A\u0440: \u0440\u0430\u0432\u043D\u043E\u043C\u0435\u0440\u043D\u043E \u0442\u0435\u043C\u043F\u043E, \u0437\u043E\u043D\u0430 2\u20133." });
       }
-      items = fitSessionTime(items, client.minutes);
+      items2 = fitSessionTime(items2, client.minutes);
       if (keys[sCounter - 1] === "REHAB" && client.minutes >= 45) {
         for (const m of mobilitySession(pool, client, 30, dayUsed).filter((x) => x.role === "mobility").slice(0, client.minutes >= 60 ? 3 : 2)) {
           dayUsed.add(m.entry.id);
-          items.push({ ...m, pattern: "stretch" });
+          items2.push({ ...m, pattern: "stretch" });
         }
       }
     } else if (d.kind === "C") {
       focus = "\u041A\u0430\u0440\u0434\u0438\u043E \u0437\u043E\u043D\u0430 2 \u2014 \u0430\u0435\u0440\u043E\u0431\u043D\u0430 \u0431\u0430\u0437\u0430, \u0438\u0437\u0433\u0430\u0440\u044F\u043D\u0435 \u043D\u0430 \u043C\u0430\u0437\u043D\u0438\u043D\u0438, \u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435";
-      items = cardioSession(pool, client, client.minutes, dayUsed, weekUsed);
+      items2 = cardioSession(pool, client, client.minutes, dayUsed, weekUsed);
     } else if (d.kind === "I") {
       focus = "\u0418\u043D\u0442\u0435\u0440\u0432\u0430\u043B\u0438 \u2014 \u043A\u043E\u043D\u0434\u0438\u0446\u0438\u044F \u0438 VO2max, \u043A\u0440\u0430\u0442\u043A\u0438 \u0443\u0441\u0438\u043B\u0438\u044F \u0441 \u043F\u043E\u0447\u0438\u0432\u043A\u0438";
-      items = intervalSession(pool, client, client.minutes, dayUsed, weekUsed);
+      items2 = intervalSession(pool, client, client.minutes, dayUsed, weekUsed);
     } else {
       focus = "\u041C\u043E\u0431\u0438\u043B\u043D\u043E\u0441\u0442 \u2014 \u043F\u043E\u0434\u0432\u0438\u0436\u043D\u043E\u0441\u0442 \u043D\u0430 \u0441\u0442\u0430\u0432\u0438\u0442\u0435, \u0441\u0442\u043E\u0439\u043A\u0430 \u0438 \u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435";
-      items = mobilitySession(pool, client, client.minutes, dayUsed, weekUsed);
+      items2 = mobilitySession(pool, client, client.minutes, dayUsed, weekUsed);
     }
-    for (const it of items) weekUsed.add(it.entry.id);
-    if (!items.length) issues.push(`${d.day}: \u043F\u0440\u0430\u0437\u043D\u0430 \u0441\u0435\u0441\u0438\u044F (${d.kind})`);
+    for (const it of items2) weekUsed.add(it.entry.id);
+    if (!items2.length) issues.push(`${d.day}: \u043F\u0440\u0430\u0437\u043D\u0430 \u0441\u0435\u0441\u0438\u044F (${d.kind})`);
     return {
       day: d.day,
       focus,
@@ -8233,14 +8233,14 @@ function buildTrainingProgram({
       durationMin: client.minutes,
       warmup: warmupFor(d.kind, region),
       cooldown: cooldownFor(d.kind),
-      exercises: items.map((it) => ({
+      exercises: items2.map((it) => ({
         exerciseId: it.entry.id,
         alternativeIds: alternativesFor(
           pool,
           { ...it, pattern: it.pattern || exerciseShape(it.entry).pattern },
           client,
           env,
-          new Set(items.map((x) => x.entry.id))
+          new Set(items2.map((x) => x.entry.id))
         ),
         displayName: it.entry.nameBg || "",
         canonicalName: it.entry.name,
@@ -8528,16 +8528,16 @@ var TRANSLATE_SYSTEM_PROMPT = `\u0422\u0438 \u0441\u0438 \u0435\u043A\u0441\u043
 - core bracing \u2192 \u0441\u0442\u044F\u0433\u0430\u043D\u0435 \u043D\u0430 \u043A\u043E\u0440\u0435\u043C\u043D\u0438\u044F \u043A\u043E\u0440\u0441\u0435\u0442
 \u0417\u0430\u043F\u0430\u0437\u0438 HTML \u0442\u0430\u0433\u043E\u0432\u0435, \u0430\u043A\u043E \u0438\u043C\u0430. \u0412\u0440\u044A\u0449\u0430\u0439 \u0421\u0410\u041C\u041E \u0432\u0430\u043B\u0438\u0434\u0435\u043D JSON \u0431\u0435\u0437 markdown.`;
 function contentHash(name, instructionsEn) {
-  const s = `${name}
+  const s2 = `${name}
 ${instructionsEn}`;
   let h1 = 2166136261;
-  for (let i = 0; i < s.length; i += 1) {
-    h1 ^= s.charCodeAt(i);
+  for (let i = 0; i < s2.length; i += 1) {
+    h1 ^= s2.charCodeAt(i);
     h1 = Math.imul(h1, 16777619);
   }
   let h2 = 5381;
-  for (let i = 0; i < s.length; i += 1) {
-    h2 = Math.imul(h2, 33) ^ s.charCodeAt(i);
+  for (let i = 0; i < s2.length; i += 1) {
+    h2 = Math.imul(h2, 33) ^ s2.charCodeAt(i);
   }
   return `${(h1 >>> 0).toString(16).padStart(8, "0")}${(h2 >>> 0).toString(16).padStart(8, "0")}`;
 }
@@ -8550,32 +8550,32 @@ function needsTranslation(ex, existing, force = false) {
   return cur.sourceHash !== contentHash(ex.name, en);
 }
 function buildTranslateUserPayload(batch) {
-  const items = batch.map((ex) => ({
+  const items2 = batch.map((ex) => ({
     id: String(ex.id),
     nameEn: ex.name || "",
     equipment: ex.equipment || "",
     instructionsEn: pickInstructionsEn(ex.instructions).slice(0, 900),
     suggestedNameBg: localizeExerciseDisplayName(ex.name, "", ex.equipment)
   }));
-  return `\u041F\u0440\u0435\u0432\u0435\u0434\u0438 \u0441\u043B\u0435\u0434\u043D\u0438\u0442\u0435 ${items.length} \u0443\u043F\u0440\u0430\u0436\u043D\u0435\u043D\u0438\u044F. \u0417\u0430 \u0432\u0441\u044F\u043A\u043E \u0432\u044A\u0440\u043D\u0438 nameBg (\u043A\u0440\u0430\u0442\u043A\u043E \u0431\u044A\u043B\u0433\u0430\u0440\u0441\u043A\u043E \u0438\u043C\u0435) \u0438 instructionsBg (\u043F\u044A\u043B\u0435\u043D \u043F\u0440\u0435\u0432\u043E\u0434 \u043D\u0430 \u0438\u043D\u0441\u0442\u0440\u0443\u043A\u0446\u0438\u0438\u0442\u0435).
+  return `\u041F\u0440\u0435\u0432\u0435\u0434\u0438 \u0441\u043B\u0435\u0434\u043D\u0438\u0442\u0435 ${items2.length} \u0443\u043F\u0440\u0430\u0436\u043D\u0435\u043D\u0438\u044F. \u0417\u0430 \u0432\u0441\u044F\u043A\u043E \u0432\u044A\u0440\u043D\u0438 nameBg (\u043A\u0440\u0430\u0442\u043A\u043E \u0431\u044A\u043B\u0433\u0430\u0440\u0441\u043A\u043E \u0438\u043C\u0435) \u0438 instructionsBg (\u043F\u044A\u043B\u0435\u043D \u043F\u0440\u0435\u0432\u043E\u0434 \u043D\u0430 \u0438\u043D\u0441\u0442\u0440\u0443\u043A\u0446\u0438\u0438\u0442\u0435).
 
 \u0424\u043E\u0440\u043C\u0430\u0442 \u043D\u0430 \u043E\u0442\u0433\u043E\u0432\u043E\u0440\u0430 (\u0441\u0442\u0440\u043E\u0433\u043E):
 {"translations":[{"id":"...","nameBg":"...","instructionsBg":"..."}]}
 
-${JSON.stringify({ exercises: items })}`;
+${JSON.stringify({ exercises: items2 })}`;
 }
 function normalizeBatchResult(parsed, batch) {
   const list4 = parsed?.translations || parsed?.exercises || (Array.isArray(parsed) ? parsed : []);
-  const byId = new Map(list4.map((row) => [String(row.id), row]));
+  const byId = new Map(list4.map((row2) => [String(row2.id), row2]));
   const out = {};
   for (const ex of batch) {
     const id = String(ex.id);
-    const row = byId.get(id);
-    if (!row?.nameBg && !row?.instructionsBg) continue;
+    const row2 = byId.get(id);
+    if (!row2?.nameBg && !row2?.instructionsBg) continue;
     const en = pickInstructionsEn(ex.instructions);
     out[id] = {
-      nameBg: String(row.nameBg || "").trim(),
-      instructionsBg: String(row.instructionsBg || "").trim(),
+      nameBg: String(row2.nameBg || "").trim(),
+      instructionsBg: String(row2.instructionsBg || "").trim(),
       sourceHash: contentHash(ex.name, en),
       translatedAt: (/* @__PURE__ */ new Date()).toISOString()
     };
@@ -8623,12 +8623,12 @@ async function callGeminiTranslate(apiKey, user, model = DEFAULT_TRANSLATE_MODEL
   }
   const data = await res.json();
   const finish = data.candidates?.[0]?.finishReason;
-  const text2 = data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought)?.map((p) => p.text).join("") || "";
-  if (!text2) throw new Error(`Gemini: \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440 (${finish || "unknown"})`);
+  const text3 = data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought)?.map((p) => p.text).join("") || "";
+  if (!text3) throw new Error(`Gemini: \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440 (${finish || "unknown"})`);
   try {
-    return JSON.parse(text2);
+    return JSON.parse(text3);
   } catch (e) {
-    throw new Error(`Gemini JSON parse: ${e.message}; finish=${finish}; tail=${text2.slice(-120)}`);
+    throw new Error(`Gemini JSON parse: ${e.message}; finish=${finish}; tail=${text3.slice(-120)}`);
   }
 }
 function listPendingExercises(all, existing, { force = false, limit: limit2 = 0 } = {}) {
@@ -8636,10 +8636,10 @@ function listPendingExercises(all, existing, { force = false, limit: limit2 = 0 
   if (limit2 > 0) pending = pending.slice(0, limit2);
   return pending;
 }
-function chunkBatches(items, batchSize = DEFAULT_BATCH_SIZE) {
+function chunkBatches(items2, batchSize = DEFAULT_BATCH_SIZE) {
   const batches = [];
-  for (let i = 0; i < items.length; i += batchSize) {
-    batches.push(items.slice(i, i + batchSize));
+  for (let i = 0; i < items2.length; i += batchSize) {
+    batches.push(items2.slice(i, i + batchSize));
   }
   return batches;
 }
@@ -8722,24 +8722,24 @@ ${JSON.stringify({ exercises })}`;
 }
 function normalizeClassifyResult(parsed, batch) {
   const list4 = parsed?.classifications || parsed?.exercises || (Array.isArray(parsed) ? parsed : []);
-  const byId = new Map(list4.map((row) => [String(row.id), row]));
+  const byId = new Map(list4.map((row2) => [String(row2.id), row2]));
   const out = {};
   for (const ex of batch) {
     const id = String(ex.id);
-    const row = byId.get(id);
+    const row2 = byId.get(id);
     const en = pickInstructionsEn(ex.instructions);
     const hash = classifyContentHash(ex.name || "", ex.equipment || "", en);
-    if (!row) continue;
-    const motor = clampDiff(row.motor ?? row.diff);
-    const coordination = clampDiff(row.coordination ?? row.diff);
-    const plyometric = Boolean(row.plyometric);
+    if (!row2) continue;
+    const motor = clampDiff(row2.motor ?? row2.diff);
+    const coordination = clampDiff(row2.coordination ?? row2.diff);
+    const plyometric = Boolean(row2.plyometric);
     const diff = deriveDiffFromDimensions({
       motor,
       coordination,
       plyometric,
-      diff: row.diff
+      diff: row2.diff
     });
-    let flags = sanitizeFlags(row.flags);
+    let flags = sanitizeFlags(row2.flags);
     if (plyometric && !flags.includes("plyometric")) flags.push("plyometric");
     if (plyometric && !flags.includes("advanced")) flags.push("advanced");
     if (motor >= 3 || coordination >= 3) {
@@ -8750,8 +8750,8 @@ function normalizeClassifyResult(parsed, batch) {
     }
     const corrected = applyMetadataCorrections(ex, {
       diff,
-      gf: clampScore(row.gf),
-      gm: clampScore(row.gm),
+      gf: clampScore(row2.gf),
+      gm: clampScore(row2.gm),
       flags
     });
     out[id] = {
@@ -8796,9 +8796,9 @@ async function callGeminiClassify(apiKey, user, model = DEFAULT_CLASSIFY_MODEL) 
     throw new Error(`Gemini ${res.status}: ${err2.slice(0, 400)}`);
   }
   const data = await res.json();
-  const text2 = data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought)?.map((p) => p.text).join("") || "";
-  if (!text2) throw new Error("Gemini: \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
-  return JSON.parse(text2);
+  const text3 = data.candidates?.[0]?.content?.parts?.filter((p) => !p.thought)?.map((p) => p.text).join("") || "";
+  if (!text3) throw new Error("Gemini: \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
+  return JSON.parse(text3);
 }
 function listPendingClassifications(all, existing, { force = false, limit: limit2 = 0 } = {}) {
   let pending = all.filter((ex) => needsClassification(ex, existing, force));
@@ -8825,8 +8825,8 @@ async function classifyBatchResilient(apiKey, batch, model = DEFAULT_CLASSIFY_MO
 function classificationStats(all, existing) {
   const total = all.length;
   const curated = all.filter((ex) => {
-    const row = existing[String(ex.id)];
-    return row?.aiClassified && (row.efpVersion ?? 0) >= EFP_VERSION && !row.heuristicOnly;
+    const row2 = existing[String(ex.id)];
+    return row2?.aiClassified && (row2.efpVersion ?? 0) >= EFP_VERSION && !row2.heuristicOnly;
   }).length;
   const pending = all.filter((ex) => needsClassification(ex, existing, false)).length;
   return { total, curated, done: curated, remaining: pending, stored: Object.keys(existing).length };
@@ -8899,8 +8899,8 @@ function parseCsvList(value) {
   if (Array.isArray(value)) return value.map((v) => String(v).trim()).filter(Boolean);
   return String(value || "").split(/[,;]+/).map((v) => v.trim()).filter(Boolean);
 }
-function uniqueList(items) {
-  return [...new Set(items.filter(Boolean))];
+function uniqueList(items2) {
+  return [...new Set(items2.filter(Boolean))];
 }
 function buildCatalogRecord(entry, raw = null, bundledMeta = {}, kvMeta = {}, bundledTr = {}, kvTr = {}) {
   const id = String(entry?.id ?? "");
@@ -8978,28 +8978,28 @@ function filterCatalogRecords(records, opts = {}) {
   const category = String(opts.category || "");
   const pattern = String(opts.pattern || "");
   const mechanic = String(opts.mechanic || "");
-  return (records || []).filter((row) => {
-    if (diff && row.diff !== diff) return false;
-    if (equip && row.equipNorm !== equip && row.effectiveEquipNorm !== equip) return false;
-    if (excluded === "yes" && !row.excluded) return false;
-    if (excluded === "no" && row.excluded) return false;
-    if (overridden === "metadata" && !row.overridden?.metadata) return false;
-    if (overridden === "translation" && !row.overridden?.translation) return false;
-    if (category && row.category !== category) return false;
-    if (pattern && row.pattern !== pattern) return false;
-    if (mechanic && row.mechanic !== mechanic) return false;
+  return (records || []).filter((row2) => {
+    if (diff && row2.diff !== diff) return false;
+    if (equip && row2.equipNorm !== equip && row2.effectiveEquipNorm !== equip) return false;
+    if (excluded === "yes" && !row2.excluded) return false;
+    if (excluded === "no" && row2.excluded) return false;
+    if (overridden === "metadata" && !row2.overridden?.metadata) return false;
+    if (overridden === "translation" && !row2.overridden?.translation) return false;
+    if (category && row2.category !== category) return false;
+    if (pattern && row2.pattern !== pattern) return false;
+    if (mechanic && row2.mechanic !== mechanic) return false;
     if (!q) return true;
     const hay = [
-      row.id,
-      row.name,
-      row.nameBg,
-      row.displayName,
-      row.equipment,
-      row.target,
-      row.bodyPart,
-      row.pattern,
-      ...row.flags || [],
-      ...row.gear || []
+      row2.id,
+      row2.name,
+      row2.nameBg,
+      row2.displayName,
+      row2.equipment,
+      row2.target,
+      row2.bodyPart,
+      row2.pattern,
+      ...row2.flags || [],
+      ...row2.gear || []
     ].join(" ");
     return normalizeText(hay).includes(q);
   });
@@ -9089,24 +9089,24 @@ function exportCatalogPayload(records) {
     version: 1,
     exportedAt: (/* @__PURE__ */ new Date()).toISOString(),
     count: records.length,
-    exercises: records.map((row) => ({
-      id: row.id,
-      name: row.name,
-      equipment: row.equipment,
-      target: row.target,
-      bodyPart: row.bodyPart,
+    exercises: records.map((row2) => ({
+      id: row2.id,
+      name: row2.name,
+      equipment: row2.equipment,
+      target: row2.target,
+      bodyPart: row2.bodyPart,
       metadata: {
-        diff: row.diff,
-        gf: row.gf,
-        gm: row.gm,
-        flags: row.flags,
-        gear: row.gear,
-        effectiveEquipNorm: row.effectiveEquipNorm,
-        excluded: row.excluded
+        diff: row2.diff,
+        gf: row2.gf,
+        gm: row2.gm,
+        flags: row2.flags,
+        gear: row2.gear,
+        effectiveEquipNorm: row2.effectiveEquipNorm,
+        excluded: row2.excluded
       },
       translation: {
-        nameBg: row.nameBg,
-        instructionsBg: row.instructionsBg
+        nameBg: row2.nameBg,
+        instructionsBg: row2.instructionsBg
       }
     }))
   };
@@ -9116,19 +9116,19 @@ function importCatalogPayload(payload = {}, metadataStore = {}, translationStore
   let updated = 0;
   let metadata = { ...metadataStore };
   let translations = { ...translationStore };
-  for (const row of rows) {
-    const id = String(row?.id ?? "");
+  for (const row2 of rows) {
+    const id = String(row2?.id ?? "");
     if (!id) continue;
     const patch = normalizeCatalogPatch({
-      diff: row?.metadata?.diff,
-      gf: row?.metadata?.gf,
-      gm: row?.metadata?.gm,
-      flags: row?.metadata?.flags,
-      gear: row?.metadata?.gear,
-      effectiveEquipNorm: row?.metadata?.effectiveEquipNorm,
-      excluded: row?.metadata?.excluded,
-      nameBg: row?.translation?.nameBg,
-      instructionsBg: row?.translation?.instructionsBg
+      diff: row2?.metadata?.diff,
+      gf: row2?.metadata?.gf,
+      gm: row2?.metadata?.gm,
+      flags: row2?.metadata?.flags,
+      gear: row2?.metadata?.gear,
+      effectiveEquipNorm: row2?.metadata?.effectiveEquipNorm,
+      excluded: row2?.metadata?.excluded,
+      nameBg: row2?.translation?.nameBg,
+      instructionsBg: row2?.translation?.instructionsBg
     });
     if (patch.errors.length && !patch.metadata && !patch.translation) continue;
     const applied = applyCatalogPatchToStores(id, patch, metadata, translations);
@@ -9736,9 +9736,9 @@ function strengthFocus(splitInfo, index, priority) {
 }
 function computeWeekCounts(goal, freq) {
   const alloc = GOAL_ALLOC[goal] || GOAL_ALLOC.shape;
-  const s = Math.min(pickMid(alloc.S), freq);
+  const s2 = Math.min(pickMid(alloc.S), freq);
   return {
-    S: s,
+    S: s2,
     C2: pickMid(alloc.C2),
     CI: pickMid(alloc.CI),
     M: pickMid(alloc.M)
@@ -9898,7 +9898,7 @@ function auditPlanDsl(plan, dslSpec) {
     if (counts.main > budget.compound + budget.isolation + 1) {
       issues.push(`${day2.day}: \u0442\u0432\u044A\u0440\u0434\u0435 \u043C\u043D\u043E\u0433\u043E \u043E\u0441\u043D\u043E\u0432\u043D\u0438 \u0443\u043F\u0440\u0430\u0436\u043D\u0435\u043D\u0438\u044F (${counts.main} > ${budget.compound + budget.isolation + 1})`);
     }
-    const totalSets = day2.exercises.reduce((s, e) => s + (Number(e.sets) || 0), 0);
+    const totalSets = day2.exercises.reduce((s2, e) => s2 + (Number(e.sets) || 0), 0);
     if (totalSets > 0 && (totalSets < 10 || totalSets > 22)) {
       issues.push(`${day2.day}: \u043E\u0431\u0449\u0438 \u0441\u0435\u0440\u0438\u0438 ${totalSets} \u0438\u0437\u0432\u044A\u043D 12\u201320 (DSL volume)`);
     }
@@ -9970,8 +9970,8 @@ var GOAL_TAG_BY_ANSWER = {
 function capGuidelineTexts(texts, maxItems = MAX_GUIDELINE_ITEMS, maxChars = MAX_GUIDELINE_CHARS) {
   const result = [];
   let total = 0;
-  for (const text2 of texts) {
-    const t = String(text2 || "").trim();
+  for (const text3 of texts) {
+    const t = String(text3 || "").trim();
     if (!t) continue;
     if (result.length >= maxItems) break;
     const remaining = maxChars - total;
@@ -10013,10 +10013,10 @@ function parseChunkTags(raw) {
       raw.map((t) => String(t || "").trim().toLowerCase()).filter(Boolean)
     );
   }
-  const s = String(raw || "").trim().toLowerCase();
-  if (!s) return [];
-  if (/\(в\d/i.test(s)) return [s];
-  return repairQuestionnaireTags(s.split(",").map((t) => t.trim()).filter(Boolean));
+  const s2 = String(raw || "").trim().toLowerCase();
+  if (!s2) return [];
+  if (/\(в\d/i.test(s2)) return [s2];
+  return repairQuestionnaireTags(s2.split(",").map((t) => t.trim()).filter(Boolean));
 }
 function repairQuestionnaireTags(tags) {
   if (!tags.length) return tags;
@@ -10240,9 +10240,9 @@ var ADMIN_EQUIPMENT_HINTS = [
   { keys: ["\u0442\u043E\u043F\u043A\u0430", "ball"], hints: ["stability ball"] },
   { keys: ["trx", "\u0440\u0435\u043C\u044A\u043A", "\u043F\u043E\u0434\u0432\u0435\u0441\u043A"], hints: ["body weight"] }
 ];
-function equipmentHintTokensFromText(text2) {
+function equipmentHintTokensFromText(text3) {
   const out = /* @__PURE__ */ new Set();
-  const n = normalizeText(text2);
+  const n = normalizeText(text3);
   if (!n) return out;
   for (const { keys, hints } of ADMIN_EQUIPMENT_HINTS) {
     if (keys.some((k) => n.includes(normalizeText(k)))) {
@@ -10252,14 +10252,14 @@ function equipmentHintTokensFromText(text2) {
   return out;
 }
 function expandEquipmentAnswers2(equipmentAnswers) {
-  const items = [];
+  const items2 = [];
   for (const answer of equipmentAnswers || []) {
     for (const part of String(answer).split(/[,;\n]/)) {
       const t = part.trim();
-      if (t) items.push(t);
+      if (t) items2.push(t);
     }
   }
-  return items;
+  return items2;
 }
 function allowedEquipmentFromBrief(clientProfile = "", exampleScheme = "") {
   const { equipmentList } = parseAdminBriefConstraints(clientProfile, exampleScheme);
@@ -10295,7 +10295,7 @@ function buildAdminHardRulesBlock(constraints) {
   if (constraints.schedule?.length) {
     parts.push(
       "\u0413\u0420\u0410\u0424\u0418\u041A \u0418 \u0421\u0422\u0420\u0423\u041A\u0422\u0423\u0420\u0410 \u041D\u0410 \u0421\u0415\u0414\u041C\u0418\u0426\u0410\u0422\u0410:",
-      ...constraints.schedule.map((s) => `\u2022 ${s}`)
+      ...constraints.schedule.map((s2) => `\u2022 ${s2}`)
     );
   }
   if (!parts.length) return "";
@@ -10384,10 +10384,10 @@ function resolveGuidelineLayers(tags, adminConfig = null, options = {}) {
   const adminArchitecture = [];
   const hardcodedIndividual = [];
   const seen = /* @__PURE__ */ new Set();
-  const push = (list4, text2) => {
-    if (!text2 || seen.has(text2)) return;
-    seen.add(text2);
-    list4.push(text2);
+  const push = (list4, text3) => {
+    if (!text3 || seen.has(text3)) return;
+    seen.add(text3);
+    list4.push(text3);
   };
   for (const chunk of adminChunks) {
     if (!chunk.text || !shouldIncludeAdminChunk(chunk, tagSet)) continue;
@@ -10864,7 +10864,7 @@ function matchExercise(index, {
   scored.sort((a, b) => b.score - a.score);
   if (scored.length && scored[0].score >= MATCH_THRESHOLD) {
     const bestScore = scored[0].score;
-    const ties = scored.filter((s) => s.score >= bestScore - 0.02).map((s) => s.entry);
+    const ties = scored.filter((s2) => s2.score >= bestScore - 0.02).map((s2) => s2.entry);
     const best = pickPreferredExercise(ties, exerciseProfile) || scored[0].entry;
     return { entry: best, score: Math.min(1, Number(bestScore.toFixed(3))), usedFallback: false };
   }
@@ -11047,8 +11047,8 @@ function allowedEquipmentSet(equipmentAnswers, pickedItems = []) {
     const { equipHints } = expandApparatusIds(pickedItems);
     for (const h of equipHints) set.add(h);
   }
-  const items = expandEquipmentAnswers2(equipmentAnswers);
-  for (const answer of items) {
+  const items2 = expandEquipmentAnswers2(equipmentAnswers);
+  for (const answer of items2) {
     const key = normalizeText(answer);
     if (key === pickerKey) continue;
     if (EQUIPMENT_MAP[key] === null || key.includes("\u0437\u0430\u043B\u0430") || key.includes("gym")) {
@@ -11066,8 +11066,8 @@ function normalizeAdminGuidelines(raw) {
   const foundation = String(raw?.foundation || "").trim().slice(0, MAX_FOUNDATION_CHARS);
   const chunks = (Array.isArray(raw?.chunks) ? raw.chunks : []).slice(0, MAX_ADMIN_CHUNKS).map((chunk) => {
     const tags = parseChunkTags(chunk?.tags);
-    const text2 = String(chunk?.text || "").trim().slice(0, 500);
-    return text2 ? { tags, text: text2 } : null;
+    const text3 = String(chunk?.text || "").trim().slice(0, 500);
+    return text3 ? { tags, text: text3 } : null;
   }).filter(Boolean);
   return { foundation, chunks, updatedAt: raw?.updatedAt || null };
 }
@@ -11137,8 +11137,8 @@ async function callGemini(env, { system, user, temperature = 0.4, maxOutputToken
   const candidate = data.candidates?.[0];
   const finishReason = candidate?.finishReason || "";
   const parts = candidate?.content?.parts || [];
-  const text2 = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join("") || parts.map((p) => p.text).filter(Boolean).join("");
-  if (!text2) {
+  const text3 = parts.filter((p) => !p.thought && p.text).map((p) => p.text).join("") || parts.map((p) => p.text).filter(Boolean).join("");
+  if (!text3) {
     throw new Error(`Gemini: \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440${finishReason ? ` (${finishReason})` : ""}`);
   }
   if (finishReason === "MAX_TOKENS") {
@@ -11149,7 +11149,7 @@ async function callGemini(env, { system, user, temperature = 0.4, maxOutputToken
     err2.truncated = true;
     throw err2;
   }
-  return text2;
+  return text3;
 }
 async function callOpenAI(env, { system, user, temperature = 0.4, maxOutputTokens = 8192, jsonMode = true }) {
   const model = env.OPENAI_MODEL || DEFAULT_OPENAI_MODEL;
@@ -11176,9 +11176,9 @@ async function callOpenAI(env, { system, user, temperature = 0.4, maxOutputToken
   }
   const data = await res.json();
   const choice = data.choices?.[0];
-  const text2 = choice?.message?.content || "";
+  const text3 = choice?.message?.content || "";
   const finishReason = choice?.finish_reason || "";
-  if (!text2) throw new Error("OpenAI: \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
+  if (!text3) throw new Error("OpenAI: \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
   if (finishReason === "length") {
     const err2 = (
       /** @type {WorkerError} */
@@ -11187,7 +11187,7 @@ async function callOpenAI(env, { system, user, temperature = 0.4, maxOutputToken
     err2.truncated = true;
     throw err2;
   }
-  return text2;
+  return text3;
 }
 async function callDeepSeek(env, { system, user, temperature = 0.4, maxOutputTokens = 8192, jsonMode = true }) {
   const model = resolveDeepSeekModel(env.DEEPSEEK_MODEL);
@@ -11215,8 +11215,8 @@ async function callDeepSeek(env, { system, user, temperature = 0.4, maxOutputTok
   }
   const data = await res.json();
   const choice = data.choices?.[0];
-  const text2 = String(choice?.message?.content || "");
-  if (!text2.trim()) throw new Error("DeepSeek: \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
+  const text3 = String(choice?.message?.content || "");
+  if (!text3.trim()) throw new Error("DeepSeek: \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
   if (choice?.finish_reason === "length") {
     const err2 = (
       /** @type {WorkerError} */
@@ -11225,7 +11225,7 @@ async function callDeepSeek(env, { system, user, temperature = 0.4, maxOutputTok
     err2.truncated = true;
     throw err2;
   }
-  return text2;
+  return text3;
 }
 async function callAI(env, opts) {
   const errors = [];
@@ -11255,8 +11255,8 @@ async function callAI(env, opts) {
   }
   throw new Error(`\u0412\u0441\u0438\u0447\u043A\u0438 AI \u0434\u043E\u0441\u0442\u0430\u0432\u0447\u0438\u0446\u0438 \u043E\u0442\u043A\u0430\u0437\u0430\u0445\u0430: ${errors.join(" | ") || "\u043B\u0438\u043F\u0441\u0432\u0430\u0442 API \u043A\u043B\u044E\u0447\u043E\u0432\u0435"}`);
 }
-function parseAiJson(text2) {
-  let t = String(text2 || "").trim();
+function parseAiJson(text3) {
+  let t = String(text3 || "").trim();
   if (!t) throw new Error("AI \u043E\u0442\u0433\u043E\u0432\u043E\u0440\u044A\u0442 \u0435 \u043F\u0440\u0430\u0437\u0435\u043D");
   t = t.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim();
   try {
@@ -11872,7 +11872,7 @@ ${trainerGuidelines}` : "",
 }
 function csvParam(url, key) {
   const raw = url.searchParams.get(key) || "";
-  return raw.split(",").map((s) => s.trim()).filter(Boolean);
+  return raw.split(",").map((s2) => s2.trim()).filter(Boolean);
 }
 function numParam(url, key) {
   const raw = url.searchParams.get(key);
@@ -12151,12 +12151,12 @@ async function handleGetConsultations(request, env) {
   if (!env.FITNESS_KV) return errorResponse("KV \u043D\u0435 \u0435 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0438\u0440\u0430\u043D\u043E", 500);
   const listRaw = await env.FITNESS_KV.get(CONSULTATIONS_LIST_KV_KEY);
   const ids = listRaw ? JSON.parse(listRaw) : [];
-  const items = [];
+  const items2 = [];
   for (const id of ids) {
     const raw = await env.FITNESS_KV.get(`fitplan_consultation:${id}`);
-    if (raw) items.push(JSON.parse(raw));
+    if (raw) items2.push(JSON.parse(raw));
   }
-  return jsonResponse({ success: true, consultations: items });
+  return jsonResponse({ success: true, consultations: items2 });
 }
 async function handleGetConsultConfig(request, env) {
   if (!checkAdminSecret(request, env)) return errorResponse("\u041D\u0435\u043E\u0442\u043E\u0440\u0438\u0437\u0438\u0440\u0430\u043D \u0434\u043E\u0441\u0442\u044A\u043F", 401, "unauthorized");
@@ -12255,12 +12255,12 @@ async function handleListClientPrograms(request, env) {
   if (!env.FITNESS_KV) return errorResponse("KV \u043D\u0435 \u0435 \u043A\u043E\u043D\u0444\u0438\u0433\u0443\u0440\u0438\u0440\u0430\u043D\u043E", 500);
   const listRaw = await env.FITNESS_KV.get(CLIENT_PROGRAMS_LIST_KV_KEY);
   const ids = listRaw ? JSON.parse(listRaw) : [];
-  const items = [];
+  const items2 = [];
   for (const id of ids) {
     const record = await loadClientProgram(env, id);
-    if (record) items.push(clientProgramPublicView(record));
+    if (record) items2.push(clientProgramPublicView(record));
   }
-  return jsonResponse({ success: true, programs: items });
+  return jsonResponse({ success: true, programs: items2 });
 }
 async function handleSaveClientProgram(request, env) {
   if (!checkAdminSecret(request, env)) return errorResponse("\u041D\u0435\u043E\u0442\u043E\u0440\u0438\u0437\u0438\u0440\u0430\u043D \u0434\u043E\u0441\u0442\u044A\u043F", 401, "unauthorized");
@@ -12530,8 +12530,8 @@ async function handleAdminRestoreClientProgramPlan(request, env, ctx, id) {
   }
   const revisionId = String(body?.revisionId || "").trim();
   if (!revisionId) return errorResponse("\u041B\u0438\u043F\u0441\u0432\u0430 revisionId", 400);
-  const snapshot = await getClientProgramPlanRevision(env, id, revisionId);
-  if (!snapshot?.plan) return errorResponse("\u0412\u0435\u0440\u0441\u0438\u044F\u0442\u0430 \u043D\u0435 \u0435 \u043D\u0430\u043C\u0435\u0440\u0435\u043D\u0430", 404, "not_found");
+  const snapshot2 = await getClientProgramPlanRevision(env, id, revisionId);
+  if (!snapshot2?.plan) return errorResponse("\u0412\u0435\u0440\u0441\u0438\u044F\u0442\u0430 \u043D\u0435 \u0435 \u043D\u0430\u043C\u0435\u0440\u0435\u043D\u0430", 404, "not_found");
   const current = await env.FITNESS_KV.get(`plan:${record.planId}`, { type: "json" });
   if (current?.plan) {
     await archiveClientProgramPlan(env, id, current, {
@@ -12542,7 +12542,7 @@ async function handleAdminRestoreClientProgramPlan(request, env, ctx, id) {
   }
   const now = (/* @__PURE__ */ new Date()).toISOString();
   const restored = {
-    ...snapshot,
+    ...snapshot2,
     editedAt: now,
     restoredAt: now,
     restoredFrom: revisionId
@@ -12607,7 +12607,7 @@ async function loadExerciseCatalogContext(env) {
   const mergedMeta = { ...bundledMeta, ...kvMeta };
   const mergedTr = { ...bundledTr || {}, ...kvTr };
   const index = buildCompactIndex(all, mergedTr, mergedMeta);
-  const rawById = Object.fromEntries(all.map((row) => [String(row.id), row]));
+  const rawById = Object.fromEntries(all.map((row2) => [String(row2.id), row2]));
   return { all, index, rawById, bundledMeta, kvMeta, bundledTr, kvTr, mergedMeta, mergedTr };
 }
 async function handleGetExerciseCatalog(request, env, url) {
@@ -12646,7 +12646,7 @@ async function handleGetExerciseCatalog(request, env, url) {
 async function handleGetExerciseCatalogItem(request, env, id) {
   if (!checkAdminSecret(request, env)) return errorResponse("\u041D\u0435\u043E\u0442\u043E\u0440\u0438\u0437\u0438\u0440\u0430\u043D \u0434\u043E\u0441\u0442\u044A\u043F", 401, "unauthorized");
   const ctx = await loadExerciseCatalogContext(env);
-  const entry = ctx.index.find((row) => String(row.id) === String(id));
+  const entry = ctx.index.find((row2) => String(row2.id) === String(id));
   if (!entry) return errorResponse("\u0423\u043F\u0440\u0430\u0436\u043D\u0435\u043D\u0438\u0435\u0442\u043E \u043D\u0435 \u0435 \u043D\u0430\u043C\u0435\u0440\u0435\u043D\u043E", 404, "not_found");
   const record = buildCatalogRecord(
     entry,
@@ -12682,7 +12682,7 @@ async function handleUpdateExerciseCatalogItem(request, env, id) {
   const mergedMeta = mergeMetadataStores(ctx.bundledMeta, applied.metadata);
   const mergedTr = { ...ctx.bundledTr || {}, ...applied.translations };
   const index = buildCompactIndex(ctx.all, mergedTr, mergedMeta);
-  const entry = index.find((row) => String(row.id) === String(id));
+  const entry = index.find((row2) => String(row2.id) === String(id));
   const indexInfo = await rebuildExerciseIndexInKv(env, mergedTr, mergedMeta);
   return jsonResponse({
     success: true,
@@ -12739,13 +12739,13 @@ async function handleBulkSaveExerciseCatalog(request, env) {
   } catch {
     return errorResponse("\u041D\u0435\u0432\u0430\u043B\u0438\u0434\u0435\u043D JSON", 400);
   }
-  const items = Array.isArray(body?.items) ? body.items : [];
-  if (!items.length) return errorResponse("\u041D\u044F\u043C\u0430 \u043F\u0440\u043E\u043C\u0435\u043D\u0438 \u0437\u0430 \u0437\u0430\u043F\u0438\u0441", 400, "empty");
+  const items2 = Array.isArray(body?.items) ? body.items : [];
+  if (!items2.length) return errorResponse("\u041D\u044F\u043C\u0430 \u043F\u0440\u043E\u043C\u0435\u043D\u0438 \u0437\u0430 \u0437\u0430\u043F\u0438\u0441", 400, "empty");
   const ctx = await loadExerciseCatalogContext(env);
   let kvMeta = await loadKvExerciseMetadata(env);
   let kvTr = await loadKvExerciseTranslations(env);
   let updated = 0;
-  for (const item2 of items) {
+  for (const item2 of items2) {
     const id = String(item2?.id ?? "");
     const raw = ctx.rawById[id];
     if (!id || !raw) continue;
@@ -12915,7 +12915,7 @@ var DEFAULT_SETTINGS = {
   address: "",
   phone: "",
   mapUrl: "",
-  texts: { hero: "", message: "", terms: "" },
+  texts: { hero: "", message: "", terms: "", about: "" },
   price: 0,
   currency: "EUR",
   timezone: "Europe/Sofia",
@@ -12951,9 +12951,127 @@ var DEFAULT_SETTINGS = {
   // its Acuity appointment type id ('' = the calendar's own, see the worker)
   xems: "",
   // the studio's XEMS code (Моят прогрес, Хранене, Профил за тренировките); '' = off
-  links: []
-  // up to 3 buttons at the top of the page (e.g. Чести въпроси, Ефекти): { title, url }
+  links: [],
+  // up to 3 pages under „Информация“ at the foot of the page (e.g. Чести въпроси, Ефекти): { title, url }
+  social: { web: "", facebook: "", instagram: "" },
+  // the round buttons of the studio card at the foot of the page ('' = none)
+  // — per studio, all OFF by default (the studios before them work exactly as they did) —
+  pinLogin: false,
+  // the client signs in with phone + their own 4-digit PIN (no code by Viber / e-mail)
+  locked: false,
+  // the app stays on this studio: no "Смени студио", no other studio's link moves it
+  services: [],
+  // { id, name, minutes, price, calendar } chosen before the hour; [] = one kind (slot.minutes, price)
+  // the studio's own calendars (e.g. Тренировки, Процедури): one person at a time in each, and an hour taken in one does
+  // not take the others; each service lives in one. [] or one = the one line of hours, as before. The first is the main.
+  calendars: [],
+  // { id, name, calendarId } (calendarId: its own Google Calendar, optional)
+  // cards and packages the client buys before booking (in cash at the studio, or with a card as the guarantee):
+  // { id, name, text, photo, items: [{ service, count }], extra, price, cashPrice, days, active }
+  cards: [],
+  activity: true,
+  // the phone's activity for the trainer (activity.js; the client says yes in the app)
+  nutrition: true
+  // "Хранене за целите" (ON for every studio; the studio may turn it off): goals, foods / the day / supplements (AI) + Nutriin
 };
+function socialOf(v) {
+  const o = v && typeof v === "object" ? v : {};
+  const url = (x, host) => {
+    let u = String(x || "").trim();
+    if (u && !/^https?:\/\//i.test(u)) u = "https://" + u;
+    u = u.replace(/^http:\/\//i, "https://");
+    try {
+      const p = new URL(u);
+      if (p.protocol !== "https:" || host && !host.test(p.hostname)) return "";
+      return p.href.slice(0, 300);
+    } catch (_) {
+      return "";
+    }
+  };
+  return { web: url(o.web), facebook: url(o.facebook, /(^|\.)(facebook\.com|fb\.com)$/i), instagram: url(o.instagram, /(^|\.)instagram\.com$/i) };
+}
+function normalizeServices(list4, slotMinutes, calendars = []) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  const cals = calendars.map((c) => c.id);
+  for (const x of Array.isArray(list4) ? list4 : []) {
+    const name = str(x && x.name, 60);
+    if (!name) continue;
+    let id = /^[a-z0-9-]{1,24}$/.test(String(x.id || "")) ? String(x.id) : "";
+    if (!id || seen.has(id)) {
+      let i = out.length + 1;
+      while (seen.has(`s${i}`)) i++;
+      id = `s${i}`;
+    }
+    seen.add(id);
+    const svc = { id, name, minutes: int(x.minutes, 10, 240, slotMinutes), price: money(x.price) };
+    if (cals.length > 1) svc.calendar = cals.includes(String(x.calendar || "")) ? String(x.calendar) : cals[0];
+    out.push(svc);
+    if (out.length >= 12) break;
+  }
+  return out;
+}
+function normalizeCalendars(list4) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  for (const x of Array.isArray(list4) ? list4 : []) {
+    const name = str(x && x.name, 40);
+    if (!name) continue;
+    let id = /^[a-z0-9-]{1,24}$/.test(String(x.id || "")) ? String(x.id) : "";
+    if (!id || seen.has(id)) {
+      let i = out.length + 1;
+      while (seen.has(`c${i}`)) i++;
+      id = `c${i}`;
+    }
+    seen.add(id);
+    out.push({ id, name, calendarId: str(x.calendarId, 200) });
+    if (out.length >= 6) break;
+  }
+  return out;
+}
+function normalizeCards(list4, services) {
+  const out = [];
+  const seen = /* @__PURE__ */ new Set();
+  const svcIds = services.map((x) => x.id);
+  for (const x of Array.isArray(list4) ? list4 : []) {
+    const name = str(x && x.name, 60);
+    if (!name) continue;
+    let id = /^[a-z0-9-]{1,24}$/.test(String(x.id || "")) ? String(x.id) : "";
+    if (!id || seen.has(id)) {
+      let i = out.length + 1;
+      while (seen.has(`k${i}`)) i++;
+      id = `k${i}`;
+    }
+    const items2 = [];
+    for (const it of Array.isArray(x.items) ? x.items : []) {
+      const service = svcIds.length ? String(it && it.service || "") : "";
+      if (svcIds.length && !svcIds.includes(service)) continue;
+      const count2 = int(it && it.count, 1, 200, 0);
+      if (!count2 || items2.some((y) => y.service === service)) continue;
+      items2.push({ service, count: count2 });
+      if (items2.length >= 6) break;
+    }
+    if (!items2.length) continue;
+    seen.add(id);
+    const price = money(x.price);
+    const cash = money(x.cashPrice);
+    out.push({
+      id,
+      name,
+      text: str(x.text, 1200),
+      photo: int(x.photo, 0, 1e9, 0),
+      items: items2,
+      extra: str(x.extra, 160),
+      price,
+      cashPrice: cash && cash < price ? cash : 0,
+      days: int(x.days, 0, 730, 0),
+      active: x.active !== false
+    });
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+var money = (v) => Math.max(0, Math.round(Number(v) * 100) / 100 || 0);
 var str = (v, max) => String(v == null ? "" : v).trim().slice(0, max);
 var digits = (v) => /^\d{3,12}$/.test(String(v == null ? "" : v)) ? String(v) : "";
 var int = (v, min, max, dflt) => {
@@ -12962,18 +13080,20 @@ var int = (v, min, max, dflt) => {
 };
 var hm = (v) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(v)) ? String(v) : "";
 function normalizeSettings(raw) {
-  const s = raw && typeof raw === "object" ? raw : {};
+  const s2 = raw && typeof raw === "object" ? raw : {};
   const d = DEFAULT_SETTINGS;
-  const b = s.brand || {};
-  const t = s.texts || {};
-  const sl = s.slot || {};
-  const r = s.rules || {};
+  const b = s2.brand || {};
+  const t = s2.texts || {};
+  const sl = s2.slot || {};
+  const r = s2.rules || {};
   const hours = {};
   for (const day2 of DAYS) {
-    const list4 = Array.isArray(s.hours && s.hours[day2]) ? s.hours[day2] : s.hours ? [] : d.hours[day2];
+    const list4 = Array.isArray(s2.hours && s2.hours[day2]) ? s2.hours[day2] : s2.hours ? [] : d.hours[day2];
     hours[day2] = list4.map((p) => [hm(p && p[0]), hm(p && p[1])]).filter((p) => p[0] && p[1] && p[0] < p[1]).slice(0, 4);
   }
-  let tz = str(s.timezone, 64) || d.timezone;
+  const cals = normalizeCalendars(s2.calendars);
+  const services = normalizeServices(s2.services, int(sl.minutes, 10, 240, d.slot.minutes), cals.length > 1 ? cals : []);
+  let tz = str(s2.timezone, 64) || d.timezone;
   try {
     new Intl.DateTimeFormat("en", { timeZone: tz });
   } catch (_) {
@@ -12986,12 +13106,12 @@ function normalizeSettings(raw) {
       color: /^#[0-9a-fA-F]{6}$/.test(String(b.color)) ? String(b.color) : d.brand.color,
       logo: int(b.logo, 0, 1e9, 0)
     },
-    address: str(s.address, 200),
-    phone: str(s.phone, 40),
-    mapUrl: /^https:\/\//.test(String(s.mapUrl || "")) ? str(s.mapUrl, 500) : "",
-    texts: { hero: str(t.hero, 600), message: str(t.message, 1200), terms: str(t.terms, 8e3) },
-    price: Math.max(0, Math.round(Number(s.price) * 100) / 100 || 0),
-    currency: /^[A-Z]{3}$/.test(String(s.currency)) ? String(s.currency) : d.currency,
+    address: str(s2.address, 200),
+    phone: str(s2.phone, 40),
+    mapUrl: /^https:\/\//.test(String(s2.mapUrl || "")) ? str(s2.mapUrl, 500) : "",
+    texts: { hero: str(t.hero, 600), message: str(t.message, 1200), terms: str(t.terms, 8e3), about: str(t.about, 600) },
+    price: Math.max(0, Math.round(Number(s2.price) * 100) / 100 || 0),
+    currency: /^[A-Z]{3}$/.test(String(s2.currency)) ? String(s2.currency) : d.currency,
     timezone: tz,
     slot: {
       minutes: int(sl.minutes, 10, 240, d.slot.minutes),
@@ -12999,7 +13119,7 @@ function normalizeSettings(raw) {
       step: int(sl.step, 0, 240, 0)
     },
     hours,
-    closed: (Array.isArray(s.closed) ? s.closed : []).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x))).slice(0, 400),
+    closed: (Array.isArray(s2.closed) ? s2.closed : []).filter((x) => /^\d{4}-\d{2}-\d{2}$/.test(String(x))).slice(0, 400),
     rules: {
       minNoticeMin: int(r.minNoticeMin, 0, 7 * 1440, d.rules.minNoticeMin),
       daysAhead: int(r.daysAhead, 1, 365, d.rules.daysAhead),
@@ -13008,32 +13128,44 @@ function normalizeSettings(raw) {
       freeCancelHours: int(r.freeCancelHours, 0, 168, d.rules.freeCancelHours),
       reminderHours: int(r.reminderHours, 0, 48, d.rules.reminderHours)
     },
-    guarantee: ["card", "card_or_code", "none"].includes(s.guarantee) ? s.guarantee : d.guarantee,
-    google: { calendarId: str(s.google && s.google.calendarId, 200) },
-    viber: s.viber === true,
-    listed: s.listed === true,
+    guarantee: ["card", "card_or_code", "none"].includes(s2.guarantee) ? s2.guarantee : d.guarantee,
+    google: { calendarId: str(s2.google && s2.google.calendarId, 200) },
+    viber: s2.viber === true,
+    listed: s2.listed === true,
     // acuity: true (XBODY Burgas) or { calendar, type } (another XBODY studio of the same Acuity account)
-    acuity: s.acuity === true || Boolean(s.acuity && typeof s.acuity === "object" && /^\d{3,12}$/.test(String(s.acuity.calendar || ""))),
-    acuityCalendar: digits(s.acuity && typeof s.acuity === "object" ? s.acuity.calendar : s.acuityCalendar),
-    acuityType: digits(s.acuity && typeof s.acuity === "object" ? s.acuity.type : s.acuityType),
-    xems: /^[a-z0-9][a-z0-9-]{3,23}$/.test(String(s.xems || "")) ? String(s.xems) : "",
-    links: (Array.isArray(s.links) ? s.links : []).map((l) => ({ title: str(l && l.title, 30), url: str(l && l.url, 500) })).filter((l) => l.title && /^https:\/\//.test(l.url)).slice(0, 3),
+    acuity: s2.acuity === true || Boolean(s2.acuity && typeof s2.acuity === "object" && /^\d{3,12}$/.test(String(s2.acuity.calendar || ""))),
+    acuityCalendar: digits(s2.acuity && typeof s2.acuity === "object" ? s2.acuity.calendar : s2.acuityCalendar),
+    acuityType: digits(s2.acuity && typeof s2.acuity === "object" ? s2.acuity.type : s2.acuityType),
+    xems: /^[a-z0-9][a-z0-9-]{3,23}$/.test(String(s2.xems || "")) ? String(s2.xems) : "",
+    links: (Array.isArray(s2.links) ? s2.links : []).map((l) => ({ title: str(l && l.title, 30), url: str(l && l.url, 500) })).filter((l) => l.title && /^https:\/\//.test(l.url)).slice(0, 3),
+    social: socialOf(s2.social),
+    pinLogin: s2.pinLogin === true,
+    locked: s2.locked === true,
+    nutrition: s2.nutrition !== false,
+    // on unless the studio turned it off
+    activity: s2.activity !== false,
+    // "Активност за треньора" (Apple Health / Health Connect, the app only): on unless turned off
+    calendars: cals.length > 1 ? cals : [],
+    services,
+    cards: normalizeCards(s2.cards, services),
     notice: {
-      id: int(s.notice && s.notice.id, 0, 4e9, 0),
-      text: str(s.notice && s.notice.text, 300),
-      until: int(s.notice && s.notice.until, 0, 4e12, 0)
+      id: int(s2.notice && s2.notice.id, 0, 4e9, 0),
+      text: str(s2.notice && s2.notice.text, 300),
+      until: int(s2.notice && s2.notice.until, 0, 4e12, 0)
     }
   };
 }
 function publicSettings(st, version, hasStripe2, now = Date.now()) {
   const { google, notice, ...rest } = st;
   const live = notice.text && (!notice.until || notice.until > now);
-  return { ...rest, version, card: hasStripe2 && st.guarantee !== "none", calendar: Boolean(google.calendarId), notice: live ? notice : null };
+  rest.calendars = st.calendars.map(({ id, name }) => ({ id, name }));
+  rest.cards = st.cards.filter((c) => c.active);
+  return { ...rest, version, cardPay: Boolean(hasStripe2), card: hasStripe2 && st.guarantee !== "none", calendar: Boolean(google.calendarId), notice: live ? notice : null };
 }
 
 // studio-platform/slots.js
 var offsetFmt = /* @__PURE__ */ new Map();
-function tzOffset(tz, ms) {
+function tzOffset(tz, ms2) {
   let f = offsetFmt.get(tz);
   if (!f) {
     f = new Intl.DateTimeFormat("en-US", {
@@ -13049,20 +13181,20 @@ function tzOffset(tz, ms) {
     offsetFmt.set(tz, f);
   }
   const p = {};
-  for (const x of f.formatToParts(new Date(ms))) p[x.type] = x.value;
+  for (const x of f.formatToParts(new Date(ms2))) p[x.type] = x.value;
   const asUtc = Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second);
-  return Math.round((asUtc - Math.floor(ms / 1e3) * 1e3) / 6e4);
+  return Math.round((asUtc - Math.floor(ms2 / 1e3) * 1e3) / 6e4);
 }
 function zonedMs(ymd2, time, tz) {
   const [y, m, d] = ymd2.split("-").map(Number);
   const [h, mi] = time.split(":").map(Number);
   const wall = Date.UTC(y, m - 1, d, h, mi);
-  let ms = wall - tzOffset(tz, wall) * 6e4;
-  ms = wall - tzOffset(tz, ms) * 6e4;
-  return ms;
+  let ms2 = wall - tzOffset(tz, wall) * 6e4;
+  ms2 = wall - tzOffset(tz, ms2) * 6e4;
+  return ms2;
 }
-function zonedParts(ms, tz) {
-  const t = new Date(ms + tzOffset(tz, ms) * 6e4).toISOString();
+function zonedParts(ms2, tz) {
+  const t = new Date(ms2 + tzOffset(tz, ms2) * 6e4).toISOString();
   return { ymd: t.slice(0, 10), hm: t.slice(11, 16) };
 }
 var toMin = (t) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -13105,90 +13237,10 @@ function isOfferedStart(st, start) {
   return dayStarts(st, ymd2).includes(hm2) && zonedMs(ymd2, hm2, st.timezone) === start;
 }
 
-// studio-platform/push.js
-var TOPIC = "com.biocode.studios";
-var HOST = "https://api.push.apple.com";
-var PUSH_SOUND = "default";
-var pushReady = (env) => Boolean(env && env.APNS_KEY_P8 && env.APNS_KEY_ID && env.APNS_TEAM_ID);
-var b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-var b64urlText = (s) => b64url(new TextEncoder().encode(s));
-var id10 = (v) => String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
-var jwtMemo = { kid: "", at: 0, jwt: "" };
-async function providerToken(env) {
-  const now = Math.floor(Date.now() / 1e3);
-  const kid = id10(env.APNS_KEY_ID);
-  if (jwtMemo.jwt && jwtMemo.kid === kid && now - jwtMemo.at < 3e3) return jwtMemo.jwt;
-  const pem = String(env.APNS_KEY_P8).replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
-  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
-  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
-  const head = b64urlText(JSON.stringify({ alg: "ES256", kid }));
-  const body = b64urlText(JSON.stringify({ iss: id10(env.APNS_TEAM_ID), iat: now }));
-  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${head}.${body}`));
-  jwtMemo = { kid, at: now, jwt: `${head}.${body}.${b64url(sig)}` };
-  return jwtMemo.jwt;
-}
-async function savePushToken(env, studioId, phone, token, on) {
-  const t = String(token || "").toLowerCase();
-  if (!/^[0-9a-f]{32,200}$/.test(t)) return false;
-  if (on === false) {
-    await env.STUDIO_DB.prepare("DELETE FROM push_tokens WHERE studio_id = ? AND token = ?").bind(studioId, t).run();
-    return true;
-  }
-  await env.STUDIO_DB.prepare(
-    `INSERT INTO push_tokens (studio_id, phone, token, created_at) VALUES (?, ?, ?, ?)
-     ON CONFLICT (studio_id, token) DO UPDATE SET phone = excluded.phone, created_at = excluded.created_at`
-  ).bind(studioId, phone, t, Date.now()).run();
-  return true;
-}
-async function forgetPushTokens(env, studioId, phone) {
-  await env.STUDIO_DB.prepare("DELETE FROM push_tokens WHERE studio_id = ? AND phone = ?").bind(studioId, phone).run();
-}
-async function sendOne(env, token, payload) {
-  const r = await fetch(`${HOST}/3/device/${token}`, {
-    method: "POST",
-    headers: {
-      authorization: `bearer ${await providerToken(env)}`,
-      "apns-topic": TOPIC,
-      "apns-push-type": "alert",
-      "apns-priority": "10",
-      "apns-expiration": String(Math.floor(Date.now() / 1e3) + 2 * 86400),
-      "content-type": "application/json"
-    },
-    body: JSON.stringify(payload)
-  });
-  if (r.status === 200) return "ok";
-  const why = await r.json().then((o) => o.reason).catch(() => "");
-  return r.status === 410 || why === "BadDeviceToken" || why === "Unregistered" || why === "DeviceTokenNotForTopic" ? "gone" : `fail ${r.status} ${why}`;
-}
-async function pushTo(env, studio, phones, msg) {
-  const { title = "", body, extra = {} } = msg;
-  if (!pushReady(env) || !phones.length) return 0;
-  const list4 = [...new Set(phones)].slice(0, 500);
-  const rows = [];
-  for (let i = 0; i < list4.length; i += 50) {
-    const part = list4.slice(i, i + 50);
-    rows.push(...(await env.STUDIO_DB.prepare(`SELECT token FROM push_tokens WHERE studio_id = ? AND phone IN (${part.map(() => "?").join(",")})`).bind(studio.id, ...part).all()).results || []);
-  }
-  const payload = { aps: { alert: { title: title || studio.settings.brand.name, body }, sound: PUSH_SOUND, "thread-id": studio.id }, studio: studio.id, ...extra };
-  let sent = 0;
-  for (const { token } of rows) {
-    try {
-      const r = await sendOne(env, token, payload);
-      if (r === "ok") sent++;
-      else if (r === "gone") await env.STUDIO_DB.prepare("DELETE FROM push_tokens WHERE studio_id = ? AND token = ?").bind(studio.id, token).run();
-      else console.warn("[studio] push:", r);
-    } catch (e) {
-      console.warn("[studio] push failed:", e.message);
-    }
-  }
-  return sent;
-}
-
 // studio-platform/google.js
 var SCOPE = "https://www.googleapis.com/auth/calendar.events";
-var tokenMemo = null;
-function account(env) {
-  const raw = env.GOOGLE_SERVICE_ACCOUNT || env.FIREBASE_SERVICE_ACCOUNT;
+function account(env, which = "calendar") {
+  const raw = which === "firebase" ? env.FIREBASE_SERVICE_ACCOUNT : env.GOOGLE_SERVICE_ACCOUNT || env.FIREBASE_SERVICE_ACCOUNT;
   if (!raw) return null;
   try {
     const sa = JSON.parse(raw);
@@ -13201,18 +13253,25 @@ function serviceAccountEmail(env) {
   const sa = account(env);
   return sa ? sa.client_email : "";
 }
-var b64url2 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
-var b64json = (o) => b64url2(new TextEncoder().encode(JSON.stringify(o)));
-async function accessToken(env) {
-  if (tokenMemo && tokenMemo.exp > Date.now() + 6e4) return tokenMemo.token;
-  const sa = account(env);
+var b64url = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+var b64json = (o) => b64url(new TextEncoder().encode(JSON.stringify(o)));
+function firebaseProject(env) {
+  const sa = account(env, "firebase");
+  return sa ? String(sa.project_id || env.FIREBASE_PROJECT_ID || "") : "";
+}
+var tokenMemo = /* @__PURE__ */ new Map();
+async function googleToken(env, scope = SCOPE, which = "calendar") {
+  const sa = account(env, which);
   if (!sa) throw new Error("google: no service account");
+  const memoKey = `${sa.client_email} ${scope}`;
+  const memo2 = tokenMemo.get(memoKey);
+  if (memo2 && memo2.exp > Date.now() + 6e4) return memo2.token;
   const der = Uint8Array.from(atob(sa.private_key.replace(/-----[^-]+-----/g, "").replace(/\s/g, "")), (c) => c.charCodeAt(0));
   const key = await crypto.subtle.importKey("pkcs8", der, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"]);
   const now = Math.floor(Date.now() / 1e3);
   const unsigned = `${b64json({ alg: "RS256", typ: "JWT" })}.${b64json({
     iss: sa.client_email,
-    scope: SCOPE,
+    scope,
     aud: "https://oauth2.googleapis.com/token",
     iat: now,
     exp: now + 3600
@@ -13221,13 +13280,14 @@ async function accessToken(env) {
   const resp = await fetch("https://oauth2.googleapis.com/token", {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
-    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${unsigned}.${b64url2(sig)}` })
+    body: new URLSearchParams({ grant_type: "urn:ietf:params:oauth:grant-type:jwt-bearer", assertion: `${unsigned}.${b64url(sig)}` })
   });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok || !data.access_token) throw new Error(`google token ${resp.status}`);
-  tokenMemo = { token: data.access_token, exp: Date.now() + (data.expires_in || 3600) * 1e3 };
-  return tokenMemo.token;
+  tokenMemo.set(memoKey, { token: data.access_token, exp: Date.now() + (data.expires_in || 3600) * 1e3 });
+  return data.access_token;
 }
+var accessToken = (env) => googleToken(env);
 async function gcal(env, method, path3, body) {
   const resp = await fetch(`https://www.googleapis.com/calendar/v3/${path3}`, {
     method,
@@ -13308,6 +13368,1323 @@ async function checkCalendar(env, calendarId) {
   }
 }
 
+// studio-platform/push.js
+var TOPIC = "com.biocode.studios";
+var HOST = "https://api.push.apple.com";
+var PUSH_SOUND = "default";
+var FCM = "fcm:";
+var ANDROID_CHANNEL = "news";
+var FCM_SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
+var apnsReady = (env) => Boolean(env && env.APNS_KEY_P8 && env.APNS_KEY_ID && env.APNS_TEAM_ID);
+var fcmReady = (env) => Boolean(env && firebaseProject(env));
+var pushReady = (env) => apnsReady(env) || fcmReady(env);
+var b64url2 = (bytes) => btoa(String.fromCharCode(...new Uint8Array(bytes))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+var b64urlText = (s2) => b64url2(new TextEncoder().encode(s2));
+var id10 = (v) => String(v || "").replace(/[^A-Za-z0-9]/g, "").toUpperCase();
+var jwtMemo = { kid: "", at: 0, jwt: "" };
+async function providerToken(env) {
+  const now = Math.floor(Date.now() / 1e3);
+  const kid = id10(env.APNS_KEY_ID);
+  if (jwtMemo.jwt && jwtMemo.kid === kid && now - jwtMemo.at < 3e3) return jwtMemo.jwt;
+  const pem = String(env.APNS_KEY_P8).replace(/-----[^-]+-----/g, "").replace(/\s+/g, "");
+  const der = Uint8Array.from(atob(pem), (c) => c.charCodeAt(0));
+  const key = await crypto.subtle.importKey("pkcs8", der, { name: "ECDSA", namedCurve: "P-256" }, false, ["sign"]);
+  const head = b64urlText(JSON.stringify({ alg: "ES256", kid }));
+  const body = b64urlText(JSON.stringify({ iss: id10(env.APNS_TEAM_ID), iat: now }));
+  const sig = await crypto.subtle.sign({ name: "ECDSA", hash: "SHA-256" }, key, new TextEncoder().encode(`${head}.${body}`));
+  jwtMemo = { kid, at: now, jwt: `${head}.${body}.${b64url2(sig)}` };
+  return jwtMemo.jwt;
+}
+function pushKey(token, os2) {
+  const t = String(token || "").trim();
+  if (os2 === "android") return /^[A-Za-z0-9_:-]{20,500}$/.test(t) ? FCM + t : "";
+  return /^[0-9a-f]{32,200}$/.test(t.toLowerCase()) ? t.toLowerCase() : "";
+}
+async function savePushToken(env, studioId, phone, token, on, os2 = "ios") {
+  const t = pushKey(token, os2);
+  if (!t) return false;
+  if (on === false) {
+    await env.STUDIO_DB.prepare("DELETE FROM push_tokens WHERE studio_id = ? AND token = ?").bind(studioId, t).run();
+    return true;
+  }
+  await env.STUDIO_DB.prepare(
+    `INSERT INTO push_tokens (studio_id, phone, token, created_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (studio_id, token) DO UPDATE SET phone = excluded.phone, created_at = excluded.created_at`
+  ).bind(studioId, phone, t, Date.now()).run();
+  return true;
+}
+async function forgetPushTokens(env, studioId, phone) {
+  await env.STUDIO_DB.prepare("DELETE FROM push_tokens WHERE studio_id = ? AND phone = ?").bind(studioId, phone).run();
+}
+async function sendApns(env, token, payload, silent = false) {
+  const r = await fetch(`${HOST}/3/device/${token}`, {
+    method: "POST",
+    headers: {
+      // silent: a background push (no alert, no sound) — Apple wants priority 5 and a short life for it
+      authorization: `bearer ${await providerToken(env)}`,
+      "apns-topic": TOPIC,
+      "apns-push-type": silent ? "background" : "alert",
+      "apns-priority": silent ? "5" : "10",
+      "apns-expiration": String(Math.floor(Date.now() / 1e3) + (silent ? 600 : 2 * 86400)),
+      "content-type": "application/json"
+    },
+    body: JSON.stringify(payload)
+  });
+  if (r.status === 200) return "ok";
+  const why = await r.json().then((o) => o.reason).catch(() => "");
+  return r.status === 410 || why === "BadDeviceToken" || why === "Unregistered" || why === "DeviceTokenNotForTopic" ? "gone" : `fail ${r.status} ${why}`;
+}
+async function sendFcm(env, token, message) {
+  const r = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(firebaseProject(env))}/messages:send`, {
+    method: "POST",
+    headers: { authorization: `Bearer ${await googleToken(env, FCM_SCOPE, "firebase")}`, "content-type": "application/json" },
+    body: JSON.stringify({ message: { ...message, token } })
+  });
+  if (r.ok) return "ok";
+  const e = await r.json().then((o) => o.error || {}).catch(() => ({}));
+  const code = ((e.details || []).find((d) => d && d.errorCode) || {}).errorCode || e.status || "";
+  const gone = r.status === 404 || code === "UNREGISTERED" || code === "SENDER_ID_MISMATCH" || code === "INVALID_ARGUMENT" && /registration token/i.test(e.message || "");
+  return gone ? "gone" : `fail ${r.status} ${code}`;
+}
+async function pushTo(env, studio, phones, msg) {
+  const { title = "", body, extra = {} } = msg;
+  const ios = apnsReady(env), android = fcmReady(env);
+  if (!(ios || android) || !phones.length) return 0;
+  const list4 = [...new Set(phones)].slice(0, 500);
+  const rows = [];
+  for (let i = 0; i < list4.length; i += 50) {
+    const part = list4.slice(i, i + 50);
+    rows.push(...(await env.STUDIO_DB.prepare(`SELECT token FROM push_tokens WHERE studio_id = ? AND phone IN (${part.map(() => "?").join(",")})`).bind(studio.id, ...part).all()).results || []);
+  }
+  const head = title || studio.settings.brand.name;
+  const apns = { aps: { alert: { title: head, body }, sound: PUSH_SOUND, "thread-id": studio.id }, studio: studio.id, ...extra };
+  const data = Object.fromEntries(Object.entries({ studio: studio.id, ...extra }).map(([k, v]) => [k, typeof v === "string" ? v : JSON.stringify(v)]));
+  const fcm = {
+    notification: { title: head, body },
+    data,
+    android: {
+      priority: "HIGH",
+      ttl: `${2 * 86400}s`,
+      notification: { channel_id: ANDROID_CHANNEL, icon: "ic_stat_studio", color: studio.settings.brand.color || "#d32f2f", sound: "default" }
+    }
+  };
+  let sent = 0;
+  for (const { token } of rows) {
+    const isFcm = token.startsWith(FCM);
+    if (isFcm ? !android : !ios) continue;
+    try {
+      const r = isFcm ? await sendFcm(env, token.slice(FCM.length), fcm) : await sendApns(env, token, apns);
+      if (r === "ok") sent++;
+      else if (r === "gone") await env.STUDIO_DB.prepare("DELETE FROM push_tokens WHERE studio_id = ? AND token = ?").bind(studio.id, token).run();
+      else console.warn("[studio] push:", r);
+    } catch (e) {
+      console.warn("[studio] push failed:", e.message);
+    }
+  }
+  return sent;
+}
+async function pushDevices(env, studioId) {
+  const r = await env.STUDIO_DB.prepare(
+    `SELECT SUM(CASE WHEN token LIKE 'fcm:%' THEN 1 ELSE 0 END) AS android, SUM(CASE WHEN token LIKE 'fcm:%' THEN 0 ELSE 1 END) AS ios
+       FROM push_tokens WHERE studio_id = ?`
+  ).bind(studioId).first();
+  return { ios: r && r.ios || 0, android: r && r.android || 0 };
+}
+async function fcmSetup(request, env) {
+  const out = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { "content-type": "application/json" } });
+  const nonce = request.headers.get("X-Bridge-Nonce") || "";
+  const stored = env.page_content ? await env.page_content.get("bridge_nonce:studio_fcm") : null;
+  if (!nonce || !stored || stored !== nonce) return out({ error: "forbidden" }, 403);
+  await env.page_content.delete("bridge_nonce:studio_fcm");
+  const project = firebaseProject(env);
+  if (!project) return out({ error: "no FIREBASE_SERVICE_ACCOUNT" }, 500);
+  const b = await request.json().catch(() => ({}));
+  const tok = await googleToken(env, "https://www.googleapis.com/auth/cloud-platform https://www.googleapis.com/auth/firebase", "firebase");
+  const api = async (method, url, body) => {
+    const r = await fetch(url, { method, headers: { authorization: `Bearer ${tok}`, ...body ? { "content-type": "application/json" } : {} }, body: body ? JSON.stringify(body) : void 0 });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(`${method} ${url.replace(/^https:\/\/[^/]+/, "")} ${r.status} ${d.error && d.error.message || ""}`.trim());
+    return d;
+  };
+  const base = `https://firebase.googleapis.com/v1beta1/projects/${encodeURIComponent(project)}`;
+  try {
+    const apps = (await api("GET", `${base}/androidApps?pageSize=100`)).apps || [];
+    let app = apps.find((a) => a.packageName === TOPIC);
+    let created = false;
+    if (!app && b.create) {
+      let op = await api("POST", `${base}/androidApps`, { packageName: TOPIC, displayName: "XB-Studio" });
+      for (let i = 0; i < 20 && !op.done; i++) {
+        await new Promise((res) => setTimeout(res, 1500));
+        op = await api("GET", `https://firebase.googleapis.com/v1beta1/${op.name}`);
+      }
+      if (!op.done || !op.response) return out({ error: "create: not done", op: op.name || "" }, 502);
+      app = op.response;
+      created = true;
+    }
+    if (!app) return out({ project, app: null, apps: apps.map((a) => a.packageName) });
+    const cfg = await api("GET", `https://firebase.googleapis.com/v1beta1/${app.name}/config`);
+    const config = new TextDecoder().decode(Uint8Array.from(atob(cfg.configFileContents || ""), (c) => c.charCodeAt(0)));
+    const probe = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(project)}/messages:send`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${await googleToken(env, FCM_SCOPE, "firebase")}`, "content-type": "application/json" },
+      body: JSON.stringify({ validate_only: true, message: { token: "xb-studio-setup-probe", notification: { title: "t", body: "t" } } })
+    });
+    const pe = await probe.json().then((o) => o.error || {}).catch(() => ({}));
+    return out({ project, created, app: { appId: app.appId, packageName: app.packageName }, config, fcm: { status: probe.status, code: pe.status || "OK", message: pe.message || "" } });
+  } catch (e) {
+    return out({ error: e.message }, 502);
+  }
+}
+async function wakeIos(env, studio, phone) {
+  if (!apnsReady(env)) return 0;
+  const rows = (await env.STUDIO_DB.prepare("SELECT token FROM push_tokens WHERE studio_id = ? AND phone = ? AND token NOT LIKE 'fcm:%'").bind(studio.id, phone).all()).results || [];
+  let sent = 0;
+  for (const { token } of rows.slice(0, 5)) {
+    try {
+      const r = await sendApns(env, token, { aps: { "content-available": 1 }, xb: "arrive", studio: studio.id }, true);
+      if (r === "ok") sent++;
+      else if (r === "gone") await env.STUDIO_DB.prepare("DELETE FROM push_tokens WHERE studio_id = ? AND token = ?").bind(studio.id, token).run();
+      else console.warn("[studio] wake:", r);
+    } catch (e) {
+      console.warn("[studio] wake failed:", e.message);
+    }
+  }
+  return sent;
+}
+
+// studio-platform/promos.js
+var PROMO_KINDS = ["gift", "offer", "news"];
+var PROMO_ACTIONS = ["none", "book", "code"];
+var MAX_PHONES = 2e3;
+var clampInt = (v, lo, hi, d) => {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d;
+};
+var text = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+function normAudience(a, normPhone2) {
+  const type = ["all", "filter", "phones"].includes(a && a.type) ? a.type : "all";
+  const f = a && a.filter || {};
+  const filter = {};
+  if (f.ahead) filter.ahead = true;
+  if (f.fresh != null && f.fresh !== false) filter.fresh = clampInt(f.fresh, 1, 365, 30);
+  if (f.away != null && f.away !== false) filter.away = clampInt(f.away, 7, 730, 30);
+  if (f.visits != null && f.visits !== false) filter.visits = clampInt(f.visits, 1, 500, 5);
+  if (f.none) filter.none = true;
+  const phones = type === "phones" ? [...new Set((Array.isArray(a.phones) ? a.phones : []).map(normPhone2).filter(Boolean))].slice(0, MAX_PHONES) : [];
+  return { type, filter, phones };
+}
+async function clientFacts(env, studioId) {
+  const now = Date.now();
+  return (await env.STUDIO_DB.prepare(
+    `SELECT c.phone, c.name, c.created_at,
+       (SELECT COUNT(*) FROM bookings x WHERE x.studio_id = c.studio_id AND x.phone = c.phone AND x.status = 'booked' AND x.start_ms < ?) AS done,
+       (SELECT COUNT(*) FROM bookings x WHERE x.studio_id = c.studio_id AND x.phone = c.phone AND x.status = 'booked' AND x.start_ms >= ?) AS ahead,
+       (SELECT MAX(x.start_ms) FROM bookings x WHERE x.studio_id = c.studio_id AND x.phone = c.phone AND x.status = 'booked' AND x.start_ms < ?) AS last
+     FROM clients c WHERE c.studio_id = ? LIMIT 5000`
+  ).bind(now, now, now, studioId).all()).results || [];
+}
+function matches(c, filter, now = Date.now()) {
+  if (filter.ahead && !c.ahead) return false;
+  if (filter.fresh && !(c.created_at >= now - filter.fresh * 864e5)) return false;
+  if (filter.away && !(c.done > 0 && !c.ahead && c.last < now - filter.away * 864e5)) return false;
+  if (filter.visits && !(c.done >= filter.visits)) return false;
+  if (filter.none && c.done > 0) return false;
+  return true;
+}
+async function optedIn(env, studioId) {
+  return new Set(((await env.STUDIO_DB.prepare("SELECT phone FROM promo_optin WHERE studio_id = ? AND yes = 1").bind(studioId).all()).results || []).map((r) => r.phone));
+}
+async function devicesOf(env, studioId) {
+  return new Set(((await env.STUDIO_DB.prepare("SELECT DISTINCT phone FROM push_tokens WHERE studio_id = ?").bind(studioId).all()).results || []).map((r) => r.phone));
+}
+async function resolveAudience(env, studioId, aud) {
+  const all = await clientFacts(env, studioId);
+  const now = Date.now();
+  const list4 = aud.type === "all" ? all : aud.type === "phones" ? all.filter((c) => aud.phones.includes(c.phone)) : all.filter((c) => matches(c, aud.filter, now));
+  const phones = list4.map((c) => c.phone);
+  const yes = await optedIn(env, studioId);
+  const dev = await devicesOf(env, studioId);
+  return { phones, push: phones.filter((p) => yes.has(p) && dev.has(p)) };
+}
+function readPromo(b) {
+  return {
+    kind: PROMO_KINDS.includes(b.kind) ? b.kind : "offer",
+    title: text(b.title, 60),
+    body: text(b.body, 300),
+    code: text(b.code, 40),
+    action: PROMO_ACTIONS.includes(b.action) ? b.action : "none",
+    popup: b.popup !== false,
+    push: Boolean(b.push),
+    days: clampInt(b.days, 1, 90, 7)
+  };
+}
+var promoOut = (r, seen) => ({
+  id: r.id,
+  kind: r.kind,
+  title: r.title,
+  body: r.body,
+  code: r.code || "",
+  action: r.action,
+  popup: Boolean(r.popup),
+  ends: r.ends_ms,
+  at: r.created_at,
+  ...seen ? { seen: Boolean(seen.seen_at), used: seen.act === "use" } : { seen: false, used: false }
+});
+async function adminPromoCount(env, studio, b, normPhone2) {
+  const r = await resolveAudience(env, studio.id, normAudience(b.audience, normPhone2));
+  return { n: r.phones.length, push: pushReady(env) ? r.push.length : 0, pushLive: pushReady(env) };
+}
+async function adminPromoCreate(env, ctx, studio, b, normPhone2, newId2) {
+  const p = readPromo(b);
+  if (!p.title || !p.body) return { error: "text" };
+  if (p.action === "code") {
+    if (!p.code) return { error: "code" };
+    const c = await env.STUDIO_DB.prepare("SELECT active, valid_to FROM codes WHERE studio_id = ? AND code = ?").bind(studio.id, p.code).first();
+    if (!c || !c.active || c.valid_to && c.valid_to < Date.now()) return { error: "code" };
+  } else p.code = "";
+  if (!p.popup && !p.push) return { error: "channel" };
+  const aud = normAudience(b.audience, normPhone2);
+  const r = await resolveAudience(env, studio.id, aud);
+  if (aud.type !== "all" && !r.phones.length) return { error: "nobody" };
+  const id = newId2();
+  const now = Date.now();
+  await env.STUDIO_DB.prepare(
+    `INSERT INTO promos (id, studio_id, kind, title, body, code, action, audience, phones, popup, push, pushed, starts_ms, ends_ms, active, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, 1, ?)`
+  ).bind(
+    id,
+    studio.id,
+    p.kind,
+    p.title,
+    p.body,
+    p.code,
+    p.action,
+    JSON.stringify(aud),
+    JSON.stringify(aud.type === "all" ? null : r.phones),
+    p.popup ? 1 : 0,
+    p.push ? 1 : 0,
+    now,
+    now + p.days * 864e5,
+    now
+  ).run();
+  let pushed = 0;
+  if (p.push && r.push.length && pushReady(env)) {
+    const send = pushTo(env, studio, r.push, { title: p.title, body: p.body, extra: { kind: "promo", id } }).then((n) => env.STUDIO_DB.prepare("UPDATE promos SET pushed = ? WHERE id = ?").bind(n, id).run().then(() => n));
+    if (r.push.length <= 50) pushed = await send;
+    else ctx.waitUntil(send);
+  }
+  return { id, n: r.phones.length, push: r.push.length, pushed };
+}
+async function adminPromoList(env, studio) {
+  const rows = (await env.STUDIO_DB.prepare("SELECT * FROM promos WHERE studio_id = ? ORDER BY created_at DESC LIMIT 50").bind(studio.id).all()).results || [];
+  const out = [];
+  for (const r of rows) {
+    const s2 = await env.STUDIO_DB.prepare("SELECT COUNT(*) AS seen, SUM(CASE WHEN act = 'use' THEN 1 ELSE 0 END) AS used FROM promo_seen WHERE promo_id = ?").bind(r.id).first() || {};
+    const phones = JSON.parse(r.phones || "null");
+    out.push({
+      ...promoOut(r),
+      push: Boolean(r.push),
+      pushed: r.pushed || 0,
+      live: Boolean(r.active) && r.ends_ms > Date.now(),
+      audience: JSON.parse(r.audience || "{}"),
+      to: phones ? phones.length : null,
+      seenN: s2.seen || 0,
+      usedN: s2.used || 0
+    });
+  }
+  return out;
+}
+async function adminPromoStop(env, studio, id) {
+  await env.STUDIO_DB.prepare("UPDATE promos SET active = 0 WHERE id = ? AND studio_id = ?").bind(String(id || ""), studio.id).run();
+}
+async function clientInbox(env, studio, phone) {
+  const now = Date.now();
+  const rows = (await env.STUDIO_DB.prepare("SELECT * FROM promos WHERE studio_id = ? AND active = 1 AND starts_ms <= ? AND ends_ms > ? ORDER BY created_at DESC LIMIT 30").bind(studio.id, now, now).all()).results || [];
+  const mine = rows.filter((r) => {
+    const ph = JSON.parse(r.phones || "null");
+    return !ph || ph.includes(phone);
+  });
+  const seen = {};
+  if (mine.length) {
+    const s2 = (await env.STUDIO_DB.prepare(`SELECT promo_id, seen_at, act FROM promo_seen WHERE phone = ? AND promo_id IN (${mine.map(() => "?").join(",")})`).bind(phone, ...mine.map((r) => r.id)).all()).results || [];
+    for (const x of s2) seen[x.promo_id] = x;
+  }
+  const o = await env.STUDIO_DB.prepare("SELECT yes FROM promo_optin WHERE studio_id = ? AND phone = ?").bind(studio.id, phone).first();
+  return { promos: mine.map((r) => promoOut(r, seen[r.id])), optin: o ? Boolean(o.yes) : null };
+}
+async function clientPromoSeen(env, studio, phone, id, act) {
+  const r = await env.STUDIO_DB.prepare("SELECT phones FROM promos WHERE id = ? AND studio_id = ?").bind(String(id || ""), studio.id).first();
+  if (!r) return false;
+  const ph = JSON.parse(r.phones || "null");
+  if (ph && !ph.includes(phone)) return false;
+  await env.STUDIO_DB.prepare(
+    `INSERT INTO promo_seen (promo_id, phone, seen_at, act) VALUES (?, ?, ?, ?)
+     ON CONFLICT (promo_id, phone) DO UPDATE SET act = CASE WHEN excluded.act = 'use' THEN 'use' ELSE promo_seen.act END`
+  ).bind(id, phone, Date.now(), act === "use" ? "use" : "seen").run();
+  return true;
+}
+async function clientPromoOptin(env, studio, phone, yes) {
+  await env.STUDIO_DB.prepare(
+    `INSERT INTO promo_optin (studio_id, phone, yes, at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (studio_id, phone) DO UPDATE SET yes = excluded.yes, at = excluded.at`
+  ).bind(studio.id, phone, yes ? 1 : 0, Date.now()).run();
+}
+async function forgetPromos(env, studioId, phone) {
+  await env.STUDIO_DB.prepare("DELETE FROM promo_optin WHERE studio_id = ? AND phone = ?").bind(studioId, phone).run();
+  await env.STUDIO_DB.prepare("DELETE FROM promo_seen WHERE phone = ? AND promo_id IN (SELECT id FROM promos WHERE studio_id = ?)").bind(phone, studioId).run();
+}
+
+// studio-platform/nutrition.js
+var NUTRI_VERSION = 13;
+var NUTRI_TTL_SEC = 30 * 24 * 3600;
+var GOALS = {
+  fat: "\u043E\u0442\u0441\u043B\u0430\u0431\u0432\u0430\u043D\u0435",
+  tone: "\u0441\u0442\u044F\u0433\u0430\u043D\u0435 \u0438 \u0442\u043E\u043D\u0443\u0441",
+  belly: "\u043F\u043B\u043E\u0441\u044A\u043A \u043A\u043E\u0440\u0435\u043C",
+  cellulite: "\u0430\u043D\u0442\u0438\u0446\u0435\u043B\u0443\u043B\u0438\u0442\u0435\u043D \u0435\u0444\u0435\u043A\u0442",
+  drain: "\u043E\u0442\u0432\u043E\u0434\u043D\u044F\u0432\u0430\u043D\u0435",
+  muscle: "\u043C\u0443\u0441\u043A\u0443\u043B\u043D\u0430 \u043C\u0430\u0441\u0430 \u0438 \u0441\u0438\u043B\u0430",
+  back: "\u0437\u0434\u0440\u0430\u0432 \u0433\u0440\u044A\u0431 \u0438 \u0441\u0442\u043E\u0439\u043A\u0430",
+  massage: "\u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435",
+  energy: "\u0435\u043D\u0435\u0440\u0433\u0438\u044F \u0438 \u043F\u043E-\u043C\u0430\u043B\u043A\u043E \u0441\u0442\u0440\u0435\u0441",
+  antiage: "\u0441\u0442\u0435\u0433\u043D\u0430\u0442\u0430 \u043A\u043E\u0436\u0430 \u0438 \u043F\u043E\u0434\u043C\u043B\u0430\u0434\u044F\u0432\u0430\u043D\u0435"
+};
+var GOAL_CONFLICTS = [["muscle", "fat"], ["muscle", "belly"], ["muscle", "drain"]];
+var DIETS = { omni: "eats everything", vegetarian: "vegetarian (no meat or fish; dairy and eggs ok)", vegan: "vegan (no animal products at all)" };
+var INTOL = { lactose: "lactose", gluten: "gluten", nuts: "nuts", eggs: "eggs", fish: "fish and seafood" };
+var FOOD_COND = {
+  diabetes: "diabetes or insulin resistance",
+  bp: "high blood pressure",
+  thyroid: "thyroid condition",
+  gut: "stomach issues, reflux or bloating",
+  cholesterol: "high cholesterol",
+  anemia: "anemia / low iron",
+  menopause: "menopause",
+  postpartum: "gave birth within the last year",
+  stress: "stress or poor sleep",
+  desk: "sedentary job"
+};
+var AGE = ["<25", "25-34", "35-44", "45-54", "55-64", "65+"];
+var APPLIES = {
+  cellulite: { sex: "F" },
+  menopause: { sex: "F", age: [38, 120] },
+  pregnancy: { sex: "F", age: [14, 52] },
+  postpartum: { sex: "F", age: [16, 52] },
+  fat: { bmi: [18.5, 99] },
+  belly: { bmi: [18.5, 99] },
+  lactose: { diet: ["omni", "vegetarian"] },
+  eggs: { diet: ["omni", "vegetarian"] },
+  fish: { diet: ["omni"] }
+};
+var BAND = { "<25": [0, 24], "25-34": [25, 34], "35-44": [35, 44], "45-54": [45, 54], "55-64": [55, 64], "65+": [65, 120] };
+function appliesTo(id, who) {
+  const r = APPLIES[id];
+  if (!r) return true;
+  if (r.sex && who.sex !== r.sex) return false;
+  const b = BAND[who.age];
+  if (r.age && b && (b[1] < r.age[0] || b[0] > r.age[1])) return false;
+  if (r.diet && !r.diet.includes(who.diet || "omni")) return false;
+  return true;
+}
+var FIT = ["low", "mid", "high"];
+var pickList = (v, allowed, max) => Array.isArray(v) ? [...new Set(v.map(String).filter((x) => allowed.includes(x)))].slice(0, max) : [];
+function normalizeNutriInput(b) {
+  const goals = pickList(b && b.goals, Object.keys(GOALS), 3);
+  for (const [a, c] of GOAL_CONFLICTS) if (goals.includes(a) && goals.includes(c)) goals.splice(goals.indexOf(c), 1);
+  const who = {
+    sex: ["F", "M"].includes(b.sex) ? b.sex : "",
+    age: AGE.includes(b.age) ? b.age : "",
+    diet: Object.keys(DIETS).includes(b.diet) ? b.diet : "omni"
+  };
+  const fits = (id) => appliesTo(id, who);
+  const kept = goals.filter(fits);
+  if (!kept.length) return null;
+  return {
+    goals: kept,
+    sex: who.sex,
+    age: who.age,
+    fit: FIT.includes(b.fit) ? b.fit : "",
+    diet: who.diet,
+    intol: pickList(b.intol, Object.keys(INTOL), 5).filter(fits).sort(),
+    cond: pickList(b.cond, Object.keys(FOOD_COND), 10).filter(fits).sort(),
+    body: normalizeBody(b.body)
+  };
+}
+function normalizeBody(x) {
+  if (!x || typeof x !== "object") return null;
+  const one = (v, ok) => ok.includes(v) ? v : "";
+  const kcal = Math.round(Number(x.kcal) / 100) * 100, protein = Math.round(Number(x.protein) / 10) * 10;
+  const body = {
+    src: x.src === "scale" ? "scale" : "profile",
+    fat: one(x.fat, ["low", "ok", "high"]),
+    visc: one(x.visc, ["high"]),
+    water: one(x.water, ["low"]),
+    trend: one(x.trend, ["down", "up", "flat"]),
+    kcal: kcal >= 1200 && kcal <= 4500 ? kcal : 0,
+    protein: protein >= 40 && protein <= 260 ? protein : 0
+  };
+  const move = one(x.move, ["low", "mid", "high"]), sleep2 = one(x.sleep, ["short"]);
+  if (move) body.move = move;
+  if (sleep2) body.sleep = sleep2;
+  if (body.src === "profile") {
+    body.fat = "";
+    body.visc = "";
+    body.water = "";
+    body.trend = "";
+  }
+  return body.kcal || body.fat || body.visc || body.water || body.trend || body.move || body.sleep ? body : null;
+}
+async function nutriKey(input) {
+  const canon = JSON.stringify([NUTRI_VERSION, input.goals, input.sex, input.age, input.fit, input.diet, input.intol, input.cond, input.body || null]);
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canon));
+  return "studio:nutri:" + [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("").slice(0, 40);
+}
+function bodyLines(i) {
+  const b = i.body;
+  if (!b) return "";
+  const out = [];
+  if (b.src === "scale") {
+    const m = [
+      b.fat && `body fat ${{ low: "below", ok: "within", high: "above" }[b.fat]} the healthy range`,
+      b.visc && "visceral fat high",
+      b.water && "body water low",
+      b.trend && `weight ${{ down: "going down", up: "going up", flat: "stable" }[b.trend]} over the last weeks`
+    ].filter(Boolean);
+    if (m.length) out.push(`Measured on the studio's body-composition scale: ${m.join("; ")}. Let this shape the choices (e.g. visceral fat \u2192 fewer sugars and refined carbs, more fibre; low body water \u2192 water and watery foods; fat below range \u2192 no restriction).`);
+  }
+  if (b.move) out.push(`Measured by the client's phone (Apple Health / Health Connect): ${{ low: "under 5,000 steps a day on average (a sedentary day \u2014 suggest easy ways to move more, e.g. walking)", mid: "5,000\u201310,000 steps a day on average", high: "over 10,000 steps a day on average (an active day \u2014 enough carbohydrate and protein, no harsh cuts)" }[b.move]}.`);
+  if (b.kcal) out.push(`Daily target (computed from ${b.src === "scale" ? "the scale" : "height, weight, age and activity"}): about ${b.kcal} kcal${b.protein ? ` and ${b.protein} g protein` : ""}. The amounts in "day" must add up to roughly this.`);
+  return out.length ? out.join("\n") + "\n" : "";
+}
+function nutriPrompt(i) {
+  const who = [
+    i.sex === "F" ? "woman" : i.sex === "M" ? "man" : "adult",
+    i.age ? `age ${i.age}` : "",
+    i.fit ? `exercise: ${{ low: "rarely", mid: "1-2 times a week", high: "regularly" }[i.fit]}` : ""
+  ].filter(Boolean).join(", ");
+  return `You are a registered dietitian writing short, practical food guidance for a client of an EMS training studio (XBODY: 20-minute electro-muscle-stimulation sessions, usually 1-2 a week).
+Client: ${who}. Goals (in order of priority): ${i.goals.map((g) => GOALS[g]).join("; ")}.
+Diet: ${DIETS[i.diet]}. Intolerances / allergies: ${i.intol.length ? i.intol.map((x) => INTOL[x]).join(", ") : "none"}.${i.intol.includes("lactose") ? " It may be an allergy to the milk protein: no dairy at all, not even lactose-free products; plant alternatives instead." : ""}
+To keep in mind: ${i.cond.length ? i.cond.map((x) => FOOD_COND[x]).join(", ") : "nothing special"}.
+${bodyLines(i)}
+Write in Bulgarian (Cyrillic) like a good coach talks: short, warm, exact everyday words; no filler, no "\u0432\u0430\u0436\u043D\u043E \u0435 \u0434\u0430", no exclamation marks.
+Every reason is a plain, true food fact a dietitian would sign (fibre fills you up, salt holds water, protein keeps muscle).
+No promises or results (\xAB\u0449\u0435 \u0441\u0442\u043E\u043F\u0438 \u043C\u0430\u0437\u043D\u0438\u043D\u0438\u0442\u0435\xBB, \xAB\u0449\u0435 \u0438\u0437\u0433\u043B\u0430\u0434\u0438 \u0446\u0435\u043B\u0443\u043B\u0438\u0442\u0430\xBB), no vague scare words (\xAB\u0445\u0438\u043C\u0438\u044F\xBB, \xAB\u0442\u043E\u043A\u0441\u0438\u043D\u0438\xBB, \xAB\u0434\u0435\u0442\u043E\u043A\u0441\xBB, \xAB\u0432\u0440\u0435\u0434\u043D\u0438\xBB
+without saying why), no claims about stress, hormones or organs that food alone does not do.
+"why" and "caution": lowercase, no full stop at the end. A caution only when it concerns this client (no lactose warning for someone without
+an intolerance, no pregnancy note for a man). No doses or dose changes.
+Address the client formally, always: \xAB\u0412\u0438\u0435\xBB, plural imperatives (\xAB\u042F\u0436\u0442\u0435\xBB, \xAB\u041A\u043E\u043C\u0431\u0438\u043D\u0438\u0440\u0430\u0439\u0442\u0435\xBB, \xAB\u041F\u0438\u0439\u0442\u0435\xBB) \u2014 never \xAB\u0442\u0438\xBB or singular imperatives (\xAB\u042F\u0436\xBB, \xAB\u041A\u043E\u043C\u0431\u0438\u043D\u0438\u0440\u0430\u0439\xBB). Standard Bulgarian spelling (\u0431\u0440\u043E\u043A\u043E\u043B\u0438, not \u0431\u0440\u043E\u043A\u043A\u043E\u043B\u0438). Foods that are easy to buy in Bulgaria. No diagnoses, no treatment, no medication advice, no doses. Name foods, not nutrients.
+Return JSON only:
+{
+ "summary": "ONE sentence, max 14 words: the one thing that matters most for these goals",
+ "green": [{"name": "food, 1-3 words", "why": "max 5 words"}],   // 8 foods to eat often
+ "yellow": [{"name": "food, 1-3 words", "why": "max 5 words"}],  // 6 foods in moderation
+ "red": [{"name": "food, 1-3 words", "why": "max 5 words"}],     // 6 foods to avoid for these goals
+ "day": [{"title": "\u0417\u0430\u043A\u0443\u0441\u043A\u0430|\u041C\u0435\u0436\u0434\u0438\u043D\u043D\u043E|\u041E\u0431\u044F\u0434|\u041F\u0440\u0435\u0434\u0438 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430|\u0421\u043B\u0435\u0434 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430|\u0412\u0435\u0447\u0435\u0440\u044F|\u0412\u043E\u0434\u0430", "text": "max 12 words, concrete foods and amounts"}],  // 6-7 items, in the order of the day
+ "supplements": [{"name": "supplement, 1-3 words", "why": "max 5 words", "caution": "max 8 words"}]  // 3-4 common, safe ones
+}
+Rules: never list a food the client cannot eat (intolerances, diet) in green or yellow. Fit every list to ALL the goals together. For the conditions, prefer what is generally advised and keep supplements conservative (a doctor first with thyroid, blood pressure, diabetes medication, pregnancy or breastfeeding).`;
+}
+var STEMS = {
+  lactose: ["\u043C\u043B\u044F\u043A\u043E", "\u043C\u043B\u0435\u0447", "\u043A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E", "\u0441\u0438\u0440\u0435\u043D\u0435", "\u043A\u0430\u0448\u043A\u0430\u0432\u0430\u043B", "\u0438\u0437\u0432\u0430\u0440\u0430", "\u0430\u0439\u0440\u044F\u043D", "\u043A\u0435\u0444\u0438\u0440", "\u0441\u043C\u0435\u0442\u0430\u043D\u0430", "\u043C\u043E\u0446\u0430\u0440\u0435\u043B\u0430", "\u0439\u043E\u0433\u0443\u0440\u0442", "\u0440\u0438\u043A\u043E\u0442\u0430", "\u0441\u043A\u0438\u0440", "\u043F\u0430\u0440\u043C\u0435\u0437\u0430\u043D", "\u043C\u0430\u0441\u043B\u043E \u043E\u0442 \u043A\u0440\u0430\u0432"],
+  gluten: [
+    "\u0445\u043B\u044F\u0431",
+    "\u043F\u0448\u0435\u043D\u0438",
+    "\u0440\u044A\u0436",
+    "\u0435\u0447\u0435\u043C\u0438\u043A",
+    "\u043F\u0430\u0441\u0442\u0430",
+    "\u043C\u0430\u043A\u0430\u0440\u043E\u043D",
+    "\u0441\u043F\u0430\u0433\u0435\u0442",
+    "\u0431\u0443\u043B\u0433\u0443\u0440",
+    "\u043A\u0443\u0441-\u043A\u0443\u0441",
+    "\u043A\u0443\u0441\u043A\u0443\u0441",
+    "\u0442\u0435\u0441\u0442\u0435\u043D",
+    "\u0431\u0430\u043D\u0438\u0446\u0430",
+    "\u0431\u0438\u0441\u043A\u0432\u0438\u0442",
+    "\u0433\u0440\u0438\u0441",
+    "\u043F\u0438\u0446\u0430",
+    "\u043A\u0438\u0444\u043B",
+    "\u043F\u0438\u0442\u043A\u0430",
+    "\u0441\u043F\u0435\u043B\u0442\u0430",
+    "\u043E\u0432\u0435\u0441",
+    "\u043E\u0432\u0435\u0441\u0435\u043D",
+    "\u0441\u0430\u043D\u0434\u0432\u0438\u0447",
+    "\u0442\u043E\u0441\u0442",
+    "\u0444\u0438\u043B\u0438\u044F",
+    "\u0444\u0438\u043B\u0438\u0438",
+    "\u043A\u0440\u043E\u0430\u0441\u0430\u043D",
+    "\u0433\u0435\u0432\u0440\u0435",
+    "\u0431\u0443\u0440\u0433\u0435\u0440",
+    "\u0442\u043E\u0440\u0442\u0438\u043B\u0430",
+    "\u043B\u0430\u0432\u0430\u0448",
+    "\u043F\u0430\u043B\u0430\u0447\u0438\u043D\u043A",
+    "\u043C\u044E\u0441\u043B\u0438",
+    "\u0433\u0440\u0430\u043D\u043E\u043B\u0430",
+    "\u0441\u0443\u0445\u0430\u0440",
+    "\u043A\u0435\u043A\u0441",
+    "\u0442\u043E\u0440\u0442\u0430",
+    "\u0444\u0440\u0430\u043D\u0437\u0435\u043B",
+    "\u0431\u0430\u0433\u0435\u0442",
+    "\u0441\u043E\u0435\u0432 \u0441\u043E\u0441"
+  ],
+  nuts: ["\u044F\u0434\u043A\u0438", "\u043E\u0440\u0435\u0445", "\u0431\u0430\u0434\u0435\u043C", "\u043B\u0435\u0448\u043D\u0438\u043A", "\u043A\u0430\u0448\u0443", "\u0444\u044A\u0441\u0442\u044A\u043A", "\u0448\u0430\u043C-\u0444\u044A\u0441\u0442\u044A\u043A", "\u043C\u0430\u043A\u0430\u0434\u0430\u043C\u0438\u044F", "\u043F\u0435\u043A\u0430\u043D", "\u0442\u0430\u0445\u0430\u043D"],
+  eggs: ["\u044F\u0439\u0446", "\u044F\u0439\u0447\u043D", "\u043E\u043C\u043B\u0435\u0442"],
+  fish: ["\u0440\u0438\u0431\u0430", "\u0440\u0438\u0431\u043D", "\u0441\u044C\u043E\u043C\u0433\u0430", "\u0441\u043A\u0443\u043C\u0440\u0438\u044F", "\u0441\u0430\u0440\u0434\u0438\u043D", "\u0442\u043E\u043D ", "\u0442\u043E\u043D\u044A\u0442", "\u043F\u044A\u0441\u0442\u044A\u0440\u0432\u0430", "\u0441\u043A\u0430\u0440\u0438\u0434", "\u043C\u0438\u0434\u0438", "\u043A\u0430\u043B\u043C\u0430\u0440", "\u043C\u043E\u0440\u0441\u043A\u0438 \u0434\u0430\u0440\u043E\u0432\u0435", "\u0430\u043D\u0448\u043E\u0430", "\u0445\u0435\u0440\u0438\u043D\u0433\u0430", "\u0445\u0435\u043A", "\u0446\u0438\u043F\u0443\u0440\u0430", "\u043B\u0430\u0432\u0440\u0430\u043A"]
+};
+var MEAT = ["\u043C\u0435\u0441\u043E", "\u043F\u0438\u043B\u0435\u0448\u043A", "\u043F\u0438\u043B\u0435", "\u043F\u0443\u0435\u0448\u043A", "\u043F\u0443\u0439\u043A\u0430", "\u0433\u043E\u0432\u0435\u0436\u0434", "\u0441\u0432\u0438\u043D\u0441\u043A", "\u0442\u0435\u043B\u0435\u0448\u043A", "\u0430\u0433\u043D\u0435\u0448\u043A", "\u0448\u0443\u043D\u043A\u0430", "\u043D\u0430\u0434\u0435\u043D\u0438\u0446\u0430", "\u043A\u0440\u0435\u043D\u0432\u0438\u0440\u0448", "\u0441\u0430\u043B\u0430\u043C", "\u0431\u0435\u043A\u043E\u043D", "\u043B\u0443\u043A\u0430\u043D\u043A\u0430", "\u043A\u0430\u0439\u043C\u0430", "\u0434\u0440\u043E\u0431", "\u0447\u0435\u0440\u0435\u043D \u0434\u0440\u043E\u0431"];
+var PLANT = ["\u0440\u0430\u0441\u0442\u0438\u0442\u0435\u043B\u043D", "\u0441\u043E\u0435\u0432\u043E", "\u0441\u043E\u0435\u0432 ", "\u0441\u043E\u0435\u0432\u0438", "\u043E\u0432\u0435\u0441\u0435\u043D\u043E \u043C\u043B\u044F\u043A\u043E", "\u0431\u0430\u0434\u0435\u043C\u043E\u0432\u043E \u043C\u043B\u044F\u043A\u043E", "\u043A\u043E\u043A\u043E\u0441\u043E\u0432\u043E", "\u043E\u0440\u0438\u0437\u043E\u0432\u043E \u043C\u043B\u044F\u043A\u043E"];
+var GLUTEN_FREE = ["\u0431\u0435\u0437 \u0433\u043B\u0443\u0442\u0435\u043D", "\u0431\u0435\u0437\u0433\u043B\u0443\u0442\u0435\u043D"];
+function breaks(name, i) {
+  const parts = String(name || "").toLowerCase().replace(/овесени ядки/g, "\u043E\u0432\u0435\u0441\u0435\u043D\u0438 \u0437\u044A\u0440\u043D\u0430").split(/,|;|\s(?:и|или|с|със|без да)\s/);
+  if (parts.length > 1) {
+    for (const p of parts) {
+      const b = breaks1(p, i);
+      if (b) return b;
+    }
+    return "";
+  }
+  return breaks1(parts[0], i);
+}
+function breaks1(name, i) {
+  const n = " " + String(name || "").toLowerCase() + " ";
+  const has4 = (list4) => list4.some((s2) => n.includes(s2));
+  const plant = has4(PLANT) && !has4(["\u0431\u0435\u0437\u043B\u0430\u043A\u0442\u043E\u0437", "\u0431\u0435\u0437 \u043B\u0430\u043A\u0442\u043E\u0437\u0430"]);
+  for (const k of i.intol) {
+    if (!has4(STEMS[k])) continue;
+    if (k === "lactose" && plant) continue;
+    if (k === "gluten" && has4(GLUTEN_FREE)) continue;
+    return k;
+  }
+  if (i.intol.includes("gluten") && has4(["\u043E\u0432\u0435\u0441"]) && !has4(GLUTEN_FREE)) return "gluten";
+  if ((i.diet === "vegetarian" || i.diet === "vegan") && (has4(MEAT) || has4(STEMS.fish))) return i.diet;
+  if (i.diet === "vegan" && (has4(STEMS.eggs) || has4(STEMS.lactose) && !plant || has4(["\u043C\u0435\u0434 ", "\u043C\u0435\u0434,", "\u043F\u0447\u0435\u043B\u0435\u043D"]))) return "vegan";
+  return "";
+}
+var PICK = {
+  // with the amounts: a line of the day says how much, not only what
+  breakfast: ["2\u20133 \u044F\u0439\u0446\u0430", "200 \u0433 \u043A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E", "150 \u0433 \u0442\u043E\u0444\u0443", "80 \u0433 \u0445\u0443\u043C\u0443\u0441"],
+  snack: ["\u043F\u043B\u043E\u0434", "150 \u0433 \u043A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E", "30 \u0433 \u044F\u0434\u043A\u0438", "\u043C\u043E\u0440\u043A\u043E\u0432\u0438 \u0441 50 \u0433 \u0445\u0443\u043C\u0443\u0441"],
+  pre: ["\u0431\u0430\u043D\u0430\u043D", "150 \u0433 \u043A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E", "\u044F\u0431\u044A\u043B\u043A\u0430", "2 \u043E\u0440\u0438\u0437\u043E\u0432\u0438 \u0432\u0430\u0444\u043B\u0438"],
+  post: ["200 \u0433 \u0438\u0437\u0432\u0430\u0440\u0430", "150 \u0433 \u0440\u0438\u0431\u0430", "150 \u0433 \u043F\u0438\u043B\u0435\u0448\u043A\u043E", "3 \u044F\u0439\u0446\u0430", "150 \u0433 \u0442\u043E\u0444\u0443", "200 \u0433 \u0432\u0430\u0440\u0435\u043D\u0438 \u0431\u043E\u0431\u043E\u0432\u0438 \u0445\u0440\u0430\u043D\u0438"],
+  main: ["150 \u0433 \u043F\u0438\u043B\u0435\u0448\u043A\u043E", "150 \u0433 \u0440\u0438\u0431\u0430", "150 \u0433 \u0442\u043E\u0444\u0443", "200 \u0433 \u0432\u0430\u0440\u0435\u043D\u0438 \u0431\u043E\u0431\u043E\u0432\u0438 \u0445\u0440\u0430\u043D\u0438"]
+};
+var pickFor = (slot, i, n) => PICK[slot].filter((x) => !breaks(x, i)).slice(0, n);
+var orList = (l) => {
+  const amt = (x) => (/^\d[\d–,]* г /.exec(x) || [""])[0];
+  if (l.length > 1 && amt(l[0]) && l.every((x) => amt(x) === amt(l[0]))) l = [l[0], ...l.slice(1).map((x) => x.slice(amt(x).length))];
+  return l.length > 1 ? l.slice(0, -1).join(", ") + " \u0438\u043B\u0438 " + l[l.length - 1] : l[0] || "";
+};
+var cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+var SAFE_DAY = [
+  { re: /закуск/i, text: (i) => cap(orList(pickFor("breakfast", i, 2))) + ", \u0441 \u043F\u043B\u043E\u0434 \u0438\u043B\u0438 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u043A." },
+  { re: /междин|снак/i, text: (i) => cap(orList(pickFor("snack", i, 3))) + "." },
+  { re: /обяд/i, text: (i) => "\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438 \u0437\u0430 \u043F\u043E\u043B\u043E\u0432\u0438\u043D \u0447\u0438\u043D\u0438\u044F, " + orList(pickFor("main", i, 2)) + ", 100 \u0433 \u0432\u0430\u0440\u0435\u043D \u043E\u0440\u0438\u0437 \u0438\u043B\u0438 200 \u0433 \u043A\u0430\u0440\u0442\u043E\u0444\u0438." },
+  { re: /преди/i, text: (i) => "\u041B\u0435\u043A\u043E \u0445\u0430\u043F\u0432\u0430\u043D\u0435 1\u20132 \u0447\u0430\u0441\u0430 \u043F\u0440\u0435\u0434\u0438: " + orList(pickFor("pre", i, 2)) + "." },
+  { re: /след/i, text: (i) => "\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u0434\u043E \u0447\u0430\u0441 \u0441\u043B\u0435\u0434 \u043D\u0435\u044F: " + orList(pickFor("post", i, 3)) + "." },
+  { re: /вечер/i, text: (i) => cap(orList(pickFor("main", i, 2))) + " \u0441\u044A\u0441 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438, 2\u20133 \u0447\u0430\u0441\u0430 \u043F\u0440\u0435\u0434\u0438 \u0441\u044A\u043D." },
+  { re: /вода/i, text: () => "\u041E\u043A\u043E\u043B\u043E 33 \u043C\u043B \u043D\u0430 \u043A\u0433, \u043F\u043E\u0432\u0435\u0447\u0435 \u0432 \u0434\u0435\u043D\u044F \u043D\u0430 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430." }
+];
+function safeDayText(title, i) {
+  const r = SAFE_DAY.find((x) => x.re.test(title));
+  return r ? r.text(i) : "";
+}
+function fitSupplement(x, i) {
+  const plant = i.diet === "vegetarian" || i.diet === "vegan";
+  if ((plant || i.intol.includes("fish")) && /омега|рибен/i.test(x.name)) return { name: "\u041E\u043C\u0435\u0433\u0430-3 \u043E\u0442 \u0432\u043E\u0434\u043E\u0440\u0430\u0441\u043B\u0438", why: "\u0431\u0435\u0437 \u0440\u0438\u0431\u0430", caution: x.caution };
+  if ((i.diet === "vegan" || i.intol.includes("lactose")) && /суроват|протеин на прах|whey/i.test(x.name)) return { name: "\u0420\u0430\u0441\u0442\u0438\u0442\u0435\u043B\u0435\u043D \u043F\u0440\u043E\u0442\u0435\u0438\u043D", why: x.why, caution: "\u0433\u0440\u0430\u0445, \u043E\u0440\u0438\u0437 \u0438\u043B\u0438 \u0441\u043E\u044F" };
+  if (breaks(x.name, i)) return null;
+  return x;
+}
+var OWN = { lactose: "\u041C\u043B\u044F\u043A\u043E \u0438 \u043C\u043B\u0435\u0447\u043D\u0438", gluten: "\u0425\u043B\u044F\u0431 \u0438 \u043F\u0430\u0441\u0442\u0430 \u0441 \u0433\u043B\u0443\u0442\u0435\u043D", nuts: "\u042F\u0434\u043A\u0438 \u0438 \u0442\u0430\u0445\u0430\u043D", eggs: "\u042F\u0439\u0446\u0430", fish: "\u0420\u0438\u0431\u0430 \u0438 \u043C\u043E\u0440\u0441\u043A\u0438 \u0434\u0430\u0440\u043E\u0432\u0435" };
+var s = (v, max) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, max);
+var items = (v, max, keys) => (Array.isArray(v) ? v : []).map((x) => Object.fromEntries(keys.map(([k, m]) => [k, s(x && x[k], m)]))).filter((x) => x.name || x.title).slice(0, max);
+function cleanNutri(raw, i) {
+  let d = raw;
+  if (typeof raw === "string") {
+    const m = raw.match(/\{[\s\S]*\}/);
+    try {
+      d = JSON.parse(m ? m[0] : raw);
+    } catch (_) {
+      return null;
+    }
+  }
+  if (!d || typeof d !== "object") return null;
+  const F = [["name", 60], ["why", 90]];
+  const out = {
+    summary: s(d.summary, 300),
+    green: items(d.green, 10, F),
+    yellow: items(d.yellow, 8, F),
+    red: items(d.red, 8, F),
+    day: items(d.day, 8, [["title", 30], ["text", 200]]).filter((x) => x.text),
+    supplements: items(d.supplements, 5, [["name", 60], ["why", 120], ["caution", 120]])
+  };
+  if (out.green.length < 3 || out.red.length < 2 || out.day.length < 3) return null;
+  out.green = out.green.filter((x) => !breaks(x.name, i));
+  out.yellow = out.yellow.filter((x) => !breaks(x.name, i));
+  const own = i.intol.map((k) => ({ name: OWN[k], why: "\u043D\u0435\u043F\u043E\u043D\u043E\u0441\u0438\u043C\u043E\u0441\u0442 \u0438\u043B\u0438 \u0430\u043B\u0435\u0440\u0433\u0438\u044F", own: true }));
+  out.red = [...own, ...out.red.filter((x) => !own.length || !i.intol.some((k) => breaks(x.name, { ...i, intol: [k], diet: "omni" })))];
+  out.day = out.day.map((x) => breaks(x.text, i) ? { ...x, text: safeDayText(x.title, i) } : x).filter((x) => x.text);
+  out.supplements = out.supplements.map((x) => fitSupplement(x, i)).filter(Boolean);
+  const low = (t) => String(t || "").replace(/^([А-ЯA-Z])(?=[а-яa-z])/, (c) => c.toLowerCase()).replace(/\.\s*$/, "");
+  const fix = (t) => String(t || "").replace(/(\d)\.(\d+)(?=\s*(л|литра|литър|кг|г|мл|%)(?![а-я]))/g, "$1,$2").replace(/(\d) (литра|литър)(?![а-я])/g, "$1 \u043B").replace(/([бБ])рокколи/g, "$1\u0440\u043E\u043A\u043E\u043B\u0438").replace(/(^|[.!?]\s+)(Яж|Пий|Комбинирай|Избирай|Добавяй|Ограничи|Избягвай|Включи|Хапни|Опитай)(?=[\s,])/g, "$1$2\u0442\u0435");
+  out.summary = fix(out.summary);
+  for (const k of ["green", "yellow", "red"]) out[k] = out[k].map((x) => ({ ...x, name: fix(x.name), why: low(fix(x.why)) }));
+  out.day = out.day.map((x) => ({ ...x, text: cap(fix(x.text).replace(/\.\s*$/, "")) }));
+  if (out.summary && !/[.!?]$/.test(out.summary)) out.summary += ".";
+  out.supplements = out.supplements.map((x) => ({ ...x, why: low(fix(x.why)), caution: low(fix(x.caution)) }));
+  out.supplements = out.supplements.map((x) => ({ ...x, why: x.why.replace(/\d+\s*(mg|мг|mcg|мкг|iu|ме|г)(?![a-zа-я])/gi, "").trim() }));
+  return out;
+}
+function fallbackNutri(i) {
+  const g = i.goals[0];
+  const muscle = g === "muscle";
+  const base = {
+    summary: muscle ? "\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u0432\u044A\u0432 \u0432\u0441\u044F\u043A\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435 \u0438 \u0431\u0435\u0437 \u043F\u0440\u043E\u043F\u0443\u0441\u043D\u0430\u0442\u0438 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F." : g === "drain" || g === "cellulite" ? "\u041F\u043E-\u043C\u0430\u043B\u043A\u043E \u0441\u043E\u043B, \u043F\u043E\u0432\u0435\u0447\u0435 \u0432\u043E\u0434\u0430 \u0438 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438." : "\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438 \u0432\u0441\u0435\u043A\u0438 \u043F\u044A\u0442, \u043F\u043E-\u043C\u0430\u043B\u043A\u043E \u0437\u0430\u0445\u0430\u0440 \u0438 \u0442\u0435\u0441\u0442\u0435\u043D\u0438.",
+    green: [
+      ["\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438", "\u043E\u0431\u0435\u043C \u0441 \u043C\u0430\u043B\u043A\u043E \u043A\u0430\u043B\u043E\u0440\u0438\u0438"],
+      ["\u041F\u0438\u043B\u0435\u0448\u043A\u043E \u0438 \u043F\u0443\u0435\u0448\u043A\u043E", "\u043F\u043E\u0441\u0442\u0435\u043D \u043F\u0440\u043E\u0442\u0435\u0438\u043D"],
+      ["\u0421\u043A\u0443\u043C\u0440\u0438\u044F, \u0441\u044C\u043E\u043C\u0433\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u043E\u043C\u0435\u0433\u0430-3"],
+      ["\u042F\u0439\u0446\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0437\u0430 \u0437\u0430\u043A\u0443\u0441\u043A\u0430"],
+      ["\u041A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u043F\u0440\u043E\u0431\u0438\u043E\u0442\u0438\u043A"],
+      ["\u0411\u043E\u0431, \u043B\u0435\u0449\u0430, \u043D\u0430\u0445\u0443\u0442", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u0444\u0438\u0431\u0440\u0438"],
+      ["\u041F\u043B\u043E\u0434\u043E\u0432\u0435", "\u0441\u043B\u0430\u0434\u043A\u043E \u0441 \u0444\u0438\u0431\u0440\u0438"],
+      ["\u0412\u043E\u0434\u0430", "\u043E\u0441\u043D\u043E\u0432\u0430\u0442\u0430"]
+    ],
+    yellow: [
+      ["\u041F\u044A\u043B\u043D\u043E\u0437\u044A\u0440\u043D\u0435\u0441\u0442 \u0445\u043B\u044F\u0431", "\u043C\u0430\u043B\u043A\u0430 \u043F\u043E\u0440\u0446\u0438\u044F"],
+      ["\u041E\u0440\u0438\u0437, \u043A\u0430\u0440\u0442\u043E\u0444\u0438", "\u043A\u044A\u043C \u043F\u0440\u043E\u0442\u0435\u0438\u043D"],
+      ["\u042F\u0434\u043A\u0438", "\u0448\u0435\u043F\u0430 \u043D\u0430 \u0434\u0435\u043D"],
+      ["\u0421\u0438\u0440\u0435\u043D\u0435, \u043A\u0430\u0448\u043A\u0430\u0432\u0430\u043B", "\u0441\u043E\u043B \u0438 \u043C\u0430\u0437\u043D\u0438\u043D\u0438"],
+      ["\u0417\u0435\u0445\u0442\u0438\u043D", "\u043F\u043E\u043B\u0435\u0437\u0435\u043D, \u043D\u043E \u043A\u0430\u043B\u043E\u0440\u0438\u0447\u0435\u043D"],
+      ["\u041C\u0435\u0434, \u0441\u0443\u0448\u0435\u043D\u0438 \u043F\u043B\u043E\u0434\u043E\u0432\u0435", "\u043C\u043D\u043E\u0433\u043E \u0437\u0430\u0445\u0430\u0440"]
+    ],
+    red: [
+      ["\u0417\u0430\u0445\u0430\u0440, \u0441\u043B\u0430\u0434\u043A\u0438\u0448\u0438", "\u043F\u0440\u0430\u0437\u043D\u0438 \u043A\u0430\u043B\u043E\u0440\u0438\u0438"],
+      ["\u0413\u0430\u0437\u0438\u0440\u0430\u043D\u0438, \u0441\u043E\u043A\u043E\u0432\u0435", "\u0442\u0435\u0447\u043D\u0430 \u0437\u0430\u0445\u0430\u0440"],
+      ["\u0422\u0435\u0441\u0442\u0435\u043D\u0438 \u0437\u0430\u043A\u0443\u0441\u043A\u0438", "\u0431\u044F\u043B\u043E \u0431\u0440\u0430\u0448\u043D\u043E \u0438 \u043C\u0430\u0437\u043D\u0438\u043D\u0430"],
+      ["\u041A\u043E\u043B\u0431\u0430\u0441\u0438", "\u043C\u043D\u043E\u0433\u043E \u0441\u043E\u043B"],
+      ["\u041F\u044A\u0440\u0436\u0435\u043D\u0438 \u0445\u0440\u0430\u043D\u0438", "\u043C\u043D\u043E\u0433\u043E \u043C\u0430\u0437\u043D\u0438\u043D\u0438"],
+      ["\u0410\u043B\u043A\u043E\u0445\u043E\u043B", "\u0431\u0430\u0432\u0438 \u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435\u0442\u043E"]
+    ],
+    day: ["\u0417\u0430\u043A\u0443\u0441\u043A\u0430", "\u041C\u0435\u0436\u0434\u0438\u043D\u043D\u043E", "\u041E\u0431\u044F\u0434", "\u041F\u0440\u0435\u0434\u0438 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430", "\u0421\u043B\u0435\u0434 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430", "\u0412\u0435\u0447\u0435\u0440\u044F", "\u0412\u043E\u0434\u0430"].map((t) => [t, safeDayText(t, i)]),
+    // with amounts, safe for this person
+    supplements: [
+      ["\u0412\u0438\u0442\u0430\u043C\u0438\u043D D", "\u0447\u0435\u0441\u0442\u043E \u043D\u0438\u0441\u044A\u043A \u0437\u0438\u043C\u0430\u0442\u0430", "\u0441 \u043B\u0435\u043A\u0430\u0440 \u043F\u0440\u0438 \u0445\u0440\u043E\u043D\u0438\u0447\u043D\u043E \u0437\u0430\u0431\u043E\u043B\u044F\u0432\u0430\u043D\u0435"],
+      ["\u041C\u0430\u0433\u043D\u0435\u0437\u0438\u0439", "\u043C\u0443\u0441\u043A\u0443\u043B\u0438 \u0438 \u0441\u044A\u043D", "\u0441 \u043B\u0435\u043A\u0430\u0440 \u043F\u0440\u0438 \u0431\u044A\u0431\u0440\u0435\u0447\u0435\u043D \u043F\u0440\u043E\u0431\u043B\u0435\u043C"],
+      ["\u041E\u043C\u0435\u0433\u0430-3", "\u0430\u043A\u043E \u0440\u044F\u0434\u043A\u043E \u044F\u0434\u0435\u0442\u0435 \u0440\u0438\u0431\u0430", "\u0441 \u043B\u0435\u043A\u0430\u0440 \u043F\u0440\u0438 \u043B\u0435\u043A\u0430\u0440\u0441\u0442\u0432\u0430 \u0437\u0430 \u043A\u0440\u044A\u0432\u0442\u0430"],
+      [muscle ? "\u0421\u0443\u0440\u043E\u0432\u0430\u0442\u044A\u0447\u0435\u043D \u043F\u0440\u043E\u0442\u0435\u0438\u043D" : "\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u043D\u0430 \u043F\u0440\u0430\u0445", "\u043A\u043E\u0433\u0430\u0442\u043E \u043D\u0435 \u0441\u0442\u0438\u0433\u0430\u0442\u0435 \u043F\u0440\u043E\u0442\u0435\u0438\u043D\u0430", "\u043D\u0435 \u0437\u0430\u043C\u0435\u0441\u0442\u0432\u0430 \u0445\u0440\u0430\u043D\u0435\u043D\u0435\u0442\u043E"]
+    ]
+  };
+  const raw = {
+    summary: base.summary,
+    green: base.green.map(([name, why]) => ({ name, why })),
+    yellow: base.yellow.map(([name, why]) => ({ name, why })),
+    red: base.red.map(([name, why]) => ({ name, why })),
+    day: base.day.map(([title, text3]) => ({ title, text: text3 })),
+    supplements: base.supplements.map(([name, why, caution]) => ({ name, why, caution }))
+  };
+  return { ...cleanNutri(raw, i), fallback: true };
+}
+function proofPrompt(d) {
+  const { summary, green, yellow, red, day: day2, supplements } = d;
+  return `You are a native Bulgarian copy editor. Below is JSON with short texts a client will read in a fitness studio app.
+Correct ONLY the Bulgarian: gender, number and article agreement (e.g. \xAB\u0435\u0434\u0438\u043D \u0437\u0435\u043B\u0435\u043D \u044F\u0431\u044A\u043B\u043A\u0430\xBB \u2192 \xAB\u0435\u0434\u043D\u0430 \u0437\u0435\u043B\u0435\u043D\u0430 \u044F\u0431\u044A\u043B\u043A\u0430\xBB; \xAB10 \u0431\u0440\u043E\u044F \u0431\u0430\u0434\u0435\u043C\u0430\xBB \u2192
+\xAB10 \u0431\u0430\u0434\u0435\u043C\u0430\xBB), prepositions (\xAB\u0441 \u0437\u0430\u0434\u0443\u0448\u0435\u043D\u0438\xBB \u2192 \xAB\u0441\u044A\u0441 \u0437\u0430\u0434\u0443\u0448\u0435\u043D\u0438\xBB), spelling, punctuation, and the polite form (always \xAB\u0412\u0438\u0435\xBB and plural
+imperatives, never \xAB\u0442\u0438\xBB). "why" and "caution" start with a lowercase letter and have no full stop at the end.
+Bulgarian words instead of anglicisms (\xAB\u0442\u0430\u0440\u0433\u0435\u0442\xBB \u2192 \xAB\u0434\u043D\u0435\u0432\u043D\u0430\u0442\u0430 \u043D\u0443\u0436\u0434\u0430\xBB, \xAB\u0438\u0437\u043E\u043B\u0430\u0442\xBB only if needed); no unfinished phrases
+(\xAB\u043B\u0435\u043A\u0430\u0440\u0441\u0442\u0432\u0430 \u0437\u0430 \u0440\u0430\u0437\u0440\u0435\u0436\u0434\u0430\u043D\u0435\xBB \u2192 \xAB\u043B\u0435\u043A\u0430\u0440\u0441\u0442\u0432\u0430 \u0437\u0430 \u0440\u0430\u0437\u0440\u0435\u0436\u0434\u0430\u043D\u0435 \u043D\u0430 \u043A\u0440\u044A\u0432\u0442\u0430\xBB).
+Write numbers with units the Bulgarian way (\xAB2,5 \u043B\xBB, \xAB30 \u0433\xBB). Do not change the meaning, the foods, the amounts, the order or the number of items;
+do not add or remove anything. Keep every key. Return the JSON only.
+
+${JSON.stringify({ summary, green: green.filter((x) => !x.own), yellow, red: red.filter((x) => !x.own), day: day2, supplements })}`;
+}
+function sameShape(a, b) {
+  const n = (x) => [x.green.length, x.yellow.length, x.red.length, x.day.length, x.supplements.length].join();
+  return n(a) === n(b) && a.day.map((x) => x.title).join() === b.day.map((x) => x.title).join();
+}
+async function nutritionFor(env, input, ai) {
+  const key = await nutriKey(input);
+  const kv = env.page_content;
+  if (kv) {
+    const hit = await kv.get(key).catch(() => null);
+    if (hit) {
+      try {
+        return { ...JSON.parse(hit), cached: true };
+      } catch (_) {
+      }
+    }
+  }
+  let out = null;
+  if (ai) {
+    try {
+      out = cleanNutri(await ai(nutriPrompt(input), "write"), input);
+    } catch (e) {
+      console.warn("[studio] nutrition ai failed:", e && e.message);
+    }
+  }
+  if (!out) return fallbackNutri(input);
+  try {
+    const fixed = cleanNutri(await ai(proofPrompt(out), "proof"), input);
+    if (fixed && sameShape(out, fixed)) out = fixed;
+    else console.warn("[studio] nutrition proof: changed the shape \u2014 the first text kept");
+  } catch (e) {
+    console.warn("[studio] nutrition proof failed:", e && e.message);
+  }
+  out.at = Date.now();
+  if (kv) await kv.put(key, JSON.stringify(out), { expirationTtl: NUTRI_TTL_SEC }).catch(() => {
+  });
+  return out;
+}
+var B = {
+  // per goal: [summary, green, yellow, red, rules]; foods as [name, why]
+  fat: [
+    "\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438 \u0432\u044A\u0432 \u0432\u0441\u044F\u043A\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435, \u043F\u043E-\u043C\u0430\u043B\u043A\u043E \u0437\u0430\u0445\u0430\u0440 \u0438 \u0442\u0435\u0441\u0442\u0435\u043D\u0438 \u2014 \u0442\u0430\u043A\u0430 \u0441\u0435 \u043E\u0442\u0441\u043B\u0430\u0431\u0432\u0430 \u0431\u0435\u0437 \u0433\u043B\u0430\u0434.",
+    [["\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438", "\u043E\u0431\u0435\u043C \u0441 \u043C\u0430\u043B\u043A\u043E \u043A\u0430\u043B\u043E\u0440\u0438\u0438"], ["\u041F\u0438\u043B\u0435\u0448\u043A\u043E \u0438 \u043F\u0443\u0435\u0448\u043A\u043E", "\u043F\u043E\u0441\u0442\u0435\u043D \u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u042F\u0439\u0446\u0430", "\u0437\u0430\u0441\u0438\u0449\u0430\u0442 \u0437\u0430 \u0434\u044A\u043B\u0433\u043E"], ["\u041A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u0411\u043E\u0431, \u043B\u0435\u0449\u0430, \u043D\u0430\u0445\u0443\u0442", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u0444\u0438\u0431\u0440\u0438"], ["\u0420\u0438\u0431\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u043E\u043C\u0435\u0433\u0430-3"], ["\u041F\u043B\u043E\u0434\u043E\u0432\u0435", "\u0441\u043B\u0430\u0434\u043A\u043E \u0441 \u0444\u0438\u0431\u0440\u0438"]],
+    [["\u041F\u044A\u043B\u043D\u043E\u0437\u044A\u0440\u043D\u0435\u0441\u0442 \u0445\u043B\u044F\u0431", "\u043C\u0430\u043B\u043A\u0430 \u043F\u043E\u0440\u0446\u0438\u044F"], ["\u041E\u0440\u0438\u0437, \u043A\u0430\u0440\u0442\u043E\u0444\u0438", "\u043F\u043E\u043B\u043E\u0432\u0438\u043D \u043F\u043E\u0440\u0446\u0438\u044F \u043A\u044A\u043C \u043F\u0440\u043E\u0442\u0435\u0438\u043D\u0430"], ["\u042F\u0434\u043A\u0438", "\u0448\u0435\u043F\u0430 \u043D\u0430 \u0434\u0435\u043D"], ["\u0417\u0435\u0445\u0442\u0438\u043D", "\u043F\u043E\u043B\u0435\u0437\u0435\u043D, \u043D\u043E \u043A\u0430\u043B\u043E\u0440\u0438\u0447\u0435\u043D"], ["\u0421\u0438\u0440\u0435\u043D\u0435, \u043A\u0430\u0448\u043A\u0430\u0432\u0430\u043B", "\u0441\u043E\u043B \u0438 \u043C\u0430\u0437\u043D\u0438\u043D\u0438"]],
+    [["\u0417\u0430\u0445\u0430\u0440, \u0441\u043B\u0430\u0434\u043A\u0438\u0448\u0438", "\u043F\u0440\u0430\u0437\u043D\u0438 \u043A\u0430\u043B\u043E\u0440\u0438\u0438"], ["\u0413\u0430\u0437\u0438\u0440\u0430\u043D\u0438, \u0441\u043E\u043A\u043E\u0432\u0435", "\u0442\u0435\u0447\u043D\u0430 \u0437\u0430\u0445\u0430\u0440"], ["\u0422\u0435\u0441\u0442\u0435\u043D\u0438 \u0437\u0430\u043A\u0443\u0441\u043A\u0438", "\u0431\u044F\u043B\u043E \u0431\u0440\u0430\u0448\u043D\u043E \u0438 \u043C\u0430\u0437\u043D\u0438\u043D\u0430"], ["\u041F\u044A\u0440\u0436\u0435\u043D\u0438 \u0445\u0440\u0430\u043D\u0438", "\u043C\u043D\u043E\u0433\u043E \u043C\u0430\u0437\u043D\u0438\u043D\u0438"], ["\u0410\u043B\u043A\u043E\u0445\u043E\u043B", "\u043A\u0430\u043B\u043E\u0440\u0438\u0438 \u0438 \u0430\u043F\u0435\u0442\u0438\u0442"]],
+    ["\u041F\u043E\u043B\u043E\u0432\u0438\u043D \u0447\u0438\u043D\u0438\u044F \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438, \u0435\u0434\u043D\u0430 \u0447\u0435\u0442\u0432\u044A\u0440\u0442 \u043F\u0440\u043E\u0442\u0435\u0438\u043D, \u0435\u0434\u043D\u0430 \u0447\u0435\u0442\u0432\u044A\u0440\u0442 \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438.", "\u0411\u0435\u0437 \u043F\u0440\u043E\u043F\u0443\u0441\u043D\u0430\u0442\u0438 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u2014 \u043F\u043E\u0441\u043B\u0435 \u0438\u0434\u0432\u0430 \u043F\u0440\u0435\u044F\u0436\u0434\u0430\u043D\u0435.", "\u0412\u043E\u0434\u0430 \u0432\u043C\u0435\u0441\u0442\u043E \u0441\u043E\u043A\u043E\u0432\u0435 \u0438 \u0433\u0430\u0437\u0438\u0440\u0430\u043D\u0438.", "\u0411\u0430\u0432\u043D\u043E \u0441\u0432\u0430\u043B\u044F\u043D\u0435 \u2014 \u043E\u043A\u043E\u043B\u043E \u043F\u043E\u043B\u043E\u0432\u0438\u043D \u043A\u0438\u043B\u043E\u0433\u0440\u0430\u043C \u0441\u0435\u0434\u043C\u0438\u0447\u043D\u043E \u2014 \u0441\u0435 \u0437\u0430\u0434\u044A\u0440\u0436\u0430."]
+  ],
+  belly: [
+    "\u041F\u043E-\u043C\u0430\u043B\u043A\u043E \u0437\u0430\u0445\u0430\u0440, \u0431\u044F\u043B\u043E \u0431\u0440\u0430\u0448\u043D\u043E \u0438 \u0430\u043B\u043A\u043E\u0445\u043E\u043B \u2014 \u0442\u0435 \u0441\u0435 \u0442\u0440\u0443\u043F\u0430\u0442 \u043D\u0430\u0439-\u043B\u0435\u0441\u043D\u043E \u043E\u043A\u043E\u043B\u043E \u043A\u043E\u0440\u0435\u043C\u0430.",
+    [["\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438", "\u0444\u0438\u0431\u0440\u0438 \u0438 \u043E\u0431\u0435\u043C"], ["\u0420\u0438\u0431\u0430", "\u043E\u043C\u0435\u0433\u0430-3"], ["\u042F\u0439\u0446\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u041A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u043F\u0440\u043E\u0431\u0438\u043E\u0442\u0438\u043A"], ["\u0411\u043E\u0431, \u043B\u0435\u0449\u0430, \u043D\u0430\u0445\u0443\u0442", "\u0444\u0438\u0431\u0440\u0438"], ["\u041E\u0432\u0435\u0441\u0435\u043D\u0438 \u044F\u0434\u043A\u0438", "\u0431\u0430\u0432\u043D\u0438 \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438"]],
+    [["\u041F\u043B\u043E\u0434\u043E\u0432\u0435", "1\u20132 \u043D\u0430 \u0434\u0435\u043D"], ["\u041F\u044A\u043B\u043D\u043E\u0437\u044A\u0440\u043D\u0435\u0441\u0442 \u0445\u043B\u044F\u0431", "\u043C\u0430\u043B\u043A\u0430 \u043F\u043E\u0440\u0446\u0438\u044F"], ["\u042F\u0434\u043A\u0438", "\u0448\u0435\u043F\u0430 \u043D\u0430 \u0434\u0435\u043D"], ["\u0421\u0438\u0440\u0435\u043D\u0435", "\u0441\u043E\u043B"]],
+    [["\u0417\u0430\u0445\u0430\u0440, \u0441\u043B\u0430\u0434\u043A\u0438\u0448\u0438", "\u043A\u043E\u0440\u0435\u043C\u043D\u0438 \u043C\u0430\u0437\u043D\u0438\u043D\u0438"], ["\u0413\u0430\u0437\u0438\u0440\u0430\u043D\u0438 \u043D\u0430\u043F\u0438\u0442\u043A\u0438", "\u0437\u0430\u0445\u0430\u0440 \u0438 \u043F\u043E\u0434\u0443\u0432\u0430\u043D\u0435"], ["\u0411\u044F\u043B\u043E \u0442\u0435\u0441\u0442\u043E", "\u0431\u044A\u0440\u0437\u0438 \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438"], ["\u0410\u043B\u043A\u043E\u0445\u043E\u043B", "\u043A\u043E\u0440\u0435\u043C\u043D\u0438 \u043C\u0430\u0437\u043D\u0438\u043D\u0438"], ["\u041A\u043E\u043B\u0431\u0430\u0441\u0438", "\u0441\u043E\u043B"]],
+    ["\u0411\u0435\u0437 \u0441\u043B\u0430\u0434\u043A\u043E \u0441\u043B\u0435\u0434 18 \u0447.", "\u0424\u0438\u0431\u0440\u0438 \u0432\u044A\u0432 \u0432\u0441\u044F\u043A\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435 \u2014 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438, \u0431\u043E\u0431\u043E\u0432\u0438, \u043E\u0432\u0435\u0441.", "\u0412\u0435\u0447\u0435\u0440\u044F 2\u20133 \u0447\u0430\u0441\u0430 \u043F\u0440\u0435\u0434\u0438 \u0441\u044A\u043D."]
+  ],
+  tone: [
+    "\u041F\u0440\u043E\u0442\u0435\u0438\u043D, \u0440\u0430\u0437\u0434\u0435\u043B\u0435\u043D \u0432 3\u20134 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u2014 \u0442\u0430\u043A\u0430 \u043C\u0443\u0441\u043A\u0443\u043B\u0438\u0442\u0435 \u0441\u0435 \u0441\u0442\u044F\u0433\u0430\u0442 \u043E\u0442 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0438\u0442\u0435.",
+    [["\u041F\u0438\u043B\u0435\u0448\u043A\u043E \u0438 \u043F\u0443\u0435\u0448\u043A\u043E", "\u043F\u043E\u0441\u0442\u0435\u043D \u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u042F\u0439\u0446\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u0418\u0437\u0432\u0430\u0440\u0430, \u043A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u0420\u0438\u0431\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u043E\u043C\u0435\u0433\u0430-3"], ["\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438", "\u0432\u0438\u0442\u0430\u043C\u0438\u043D\u0438"], ["\u0411\u043E\u0431, \u043B\u0435\u0449\u0430, \u043D\u0430\u0445\u0443\u0442", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u0444\u0438\u0431\u0440\u0438"], ["\u041E\u0432\u0435\u0441\u0435\u043D\u0438 \u044F\u0434\u043A\u0438", "\u0435\u043D\u0435\u0440\u0433\u0438\u044F"]],
+    [["\u041E\u0440\u0438\u0437, \u043A\u0430\u0440\u0442\u043E\u0444\u0438", "\u043A\u044A\u043C \u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u041F\u044A\u043B\u043D\u043E\u0437\u044A\u0440\u043D\u0435\u0441\u0442 \u0445\u043B\u044F\u0431", "\u0443\u043C\u0435\u0440\u0435\u043D\u043E"], ["\u042F\u0434\u043A\u0438", "\u0448\u0435\u043F\u0430 \u043D\u0430 \u0434\u0435\u043D"], ["\u041F\u043B\u043E\u0434\u043E\u0432\u0435", "2 \u043D\u0430 \u0434\u0435\u043D"]],
+    [["\u0417\u0430\u0445\u0430\u0440, \u0441\u043B\u0430\u0434\u043A\u0438\u0448\u0438", "\u043F\u0440\u0430\u0437\u043D\u0438 \u043A\u0430\u043B\u043E\u0440\u0438\u0438"], ["\u0422\u0435\u0441\u0442\u0435\u043D\u0438 \u0437\u0430\u043A\u0443\u0441\u043A\u0438", "\u0431\u044F\u043B\u043E \u0431\u0440\u0430\u0448\u043D\u043E \u0438 \u043C\u0430\u0437\u043D\u0438\u043D\u0430"], ["\u041F\u044A\u0440\u0436\u0435\u043D\u0438 \u0445\u0440\u0430\u043D\u0438", "\u043C\u043D\u043E\u0433\u043E \u043C\u0430\u0437\u043D\u0438\u043D\u0438"], ["\u0410\u043B\u043A\u043E\u0445\u043E\u043B", "\u0431\u0430\u0432\u0438 \u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435\u0442\u043E"]],
+    ["\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u0432\u044A\u0432 \u0432\u0441\u044F\u043A\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435.", "\u0414\u043E \u0447\u0430\u0441 \u0441\u043B\u0435\u0434 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430 \u2014 \u043F\u0440\u043E\u0442\u0435\u0438\u043D.", "\u041D\u0435 \u0433\u043B\u0430\u0434\u0443\u0432\u0430\u0439\u0442\u0435 \u2014 \u043C\u0443\u0441\u043A\u0443\u043B\u0438\u0442\u0435 \u0441\u0435 \u043D\u0443\u0436\u0434\u0430\u044F\u0442 \u043E\u0442 \u0445\u0440\u0430\u043D\u0430, \u0437\u0430 \u0434\u0430 \u0441\u0435 \u0441\u0442\u0435\u0433\u043D\u0430\u0442."]
+  ],
+  cellulite: [
+    "\u041F\u043E-\u043C\u0430\u043B\u043A\u043E \u0441\u043E\u043B \u0438 \u0433\u043E\u0442\u043E\u0432\u0438 \u0445\u0440\u0430\u043D\u0438, \u043F\u043E\u0432\u0435\u0447\u0435 \u0432\u043E\u0434\u0430 \u0438 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438.",
+    [["\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438", "\u0432\u043E\u0434\u0430 \u0438 \u043A\u0430\u043B\u0438\u0439"], ["\u041A\u0440\u0430\u0441\u0442\u0430\u0432\u0438\u0446\u0438, \u0434\u0438\u043D\u044F", "\u0432\u043E\u0434\u0430"], ["\u0420\u0438\u0431\u0430", "\u043E\u043C\u0435\u0433\u0430-3"], ["\u041F\u043B\u043E\u0434\u043E\u0432\u0435", "\u0432\u0438\u0442\u0430\u043C\u0438\u043D C"], ["\u041F\u0438\u043B\u0435\u0448\u043A\u043E, \u044F\u0439\u0446\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0437\u0430 \u043A\u043E\u0436\u0430\u0442\u0430"], ["\u0412\u043E\u0434\u0430", "\u043E\u0441\u043D\u043E\u0432\u0430\u0442\u0430"]],
+    [["\u0421\u0438\u0440\u0435\u043D\u0435, \u043A\u0430\u0448\u043A\u0430\u0432\u0430\u043B", "\u0441\u043E\u043B"], ["\u041F\u044A\u043B\u043D\u043E\u0437\u044A\u0440\u043D\u0435\u0441\u0442 \u0445\u043B\u044F\u0431", "\u0443\u043C\u0435\u0440\u0435\u043D\u043E"], ["\u042F\u0434\u043A\u0438", "\u043D\u0435\u0441\u043E\u043B\u0435\u043D\u0438, \u0448\u0435\u043F\u0430"]],
+    [["\u041A\u043E\u043B\u0431\u0430\u0441\u0438", "\u043C\u043D\u043E\u0433\u043E \u0441\u043E\u043B"], ["\u0427\u0438\u043F\u0441, \u0441\u043E\u043B\u0435\u043D\u0438 \u0441\u043D\u0430\u043A\u0441\u043E\u0432\u0435", "\u0441\u043E\u043B"], ["\u0413\u043E\u0442\u043E\u0432\u0438 \u0445\u0440\u0430\u043D\u0438", "\u0441\u043A\u0440\u0438\u0442\u0430 \u0441\u043E\u043B"], ["\u0417\u0430\u0445\u0430\u0440, \u0441\u043B\u0430\u0434\u043A\u0438\u0448\u0438", "\u0437\u0430\u0434\u044A\u0440\u0436\u0430\u0442 \u0432\u043E\u0434\u0430"], ["\u0410\u043B\u043A\u043E\u0445\u043E\u043B", "\u043E\u0442\u0438\u0447\u0430"]],
+    ["\u041E\u043A\u043E\u043B\u043E 2 \u043B\u0438\u0442\u0440\u0430 \u0432\u043E\u0434\u0430 \u043D\u0430 \u0434\u0435\u043D.", "\u0411\u0435\u0437 \u0434\u043E\u0441\u043E\u043B\u044F\u0432\u0430\u043D\u0435 \u043D\u0430 \u043C\u0430\u0441\u0430\u0442\u0430.", "\u0413\u043E\u0442\u043E\u0432\u0438\u0442\u0435 \u0445\u0440\u0430\u043D\u0438 \u2014 \u0440\u044F\u0434\u043A\u043E: \u0432 \u0442\u044F\u0445 \u0435 \u043F\u043E\u0432\u0435\u0447\u0435\u0442\u043E \u0441\u043E\u043B."]
+  ],
+  drain: [
+    "\u041F\u043E-\u043C\u0430\u043B\u043A\u043E \u0441\u043E\u043B, \u043F\u043E\u0432\u0435\u0447\u0435 \u0432\u043E\u0434\u0430, \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438 \u0438 \u043F\u043B\u043E\u0434\u043E\u0432\u0435 \u2014 \u0442\u044F\u043B\u043E\u0442\u043E \u0441\u043F\u0438\u0440\u0430 \u0434\u0430 \u0437\u0430\u0434\u044A\u0440\u0436\u0430 \u0442\u0435\u0447\u043D\u043E\u0441\u0442\u0438.",
+    [["\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438", "\u0432\u043E\u0434\u0430 \u0438 \u043A\u0430\u043B\u0438\u0439"], ["\u041A\u0440\u0430\u0441\u0442\u0430\u0432\u0438\u0446\u0438, \u0434\u0438\u043D\u044F", "\u0432\u043E\u0434\u0430"], ["\u041F\u043B\u043E\u0434\u043E\u0432\u0435", "\u043A\u0430\u043B\u0438\u0439"], ["\u0420\u0438\u0431\u0430, \u043F\u0438\u043B\u0435\u0448\u043A\u043E", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u0412\u043E\u0434\u0430", "\u043E\u0441\u043D\u043E\u0432\u0430\u0442\u0430"], ["\u0411\u0438\u043B\u043A\u043E\u0432 \u0447\u0430\u0439", "\u0431\u0435\u0437 \u0437\u0430\u0445\u0430\u0440"]],
+    [["\u0421\u0438\u0440\u0435\u043D\u0435", "\u0441\u043E\u043B"], ["\u041F\u044A\u043B\u043D\u043E\u0437\u044A\u0440\u043D\u0435\u0441\u0442 \u0445\u043B\u044F\u0431", "\u0443\u043C\u0435\u0440\u0435\u043D\u043E"], ["\u041A\u0430\u0444\u0435", "1\u20132 \u043D\u0430 \u0434\u0435\u043D"]],
+    [["\u041A\u043E\u043B\u0431\u0430\u0441\u0438", "\u043C\u043D\u043E\u0433\u043E \u0441\u043E\u043B"], ["\u0421\u043E\u043B\u0435\u043D\u0438 \u0441\u043D\u0430\u043A\u0441\u043E\u0432\u0435", "\u0441\u043E\u043B"], ["\u0413\u043E\u0442\u043E\u0432\u0438 \u0445\u0440\u0430\u043D\u0438", "\u0441\u043A\u0440\u0438\u0442\u0430 \u0441\u043E\u043B"], ["\u0410\u043B\u043A\u043E\u0445\u043E\u043B", "\u043E\u0442\u0438\u0447\u0430"]],
+    ["\u0412\u043E\u0434\u0430 \u043F\u043E \u043C\u0430\u043B\u043A\u043E \u043F\u0440\u0435\u0437 \u0446\u0435\u043B\u0438\u044F \u0434\u0435\u043D.", "\u0411\u0435\u0437 \u0434\u043E\u0441\u043E\u043B\u044F\u0432\u0430\u043D\u0435.", "\u0414\u0432\u0438\u0436\u0435\u043D\u0438\u0435 \u0432\u0441\u0435\u043A\u0438 \u0434\u0435\u043D \u2014 \u0445\u043E\u0434\u0435\u043D\u0435 20\u201330 \u043C\u0438\u043D\u0443\u0442\u0438."]
+  ],
+  muscle: [
+    "\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u0432\u044A\u0432 \u0432\u0441\u044F\u043A\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435 \u0438 \u0434\u043E\u0441\u0442\u0430\u0442\u044A\u0447\u043D\u043E \u0445\u0440\u0430\u043D\u0430 \u2014 \u043C\u0443\u0441\u043A\u0443\u043B\u0438\u0442\u0435 \u0440\u0430\u0441\u0442\u0430\u0442, \u043A\u043E\u0433\u0430\u0442\u043E \u043D\u0435 \u0438\u043C \u043B\u0438\u043F\u0441\u0432\u0430.",
+    [["\u041F\u0438\u043B\u0435\u0448\u043A\u043E, \u0433\u043E\u0432\u0435\u0436\u0434\u043E", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u042F\u0439\u0446\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u0418\u0437\u0432\u0430\u0440\u0430, \u043A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u0420\u0438\u0431\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u043E\u043C\u0435\u0433\u0430-3"], ["\u041E\u0440\u0438\u0437, \u043A\u0430\u0440\u0442\u043E\u0444\u0438", "\u0435\u043D\u0435\u0440\u0433\u0438\u044F \u0437\u0430 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430"], ["\u041E\u0432\u0435\u0441\u0435\u043D\u0438 \u044F\u0434\u043A\u0438", "\u0435\u043D\u0435\u0440\u0433\u0438\u044F"], ["\u0411\u043E\u0431, \u043B\u0435\u0449\u0430, \u043D\u0430\u0445\u0443\u0442", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u0444\u0438\u0431\u0440\u0438"], ["\u0411\u0430\u043D\u0430\u043D\u0438", "\u043F\u0440\u0435\u0434\u0438 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430"]],
+    [["\u042F\u0434\u043A\u0438", "\u043A\u0430\u043B\u043E\u0440\u0438\u0447\u043D\u0438 \u2014 \u043F\u043E\u043B\u0435\u0437\u043D\u0438"], ["\u041F\u044A\u043B\u043D\u043E\u0437\u044A\u0440\u043D\u0435\u0441\u0442 \u0445\u043B\u044F\u0431", "\u043A\u044A\u043C \u043F\u0440\u043E\u0442\u0435\u0438\u043D\u0430"], ["\u0421\u0438\u0440\u0435\u043D\u0435", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D, \u043D\u043E \u0441\u043E\u043B"]],
+    [["\u0410\u043B\u043A\u043E\u0445\u043E\u043B", "\u0441\u043F\u0438\u0440\u0430 \u0440\u0430\u0441\u0442\u0435\u0436\u0430"], ["\u041F\u044A\u0440\u0436\u0435\u043D\u0438 \u0445\u0440\u0430\u043D\u0438", "\u0442\u0435\u0436\u043A\u0438 \u043C\u0430\u0437\u043D\u0438\u043D\u0438"], ["\u0415\u043D\u0435\u0440\u0433\u0438\u0439\u043D\u0438 \u043D\u0430\u043F\u0438\u0442\u043A\u0438", "\u0437\u0430\u0445\u0430\u0440 \u0438 \u043A\u043E\u0444\u0435\u0438\u043D"]],
+    ["4 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043D\u0430 \u0434\u0435\u043D, \u0431\u0435\u0437 \u043F\u0440\u043E\u043F\u0443\u0441\u043D\u0430\u0442\u0438.", "\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u0434\u043E \u0447\u0430\u0441 \u0441\u043B\u0435\u0434 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430.", "\u0412\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438 \u043F\u0440\u0435\u0434\u0438 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430 \u2014 \u0441\u0438\u043B\u0430 \u0437\u0430 \u043D\u0435\u044F."]
+  ],
+  back: [
+    "\u041F\u0440\u043E\u0442\u0435\u0438\u043D, \u0440\u0438\u0431\u0430 \u0438 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438 \u2014 \u0437\u0430 \u043C\u0443\u0441\u043A\u0443\u043B\u0438\u0442\u0435 \u043E\u043A\u043E\u043B\u043E \u0433\u0440\u044A\u0431\u043D\u0430\u043A\u0430 \u0438 \u043F\u043E-\u043C\u0430\u043B\u043A\u043E \u0432\u044A\u0437\u043F\u0430\u043B\u0435\u043D\u0438\u0435.",
+    [["\u0420\u0438\u0431\u0430", "\u043E\u043C\u0435\u0433\u0430-3"], ["\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438", "\u0432\u0438\u0442\u0430\u043C\u0438\u043D\u0438"], ["\u041A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E, \u0441\u0438\u0440\u0435\u043D\u0435", "\u043A\u0430\u043B\u0446\u0438\u0439"], ["\u042F\u0439\u0446\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u0432\u0438\u0442\u0430\u043C\u0438\u043D D"], ["\u041F\u0438\u043B\u0435\u0448\u043A\u043E", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u042F\u0434\u043A\u0438", "\u043C\u0430\u0433\u043D\u0435\u0437\u0438\u0439"]],
+    [["\u041F\u044A\u043B\u043D\u043E\u0437\u044A\u0440\u043D\u0435\u0441\u0442 \u0445\u043B\u044F\u0431, \u043E\u0440\u0438\u0437", "\u0443\u043C\u0435\u0440\u0435\u043D\u043E"], ["\u041A\u0430\u0444\u0435", "1\u20132 \u043D\u0430 \u0434\u0435\u043D"]],
+    [["\u0417\u0430\u0445\u0430\u0440, \u0441\u043B\u0430\u0434\u043A\u0438\u0448\u0438", "\u0432\u044A\u0437\u043F\u0430\u043B\u0435\u043D\u0438\u0435"], ["\u041F\u044A\u0440\u0436\u0435\u043D\u0438 \u0445\u0440\u0430\u043D\u0438", "\u0432\u044A\u0437\u043F\u0430\u043B\u0435\u043D\u0438\u0435"], ["\u0410\u043B\u043A\u043E\u0445\u043E\u043B", "\u0431\u0430\u0432\u0438 \u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435\u0442\u043E"]],
+    ["\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u0432\u044A\u0432 \u0432\u0441\u044F\u043A\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435.", "\u0412\u043E\u0434\u0430 \u2014 \u0434\u0438\u0441\u043A\u043E\u0432\u0435\u0442\u0435 \u043D\u0430 \u0433\u044A\u0440\u0431\u0430 \u0441\u0430 \u043F\u0440\u0435\u0434\u0438\u043C\u043D\u043E \u0432\u043E\u0434\u0430.", "\u0417\u0434\u0440\u0430\u0432\u043E\u0441\u043B\u043E\u0432\u043D\u043E \u0442\u0435\u0433\u043B\u043E \u2014 \u043F\u043E-\u043C\u0430\u043B\u043A\u043E \u043D\u0430\u0442\u043E\u0432\u0430\u0440\u0432\u0430\u043D\u0435 \u043D\u0430 \u0433\u0440\u044A\u0431\u043D\u0430\u043A\u0430."]
+  ],
+  massage: [
+    "\u0412\u043E\u0434\u0430 \u0438 \u043F\u0440\u043E\u0442\u0435\u0438\u043D \u2014 \u043F\u043E\u043C\u0430\u0433\u0430\u0442 \u043D\u0430 \u0442\u044F\u043B\u043E\u0442\u043E \u0434\u0430 \u0441\u0435 \u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u0438 \u0441\u043B\u0435\u0434 \u043F\u0440\u043E\u0446\u0435\u0434\u0443\u0440\u0430\u0442\u0430.",
+    [["\u0412\u043E\u0434\u0430", "\u043E\u0441\u043D\u043E\u0432\u0430\u0442\u0430"], ["\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438", "\u0432\u0438\u0442\u0430\u043C\u0438\u043D\u0438"], ["\u0420\u0438\u0431\u0430, \u043F\u0438\u043B\u0435\u0448\u043A\u043E", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u042F\u0439\u0446\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u041F\u043B\u043E\u0434\u043E\u0432\u0435", "\u0432\u0438\u0442\u0430\u043C\u0438\u043D\u0438"]],
+    [["\u041A\u0430\u0444\u0435", "1\u20132 \u043D\u0430 \u0434\u0435\u043D"], ["\u0421\u0438\u0440\u0435\u043D\u0435", "\u0441\u043E\u043B"]],
+    [["\u0410\u043B\u043A\u043E\u0445\u043E\u043B", "\u043E\u0431\u0435\u0437\u0432\u043E\u0434\u043D\u044F\u0432\u0430"], ["\u0421\u043E\u043B\u0435\u043D\u0438 \u0445\u0440\u0430\u043D\u0438", "\u0437\u0430\u0434\u044A\u0440\u0436\u0430\u0442 \u0432\u043E\u0434\u0430"]],
+    ["\u0427\u0430\u0448\u0430 \u0432\u043E\u0434\u0430 \u043F\u0440\u0435\u0434\u0438 \u0438 \u0441\u043B\u0435\u0434 \u043F\u0440\u043E\u0446\u0435\u0434\u0443\u0440\u0430\u0442\u0430.", "\u0411\u0435\u0437 \u0430\u043B\u043A\u043E\u0445\u043E\u043B \u0432 \u0434\u0435\u043D\u044F \u043D\u0430 \u043F\u0440\u043E\u0446\u0435\u0434\u0443\u0440\u0430\u0442\u0430."]
+  ],
+  energy: [
+    "\u0420\u0435\u0434\u043E\u0432\u043D\u0438 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u0438 \u0431\u0430\u0432\u043D\u0438 \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438 \u2014 \u0435\u043D\u0435\u0440\u0433\u0438\u044F \u043F\u0440\u0435\u0437 \u0446\u0435\u043B\u0438\u044F \u0434\u0435\u043D, \u0431\u0435\u0437 \u0441\u043F\u0430\u0434\u043E\u0432\u0435.",
+    [["\u041E\u0432\u0435\u0441\u0435\u043D\u0438 \u044F\u0434\u043A\u0438", "\u0431\u0430\u0432\u043D\u0430 \u0435\u043D\u0435\u0440\u0433\u0438\u044F"], ["\u041F\u044A\u043B\u043D\u043E\u0437\u044A\u0440\u043D\u0435\u0441\u0442\u0438", "\u0431\u0430\u0432\u043D\u0430 \u0435\u043D\u0435\u0440\u0433\u0438\u044F"], ["\u042F\u0439\u0446\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u0420\u0438\u0431\u0430", "\u043E\u043C\u0435\u0433\u0430-3"], ["\u042F\u0434\u043A\u0438", "\u043C\u0430\u0433\u043D\u0435\u0437\u0438\u0439"], ["\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438, \u043F\u043B\u043E\u0434\u043E\u0432\u0435", "\u0432\u0438\u0442\u0430\u043C\u0438\u043D\u0438"], ["\u0411\u043E\u0431, \u043B\u0435\u0449\u0430, \u043D\u0430\u0445\u0443\u0442", "\u0436\u0435\u043B\u044F\u0437\u043E \u0438 \u0444\u0438\u0431\u0440\u0438"]],
+    [["\u041A\u0430\u0444\u0435", "\u0434\u043E 2 \u043D\u0430 \u0434\u0435\u043D, \u043F\u0440\u0435\u0434\u0438 14 \u0447."], ["\u0427\u0435\u0440\u0435\u043D \u0448\u043E\u043A\u043E\u043B\u0430\u0434", "\u043D\u044F\u043A\u043E\u043B\u043A\u043E \u043F\u0430\u0440\u0447\u0435\u0442\u0430"]],
+    [["\u0415\u043D\u0435\u0440\u0433\u0438\u0439\u043D\u0438 \u043D\u0430\u043F\u0438\u0442\u043A\u0438", "\u043A\u043E\u0444\u0435\u0438\u043D \u0438 \u0437\u0430\u0445\u0430\u0440"], ["\u0417\u0430\u0445\u0430\u0440, \u0441\u043B\u0430\u0434\u043A\u0438\u0448\u0438", "\u0431\u044A\u0440\u0437 \u0441\u043F\u0430\u0434 \u0441\u043B\u0435\u0434 \u0442\u044F\u0445"], ["\u0410\u043B\u043A\u043E\u0445\u043E\u043B", "\u043B\u043E\u0448 \u0441\u044A\u043D"]],
+    ["\u0417\u0430\u043A\u0443\u0441\u043A\u0430 \u0434\u043E \u0447\u0430\u0441 \u0441\u043B\u0435\u0434 \u0441\u0442\u0430\u0432\u0430\u043D\u0435.", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 \u043D\u0430 3\u20134 \u0447\u0430\u0441\u0430.", "\u041A\u0430\u0444\u0435\u0442\u043E \u2014 \u0434\u043E 14 \u0447., \u0437\u0430 \u0434\u0430 \u0441\u043F\u0438\u0442\u0435 \u0434\u043E\u0431\u0440\u0435."]
+  ],
+  antiage: [
+    "\u0426\u0432\u0435\u0442\u043D\u0438 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438, \u0440\u0438\u0431\u0430 \u0438 \u0434\u043E\u0441\u0442\u0430\u0442\u044A\u0447\u043D\u043E \u043F\u0440\u043E\u0442\u0435\u0438\u043D \u2014 \u0437\u0430 \u0441\u0442\u0435\u0433\u043D\u0430\u0442\u0430 \u043A\u043E\u0436\u0430 \u043E\u0442\u0432\u044A\u0442\u0440\u0435.",
+    [["\u0426\u0432\u0435\u0442\u043D\u0438 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438", "\u0430\u043D\u0442\u0438\u043E\u043A\u0441\u0438\u0434\u0430\u043D\u0442\u0438"], ["\u0420\u0438\u0431\u0430", "\u043E\u043C\u0435\u0433\u0430-3 \u0437\u0430 \u043A\u043E\u0436\u0430\u0442\u0430"], ["\u041F\u043B\u043E\u0434\u043E\u0432\u0435, \u0433\u043E\u0440\u0441\u043A\u0438 \u043F\u043B\u043E\u0434\u043E\u0432\u0435", "\u0432\u0438\u0442\u0430\u043C\u0438\u043D C"], ["\u042F\u0439\u0446\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u042F\u0434\u043A\u0438", "\u0432\u0438\u0442\u0430\u043C\u0438\u043D E"], ["\u0417\u0435\u0445\u0442\u0438\u043D", "\u043F\u043E\u043B\u0435\u0437\u043D\u0438 \u043C\u0430\u0437\u043D\u0438\u043D\u0438"]],
+    [["\u0427\u0435\u0440\u0432\u0435\u043D\u043E \u043C\u0435\u0441\u043E", "1\u20132 \u043F\u044A\u0442\u0438 \u0441\u0435\u0434\u043C\u0438\u0447\u043D\u043E"], ["\u041A\u0430\u0444\u0435", "1\u20132 \u043D\u0430 \u0434\u0435\u043D"]],
+    [["\u0417\u0430\u0445\u0430\u0440, \u0441\u043B\u0430\u0434\u043A\u0438\u0448\u0438", "\u0441\u0442\u0430\u0440\u0435\u0435\u043D\u0435 \u043D\u0430 \u043A\u043E\u0436\u0430\u0442\u0430"], ["\u0410\u043B\u043A\u043E\u0445\u043E\u043B", "\u043E\u0431\u0435\u0437\u0432\u043E\u0434\u043D\u044F\u0432\u0430 \u043A\u043E\u0436\u0430\u0442\u0430"], ["\u041F\u044A\u0440\u0436\u0435\u043D\u0438 \u0445\u0440\u0430\u043D\u0438", "\u0432\u044A\u0437\u043F\u0430\u043B\u0435\u043D\u0438\u0435"]],
+    ["\u0412\u043E\u0434\u0430 \u2014 1,5\u20132 \u043B\u0438\u0442\u0440\u0430 \u043D\u0430 \u0434\u0435\u043D.", "\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u0432\u0441\u0435\u043A\u0438 \u0434\u0435\u043D \u2014 \u043A\u043E\u0436\u0430\u0442\u0430 \u0441\u0435 \u0433\u0440\u0430\u0434\u0438 \u043E\u0442 \u043D\u0435\u0433\u043E.", "\u0426\u0432\u0435\u0442\u0435\u043D \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u043A \u0432\u044A\u0432 \u0432\u0441\u044F\u043A\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435."]
+  ]
+};
+var COND_RULE = {
+  diabetes: "\u041F\u0440\u0438 \u0434\u0438\u0430\u0431\u0435\u0442 \u0438\u043B\u0438 \u0438\u043D\u0441\u0443\u043B\u0438\u043D\u043E\u0432\u0430 \u0440\u0435\u0437\u0438\u0441\u0442\u0435\u043D\u0442\u043D\u043E\u0441\u0442: \u0431\u0435\u0437 \u0437\u0430\u0445\u0430\u0440 \u0438 \u0431\u044F\u043B\u043E \u0431\u0440\u0430\u0448\u043D\u043E, \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438\u0442\u0435 \u2014 \u0441 \u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u0444\u0438\u0431\u0440\u0438; \u043F\u043B\u0430\u043D\u044A\u0442 \u2014 \u0441 \u0412\u0430\u0448\u0438\u044F \u043B\u0435\u043A\u0430\u0440.",
+  bp: "\u041F\u0440\u0438 \u0432\u0438\u0441\u043E\u043A\u043E \u043A\u0440\u044A\u0432\u043D\u043E: \u043F\u043E-\u043C\u0430\u043B\u043A\u043E \u0441\u043E\u043B \u0438 \u0433\u043E\u0442\u043E\u0432\u0438 \u0445\u0440\u0430\u043D\u0438, \u043F\u043E\u0432\u0435\u0447\u0435 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438 \u0438 \u043F\u043B\u043E\u0434\u043E\u0432\u0435.",
+  thyroid: "\u041F\u0440\u0438 \u0437\u0430\u0431\u043E\u043B\u044F\u0432\u0430\u043D\u0435 \u043D\u0430 \u0449\u0438\u0442\u043E\u0432\u0438\u0434\u043D\u0430\u0442\u0430 \u0436\u043B\u0435\u0437\u0430: \u0445\u0440\u0430\u043D\u0435\u043D\u0435\u0442\u043E \u0438 \u0434\u043E\u0431\u0430\u0432\u043A\u0438\u0442\u0435 \u2014 \u0441\u043F\u043E\u0440\u0435\u0434 \u0412\u0430\u0448\u0438\u044F \u043B\u0435\u043A\u0430\u0440.",
+  gut: "\u041F\u0440\u0438 \u043F\u0440\u043E\u0431\u043B\u0435\u043C\u0438 \u0441\u044A\u0441 \u0441\u0442\u043E\u043C\u0430\u0445\u0430: \u043F\u043E-\u043C\u0430\u043B\u043A\u0438 \u043F\u043E\u0440\u0446\u0438\u0438, \u0431\u0435\u0437 \u043F\u044A\u0440\u0436\u0435\u043D\u043E \u0438 \u043B\u044E\u0442\u043E, \u0432\u0435\u0447\u0435\u0440\u044F \u043F\u043E\u043D\u0435 3 \u0447\u0430\u0441\u0430 \u043F\u0440\u0435\u0434\u0438 \u0441\u044A\u043D.",
+  cholesterol: "\u041F\u0440\u0438 \u0432\u0438\u0441\u043E\u043A \u0445\u043E\u043B\u0435\u0441\u0442\u0435\u0440\u043E\u043B: \u0440\u0438\u0431\u0430, \u0431\u043E\u0431\u043E\u0432\u0438 \u0438 \u043E\u0432\u0435\u0441 \u043F\u043E-\u0447\u0435\u0441\u0442\u043E, \u043F\u043E-\u043C\u0430\u043B\u043A\u043E \u043A\u043E\u043B\u0431\u0430\u0441\u0438 \u0438 \u043F\u044A\u0440\u0436\u0435\u043D\u043E.",
+  anemia: "\u041F\u0440\u0438 \u0430\u043D\u0435\u043C\u0438\u044F: \u043C\u0435\u0441\u043E, \u0431\u043E\u0431\u043E\u0432\u0438 \u0438 \u0437\u0435\u043B\u0435\u043D\u0438 \u043B\u0438\u0441\u0442\u043D\u0438 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438, \u0441 \u043F\u043B\u043E\u0434 (\u0432\u0438\u0442\u0430\u043C\u0438\u043D C); \u0431\u0435\u0437 \u0447\u0430\u0439 \u0438 \u043A\u0430\u0444\u0435 \u043A\u044A\u043C \u0445\u0440\u0430\u043D\u0435\u043D\u0435\u0442\u043E.",
+  menopause: "\u0412 \u043C\u0435\u043D\u043E\u043F\u0430\u0443\u0437\u0430\u0442\u0430: \u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u043A\u0430\u043B\u0446\u0438\u0439 \u0432\u0441\u0435\u043A\u0438 \u0434\u0435\u043D \u2014 \u0437\u0430 \u043C\u0443\u0441\u043A\u0443\u043B\u0438\u0442\u0435 \u0438 \u043A\u043E\u0441\u0442\u0438\u0442\u0435.",
+  postpartum: "\u0421\u043B\u0435\u0434 \u0440\u0430\u0436\u0434\u0430\u043D\u0435: \u0431\u0435\u0437 \u0441\u0442\u0440\u043E\u0433\u0438 \u0434\u0438\u0435\u0442\u0438 \u2014 \u0434\u043E\u0441\u0442\u0430\u0442\u044A\u0447\u043D\u043E \u0445\u0440\u0430\u043D\u0430, \u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u0432\u043E\u0434\u0430, \u043E\u0441\u043E\u0431\u0435\u043D\u043E \u043F\u0440\u0438 \u043A\u044A\u0440\u043C\u0435\u043D\u0435.",
+  stress: "\u041F\u0440\u0438 \u0441\u0442\u0440\u0435\u0441 \u0438 \u043B\u043E\u0448 \u0441\u044A\u043D: \u0440\u0435\u0434\u043E\u0432\u043D\u0438 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F, \u043A\u0430\u0444\u0435 \u0434\u043E 14 \u0447., \u0432\u0435\u0447\u0435\u0440\u044F \u043D\u0435 \u043A\u044A\u0441\u043D\u043E.",
+  desk: "\u041F\u0440\u0438 \u0437\u0430\u0441\u0435\u0434\u043D\u0430\u043B\u0430 \u0440\u0430\u0431\u043E\u0442\u0430: \u0441\u0442\u0430\u0432\u0430\u0439\u0442\u0435 \u0438 \u0432\u044A\u0440\u0432\u0435\u0442\u0435 \u043F\u043E 5 \u043C\u0438\u043D\u0443\u0442\u0438 \u0432\u0441\u0435\u043A\u0438 \u0447\u0430\u0441."
+};
+function basicNutri(i) {
+  const gs = i.goals.filter((g) => B[g]);
+  const first = B[gs[0]] || B.tone;
+  const seen = /* @__PURE__ */ new Set();
+  const merge = (k) => {
+    const out2 = [];
+    for (const g of gs.length ? gs : ["tone"]) for (const [name, why] of B[g][k]) if (!seen.has(name)) {
+      seen.add(name);
+      out2.push({ name, why });
+    }
+    return out2;
+  };
+  const plant = i.diet === "vegan" ? [["\u0422\u043E\u0444\u0443, \u0442\u0435\u043C\u043F\u0435", "\u0440\u0430\u0441\u0442\u0438\u0442\u0435\u043B\u0435\u043D \u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u0411\u043E\u0431, \u043B\u0435\u0449\u0430, \u043D\u0430\u0445\u0443\u0442", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u0444\u0438\u0431\u0440\u0438"], ["\u0421\u043E\u0435\u0432\u043E \u043C\u043B\u044F\u043A\u043E \u0438 \u043A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u043A\u0430\u043B\u0446\u0438\u0439"], ["\u0422\u0438\u043A\u0432\u0435\u043D\u0438 \u0438 \u0441\u043B\u044A\u043D\u0447\u043E\u0433\u043B\u0435\u0434\u043E\u0432\u0438 \u0441\u0435\u043C\u043A\u0438", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u043C\u0438\u043D\u0435\u0440\u0430\u043B\u0438"]] : i.diet === "vegetarian" ? [["\u042F\u0439\u0446\u0430", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u0422\u043E\u0444\u0443, \u0442\u0435\u043C\u043F\u0435", "\u0440\u0430\u0441\u0442\u0438\u0442\u0435\u043B\u0435\u043D \u043F\u0440\u043E\u0442\u0435\u0438\u043D"], ["\u0411\u043E\u0431, \u043B\u0435\u0449\u0430, \u043D\u0430\u0445\u0443\u0442", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u0444\u0438\u0431\u0440\u0438"], ["\u0422\u0438\u043A\u0432\u0435\u043D\u0438 \u0438 \u0441\u043B\u044A\u043D\u0447\u043E\u0433\u043B\u0435\u0434\u043E\u0432\u0438 \u0441\u0435\u043C\u043A\u0438", "\u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u043C\u0438\u043D\u0435\u0440\u0430\u043B\u0438"]] : [];
+  for (const [name, why] of plant) seen.add(name);
+  const ok = (l) => l.filter((x) => !breaks(x.name, i));
+  const green = ok([...plant.map(([name, why]) => ({ name, why })), ...merge(1)]), yellow = ok(merge(2)), red = merge(3);
+  const move = i.body && i.body.move, sleep2 = i.body && i.body.sleep;
+  const phone = [
+    move === "low" && "\u041F\u043E \u043A\u0440\u0430\u0447\u043A\u0438\u0442\u0435 \u043E\u0442 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430 \u0441\u0435 \u0434\u0432\u0438\u0436\u0438\u0442\u0435 \u043C\u0430\u043B\u043A\u043E \u2014 20\u201330 \u043C\u0438\u043D\u0443\u0442\u0438 \u0445\u043E\u0434\u0435\u043D\u0435 \u043D\u0430 \u0434\u0435\u043D \u0435 \u043D\u0430\u0439-\u043B\u0435\u0441\u043D\u0438\u044F\u0442 \u043D\u0430\u0447\u0438\u043D \u0434\u0430 \u0438\u0437\u0440\u0430\u0437\u0445\u043E\u0434\u0432\u0430\u0442\u0435 \u043F\u043E\u0432\u0435\u0447\u0435.",
+    move === "high" && "\u041F\u043E \u043A\u0440\u0430\u0447\u043A\u0438\u0442\u0435 \u043E\u0442 \u0442\u0435\u043B\u0435\u0444\u043E\u043D\u0430 \u0441\u0435 \u0434\u0432\u0438\u0436\u0438\u0442\u0435 \u043C\u043D\u043E\u0433\u043E \u2014 \u043D\u0435 \u0440\u0435\u0436\u0435\u0442\u0435 \u0445\u0440\u0430\u043D\u0430\u0442\u0430 \u0440\u044F\u0437\u043A\u043E; \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438\u0442\u0435 \u0438 \u043F\u0440\u043E\u0442\u0435\u0438\u043D\u044A\u0442 \u0412\u0438 \u0442\u0440\u044F\u0431\u0432\u0430\u0442.",
+    sleep2 === "short" && "\u0421\u044A\u043D\u044F\u0442 \u0441\u043D\u043E\u0449\u0438 \u0435 \u043A\u0440\u0430\u0442\u044A\u043A \u2014 \u0442\u043E\u0433\u0430\u0432\u0430 \u0430\u043F\u0435\u0442\u0438\u0442\u044A\u0442 \u0437\u0430 \u0441\u043B\u0430\u0434\u043A\u043E \u0435 \u043F\u043E-\u0441\u0438\u043B\u0435\u043D; \u0437\u0430\u043A\u0443\u0441\u043A\u0430 \u0441 \u043F\u0440\u043E\u0442\u0435\u0438\u043D \u0438 \u043B\u044F\u0433\u0430\u043D\u0435 \u043F\u043E-\u0440\u0430\u043D\u043E \u043F\u043E\u043C\u0430\u0433\u0430\u0442."
+  ].filter(Boolean);
+  const rules = [
+    ...phone,
+    ...i.diet === "vegan" ? ["\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u043E\u0442 \u0431\u043E\u0431\u043E\u0432\u0438, \u0442\u043E\u0444\u0443 \u0438\u043B\u0438 \u0441\u0435\u043C\u043A\u0438 \u0432\u044A\u0432 \u0432\u0441\u044F\u043A\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435.", "\u0412\u0438\u0442\u0430\u043C\u0438\u043D B12 \u2014 \u0437\u0430\u0434\u044A\u043B\u0436\u0438\u0442\u0435\u043B\u043D\u043E \u043A\u0430\u0442\u043E \u0434\u043E\u0431\u0430\u0432\u043A\u0430 \u043F\u0440\u0438 \u0432\u0435\u0433\u0430\u043D\u0441\u043A\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435; \u043F\u043E\u043F\u0438\u0442\u0430\u0439\u0442\u0435 \u043B\u0435\u043A\u0430\u0440 \u0438\u043B\u0438 \u0444\u0430\u0440\u043C\u0430\u0446\u0435\u0432\u0442."] : i.diet === "vegetarian" ? [`\u041F\u0440\u043E\u0442\u0435\u0438\u043D \u043E\u0442 ${[!i.intol.includes("eggs") && "\u044F\u0439\u0446\u0430", !i.intol.includes("lactose") && "\u043C\u043B\u0435\u0447\u043D\u0438", "\u0431\u043E\u0431\u043E\u0432\u0438", "\u0442\u043E\u0444\u0443"].filter(Boolean).join(", ").replace(/, ([^,]+)$/, " \u0438\u043B\u0438 $1")} \u0432\u044A\u0432 \u0432\u0441\u044F\u043A\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435.`] : [],
+    ...first[4].filter((r) => !(i.diet !== "omni" && /^Протеин във всяко хранене/.test(r))),
+    ...gs.slice(1).map((g) => B[g][4][0]),
+    ...i.cond.map((c) => COND_RULE[c]).filter(Boolean)
+  ];
+  const raw = {
+    summary: first[0],
+    green,
+    yellow,
+    red,
+    day: ["\u0417\u0430\u043A\u0443\u0441\u043A\u0430", "\u041E\u0431\u044F\u0434", "\u0412\u0435\u0447\u0435\u0440\u044F"].map((t) => ({ title: t, text: safeDayText(t, i) })),
+    supplements: []
+  };
+  const out = cleanNutri(raw, i);
+  return {
+    summary: out.summary,
+    green: out.green.slice(0, 10),
+    yellow: out.yellow.slice(0, 8),
+    red: out.red.slice(0, 8),
+    day: [],
+    supplements: [],
+    rules: [...new Set(rules)].filter((r) => !(i.diet !== "omni" && /^Протеин във всяко хранене/.test(r))).slice(0, 8),
+    basic: true
+  };
+}
+
+// studio-platform/activity.js
+var KEEP_DAYS2 = 90;
+var MIN_GAP_MS = 5 * 6e4;
+var num = (v, lo, hi, dec = 0) => {
+  const n = Number(v);
+  if (!Number.isFinite(n) || n < lo || n > hi) return void 0;
+  const k = 10 ** dec;
+  return Math.round(n * k) / k;
+};
+var ms = (v, now) => {
+  const n = Number(v);
+  return Number.isFinite(n) && n > now - 30 * 864e5 && n < now + 36e5 ? Math.round(n) : void 0;
+};
+var WK_TYPE = /^[a-zA-Z_]{1,40}$/;
+function cleanActivity(raw, now = Date.now()) {
+  const r = raw && typeof raw === "object" ? raw : {};
+  const out = {
+    steps: num(r.steps, 0, 1e5),
+    steps7: num(r.steps7, 0, 1e5),
+    kcal: num(r.kcal, 0, 1e4),
+    sleep: num(r.sleep, 0, 16, 1),
+    rhr: num(r.rhr, 25, 150),
+    rhr14: num(r.rhr14, 25, 150),
+    hrv: num(r.hrv, 3, 300),
+    hrv14: num(r.hrv14, 3, 300),
+    weight: num(r.weight, 25, 350, 1),
+    weightAt: ms(r.weightAt, now)
+  };
+  const wk = (Array.isArray(r.workouts) ? r.workouts : []).slice(0, 6).map((w) => ({
+    type: WK_TYPE.test(String(w && w.type || "")) ? String(w.type) : "other",
+    min: num(w && w.min, 1, 600),
+    kcal: num(w && w.kcal, 0, 5e3),
+    end: ms(w && w.end, now)
+  })).filter((w) => w.min && w.end);
+  if (wk.length) out.workouts = wk;
+  for (const k of Object.keys(out)) if (out[k] === void 0) delete out[k];
+  return Object.keys(out).length ? out : null;
+}
+async function saveActivity(env, studio, phone, raw, { checkin = false, os: os2 = "", now = Date.now() } = {}) {
+  const data = cleanActivity(raw, now);
+  const day2 = zonedParts(now, studio.settings.timezone).ymd;
+  const db = env.STUDIO_DB;
+  const prev = await db.prepare("SELECT at, checkin, data FROM client_activity WHERE studio_id = ? AND phone = ? AND day = ?").bind(studio.id, phone, day2).first();
+  if (!data && !checkin) return { ok: true, at: prev ? prev.at : null };
+  if (prev && !checkin && now - prev.at < MIN_GAP_MS) return { ok: true, at: prev.at, kept: true };
+  const merged = { ...prev ? JSON.parse(prev.data || "{}") : {}, ...data || {} };
+  await db.prepare(
+    `INSERT INTO client_activity (studio_id, phone, day, data, at, checkin, os) VALUES (?, ?, ?, ?, ?, ?, ?)
+     ON CONFLICT (studio_id, phone, day) DO UPDATE SET data = excluded.data, at = excluded.at,
+       checkin = COALESCE(excluded.checkin, client_activity.checkin), os = excluded.os`
+  ).bind(studio.id, phone, day2, JSON.stringify(merged), now, checkin ? now : null, String(os2 || "").slice(0, 10)).run();
+  if (Math.random() < 0.02) {
+    await db.prepare("DELETE FROM client_activity WHERE studio_id = ? AND at < ?").bind(studio.id, now - KEEP_DAYS2 * 864e5).run().catch(() => {
+    });
+  }
+  return { ok: true, at: now, day: day2, data: merged, checkin: Boolean(checkin) };
+}
+var XEMS_API = "https://license.biocode-bg.com";
+async function xemsHash(v) {
+  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode("xems-card:" + v));
+  return Array.from(new Uint8Array(b)).map((x) => x.toString(16).padStart(2, "0")).join("");
+}
+async function xemsKeys(client) {
+  const email = String(client.email || "").trim().toLowerCase();
+  let d = String(client.phone || "").replace(/\D/g, "");
+  if (d.length > 9) d = d.slice(-9);
+  return { ek: email.indexOf("@") > 0 ? await xemsHash(email) : "", pk: d.length >= 7 ? await xemsHash(d) : "" };
+}
+async function toTablet(studio, client, r, fetchFn = fetch) {
+  const code = studio.settings.xems;
+  if (!code || !client) return false;
+  if (!r.forget && (!r.data || r.kept)) return false;
+  try {
+    const { ek, pk } = await xemsKeys(client);
+    if (!ek && !pk) return false;
+    const body = r.forget ? { studio: code, ek, pk, forget: true } : { studio: code, ek, pk, day: r.day, data: r.data, checkin: r.checkin || void 0 };
+    const res = await fetchFn(XEMS_API + "/v1/activity", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    return res.ok;
+  } catch (_) {
+    return false;
+  }
+}
+var row = (r) => ({ day: r.day, at: r.at, checkin: r.checkin || null, os: r.os || "", ...JSON.parse(r.data || "{}") });
+async function activityForBookings(env, studio, bookings) {
+  const tz = studio.settings.timezone;
+  const want = bookings.filter((b) => b.phone && !String(b.phone).startsWith("deleted:"));
+  const out = {};
+  if (!want.length) return out;
+  const days = [...new Set(want.map((b) => zonedParts(b.start_ms, tz).ymd))];
+  const found = {};
+  for (let i = 0; i < days.length; i += 60) {
+    const part = days.slice(i, i + 60);
+    const r = await env.STUDIO_DB.prepare(`SELECT * FROM client_activity WHERE studio_id = ? AND day IN (${part.map(() => "?").join(",")})`).bind(studio.id, ...part).all();
+    for (const x of r.results || []) found[`${x.phone}|${x.day}`] = x;
+  }
+  for (const b of want) {
+    const x = found[`${b.phone}|${zonedParts(b.start_ms, tz).ymd}`];
+    if (x && x.at <= (b.end_ms || b.start_ms) + 36e5) out[b.id] = row(x);
+  }
+  return out;
+}
+async function activityOf(env, studio, phone, days = 30) {
+  const r = await env.STUDIO_DB.prepare("SELECT * FROM client_activity WHERE studio_id = ? AND phone = ? AND at > ? ORDER BY day DESC LIMIT 60").bind(studio.id, phone, Date.now() - Math.min(KEEP_DAYS2, days) * 864e5).all();
+  return (r.results || []).map(row);
+}
+async function forgetActivity(env, studio, phone) {
+  await env.STUDIO_DB.prepare("DELETE FROM client_activity WHERE studio_id = ? AND phone = ?").bind(studio.id, phone).run();
+}
+
+// studio-platform/cards.js
+var svcName = (st, id) => (st.services.find((x) => x.id === id) || {}).name || "\u0427\u0430\u0441";
+var round2 = (n) => Math.round(n * 100) / 100;
+function snapshot(st, card) {
+  return {
+    title: card.name,
+    items: card.items.map((it) => ({ service: it.service, name: svcName(st, it.service), count: it.count })),
+    extra: card.extra,
+    price: card.price,
+    cash_price: card.cashPrice,
+    days: card.days
+  };
+}
+function view(row2, uses, now) {
+  const items2 = JSON.parse(row2.items || "[]").map((it) => {
+    const mine = uses.filter((u) => u.card === row2.id && u.service === it.service);
+    const done = mine.filter((u) => u.status === "booked" && u.start_ms <= now || u.status === "noshow" || u.status === "canceled" && u.late_cancel).length;
+    const ahead = mine.filter((u) => u.status === "booked" && u.start_ms > now).length;
+    return { service: it.service, name: it.name, count: it.count, used: done, booked: ahead, left: Math.max(0, it.count - done - ahead) };
+  });
+  const expired = row2.status === "active" && row2.valid_to && row2.valid_to < now;
+  const left = items2.reduce((a, x) => a + x.left, 0);
+  return {
+    id: row2.id,
+    cardId: row2.card_id,
+    title: row2.title,
+    items: items2,
+    extra: row2.extra,
+    status: expired ? "expired" : row2.status,
+    pay: row2.pay,
+    price: row2.price,
+    cashPrice: row2.cash_price,
+    days: row2.days,
+    validTo: row2.valid_to || null,
+    paid: row2.paid,
+    paidHow: row2.paid_how,
+    refunded: row2.refunded,
+    charged: Boolean(row2.payment),
+    card: row2.card_last4 ? { brand: row2.card_brand, last4: row2.card_last4 } : null,
+    left,
+    done: left === 0 && items2.every((x) => x.booked === 0),
+    createdAt: row2.created_at,
+    activatedAt: row2.activated_at || null
+  };
+}
+async function usesOf(env, ids) {
+  const out = [];
+  for (let i = 0; i < ids.length; i += 80) {
+    const part = ids.slice(i, i + 80);
+    const r = await env.STUDIO_DB.prepare(
+      `SELECT u.card, u.service, b.status, b.late_cancel, b.start_ms FROM card_uses u JOIN bookings b ON b.id = u.booking_id
+       WHERE u.card IN (${part.map(() => "?").join(",")})`
+    ).bind(...part).all();
+    out.push(...r.results || []);
+  }
+  return out;
+}
+async function cardsOf(env, studio, phone, now = Date.now()) {
+  const rows = (await env.STUDIO_DB.prepare(
+    "SELECT * FROM client_cards WHERE studio_id = ? AND phone = ? AND status <> 'canceled' ORDER BY created_at DESC LIMIT 30"
+  ).bind(studio.id, phone).all()).results || [];
+  const uses = await usesOf(env, rows.map((r) => r.id));
+  return rows.map((r) => view(r, uses, now));
+}
+async function pickCards(env, studio, phone, service, starts, prefer) {
+  if (prefer === "none") return starts.map(() => null);
+  const list4 = (await cardsOf(env, studio, phone)).filter((c) => c.status === "requested" || c.status === "active");
+  const left = new Map(list4.map((c) => [c.id, (c.items.find((x) => x.service === service) || { left: 0 }).left]));
+  const order = list4.filter((c) => left.get(c.id) > 0).sort((a, b) => a.id === prefer ? -1 : b.id === prefer ? 1 : (a.validTo || 9e15) - (b.validTo || 9e15) || a.createdAt - b.createdAt);
+  return starts.map((ms2) => {
+    const c = order.find((x) => left.get(x.id) > 0 && (!x.validTo || ms2 < x.validTo));
+    if (!c) return null;
+    left.set(c.id, left.get(c.id) - 1);
+    return c.id;
+  });
+}
+async function useCard(env, studio, bookingId, cardId, service) {
+  await env.STUDIO_DB.prepare("INSERT OR REPLACE INTO card_uses (booking_id, studio_id, card, service) VALUES (?, ?, ?, ?)").bind(bookingId, studio.id, cardId, service).run();
+}
+async function releaseCard(env, bookingId) {
+  await env.STUDIO_DB.prepare("DELETE FROM card_uses WHERE booking_id = ?").bind(bookingId).run();
+}
+async function cardOfBookings(env, ids) {
+  const out = {};
+  for (let i = 0; i < ids.length; i += 80) {
+    const part = ids.slice(i, i + 80);
+    const r = await env.STUDIO_DB.prepare(
+      `SELECT u.booking_id, u.card, c.title FROM card_uses u JOIN client_cards c ON c.id = u.card WHERE u.booking_id IN (${part.map(() => "?").join(",")})`
+    ).bind(...part).all();
+    for (const x of r.results || []) out[x.booking_id] = { card: x.card, title: x.title };
+  }
+  return out;
+}
+async function cardSkips(env, studio, phone) {
+  if (!env.page_content) return [];
+  return JSON.parse(await env.page_content.get(`studio:noask:${studio.id}:${phone}`).catch(() => null) || "[]");
+}
+async function cardSkip(env, studio, phone, service) {
+  if (!env.page_content) return;
+  const list4 = await cardSkips(env, studio, phone);
+  if (!list4.includes(service)) list4.push(String(service).slice(0, 24));
+  await env.page_content.put(`studio:noask:${studio.id}:${phone}`, JSON.stringify(list4.slice(-24)));
+}
+async function clientCardRequest(env, studio, client, b, deps) {
+  const st = studio.settings;
+  const card = st.cards.find((c) => c.id === String(b.card || "") && c.active);
+  if (!card) return { error: "card", status: 404 };
+  const open = await env.STUDIO_DB.prepare("SELECT COUNT(*) AS n FROM client_cards WHERE studio_id = ? AND phone = ? AND status = 'requested'").bind(studio.id, client.phone).first();
+  if (open && open.n >= 3) return { error: "too_many", status: 409 };
+  const pay = b.pay === "card" ? "card" : "cash";
+  let pm = null;
+  if (pay === "card") {
+    if (!deps.hasStripe(studio)) return { error: "no_stripe", status: 503 };
+    if (b.useSaved && client.card_pm) pm = { pm: client.card_pm, last4: client.card_last4, brand: client.card_brand, customer: client.stripe_customer };
+    else if (/^seti_\w+$/.test(String(b.setupIntent || ""))) {
+      const si = await deps.stripe(env, studio, "GET", `setup_intents/${b.setupIntent}`, { "expand[]": "payment_method" });
+      const m = si.metadata || {};
+      const p = si.payment_method;
+      if (si.status === "succeeded" && m.studio === studio.id && m.phone === client.phone && m.card === card.id && !m.used && p && p.card && Date.now() / 1e3 - (si.created || 0) < 3600) pm = { pm: p.id, last4: p.card.last4, brand: p.card.brand, customer: si.customer, si: si.id };
+    }
+    if (!pm) return { error: "card_required", status: 402 };
+  }
+  const id = deps.newId();
+  const now = Date.now();
+  const s2 = snapshot(st, card);
+  await env.STUDIO_DB.prepare(
+    `INSERT INTO client_cards (id, studio_id, phone, name, card_id, title, items, extra, price, cash_price, days, pay, status,
+       card_pm, card_last4, card_brand, stripe_customer, created_at, changed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'requested', ?, ?, ?, ?, ?, ?)`
+  ).bind(
+    id,
+    studio.id,
+    client.phone,
+    client.name,
+    card.id,
+    s2.title,
+    JSON.stringify(s2.items),
+    s2.extra,
+    s2.price,
+    s2.cash_price,
+    s2.days,
+    pay,
+    pm ? pm.pm : "",
+    pm ? pm.last4 : "",
+    pm ? pm.brand : "",
+    pm ? pm.customer : "",
+    now,
+    now
+  ).run();
+  if (pm && pm.si) {
+    await env.STUDIO_DB.prepare("UPDATE clients SET stripe_customer = ?, card_pm = ?, card_brand = ?, card_last4 = ? WHERE studio_id = ? AND phone = ?").bind(pm.customer, pm.pm, pm.brand, pm.last4, studio.id, client.phone).run();
+    await deps.stripe(env, studio, "POST", `setup_intents/${pm.si}`, { "metadata[used]": "1" }).catch(() => {
+    });
+  }
+  return { id, cards: await cardsOf(env, studio, client.phone) };
+}
+async function clientCardGuarantee(env, studio, client, b, deps) {
+  if (!deps.hasStripe(studio)) return { error: "no_stripe", status: 503 };
+  const card = studio.settings.cards.find((c) => c.id === String(b.card || "") && c.active);
+  if (!card) return { error: "card", status: 404 };
+  if (!b.newCard && client.card_pm) {
+    try {
+      const pm = await deps.stripe(env, studio, "GET", `payment_methods/${client.card_pm}`, {});
+      if (pm.customer === client.stripe_customer && deps.cardLive(pm.card)) return { saved: { brand: pm.card.brand, last4: pm.card.last4 } };
+    } catch (e) {
+      console.warn("[studio] saved card check failed:", e.message);
+    }
+  }
+  let customer = client.stripe_customer;
+  if (!customer) customer = (await deps.stripe(env, studio, "POST", "customers", { name: client.name, phone: client.phone, email: client.email || void 0, "metadata[studio]": studio.id })).id;
+  const si = await deps.stripe(env, studio, "POST", "setup_intents", {
+    customer,
+    usage: "off_session",
+    "payment_method_types[]": "card",
+    description: `${studio.settings.brand.name} \u2014 \u0433\u0430\u0440\u0430\u043D\u0446\u0438\u044F \u0437\u0430 \u201E${card.name}\u201C`,
+    "metadata[studio]": studio.id,
+    "metadata[phone]": client.phone,
+    "metadata[card]": card.id
+  });
+  return { clientSecret: si.client_secret, publishableKey: studio.secrets.pk };
+}
+async function clientCardCancel(env, studio, client, b) {
+  const r = await env.STUDIO_DB.prepare("UPDATE client_cards SET status = 'canceled', changed_at = ? WHERE id = ? AND studio_id = ? AND phone = ? AND status = 'requested'").bind(Date.now(), String(b.id || ""), studio.id, client.phone).run();
+  if (!r.meta || !r.meta.changes) return { error: "not_found", status: 404 };
+  await dropFutureUses(env, String(b.id));
+  return { cards: await cardsOf(env, studio, client.phone) };
+}
+async function dropFutureUses(env, cardId) {
+  await env.STUDIO_DB.prepare(
+    "DELETE FROM card_uses WHERE card = ? AND booking_id IN (SELECT id FROM bookings WHERE status = 'booked' AND start_ms > ?)"
+  ).bind(cardId, Date.now()).run();
+}
+async function adminCards(env, studio) {
+  const rows = (await env.STUDIO_DB.prepare(
+    `SELECT * FROM client_cards WHERE studio_id = ? AND (status IN ('requested', 'active') OR changed_at > ?) ORDER BY
+       CASE status WHEN 'requested' THEN 0 WHEN 'active' THEN 1 ELSE 2 END, created_at DESC LIMIT 500`
+  ).bind(studio.id, Date.now() - 60 * 864e5).all()).results || [];
+  const uses = await usesOf(env, rows.map((r) => r.id));
+  const now = Date.now();
+  return rows.map((r) => ({ ...view(r, uses, now), phone: r.phone, name: r.name, rawStatus: r.status }));
+}
+async function cardRow(env, studio, id) {
+  return env.STUDIO_DB.prepare("SELECT * FROM client_cards WHERE id = ? AND studio_id = ?").bind(String(id || ""), studio.id).first();
+}
+var activeFrom = (row2, now) => row2.days ? now + row2.days * 864e5 : null;
+async function adminCard(env, studio, b, deps) {
+  const row2 = await cardRow(env, studio, b.id);
+  if (!row2) return { error: "not_found", status: 404 };
+  const now = Date.now();
+  const db = env.STUDIO_DB;
+  const cur = studio.settings.currency.toLowerCase();
+  if (b.action === "activate") {
+    if (row2.status !== "requested") return { error: "state", status: 409 };
+    const paid = b.amount === void 0 || b.amount === "" ? row2.cash_price || row2.price : round2(Math.max(0, Number(b.amount) || 0));
+    await db.prepare("UPDATE client_cards SET status = 'active', paid = ?, paid_how = 'cash', activated_at = ?, valid_to = ?, changed_at = ? WHERE id = ?").bind(paid, now, activeFrom(row2, now), now, row2.id).run();
+  } else if (b.action === "charge") {
+    if (!(row2.status === "requested" || row2.status === "active") || row2.payment) return { error: "state", status: 409 };
+    if (!row2.card_pm || !row2.stripe_customer) return { error: "no_card", status: 409 };
+    const amount = Math.round((b.amount === void 0 || b.amount === "" ? row2.price : Number(b.amount)) * 100);
+    if (!(amount >= 50)) return { error: "amount", status: 400 };
+    let pi;
+    try {
+      pi = await deps.stripe(env, studio, "POST", "payment_intents", {
+        amount,
+        currency: cur,
+        customer: row2.stripe_customer,
+        payment_method: row2.card_pm,
+        off_session: "true",
+        confirm: "true",
+        description: `${studio.settings.brand.name} \u2014 ${row2.title}`,
+        "metadata[client_card]": row2.id,
+        "metadata[studio]": studio.id
+      });
+    } catch (e) {
+      return { error: /authentication_required/.test(e.message) ? "auth" : "declined", status: 402 };
+    }
+    if (pi.status !== "succeeded") return { error: pi.status === "requires_action" ? "auth" : "declined", status: 402 };
+    await db.prepare(
+      `UPDATE client_cards SET status = 'active', paid = ?, paid_how = 'card', payment = ?, activated_at = COALESCE(activated_at, ?),
+         valid_to = CASE WHEN activated_at IS NULL THEN ? ELSE valid_to END, changed_at = ? WHERE id = ?`
+    ).bind(amount / 100, pi.id, now, activeFrom(row2, now), now, row2.id).run();
+  } else if (b.action === "refund") {
+    if (!row2.payment) return { error: "state", status: 409 };
+    const max = round2(row2.paid - row2.refunded);
+    const amount = b.amount === void 0 || b.amount === "" ? max : round2(Number(b.amount) || 0);
+    if (!(amount > 0 && amount <= max)) return { error: "amount", status: 400 };
+    try {
+      await deps.stripe(env, studio, "POST", "refunds", { payment_intent: row2.payment, amount: Math.round(amount * 100), "metadata[client_card]": row2.id });
+    } catch (e) {
+      return { error: "stripe", status: 502 };
+    }
+    await db.prepare("UPDATE client_cards SET refunded = refunded + ?, changed_at = ? WHERE id = ?").bind(amount, now, row2.id).run();
+  } else if (b.action === "extend") {
+    const days = Math.round(Number(b.days));
+    if (row2.status !== "active" || !row2.valid_to || !(days >= 1 && days <= 365)) return { error: "days", status: 400 };
+    await db.prepare("UPDATE client_cards SET valid_to = ?, changed_at = ? WHERE id = ?").bind(Math.max(row2.valid_to, now) + days * 864e5, now, row2.id).run();
+  } else if (b.action === "cancel") {
+    if (row2.status === "canceled") return { error: "state", status: 409 };
+    await db.prepare("UPDATE client_cards SET status = 'canceled', changed_at = ? WHERE id = ?").bind(now, row2.id).run();
+    await dropFutureUses(env, row2.id);
+  } else return { error: "action", status: 400 };
+  return { ok: true };
+}
+async function adminCardSell(env, studio, b, deps) {
+  const card = studio.settings.cards.find((c) => c.id === String(b.card || ""));
+  const phone = deps.normPhone(b.phone);
+  const name = String(b.name || "").trim().slice(0, 80);
+  if (!card) return { error: "card", status: 404 };
+  if (!phone) return { error: "who", status: 400 };
+  const client = await env.STUDIO_DB.prepare("SELECT name FROM clients WHERE studio_id = ? AND phone = ?").bind(studio.id, phone).first();
+  if (!client && !name) return { error: "who", status: 400 };
+  if (!client) await deps.upsertClient(env, studio.id, phone, { name });
+  const s2 = snapshot(studio.settings, card);
+  const id = deps.newId();
+  const now = Date.now();
+  const paid = b.amount === void 0 || b.amount === "" ? s2.cash_price || s2.price : round2(Math.max(0, Number(b.amount) || 0));
+  await env.STUDIO_DB.prepare(
+    `INSERT INTO client_cards (id, studio_id, phone, name, card_id, title, items, extra, price, cash_price, days, pay, status,
+       paid, paid_how, valid_to, created_at, activated_at, changed_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'cash', 'active', ?, 'cash', ?, ?, ?, ?)`
+  ).bind(
+    id,
+    studio.id,
+    phone,
+    client && client.name || name,
+    card.id,
+    s2.title,
+    JSON.stringify(s2.items),
+    s2.extra,
+    s2.price,
+    s2.cash_price,
+    s2.days,
+    paid,
+    s2.days ? now + s2.days * 864e5 : null,
+    now,
+    now,
+    now
+  ).run();
+  return { ok: true, id };
+}
+async function forgetCards(env, studio, phone, anon) {
+  await env.STUDIO_DB.prepare("UPDATE client_cards SET phone = ?, name = '', card_pm = '', stripe_customer = '', status = CASE WHEN status = 'requested' THEN 'canceled' ELSE status END WHERE studio_id = ? AND phone = ?").bind(anon, studio.id, phone).run();
+  if (env.page_content) await env.page_content.delete(`studio:noask:${studio.id}:${phone}`).catch(() => {
+  });
+}
+
 // studio-platform/index.js
 var CORS = {
   "Access-Control-Allow-Origin": "*",
@@ -13323,8 +14700,8 @@ var BUSY_TTL = 300;
 var AVAIL_TTL = 300;
 var enc = new TextEncoder();
 var hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
-async function sha256(s) {
-  return hex(await crypto.subtle.digest("SHA-256", enc.encode(s)));
+async function sha256(s2) {
+  return hex(await crypto.subtle.digest("SHA-256", enc.encode(s2)));
 }
 function randomToken(bytes = 24) {
   return hex(crypto.getRandomValues(new Uint8Array(bytes)));
@@ -13356,11 +14733,11 @@ async function sealKey(env) {
   if (!raw || raw.length !== 32) return null;
   return crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["encrypt", "decrypt"]);
 }
-async function seal(env, text2) {
+async function seal(env, text3) {
   const key = await sealKey(env);
   if (!key) throw new Error("no STUDIO_SECRET_KEY");
   const iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(text2));
+  const ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(text3));
   return `${btoa(String.fromCharCode(...iv))}.${btoa(String.fromCharCode(...new Uint8Array(ct)))}`;
 }
 async function unseal(env, sealed) {
@@ -13407,13 +14784,13 @@ function slugFrom(env, url, body) {
 async function loadStudio(env, id, fresh = false) {
   const m = studioMemo.get(id);
   if (!fresh && m && Date.now() - m.at < 3e4) return m.row;
-  const row = await env.STUDIO_DB.prepare("SELECT id, settings, secrets, pin_hash, version FROM studios WHERE id = ?").bind(id).first();
-  const out = row ? {
-    id: row.id,
-    version: row.version,
-    pinHash: row.pin_hash,
-    settings: normalizeSettings(JSON.parse(row.settings || "{}")),
-    secrets: JSON.parse(row.secrets || "{}")
+  const row2 = await env.STUDIO_DB.prepare("SELECT id, settings, secrets, pin_hash, version FROM studios WHERE id = ?").bind(id).first();
+  const out = row2 ? {
+    id: row2.id,
+    version: row2.version,
+    pinHash: row2.pin_hash,
+    settings: normalizeSettings(JSON.parse(row2.settings || "{}")),
+    secrets: JSON.parse(row2.secrets || "{}")
   } : null;
   if (out && out.secrets.envStripe && env.STRIPE_PUBLISHABLE_KEY && env.STRIPE_SECRET_KEY) out.secrets = { pk: env.STRIPE_PUBLISHABLE_KEY, envSk: true };
   studioMemo.set(id, { at: Date.now(), row: out });
@@ -13476,6 +14853,219 @@ async function upsertClient(env, studioId, phone, fields) {
      ON CONFLICT (studio_id, phone) DO UPDATE SET name = excluded.name, email = CASE WHEN excluded.email <> '' THEN excluded.email ELSE clients.email END`
   ).bind(studioId, phone, fields.name || "", fields.email || "", Date.now()).run();
 }
+var ARRIVE_LEAD = 10 * 6e4;
+var QUEUE_MAX_DELAY_S = 12 * 3600;
+async function planArrive(env, studioId, id, start) {
+  if (!env.PLAN_QUEUE) return;
+  const wait = Math.floor((start - ARRIVE_LEAD - Date.now()) / 1e3);
+  if (wait < 30) return;
+  await env.PLAN_QUEUE.send({ type: "studio_arrive", jobId: "arrive-" + id, studio: studioId, id, start }, { delaySeconds: Math.min(wait, QUEUE_MAX_DELAY_S) }).catch((e) => console.warn("[studio] arrive plan:", e.message));
+}
+async function studioArrive(env, m) {
+  const now = Date.now();
+  const wait = Math.floor((m.start - ARRIVE_LEAD - now) / 1e3);
+  if (wait > 60) {
+    await env.PLAN_QUEUE.send(m, { delaySeconds: Math.min(wait, QUEUE_MAX_DELAY_S) });
+    return "later";
+  }
+  if (now > m.start) return "late";
+  const bk = await env.STUDIO_DB.prepare("SELECT phone FROM bookings WHERE id = ? AND studio_id = ? AND status = 'booked' AND start_ms = ?").bind(m.id, m.studio, m.start).first();
+  if (!bk) return "gone";
+  const studio = await loadStudio(env, m.studio);
+  if (!studio || !studio.settings.activity) return "off";
+  const had = await env.STUDIO_DB.prepare("SELECT 1 AS y FROM client_activity WHERE studio_id = ? AND phone = ? LIMIT 1").bind(studio.id, bk.phone).first();
+  if (!had) return "no_consent";
+  return await wakeIos(env, studio, bk.phone) ? "sent" : "no_device";
+}
+async function handleNutrition(env, studio, b) {
+  if (!studio.settings.nutrition) return err("not_found", 404);
+  const input = normalizeNutriInput(b);
+  if (!input) return err("goals");
+  if (b.tier === "basic") return json({ ok: true, ...basicNutri(input) });
+  const out = await nutritionFor(env, input, aiHook);
+  return json({ ok: true, ...out });
+}
+async function handleNutriinLinks(env) {
+  const web = "https://nutriin.app/";
+  let ios = "";
+  const k = "studio:nutriin:ios";
+  const kv = env.page_content;
+  const hit = kv ? await kv.get(k).catch(() => null) : null;
+  if (hit !== null && hit !== void 0) ios = hit;
+  else {
+    try {
+      const r = await fetch("https://itunes.apple.com/lookup?bundleId=com.biocode.nutriplan&country=bg");
+      const d = r.ok ? await r.json() : null;
+      const u = d && d.results && d.results[0] && d.results[0].trackViewUrl;
+      ios = typeof u === "string" && /^https:\/\/apps\.apple\.com\//.test(u) ? u.split("?")[0] : "";
+      if (kv) await kv.put(k, ios, { expirationTtl: ios ? 7 * 86400 : 86400 }).catch(() => {
+      });
+    } catch (_) {
+    }
+  }
+  return json({ ios, web }, 200, { "Cache-Control": "public, max-age=3600" });
+}
+function serviceOf(st, id) {
+  if (!st.services.length) return null;
+  return st.services.find((x) => x.id === String(id || "")) || st.services[0];
+}
+function stFor(st, svc) {
+  if (!svc) return st;
+  return { ...st, price: svc.price, slot: { minutes: svc.minutes, buffer: st.slot.buffer, step: st.slot.step || st.slot.minutes + st.slot.buffer } };
+}
+async function metaFor(env, studio, ids) {
+  const out = {};
+  if (!studio.settings.services.length || !ids.length) return out;
+  for (let i = 0; i < ids.length; i += 90) {
+    const part = ids.slice(i, i + 90);
+    const r = await env.STUDIO_DB.prepare(`SELECT booking_id, service, service_name, price FROM booking_meta WHERE booking_id IN (${part.map(() => "?").join(",")})`).bind(...part).all();
+    for (const x of r.results || []) out[x.booking_id] = x;
+  }
+  return out;
+}
+async function saveMeta(env, studio, id, svc, onCard = false) {
+  if (!svc) return;
+  await env.STUDIO_DB.prepare("INSERT OR REPLACE INTO booking_meta (booking_id, studio_id, service, service_name, price) VALUES (?, ?, ?, ?, ?)").bind(id, studio.id, svc.id, svc.name, onCard ? 0 : svc.price).run();
+}
+async function insertHour(env, studio, st, cal2, f) {
+  const db = env.STUDIO_DB;
+  const pad = st.slot.buffer * 6e4;
+  const c = inCal(st, cal2, "x");
+  if (cal2 !== null) await db.prepare("INSERT OR REPLACE INTO booking_cal (booking_id, studio_id, calendar) VALUES (?, ?, ?)").bind(f.id, studio.id, cal2).run();
+  const r = await db.prepare(
+    `INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, code, card_pm, card_last4, stripe_customer, source, created_at, changed_at)
+     SELECT ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?, ?, ?, ?
+     WHERE NOT EXISTS (SELECT 1 FROM bookings x WHERE x.studio_id = ? AND x.status = 'booked' AND x.start_ms < ? AND x.end_ms > ?${c.sql})${notMine}`
+  ).bind(
+    f.id,
+    studio.id,
+    f.start,
+    f.end,
+    f.phone,
+    f.name,
+    f.code || "",
+    f.card_pm || "",
+    f.card_last4 || "",
+    f.customer || "",
+    f.source,
+    f.now,
+    f.now,
+    studio.id,
+    f.end + pad,
+    f.start - pad,
+    ...c.args,
+    studio.id,
+    f.phone,
+    f.end,
+    f.start
+  ).run();
+  if (r.meta && r.meta.changes) {
+    await planArrive(env, studio.id, f.id, f.start);
+    return "ok";
+  }
+  if (cal2 !== null) await db.prepare("DELETE FROM booking_cal WHERE booking_id = ?").bind(f.id).run();
+  const own = await db.prepare("SELECT 1 AS y FROM bookings WHERE studio_id = ? AND phone = ? AND status = 'booked' AND start_ms < ? AND end_ms > ?").bind(studio.id, f.phone, f.end, f.start).first();
+  return own ? "yours" : "taken";
+}
+var mainCal = (st) => st.calendars.length ? st.calendars[0].id : "";
+function calOf(st, svc) {
+  if (!st.calendars.length) return null;
+  const id = svc && svc.calendar;
+  return st.calendars.some((c) => c.id === id) ? id : mainCal(st);
+}
+function inCal(st, cal2, a) {
+  if (cal2 === null || cal2 === void 0) return { sql: "", args: [] };
+  return { sql: ` AND COALESCE((SELECT k.calendar FROM booking_cal k WHERE k.booking_id = ${a}.id), ?) = ?`, args: [mainCal(st), cal2] };
+}
+async function calOfBooking(env, studio, id) {
+  const st = studio.settings;
+  if (!st.calendars.length) return null;
+  const r = await env.STUDIO_DB.prepare("SELECT calendar FROM booking_cal WHERE booking_id = ?").bind(id).first();
+  return r && st.calendars.some((c) => c.id === r.calendar) ? r.calendar : mainCal(st);
+}
+function gcalWrite(st, cal2) {
+  const c = cal2 ? st.calendars.find((x) => x.id === cal2) : null;
+  return c && c.calendarId || st.google.calendarId;
+}
+function gcalBusy(st, cal2) {
+  const c = cal2 ? st.calendars.find((x) => x.id === cal2) : null;
+  if (c && c.calendarId) return c.calendarId;
+  return cal2 === null || cal2 === void 0 || cal2 === mainCal(st) ? st.google.calendarId : "";
+}
+var acuityHere = (st, cal2) => st.acuity && (cal2 === null || cal2 === void 0 || cal2 === mainCal(st));
+var notMine = ` AND NOT EXISTS (SELECT 1 FROM bookings y WHERE y.studio_id = ? AND y.phone = ? AND y.status = 'booked' AND y.start_ms < ? AND y.end_ms > ?)`;
+var PIN_RE = /^\d{4}$/;
+async function getPin(env, studioId, phone) {
+  return env.STUDIO_DB.prepare("SELECT pin_hash FROM client_pins WHERE studio_id = ? AND phone = ?").bind(studioId, phone).first();
+}
+async function setPin(env, studioId, phone, pin) {
+  await env.STUDIO_DB.prepare(
+    `INSERT INTO client_pins (studio_id, phone, pin_hash, changed_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (studio_id, phone) DO UPDATE SET pin_hash = excluded.pin_hash, changed_at = excluded.changed_at`
+  ).bind(studioId, phone, pin ? await pinHash(pin) : "", Date.now()).run();
+}
+async function pinCheck(env, studioId, client, pin) {
+  const row2 = await getPin(env, studioId, client.phone);
+  if (row2 && row2.pin_hash) return await pinOk(pin, row2.pin_hash) ? "ok" : "bad";
+  if (row2 || !JSON.parse(client.token_hash || "[]").length) return "set";
+  return "bad";
+}
+async function pinLocked(env, phone) {
+  return env.page_content ? Number(await env.page_content.get(`studio:pinfail:c:${phone}`) || 0) >= 5 : false;
+}
+async function pinFailed(env, phone) {
+  if (!env.page_content) return;
+  const k = `studio:pinfail:c:${phone}`;
+  await env.page_content.put(k, String(Number(await env.page_content.get(k) || 0) + 1), { expirationTtl: 900 });
+}
+async function handlePinLogin(env, b) {
+  const phone = normPhone(b.phone);
+  const pin = String(b.pin || "");
+  if (!phone || !PIN_RE.test(pin)) return err("pin");
+  if (await pinLocked(env, phone)) return err("locked", 429);
+  const only = /^[a-z0-9-]{2,40}$/.test(String(b.studio || "")) ? String(b.studio).toLowerCase() : "";
+  const rows = (await env.STUDIO_DB.prepare(
+    `SELECT c.studio_id FROM clients c WHERE c.phone = ? ${only ? "AND c.studio_id = ?" : ""}
+     ORDER BY (SELECT MAX(start_ms) FROM bookings x WHERE x.studio_id = c.studio_id AND x.phone = c.phone) DESC, c.created_at DESC LIMIT 20`
+  ).bind(...only ? [phone, only] : [phone]).all()).results || [];
+  const settable = [];
+  for (const r of rows) {
+    const studio = await loadStudio(env, r.studio_id);
+    if (!studio || !studio.settings.pinLogin) continue;
+    const client = await getClient(env, studio.id, phone);
+    const v = await pinCheck(env, studio.id, client, pin);
+    if (v === "ok") return pinSignedIn(env, studio, client);
+    if (v === "set") settable.push({ studio, client });
+  }
+  if (settable.length === 1) {
+    await setPin(env, settable[0].studio.id, phone, pin);
+    return pinSignedIn(env, settable[0].studio, settable[0].client, true);
+  }
+  await pinFailed(env, phone);
+  return err("pin", 401);
+}
+async function pinSignedIn(env, studio, client, isNew = false) {
+  if (env.page_content) await env.page_content.delete(`studio:pinfail:c:${client.phone}`).catch(() => {
+  });
+  return json({
+    ok: true,
+    studio: studio.id,
+    token: await issueToken(env, studio.id, client.phone),
+    phone: client.phone,
+    name: client.name,
+    email: client.email,
+    pinSet: isNew || void 0
+  });
+}
+async function handlePinSet(env, studio, b) {
+  if (!studio.settings.pinLogin) return err("not_found", 404);
+  const client = await ownClient(env, studio, b);
+  if (!client) return err("token", 401);
+  const pin = String(b.pin || "");
+  if (!PIN_RE.test(pin)) return err("pin");
+  await setPin(env, studio.id, client.phone, pin);
+  return json({ ok: true });
+}
 async function findCode(env, studioId, code, phone, count2, now = Date.now()) {
   const c = await env.STUDIO_DB.prepare("SELECT * FROM codes WHERE studio_id = ? AND code = ? AND active = 1").bind(studioId, code).first();
   if (!c || c.valid_to && c.valid_to < now) return { error: "code" };
@@ -13492,8 +15082,8 @@ function codeOut(c) {
   return { code: c.code, label: c.label, expires: c.valid_to || null, usesLeft: c.uses_left };
 }
 var BG_DAYS = ["\u043D\u0435\u0434\u0435\u043B\u044F", "\u043F\u043E\u043D\u0435\u0434\u0435\u043B\u043D\u0438\u043A", "\u0432\u0442\u043E\u0440\u043D\u0438\u043A", "\u0441\u0440\u044F\u0434\u0430", "\u0447\u0435\u0442\u0432\u044A\u0440\u0442\u044A\u043A", "\u043F\u0435\u0442\u044A\u043A", "\u0441\u044A\u0431\u043E\u0442\u0430"];
-function whenText(ms, tz) {
-  const { ymd: ymd2, hm: hm2 } = zonedParts(ms, tz);
+function whenText(ms2, tz) {
+  const { ymd: ymd2, hm: hm2 } = zonedParts(ms2, tz);
   const [y, m, d] = ymd2.split("-").map(Number);
   return { day: `${BG_DAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]}, ${ymd2.slice(8)}.${ymd2.slice(5, 7)}`, hm: hm2, ymd: ymd2 };
 }
@@ -13546,9 +15136,10 @@ async function viberBooking(env, studio, event, b, now = Date.now()) {
 var acuityFree = null;
 var acuOf = (studio) => ({ calendar: studio.settings.acuityCalendar || "", type: studio.settings.acuityType || "" });
 var acuityClient = null;
-async function busyForMonth(env, studio, ym) {
-  const google = await googleBusy(env, studio, ym);
-  return studio.settings.acuity ? google.concat(await acuityBusy(studio, ym)) : google;
+var aiHook = null;
+async function busyForMonth(env, studio, ym, cal2 = null) {
+  const google = await googleBusy(env, studio, ym, gcalBusy(studio.settings, cal2));
+  return acuityHere(studio.settings, cal2) ? google.concat(await acuityBusy(studio, ym)) : google;
 }
 async function acuityBusy(studio, ym) {
   if (!acuityFree) throw new Error("acuity: not wired");
@@ -13566,10 +15157,9 @@ async function acuityBusy(studio, ym) {
   }
   return out;
 }
-async function googleBusy(env, studio, ym) {
-  const cal2 = studio.settings.google.calendarId;
+async function googleBusy(env, studio, ym, cal2) {
   if (!cal2) return [];
-  const key = `studio:busy:${studio.id}:${ym}`;
+  const key = `studio:busy:${studio.id}:${ym}${cal2 === studio.settings.google.calendarId ? "" : ":" + cal2}`;
   if (env.page_content) {
     const hit = await env.page_content.get(key).catch(() => null);
     if (hit) return JSON.parse(hit);
@@ -13583,35 +15173,38 @@ async function googleBusy(env, studio, ym) {
   });
   return busy;
 }
-async function bookedBetween(env, studioId, from, to, exceptId = "") {
+async function bookedBetween(env, studio, from, to, exceptId = "", cal2 = null) {
+  const c = inCal(studio.settings, cal2, "b");
   const r = await env.STUDIO_DB.prepare(
-    "SELECT id, start_ms AS start, end_ms AS end FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms < ? AND end_ms > ? AND id <> ?"
-  ).bind(studioId, to, from, exceptId).all();
+    `SELECT b.id, b.start_ms AS start, b.end_ms AS end FROM bookings b WHERE b.studio_id = ? AND b.status = 'booked' AND b.start_ms < ? AND b.end_ms > ? AND b.id <> ?${c.sql}`
+  ).bind(studio.id, to, from, exceptId, ...c.args).all();
   return r.results || [];
 }
 async function handleAvailability(env, ctx, studio, url) {
   const ym = String(url.searchParams.get("month") || "");
   if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(ym)) return err("month");
   const rev = env.page_content ? await env.page_content.get(`studio:rev:${studio.id}`).catch(() => "") || "0" : "0";
-  const cacheKey = new Request(`https://studio-cache.invalid/${studio.id}/${ym}/${studio.version}/${rev}`);
+  const svc = serviceOf(studio.settings, url.searchParams.get("service"));
+  const cacheKey = new Request(`https://studio-cache.invalid/${studio.id}/${ym}/${studio.version}/${rev}${svc ? "/" + svc.id : ""}`);
   const cache2 = typeof caches !== "undefined" ? caches.default : null;
   if (cache2) {
     const hit = await cache2.match(cacheKey).catch(() => null);
     if (hit) return new Response(hit.body, { status: 200, headers: { ...CORS, "Cache-Control": "public, max-age=30" } });
   }
-  const st = studio.settings;
+  const st = stFor(studio.settings, svc);
   const [y, m] = ym.split("-").map(Number);
   const from = zonedMs(`${ym}-01`, "00:00", st.timezone) - 864e5;
   const to = zonedMs(new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10), "00:00", st.timezone) + 864e5;
   let busy = [];
   let calendarOk = true;
+  const cal2 = calOf(studio.settings, svc);
   try {
-    busy = await busyForMonth(env, studio, ym);
+    busy = await busyForMonth(env, studio, ym, cal2);
   } catch (e) {
     calendarOk = false;
     console.warn("[studio] google busy failed:", e.message);
   }
-  const taken = [...await bookedBetween(env, studio.id, from, to), ...busy];
+  const taken = [...await bookedBetween(env, studio, from, to, "", cal2), ...busy];
   const body = JSON.stringify({ month: ym, days: calendarOk ? slotsForMonth(st, ym, taken) : {}, calendarOk, at: Date.now() });
   const resp = new Response(body, { status: 200, headers: { ...CORS, "Cache-Control": "public, max-age=30" } });
   if (cache2 && calendarOk) ctx.waitUntil(cache2.put(cacheKey, new Response(body, { headers: { "Cache-Control": `public, max-age=${AVAIL_TTL}` } })).catch(() => {
@@ -13621,21 +15214,69 @@ async function handleAvailability(env, ctx, studio, url) {
 function startOf(st, t, now) {
   const m = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/.exec(String(t || ""));
   if (!m) return null;
-  const ms = zonedMs(m[1], m[2], st.timezone);
-  return isOfferedStart(st, ms) && inWindow(st, ms, now) ? ms : null;
+  const ms2 = zonedMs(m[1], m[2], st.timezone);
+  return isOfferedStart(st, ms2) && inWindow(st, ms2, now) ? ms2 : null;
 }
 var WD = ["\u043D\u0435\u0434\u0435\u043B\u044F", "\u043F\u043E\u043D\u0435\u0434\u0435\u043B\u043D\u0438\u043A", "\u0432\u0442\u043E\u0440\u043D\u0438\u043A", "\u0441\u0440\u044F\u0434\u0430", "\u0447\u0435\u0442\u0432\u044A\u0440\u0442\u044A\u043A", "\u043F\u0435\u0442\u044A\u043A", "\u0441\u044A\u0431\u043E\u0442\u0430"];
 var MON = ["\u044F\u043D\u0443\u0430\u0440\u0438", "\u0444\u0435\u0432\u0440\u0443\u0430\u0440\u0438", "\u043C\u0430\u0440\u0442", "\u0430\u043F\u0440\u0438\u043B", "\u043C\u0430\u0439", "\u044E\u043D\u0438", "\u044E\u043B\u0438", "\u0430\u0432\u0433\u0443\u0441\u0442", "\u0441\u0435\u043F\u0442\u0435\u043C\u0432\u0440\u0438", "\u043E\u043A\u0442\u043E\u043C\u0432\u0440\u0438", "\u043D\u043E\u0435\u043C\u0432\u0440\u0438", "\u0434\u0435\u043A\u0435\u043C\u0432\u0440\u0438"];
-function hourLabel(st, ms) {
-  const p = zonedParts(ms, st.timezone);
+function hourLabel(st, ms2) {
+  const p = zonedParts(ms2, st.timezone);
   const d = /* @__PURE__ */ new Date(p.ymd + "T12:00:00Z");
   return `${WD[d.getUTCDay()]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]}, ${p.hm}`;
+}
+async function handleInbox(env, studio, b) {
+  const client = await ownClient(env, studio, b);
+  if (!client) return err("token", 401);
+  if (b.seen) await clientPromoSeen(env, studio, client.phone, b.seen, "seen");
+  if (b.use) await clientPromoSeen(env, studio, client.phone, b.use, "use");
+  if (typeof b.optin === "boolean") await clientPromoOptin(env, studio, client.phone, b.optin);
+  return json(await clientInbox(env, studio, client.phone));
 }
 async function handlePush(env, studio, b) {
   const client = await ownClient(env, studio, b);
   if (!client) return err("token", 401);
-  if (!await savePushToken(env, studio.id, client.phone, b.push, b.on !== false)) return err("push");
-  return json({ ok: true, live: pushReady(env) });
+  const os2 = b.os === "android" ? "android" : "ios";
+  if (!await savePushToken(env, studio.id, client.phone, b.push, b.on !== false, os2)) return err("push");
+  return json({ ok: true, live: os2 === "android" ? fcmReady(env) : apnsReady(env) });
+}
+async function handleActivity(env, studio, path3, b, ctx) {
+  const client = await ownClient(env, studio, b);
+  if (!client) return err("token", 401);
+  if (path3 === "activity-off") {
+    await forgetActivity(env, studio, client.phone);
+    ctx.waitUntil(toTablet(studio, client, { forget: true }));
+    return json({ ok: true });
+  }
+  if (!studio.settings.activity) return err("off", 403);
+  const os2 = b.os === "ios" || b.os === "android" ? b.os : "";
+  if (b.auto === true || b.auto === "true" || b.auto === "Yes") {
+    const now = Date.now();
+    const near = await env.STUDIO_DB.prepare("SELECT 1 AS y FROM bookings WHERE studio_id = ? AND phone = ? AND status = 'booked' AND start_ms <= ? AND start_ms >= ? LIMIT 1").bind(studio.id, client.phone, now + 3 * 36e5, now - 15 * 6e4).first();
+    if (!near) return json({ ok: true, skipped: "no_hour" });
+    const had = await env.STUDIO_DB.prepare("SELECT 1 AS y FROM client_activity WHERE studio_id = ? AND phone = ? LIMIT 1").bind(studio.id, client.phone).first();
+    if (!had) return json({ ok: true, skipped: "stopped" });
+  }
+  const r = await saveActivity(env, studio, client.phone, b.data, { checkin: b.checkin === true || b.checkin === 1 || b.checkin === "true" || b.checkin === "Yes", os: os2 });
+  ctx.waitUntil(toTablet(studio, client, r));
+  return json({ ok: r.ok, at: r.at, kept: r.kept || void 0 });
+}
+async function handleClientCard(env, studio, path3, b) {
+  const client = await ownClient(env, studio, b);
+  if (!client) return err("token", 401);
+  const deps = { stripe, newId, hasStripe, cardLive };
+  try {
+    if (path3 === "card-skip") {
+      const svc = String(b.service || "");
+      if (!/^[a-z0-9-]{0,24}$/.test(svc)) return err("service");
+      await cardSkip(env, studio, client.phone, svc);
+      return json({ ok: true, noAsk: await cardSkips(env, studio, client.phone) });
+    }
+    const r = path3 === "card-request" ? await clientCardRequest(env, studio, client, b, deps) : path3 === "card-guarantee" ? await clientCardGuarantee(env, studio, client, b, deps) : await clientCardCancel(env, studio, client, b);
+    return r.error ? err(r.error, r.status) : json(r);
+  } catch (e) {
+    console.error("[studio] card failed:", e.message);
+    return err("stripe", 502);
+  }
 }
 function readWho(b) {
   return {
@@ -13684,7 +15325,8 @@ async function handleGuarantee(env, studio, b) {
   }
 }
 async function handleBook(env, ctx, studio, b) {
-  const st = studio.settings;
+  const svc = serviceOf(studio.settings, b.service);
+  const st = stFor(studio.settings, svc);
   const now = Date.now();
   const who = readWho(b);
   if (!who.phone || !who.name) return err("who");
@@ -13693,23 +15335,37 @@ async function handleBook(env, ctx, studio, b) {
   const starts = raw.map((t) => ({ t, ms: startOf(st, t, now) }));
   let client = await getClient(env, studio.id, who.phone);
   if (!client && !b.terms) return err("terms", 403);
+  if (!client && st.pinLogin && !PIN_RE.test(String(b.pin || ""))) return err("pin_required", 403);
   if (b.terms && typeof b.termsText === "string" && b.termsText.length > 20 && env.page_content) {
-    const text2 = b.termsText.slice(0, 12e3);
-    const hash = String(await sha256(text2)).slice(0, 16);
-    await env.page_content.put(`studio:terms:${studio.id}:${hash}`, text2);
+    const text3 = b.termsText.slice(0, 12e3);
+    const hash = String(await sha256(text3)).slice(0, 16);
+    await env.page_content.put(`studio:terms:${studio.id}:${hash}`, text3);
     await env.page_content.put(`studio:consent:${studio.id}:${who.phone}`, JSON.stringify({ at: now, hash, name: who.name, ver: String(b.termsVer || "").slice(0, 20) }));
   }
   const ok = starts.filter((x) => x.ms);
   const failed = starts.filter((x) => !x.ms).map((x) => ({ time: x.t, error: "not_offered" }));
   if (!ok.length) return json({ booked: [], failed }, 409);
-  const mine = (await env.STUDIO_DB.prepare("SELECT start_ms FROM bookings WHERE studio_id = ? AND phone = ? AND status = 'booked' AND start_ms > ?").bind(studio.id, who.phone, now).all()).results || [];
+  const cal2 = calOf(st, svc);
+  const mc = inCal(st, cal2, "b");
+  const mine = (await env.STUDIO_DB.prepare("SELECT b.start_ms FROM bookings b WHERE b.studio_id = ? AND b.phone = ? AND b.status = 'booked' AND b.start_ms > ?").bind(studio.id, who.phone, now).all()).results || [];
   if (mine.length + ok.length > st.rules.maxUpcoming) return json({ error: "max_upcoming", max: st.rules.maxUpcoming }, 409);
+  const mineHere = mc.sql ? (await env.STUDIO_DB.prepare(`SELECT b.start_ms FROM bookings b WHERE b.studio_id = ? AND b.phone = ? AND b.status = 'booked' AND b.start_ms > ?${mc.sql}`).bind(studio.id, who.phone, now, ...mc.args).all()).results || [] : mine;
   const perDay = {};
-  for (const x of [...mine.map((r) => r.start_ms), ...ok.map((x2) => x2.ms)]) {
+  for (const x of [...mineHere.map((r) => r.start_ms), ...ok.map((x2) => x2.ms)]) {
     const d = zonedParts(x, st.timezone).ymd;
     perDay[d] = (perDay[d] || 0) + 1;
     if (perDay[d] > st.rules.maxPerDay) return json({ error: "max_per_day", max: st.rules.maxPerDay, day: d }, 409);
   }
+  const service = svc ? svc.id : "";
+  const onCard = ok.map(() => null);
+  if (st.cards.length && client && await tokenOk(client, who.token)) {
+    const order = ok.map((x, i) => ({ ms: x.ms, i })).sort((a, z) => a.ms - z.ms);
+    const pick3 = await pickCards(env, studio, who.phone, service, order.map((o) => o.ms), b.useCard === "none" || b.useCard === false ? "none" : String(b.useCard || ""));
+    order.forEach((o, k) => {
+      onCard[o.i] = pick3[k];
+    });
+  }
+  const allOnCard = onCard.every(Boolean);
   let code = null;
   if (b.code) {
     const r = await findCode(env, studio.id, String(b.code).trim().slice(0, 40), who.phone, ok.length, now);
@@ -13718,7 +15374,7 @@ async function handleBook(env, ctx, studio, b) {
   }
   const need = guaranteeOf(studio);
   let card = null;
-  if (need === "card" || need === "card_or_code" && !code) {
+  if ((need === "card" || need === "card_or_code" && !code) && !allOnCard) {
     if (b.useSaved && client && client.card_pm && await tokenOk(client, who.token)) {
       card = { pm: client.card_pm, last4: client.card_last4, brand: client.card_brand, customer: client.stripe_customer };
     } else if (/^seti_\w+$/.test(String(b.setupIntent || ""))) {
@@ -13736,15 +15392,16 @@ async function handleBook(env, ctx, studio, b) {
     if (!card) return err("card_required", 402);
   }
   let busy = [];
-  if (st.google.calendarId) {
+  const gBusy = gcalBusy(st, cal2);
+  if (gBusy) {
     try {
-      busy = await busyTimes(env, st.google.calendarId, Math.min(...ok.map((x) => x.ms)) - 864e5, Math.max(...ok.map((x) => x.ms)) + 864e5, st.timezone);
+      busy = await busyTimes(env, gBusy, Math.min(...ok.map((x) => x.ms)) - 864e5, Math.max(...ok.map((x) => x.ms)) + 864e5, st.timezone);
     } catch (e) {
       console.error("[studio] google check failed:", e.message);
       return err("calendar", 503);
     }
   }
-  if (st.acuity) {
+  if (acuityHere(st, cal2)) {
     try {
       for (const ym of [...new Set(ok.map((x) => zonedParts(x.ms, st.timezone).ymd.slice(0, 7)))]) busy = busy.concat(await acuityBusy(studio, ym));
     } catch (e) {
@@ -13752,15 +15409,15 @@ async function handleBook(env, ctx, studio, b) {
       return err("calendar", 503);
     }
   }
-  const pad = st.slot.buffer * 6e4;
   const len = st.slot.minutes * 6e4;
   const booked = [];
-  for (const x of ok) {
+  for (const [i, x] of ok.entries()) {
     if (!isFree(st, x.ms, busy)) {
       failed.push({ time: x.t, error: "taken" });
       continue;
     }
-    if (code && code.uses_left !== null) {
+    const byCode = code && !onCard[i];
+    if (byCode && code.uses_left !== null) {
       const u = await env.STUDIO_DB.prepare("UPDATE codes SET uses_left = uses_left - 1 WHERE studio_id = ? AND code = ? AND uses_left > 0").bind(studio.id, code.code).run();
       if (!u.meta || !u.meta.changes) {
         failed.push({ time: x.t, error: "code_used" });
@@ -13768,35 +15425,33 @@ async function handleBook(env, ctx, studio, b) {
       }
     }
     const id = newId();
-    const r = await env.STUDIO_DB.prepare(
-      `INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, code, card_pm, card_last4, stripe_customer, source, created_at, changed_at)
-       SELECT ?, ?, ?, ?, 'booked', ?, ?, ?, ?, ?, ?, 'app', ?, ?
-       WHERE NOT EXISTS (SELECT 1 FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms < ? AND end_ms > ?)`
-    ).bind(
+    const g = onCard[i] ? null : card;
+    const res = await insertHour(env, studio, st, cal2, {
       id,
-      studio.id,
-      x.ms,
-      x.ms + len,
-      who.phone,
-      who.name,
-      code ? code.code : "",
-      card ? card.pm : "",
-      card ? card.last4 : "",
-      card ? card.customer : "",
-      now,
-      now,
-      studio.id,
-      x.ms + len + pad,
-      x.ms - pad
-    ).run();
-    if (r.meta && r.meta.changes) {
-      booked.push({ id, time: x.t, start_ms: x.ms, end_ms: x.ms + len, phone: who.phone, name: who.name, code: code ? code.code : "", card_last4: card ? card.last4 : "" });
+      start: x.ms,
+      end: x.ms + len,
+      phone: who.phone,
+      name: who.name,
+      code: byCode ? code.code : "",
+      card_pm: g ? g.pm : "",
+      card_last4: g ? g.last4 : "",
+      customer: g ? g.customer : "",
+      source: "app",
+      now
+    });
+    if (res === "ok") {
+      await saveMeta(env, studio, id, svc, Boolean(onCard[i]));
+      if (onCard[i]) await useCard(env, studio, id, onCard[i], service);
+      booked.push({ id, time: x.t, start_ms: x.ms, end_ms: x.ms + len, phone: who.phone, name: who.name, code: byCode ? code.code : "", card_last4: g ? g.last4 : "", onCard: Boolean(onCard[i]), cal: cal2 });
     } else {
-      failed.push({ time: x.t, error: "taken" });
-      if (code && code.uses_left !== null) await env.STUDIO_DB.prepare("UPDATE codes SET uses_left = uses_left + 1 WHERE studio_id = ? AND code = ?").bind(studio.id, code.code).run();
+      failed.push({ time: x.t, error: res });
+      if (byCode && code.uses_left !== null) await env.STUDIO_DB.prepare("UPDATE codes SET uses_left = uses_left + 1 WHERE studio_id = ? AND code = ?").bind(studio.id, code.code).run();
     }
   }
+  const codeN = booked.filter((x) => x.code).length;
+  const isNewClient = !client;
   if (!client || await tokenOk(client, who.token)) await upsertClient(env, studio.id, who.phone, who);
+  if (isNewClient && st.pinLogin && booked.length) await setPin(env, studio.id, who.phone, String(b.pin));
   if (card && booked.length) {
     await env.STUDIO_DB.prepare("UPDATE clients SET stripe_customer = ?, card_pm = ?, card_brand = ?, card_last4 = ? WHERE studio_id = ? AND phone = ?").bind(card.customer, card.pm, card.brand, card.last4, studio.id, who.phone).run();
     if (card.si) await stripe(env, studio, "POST", `setup_intents/${card.si}`, { "metadata[used]": "1" }).catch(() => {
@@ -13813,9 +15468,9 @@ async function handleBook(env, ctx, studio, b) {
     ctx.waitUntil((async () => {
       for (const bk of booked) {
         await viberBooking(env, studio, "booked", bk);
-        if (st.google.calendarId) {
+        if (gcalWrite(st, cal2)) {
           try {
-            const ev = await addEvent(env, st.google.calendarId, bk, st.brand.name, await calNotes(env, studio, bk));
+            const ev = await addEvent(env, gcalWrite(st, cal2), bk, st.brand.name, await calNotes(env, studio, bk));
             await env.STUDIO_DB.prepare("UPDATE bookings SET gcal_event = ? WHERE id = ?").bind(ev, bk.id).run();
           } catch (e) {
             console.warn("[studio] google event failed:", e.message);
@@ -13824,15 +15479,16 @@ async function handleBook(env, ctx, studio, b) {
       }
     })());
   }
-  const login = booked.length && !token && !await tokenOk(client, who.token) ? loginChannels(env, studio, client) : void 0;
+  const login = booked.length && !token && !await tokenOk(client, who.token) ? st.pinLogin ? ["pin"] : loginChannels(env, studio, client) : void 0;
   return json({
-    booked: booked.map((x) => ({ id: x.id, time: x.time })),
+    booked: booked.map((x) => ({ id: x.id, time: x.time, ...x.onCard ? { onCard: true } : {} })),
     failed,
     token,
     login,
     // the hours are the client's, but this device is not yet: the app offers the code
-    card: card && booked.length ? { brand: card.brand, last4: card.last4 } : void 0,
-    code: code && booked.length ? codeOut({ ...code, uses_left: code.uses_left === null ? null : code.uses_left - booked.length }) : void 0
+    card: card && booked.some((x) => !x.onCard) ? { brand: card.brand, last4: card.last4 } : void 0,
+    code: code && codeN ? codeOut({ ...code, uses_left: code.uses_left === null ? null : code.uses_left - codeN }) : void 0,
+    cards: booked.some((x) => x.onCard) ? await cardsOf(env, studio, who.phone) : void 0
   }, booked.length || !failed.length ? 200 : 409);
 }
 async function handleCode(env, studio, b) {
@@ -13860,7 +15516,7 @@ async function handleMine(env, studio, b) {
   if (!client) return err("token", 401);
   const st = studio.settings;
   const rows = (await env.STUDIO_DB.prepare(
-    "SELECT id, start_ms, status FROM bookings WHERE studio_id = ? AND phone = ? AND start_ms > ? ORDER BY start_ms LIMIT 60"
+    "SELECT id, start_ms, end_ms, status FROM bookings WHERE studio_id = ? AND phone = ? AND start_ms > ? ORDER BY start_ms LIMIT 60"
   ).bind(studio.id, client.phone, Date.now() - 60 * 864e5).all()).results || [];
   const now = Date.now();
   let code = null;
@@ -13868,13 +15524,19 @@ async function handleMine(env, studio, b) {
     const c = await env.STUDIO_DB.prepare("SELECT * FROM codes WHERE studio_id = ? AND code = ? AND active = 1").bind(studio.id, client.code).first();
     if (c && !(c.valid_to && c.valid_to < now) && c.uses_left !== 0) code = codeOut(c);
   }
+  const meta = await metaFor(env, studio, rows.map((r) => r.id));
+  const onCard = await cardOfBookings(env, rows.map((r) => r.id));
   const hours = rows.filter((r) => r.status !== "canceled" || r.start_ms > now).map((r) => {
     const p = zonedParts(r.start_ms, st.timezone);
+    const m = meta[r.id];
     return {
       id: r.id,
       time: `${p.ymd} ${p.hm}`,
       status: r.start_ms < now && r.status === "booked" ? "done" : r.status,
-      late: r.start_ms - now < st.rules.freeCancelHours * 36e5
+      late: r.start_ms - now < st.rules.freeCancelHours * 36e5,
+      minutes: Math.round((r.end_ms - r.start_ms) / 6e4),
+      ...m ? { service: m.service, serviceName: m.service_name } : {},
+      ...onCard[r.id] ? { card: onCard[r.id].title } : {}
     };
   });
   for (const a of await acuityHours(studio, client)) if (!hours.some((h) => h.time === a.time)) hours.push(a);
@@ -13885,7 +15547,11 @@ async function handleMine(env, studio, b) {
     phone: client.phone,
     card: client.card_pm ? { brand: client.card_brand, last4: client.card_last4 } : null,
     code,
-    hours
+    hours,
+    cards: await cardsOf(env, studio, client.phone),
+    // also when the studio no longer sells that card: it is still the client's
+    noAsk: st.cards.length ? await cardSkips(env, studio, client.phone) : []
+    // the services the client said "no card" for
   });
 }
 async function acuityHours(studio, client) {
@@ -13900,32 +15566,32 @@ async function acuityHours(studio, client) {
   const now = Date.now();
   const out = [];
   for (const a of Array.isArray(list4) ? list4 : []) {
-    const ms = Date.parse(String(a.datetime || "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
-    if (!Number.isFinite(ms) || ms < now - 60 * 864e5 || a.canceled && ms < now) continue;
-    const p = zonedParts(ms, st.timezone);
+    const ms2 = Date.parse(String(a.datetime || "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2"));
+    if (!Number.isFinite(ms2) || ms2 < now - 60 * 864e5 || a.canceled && ms2 < now) continue;
+    const p = zonedParts(ms2, st.timezone);
     out.push({
       id: `a${a.id}`,
       time: `${p.ymd} ${p.hm}`,
-      status: a.canceled ? "canceled" : ms < now ? "done" : "booked",
-      late: !a.canCancel || ms - now < st.rules.freeCancelHours * 36e5,
+      status: a.canceled ? "canceled" : ms2 < now ? "done" : "booked",
+      late: !a.canCancel || ms2 - now < st.rules.freeCancelHours * 36e5,
       acuity: true
     });
   }
   return out;
 }
-async function acuityChange(env, studio, b, client, ms) {
+async function acuityChange(env, studio, b, client, ms2) {
   if (!studio.settings.acuity || !acuityClient || !client.email) return err("not_found", 404);
   const id = String(b.id).slice(1);
   let r;
-  if (ms) {
-    const off = tzOffset(studio.settings.timezone, ms);
-    const p = zonedParts(ms, studio.settings.timezone);
+  if (ms2) {
+    const off = tzOffset(studio.settings.timezone, ms2);
+    const p = zonedParts(ms2, studio.settings.timezone);
     const iso = `${p.ymd}T${p.hm}:00${off < 0 ? "-" : "+"}${String(Math.floor(Math.abs(off) / 60)).padStart(2, "0")}:${String(Math.abs(off) % 60).padStart(2, "0")}`;
     r = await acuityClient.move(client.email, client.phone, id, iso, acuOf(studio));
   } else r = await acuityClient.cancel(client.email, client.phone, id, acuOf(studio));
   if (!r || r.error) return err(r && r.error || "calendar", r && r.status || 503);
   await bumpRev(env, studio.id);
-  return json(ms ? { ok: true, time: String(b.time) } : { ok: true, late: false });
+  return json(ms2 ? { ok: true, time: String(b.time) } : { ok: true, late: false });
 }
 async function ownBooking(env, studio, b) {
   const client = await ownClient(env, studio, b);
@@ -13936,11 +15602,13 @@ async function ownBooking(env, studio, b) {
 }
 async function afterCancel(env, ctx, studio, bk, late) {
   if (bk.code && !late) await env.STUDIO_DB.prepare("UPDATE codes SET uses_left = uses_left + 1 WHERE studio_id = ? AND code = ? AND uses_left IS NOT NULL").bind(studio.id, bk.code).run();
+  if (!late) await releaseCard(env, bk.id);
+  const gcal2 = gcalWrite(studio.settings, await calOfBooking(env, studio, bk.id));
   await bumpRev(env, studio.id);
   ctx.waitUntil((async () => {
     await viberBooking(env, studio, "canceled", bk);
-    if (bk.gcal_event && studio.settings.google.calendarId) {
-      await deleteEvent(env, studio.settings.google.calendarId, bk.gcal_event).catch((e) => console.warn("[studio] google delete failed:", e.message));
+    if (bk.gcal_event && gcal2) {
+      await deleteEvent(env, gcal2, bk.gcal_event).catch((e) => console.warn("[studio] google delete failed:", e.message));
     }
   })());
 }
@@ -13977,34 +15645,47 @@ async function handleMove(env, ctx, studio, b) {
   const o = await ownBooking(env, studio, b);
   if (o.error) return o.error;
   if (o.bk.start_ms - Date.now() < st.rules.freeCancelHours * 36e5) return err("too_late", 409);
-  const ms = startOf(st, b.time, Date.now());
-  if (!ms) return err("not_offered", 409);
-  if (st.google.calendarId) {
+  const cal2 = await calOfBooking(env, studio, o.bk.id);
+  if (st.services.length) {
+    const m = (await metaFor(env, studio, [o.bk.id]))[o.bk.id];
+    const svc = serviceOf(st, m ? m.service : "");
+    return moveAs(env, ctx, studio, b, o, stFor(st, { ...svc, minutes: Math.round((o.bk.end_ms - o.bk.start_ms) / 6e4) }), cal2);
+  }
+  return moveAs(env, ctx, studio, b, o, st, cal2);
+}
+async function moveAs(env, ctx, studio, b, o, st, cal2 = null) {
+  const ms2 = startOf(st, b.time, Date.now());
+  if (!ms2) return err("not_offered", 409);
+  const gBusy = gcalBusy(st, cal2);
+  if (gBusy) {
     try {
-      if (!isFree(st, ms, await busyTimes(env, st.google.calendarId, ms - 864e5, ms + 864e5, st.timezone))) return err("taken", 409);
+      if (!isFree(st, ms2, await busyTimes(env, gBusy, ms2 - 864e5, ms2 + 864e5, st.timezone))) return err("taken", 409);
     } catch (e) {
       return err("calendar", 503);
     }
   }
-  if (st.acuity) {
+  if (acuityHere(st, cal2)) {
     try {
-      if (!isFree(st, ms, await acuityBusy(studio, zonedParts(ms, st.timezone).ymd.slice(0, 7)))) return err("taken", 409);
+      if (!isFree(st, ms2, await acuityBusy(studio, zonedParts(ms2, st.timezone).ymd.slice(0, 7)))) return err("taken", 409);
     } catch (e) {
       return err("calendar", 503);
     }
   }
   const len = st.slot.minutes * 6e4;
   const pad = st.slot.buffer * 6e4;
+  const c = inCal(st, cal2, "x");
   const r = await env.STUDIO_DB.prepare(
     `UPDATE bookings SET start_ms = ?, end_ms = ?, changed_at = ? WHERE id = ? AND status = 'booked'
-     AND NOT EXISTS (SELECT 1 FROM bookings WHERE studio_id = ? AND status = 'booked' AND id <> ? AND start_ms < ? AND end_ms > ?)`
-  ).bind(ms, ms + len, Date.now(), o.bk.id, studio.id, o.bk.id, ms + len + pad, ms - pad).run();
+     AND NOT EXISTS (SELECT 1 FROM bookings x WHERE x.studio_id = ? AND x.status = 'booked' AND x.id <> ? AND x.start_ms < ? AND x.end_ms > ?${c.sql})
+     AND NOT EXISTS (SELECT 1 FROM bookings y WHERE y.studio_id = ? AND y.phone = ? AND y.status = 'booked' AND y.id <> ? AND y.start_ms < ? AND y.end_ms > ?)`
+  ).bind(ms2, ms2 + len, Date.now(), o.bk.id, studio.id, o.bk.id, ms2 + len + pad, ms2 - pad, ...c.args, studio.id, o.bk.phone, o.bk.id, ms2 + len, ms2).run();
   if (!r.meta || !r.meta.changes) return err("taken", 409);
-  const moved = { ...o.bk, start_ms: ms, end_ms: ms + len };
+  const moved = { ...o.bk, start_ms: ms2, end_ms: ms2 + len };
+  await planArrive(env, studio.id, o.bk.id, ms2);
   await bumpRev(env, studio.id);
   ctx.waitUntil((async () => {
     await viberBooking(env, studio, "moved", moved);
-    if (o.bk.gcal_event && st.google.calendarId) await moveEvent(env, st.google.calendarId, o.bk.gcal_event, moved).catch(() => {
+    if (o.bk.gcal_event && gcalWrite(st, cal2)) await moveEvent(env, gcalWrite(st, cal2), o.bk.gcal_event, moved).catch(() => {
     });
   })());
   return json({ ok: true, time: String(b.time) });
@@ -14018,19 +15699,25 @@ async function handleForget(env, ctx, studio, b) {
   for (const bk of upcoming) {
     await db.prepare("UPDATE bookings SET status = 'canceled', changed_at = ? WHERE id = ?").bind(now, bk.id).run();
     if (bk.code) await db.prepare("UPDATE codes SET uses_left = uses_left + 1 WHERE studio_id = ? AND code = ? AND uses_left IS NOT NULL").bind(studio.id, bk.code).run();
+    await releaseCard(env, bk.id);
+    bk.gcal = gcalWrite(studio.settings, await calOfBooking(env, studio, bk.id));
   }
-  await db.prepare("UPDATE bookings SET name = '', phone = ?, card_pm = '', card_last4 = '', stripe_customer = '' WHERE studio_id = ? AND phone = ?").bind(`deleted:${newId()}`, studio.id, client.phone).run();
+  const anon = `deleted:${newId()}`;
+  await db.prepare("UPDATE bookings SET name = '', phone = ?, card_pm = '', card_last4 = '', stripe_customer = '' WHERE studio_id = ? AND phone = ?").bind(anon, studio.id, client.phone).run();
+  await forgetCards(env, studio, client.phone, anon);
+  await forgetActivity(env, studio, client.phone);
+  ctx.waitUntil(toTablet(studio, client, { forget: true }));
   await db.prepare("DELETE FROM clients WHERE studio_id = ? AND phone = ?").bind(studio.id, client.phone).run();
+  if (studio.settings.pinLogin) await db.prepare("DELETE FROM client_pins WHERE studio_id = ? AND phone = ?").bind(studio.id, client.phone).run();
   await forgetPushTokens(env, studio.id, client.phone);
+  await forgetPromos(env, studio.id, client.phone);
   if (env.page_content) await env.page_content.delete(`studio:consent:${studio.id}:${client.phone}`).catch(() => {
   });
   await bumpRev(env, studio.id);
   ctx.waitUntil((async () => {
     for (const bk of upcoming) {
-      if (bk.gcal_event && studio.settings.google.calendarId) {
-        await deleteEvent(env, studio.settings.google.calendarId, bk.gcal_event).catch(() => {
-        });
-      }
+      if (bk.gcal_event && bk.gcal) await deleteEvent(env, bk.gcal, bk.gcal_event).catch(() => {
+      });
     }
     if (client.stripe_customer && hasStripe(studio)) await stripe(env, studio, "DELETE", `customers/${client.stripe_customer}`).catch(() => {
     });
@@ -14082,13 +15769,27 @@ async function handleHello(env, studio, b) {
   if (!who.phone || !who.name) return err("who");
   const client = await getClient(env, studio.id, who.phone);
   if (client && await tokenOk(client, who.token)) return json({ ok: true });
+  const pinOn = studio.settings.pinLogin;
+  if (pinOn && client) {
+    const pin = String(b.pin || "");
+    if (PIN_RE.test(pin)) {
+      if (await pinLocked(env, who.phone)) return err("locked", 429);
+      const v = await pinCheck(env, studio.id, client, pin);
+      if (v === "set") await setPin(env, studio.id, who.phone, pin);
+      if (v !== "bad") return pinSignedIn(env, studio, client, v === "set");
+      await pinFailed(env, who.phone);
+    }
+    return json({ known: true, via: ["pin"], bad: PIN_RE.test(pin) || void 0 });
+  }
   if (client && JSON.parse(client.token_hash || "[]").length) return json({ known: true, via: loginChannels(env, studio, client) });
   if (!client && !b.terms) return err("terms", 403);
+  if (!client && pinOn && !PIN_RE.test(String(b.pin || ""))) return err("pin_required", 403);
   await upsertClient(env, studio.id, who.phone, who);
+  if (!client && pinOn) await setPin(env, studio.id, who.phone, String(b.pin));
   if (b.terms && typeof b.termsText === "string" && b.termsText.length > 20 && env.page_content) {
-    const text2 = b.termsText.slice(0, 12e3);
-    const hash = String(await sha256(text2)).slice(0, 16);
-    await env.page_content.put(`studio:terms:${studio.id}:${hash}`, text2);
+    const text3 = b.termsText.slice(0, 12e3);
+    const hash = String(await sha256(text3)).slice(0, 16);
+    await env.page_content.put(`studio:terms:${studio.id}:${hash}`, text3);
     await env.page_content.put(`studio:consent:${studio.id}:${who.phone}`, JSON.stringify({ at: Date.now(), hash, name: who.name, ver: String(b.termsVer || "").slice(0, 20) }));
   }
   return json({ ok: true, token: await issueToken(env, studio.id, who.phone) });
@@ -14143,8 +15844,8 @@ async function handleVerifyFinish(env, studio, b) {
 async function adminStudio(env, request, studio) {
   const token = String(request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
   if (!/^[0-9a-f]{48}$/.test(token)) return false;
-  const s = await env.STUDIO_DB.prepare("SELECT studio_id, expires_ms FROM admin_sessions WHERE token_hash = ?").bind(await sha256(token)).first();
-  return Boolean(s && s.studio_id === studio.id && s.expires_ms > Date.now());
+  const s2 = await env.STUDIO_DB.prepare("SELECT studio_id, expires_ms FROM admin_sessions WHERE token_hash = ?").bind(await sha256(token)).first();
+  return Boolean(s2 && s2.studio_id === studio.id && s2.expires_ms > Date.now());
 }
 async function handleLogin(env, studio, b) {
   const pin = String(b.pin || "");
@@ -14190,6 +15891,22 @@ async function saveSettings(env, studio, next) {
   await bumpRev(env, studio.id);
   return st;
 }
+async function placeHoursAhead(env, studio, st) {
+  if (!st.calendars.length || !st.services.length) return;
+  const ids = st.calendars.map((c) => c.id);
+  await env.STUDIO_DB.prepare(
+    `DELETE FROM booking_cal WHERE studio_id = ? AND calendar NOT IN (${ids.map(() => "?").join(",")})
+       AND booking_id IN (SELECT id FROM bookings WHERE studio_id = ? AND start_ms > ?)`
+  ).bind(studio.id, ...ids, studio.id, Date.now()).run();
+  const rows = (await env.STUDIO_DB.prepare(
+    `SELECT b.id, m.service FROM bookings b JOIN booking_meta m ON m.booking_id = b.id
+     WHERE b.studio_id = ? AND b.status = 'booked' AND b.start_ms > ? AND NOT EXISTS (SELECT 1 FROM booking_cal k WHERE k.booking_id = b.id) LIMIT 1000`
+  ).bind(studio.id, Date.now()).all()).results || [];
+  for (const r of rows) {
+    const cal2 = calOf(st, st.services.find((x) => x.id === r.service));
+    if (cal2 && cal2 !== mainCal(st)) await env.STUDIO_DB.prepare("INSERT OR IGNORE INTO booking_cal (booking_id, studio_id, calendar) VALUES (?, ?, ?)").bind(r.id, studio.id, cal2).run();
+  }
+}
 async function calNotes(env, studio, bk) {
   const db = env.STUDIO_DB;
   const c = await db.prepare("SELECT email FROM clients WHERE studio_id = ? AND phone = ?").bind(studio.id, bk.phone).first().catch(() => null);
@@ -14199,20 +15916,25 @@ async function calNotes(env, studio, bk) {
      FROM bookings WHERE studio_id = ? AND phone = ?`
   ).bind(Date.now(), studio.id, bk.phone).first().catch(() => null);
   const done = n && n.done || 0, missed = n && n.missed || 0;
+  const m = studio.settings.services.length ? (await metaFor(env, studio, [bk.id]))[bk.id] : null;
+  const k = studio.settings.cards.length ? (await cardOfBookings(env, [bk.id]))[bk.id] : null;
   return [
+    m ? `\u0423\u0441\u043B\u0443\u0433\u0430: ${m.service_name}` : "",
+    k ? `\u0421 \u043A\u0430\u0440\u0442\u0430: ${k.title}` : "",
     c && c.email ? `\u0418\u043C\u0435\u0439\u043B: ${c.email}` : "",
     done ? `\u041F\u0440\u043E\u0432\u0435\u0434\u0435\u043D\u0438 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0438: ${done}` : "\u041F\u044A\u0440\u0432\u0430 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0430",
     missed ? `\u041D\u0435\u044F\u0432\u044F\u0432\u0430\u043D\u0438\u044F / \u043A\u044A\u0441\u043D\u0438 \u043E\u0442\u043A\u0430\u0437\u0438: ${missed}` : ""
   ].filter(Boolean);
 }
 async function backfillCalendar(env, studio, st) {
-  const cal2 = st.google.calendarId;
-  if (!cal2) return 0;
+  if (!st.google.calendarId && !st.calendars.some((c) => c.calendarId)) return 0;
   const rows = (await env.STUDIO_DB.prepare(
     "SELECT * FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms > ? AND (gcal_event IS NULL OR gcal_event = '') ORDER BY start_ms LIMIT 200"
   ).bind(studio.id, Date.now()).all()).results || [];
   let added = 0;
   for (const bk of rows) {
+    const cal2 = gcalWrite(st, await calOfBooking(env, { ...studio, settings: st }, bk.id));
+    if (!cal2) continue;
     try {
       const ev = await addEvent(env, cal2, bk, st.brand.name, await calNotes(env, studio, bk));
       await env.STUDIO_DB.prepare("UPDATE bookings SET gcal_event = ? WHERE id = ?").bind(ev, bk.id).run();
@@ -14229,19 +15951,22 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
   if (path3 === "settings") {
     const before = studio.settings.google.calendarId;
     const settings = await saveSettings(env, studio, b.settings);
+    await placeHoursAhead(env, studio, settings);
     if (settings.google.calendarId && settings.google.calendarId !== before) ctx.waitUntil(backfillCalendar(env, studio, settings));
     return json({ settings });
   }
   if (path3 === "calendar-sync") {
-    if (!studio.settings.google.calendarId) return err("calendar");
+    if (!studio.settings.google.calendarId && !studio.settings.calendars.some((c) => c.calendarId)) return err("calendar");
     const added = await backfillCalendar(env, studio, studio.settings);
     const have = (await env.STUDIO_DB.prepare(
       "SELECT * FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms > ? AND gcal_event <> '' ORDER BY start_ms LIMIT 300"
     ).bind(studio.id, Date.now()).all()).results || [];
     let renamed = 0;
     for (const bk of have) {
+      const gc = gcalWrite(studio.settings, await calOfBooking(env, studio, bk.id));
+      if (!gc) continue;
       try {
-        await updateEventInfo(env, studio.settings.google.calendarId, bk.gcal_event, bk, studio.settings.brand.name, await calNotes(env, studio, bk));
+        await updateEventInfo(env, gc, bk.gcal_event, bk, studio.settings.brand.name, await calNotes(env, studio, bk));
         renamed++;
       } catch (e) {
         console.warn("[studio] google update failed:", e.message);
@@ -14289,7 +16014,25 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
     const rows = (await env.STUDIO_DB.prepare(
       "SELECT id, start_ms, end_ms, status, phone, name, code, card_last4, stripe_customer, card_pm, late_cancel, source FROM bookings WHERE studio_id = ? AND start_ms >= ? AND start_ms < ? ORDER BY start_ms LIMIT 1000"
     ).bind(studio.id, from, to).all()).results || [];
-    return json({ bookings: rows });
+    const meta = await metaFor(env, studio, rows.map((r) => r.id));
+    const st = studio.settings;
+    const cals = {};
+    if (st.calendars.length) {
+      for (let i = 0; i < rows.length; i += 90) {
+        const part = rows.slice(i, i + 90).map((r) => r.id);
+        const rr = await env.STUDIO_DB.prepare(`SELECT booking_id, calendar FROM booking_cal WHERE booking_id IN (${part.map(() => "?").join(",")})`).bind(...part).all();
+        for (const x of rr.results || []) cals[x.booking_id] = x.calendar;
+      }
+    }
+    const cards = await cardOfBookings(env, rows.map((r) => r.id));
+    const act = st.activity ? await activityForBookings(env, studio, rows.filter((r) => r.start_ms > Date.now() - 3 * 864e5 && r.status !== "canceled")) : {};
+    return json({ bookings: rows.map((r) => ({
+      ...r,
+      ...meta[r.id] ? { service: meta[r.id].service, service_name: meta[r.id].service_name, price: meta[r.id].price } : {},
+      ...st.calendars.length ? { cal: st.calendars.some((c) => c.id === cals[r.id]) ? cals[r.id] : mainCal(st) } : {},
+      ...cards[r.id] ? { card: cards[r.id].title } : {},
+      ...act[r.id] ? { act: act[r.id] } : {}
+    })) });
   }
   if (path3 === "booking") {
     const bk = await env.STUDIO_DB.prepare("SELECT * FROM bookings WHERE id = ? AND studio_id = ?").bind(String(b.id || ""), studio.id).first();
@@ -14329,48 +16072,61 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
     }
   }
   if (path3 === "book") {
-    const st = studio.settings;
+    const svc = serviceOf(studio.settings, b.service);
+    const st = stFor(studio.settings, svc);
     const phone = normPhone(b.phone);
     const name = String(b.name || "").trim().slice(0, 80);
     const m = /^(\d{4}-\d{2}-\d{2})[ T]([01]\d|2[0-3]):([0-5]\d)$/.exec(String(b.time || ""));
     if (!phone || !name || !m) return err("who");
-    const ms = zonedMs(m[1], `${m[2]}:${m[3]}`, st.timezone);
-    if (ms < Date.now() - 36e5) return err("past");
+    const ms2 = zonedMs(m[1], `${m[2]}:${m[3]}`, st.timezone);
+    if (ms2 < Date.now() - 36e5) return err("past");
     const len = st.slot.minutes * 6e4;
-    const pad = st.slot.buffer * 6e4;
     const id = newId();
     const now = Date.now();
-    const r = await env.STUDIO_DB.prepare(
-      `INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, source, created_at, changed_at)
-       SELECT ?, ?, ?, ?, 'booked', ?, ?, 'admin', ?, ?
-       WHERE NOT EXISTS (SELECT 1 FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms < ? AND end_ms > ?)`
-    ).bind(id, studio.id, ms, ms + len, phone, name, now, now, studio.id, ms + len + pad, ms - pad).run();
-    if (!r.meta || !r.meta.changes) return err("taken", 409);
+    const cal2 = calOf(st, svc);
+    const res = await insertHour(env, studio, st, cal2, { id, start: ms2, end: ms2 + len, phone, name, source: "admin", now });
+    if (res !== "ok") return err(res === "yours" ? "client_busy" : "taken", 409);
+    const kc = st.cards.length ? (await pickCards(env, studio, phone, svc ? svc.id : "", [ms2], b.useCard === "none" ? "none" : String(b.useCard || "")))[0] : null;
+    await saveMeta(env, studio, id, svc, Boolean(kc));
+    if (kc) await useCard(env, studio, id, kc, svc ? svc.id : "");
     await upsertClient(env, studio.id, phone, { name });
     await bumpRev(env, studio.id);
-    const bk = { id, start_ms: ms, end_ms: ms + len, phone, name, source: "admin" };
+    const bk = { id, start_ms: ms2, end_ms: ms2 + len, phone, name, source: "admin" };
     ctx.waitUntil((async () => {
       if (b.viber !== false) await viberBooking(env, studio, "booked", bk);
-      if (b.push !== false) await pushTo(env, studio, [phone], { body: `\u0417\u0430\u043F\u0438\u0441\u0430\u0445\u043C\u0435 \u0442\u0435: ${hourLabel(st, ms)}. \u0414\u043E \u0441\u043A\u043E\u0440\u043E!`, extra: { kind: "booked", id } });
-      if (st.google.calendarId) {
+      if (b.push !== false) await pushTo(env, studio, [phone], { body: `\u0417\u0430\u043F\u0438\u0441\u0430\u0445\u043C\u0435 \u0442\u0435: ${hourLabel(st, ms2)}. \u0414\u043E \u0441\u043A\u043E\u0440\u043E!`, extra: { kind: "booked", id } });
+      if (gcalWrite(st, cal2)) {
         try {
-          const ev = await addEvent(env, st.google.calendarId, bk, st.brand.name, await calNotes(env, studio, bk));
+          const ev = await addEvent(env, gcalWrite(st, cal2), bk, st.brand.name, await calNotes(env, studio, bk));
           await env.STUDIO_DB.prepare("UPDATE bookings SET gcal_event = ? WHERE id = ?").bind(ev, id).run();
         } catch (e) {
           console.warn("[studio] google event failed:", e.message);
         }
       }
     })());
-    return json({ ok: true, id });
+    return json({ ok: true, id, onCard: Boolean(kc) });
   }
   if (path3 === "notify") {
-    const text2 = String(b.text || "").trim().slice(0, 200);
-    if (!text2) return err("text");
+    const text3 = String(b.text || "").trim().slice(0, 200);
+    if (!text3) return err("text");
     if (!pushReady(env)) return json({ ok: false, sent: 0, reason: "push_off" });
     const phones = b.phone ? [normPhone(b.phone)].filter(Boolean) : ((await env.STUDIO_DB.prepare("SELECT DISTINCT phone FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms > ?").bind(studio.id, Date.now()).all()).results || []).map((r) => r.phone);
-    return json({ ok: true, sent: await pushTo(env, studio, phones, { body: text2, extra: { kind: "notice" } }) });
+    return json({ ok: true, sent: await pushTo(env, studio, phones, { body: text3, extra: { kind: "notice" } }) });
   }
-  if (path3 === "push") return json({ live: pushReady(env), devices: (await env.STUDIO_DB.prepare("SELECT COUNT(*) AS n FROM push_tokens WHERE studio_id = ?").bind(studio.id).first() || {}).n || 0 });
+  if (path3 === "promos") return json({ promos: await adminPromoList(env, studio), pushLive: pushReady(env), pushIos: apnsReady(env), pushAndroid: fcmReady(env) });
+  if (path3 === "promo-count") return json(await adminPromoCount(env, studio, b, normPhone));
+  if (path3 === "promo") {
+    const r = await adminPromoCreate(env, ctx, studio, b, normPhone, newId);
+    return r.error ? err(r.error) : json({ ok: true, ...r });
+  }
+  if (path3 === "promo-stop") {
+    await adminPromoStop(env, studio, b.id);
+    return json({ ok: true });
+  }
+  if (path3 === "push") {
+    const d = await pushDevices(env, studio.id);
+    return json({ live: pushReady(env), ios: apnsReady(env), android: fcmReady(env), devices: d.ios + d.android, byOs: d });
+  }
   if (path3 === "clients") {
     const rows = (await env.STUDIO_DB.prepare(
       `SELECT c.phone, c.name, c.email, c.card_last4, c.code, c.created_at,
@@ -14379,7 +16135,42 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
          (SELECT COUNT(*) FROM bookings x WHERE x.studio_id = c.studio_id AND x.phone = c.phone AND (x.status = 'noshow' OR x.late_cancel = 1)) AS missed
        FROM clients c WHERE c.studio_id = ? ORDER BY c.created_at DESC LIMIT 1000`
     ).bind(Date.now(), Date.now(), studio.id).all()).results || [];
+    if (studio.settings.pinLogin) {
+      const pins = new Set(((await env.STUDIO_DB.prepare("SELECT phone FROM client_pins WHERE studio_id = ? AND pin_hash <> ''").bind(studio.id).all()).results || []).map((x) => x.phone));
+      for (const c of rows) c.pin = pins.has(c.phone);
+    }
     return json({ clients: rows });
+  }
+  if (path3 === "pin-reset") {
+    if (!studio.settings.pinLogin) return err("not_found", 404);
+    const phone = normPhone(b.phone);
+    if (!phone || !await getClient(env, studio.id, phone)) return err("who");
+    await setPin(env, studio.id, phone, "");
+    return json({ ok: true });
+  }
+  if (path3 === "activity") {
+    const phone = normPhone(url.searchParams.get("phone") || b.phone);
+    if (!phone) return err("who");
+    return json({ phone, days: await activityOf(env, studio, phone, Number(url.searchParams.get("days")) || 30) });
+  }
+  if (path3 === "cards") return json({ cards: await adminCards(env, studio), stripe: hasStripe(studio) });
+  if (path3 === "card") {
+    const r = await adminCard(env, studio, b, { stripe });
+    return r.error ? err(r.error, r.status) : json({ ok: true, cards: await adminCards(env, studio) });
+  }
+  if (path3 === "card-sell") {
+    const r = await adminCardSell(env, studio, b, { normPhone, newId, upsertClient });
+    return r.error ? err(r.error, r.status) : json({ ok: true, id: r.id, cards: await adminCards(env, studio) });
+  }
+  if (path3 === "card-photo") {
+    const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ""));
+    const id = String(b.card || "");
+    if (!m || m[2].length > 56e4 || !/^[a-z0-9-]{1,24}$/.test(id)) return err("photo");
+    await env.page_content.put(`studio:cardimg:${studio.id}:${id}`, JSON.stringify({ type: m[1], b64: m[2] }));
+    const v = Date.now() % 1e9;
+    const cards = studio.settings.cards.map((c) => c.id === id ? { ...c, photo: v } : c);
+    if (!cards.some((c) => c.id === id)) return json({ photo: v });
+    return json({ photo: v, settings: await saveSettings(env, studio, { ...studio.settings, cards }) });
   }
   if (path3 === "code") {
     const code = String(b.code || "").trim();
@@ -14455,14 +16246,17 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
   if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
   if (!env.STUDIO_DB) return err("not_configured", 503);
   acuityFree = opts.acuityFree || null;
+  aiHook = opts.ai || null;
   acuityClient = opts.acuityClient || null;
   const path3 = url.pathname.slice("/api/s/".length);
   const limit2 = (name) => opts.rateLimit ? opts.rateLimit(name) : null;
   try {
-    const body = request.method === "GET" ? {} : await readBody(request, path3 === "admin/logo" ? 6e5 : path3 === "book" ? 2e4 : 8192);
+    const body = request.method === "GET" ? {} : await readBody(request, path3 === "admin/logo" || path3 === "admin/card-photo" ? 6e5 : path3 === "book" ? 2e4 : 8192);
     if (!body) return err("body");
     if (path3 === "master/studio" && request.method === "POST") return await handleMaster(env, request, body);
     if (request.method === "GET" && path3 === "list") return await handleList(env);
+    if (request.method === "GET" && path3 === "nutriin") return await handleNutriinLinks(env);
+    if (request.method === "POST" && path3 === "pin-login") return await limit2("STUDIO_VERIFY") || await handlePinLogin(env, body);
     const id = slugFrom(env, url, body);
     const studio = id ? await loadStudio(env, id) : null;
     if (!studio) return err("studio", 404);
@@ -14475,7 +16269,15 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
       const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
       return new Response(bytes, { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": v.type, "Cache-Control": "public, max-age=31536000, immutable" } });
     }
+    if (request.method === "GET" && path3 === "card-photo") {
+      const k = String(url.searchParams.get("card") || "");
+      const v = /^[a-z0-9-]{1,24}$/.test(k) && env.page_content ? JSON.parse(await env.page_content.get(`studio:cardimg:${studio.id}:${k}`) || "null") : null;
+      if (!v) return new Response("", { status: 404, headers: CORS });
+      const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
+      return new Response(bytes, { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": v.type, "Cache-Control": "public, max-age=31536000, immutable" } });
+    }
     if (request.method === "GET" && path3 === "availability") return await handleAvailability(env, ctx, studio, url);
+    if (request.method === "POST" && path3 === "nutrition") return await limit2("STUDIO_MANAGE") || await handleNutrition(env, studio, body);
     if (path3.startsWith("admin/")) {
       const sub = path3.slice(6);
       if (sub === "login" && request.method === "POST") return await limit2("STUDIO_LOGIN") || await handleLogin(env, studio, body);
@@ -14502,8 +16304,20 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
         return await handleForget(env, ctx, studio, body);
       case "push":
         return await handlePush(env, studio, body);
+      case "inbox":
+        return await handleInbox(env, studio, body);
+      case "card-request":
+      case "card-guarantee":
+      case "card-cancel":
+      case "card-skip":
+        return await handleClientCard(env, studio, path3, body);
+      case "activity":
+      case "activity-off":
+        return await handleActivity(env, studio, path3, body, ctx);
       case "hello":
         return await handleHello(env, studio, body);
+      case "pin":
+        return await handlePinSet(env, studio, body);
       case "profile":
         return await handleProfile(env, studio, body);
       case "verify/start":
@@ -14599,17 +16413,17 @@ function languageDirective(lang) {
 
 LANGUAGE: Write every text the client will read (names of meals and dishes, explanations, advice, chat replies) in ${name}. Keep JSON keys, field names, codes and numbers exactly as specified above. The product name is Nutriin.`;
 }
-async function keyOf(lang, text2) {
-  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text2));
+async function keyOf(lang, text3) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text3));
   const hex2 = [...new Uint8Array(buf)].slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
   return `${KV_PREFIX}${lang}:${hex2}`;
 }
 function cleanList(raw) {
   const seen = /* @__PURE__ */ new Set();
   const out = [];
-  for (const s of Array.isArray(raw) ? raw : []) {
-    if (typeof s !== "string") continue;
-    const t = s.replace(/\s+/g, " ").trim();
+  for (const s2 of Array.isArray(raw) ? raw : []) {
+    if (typeof s2 !== "string") continue;
+    const t = s2.replace(/\s+/g, " ").trim();
     if (!t || t.length > MAX_LEN || !CYR.test(t) || seen.has(t)) continue;
     seen.add(t);
     out.push(t);
@@ -14660,8 +16474,8 @@ async function handleI18nTranslate(request, env, deps) {
     const todo = missing.map((i) => list4[i]);
     try {
       const raw = await deps.callGemini(env, buildPrompt(name, todo), deps.model, 8192, true);
-      const text2 = typeof raw === "string" ? raw : raw?.text || raw?.content || "";
-      const arr = JSON.parse(String(text2).replace(/^```(?:json)?\s*|\s*```$/g, ""));
+      const text3 = typeof raw === "string" ? raw : raw?.text || raw?.content || "";
+      const arr = JSON.parse(String(text3).replace(/^```(?:json)?\s*|\s*```$/g, ""));
       if (Array.isArray(arr) && arr.length === todo.length) {
         const puts = [];
         todo.forEach((src, j) => {
@@ -15413,8 +17227,8 @@ function medsText(userData) {
   return parts.join(" ").toLowerCase().replace(/ё/g, "\u0435").replace(/инсулинов\S*\s+резист\S*|insulin\s+resist\S*/g, " ");
 }
 function interactionsFor(userData) {
-  const text2 = medsText(userData);
-  const rules = text2 ? INTERACTION_RULES.filter((r) => r.drugs.some((d) => text2.includes(d))) : [];
+  const text3 = medsText(userData);
+  const rules = text3 ? INTERACTION_RULES.filter((r) => r.drugs.some((d) => text3.includes(d))) : [];
   return {
     ids: rules.map((r) => r.id),
     rules,
@@ -15427,15 +17241,15 @@ function interactionsFor(userData) {
 function applySupplementInteractions(supplements, ix) {
   const kept = [];
   const dropped = [];
-  for (const s of supplements || []) {
-    const name = `${s?.name || ""} ${s?.dosage || ""}`;
+  for (const s2 of supplements || []) {
+    const name = `${s2?.name || ""} ${s2?.dosage || ""}`;
     const blocker = ix.rules.find((r) => (r.drop || []).some((re2) => re2.test(name)));
     if (blocker) {
-      dropped.push({ name: s.name, because: blocker.label });
+      dropped.push({ name: s2.name, because: blocker.label });
       continue;
     }
-    const notes = ix.rules.flatMap((r) => (r.timing || []).filter((t) => t.match.test(name)).map((t) => t.note)).filter((n) => !String(s.timing || "").includes(n));
-    kept.push(notes.length ? { ...s, timing: [s.timing, ...new Set(notes)].filter(Boolean).join("; ") } : s);
+    const notes = ix.rules.flatMap((r) => (r.timing || []).filter((t) => t.match.test(name)).map((t) => t.note)).filter((n) => !String(s2.timing || "").includes(n));
+    kept.push(notes.length ? { ...s2, timing: [s2.timing, ...new Set(notes)].filter(Boolean).join("; ") } : s2);
   }
   return { kept, dropped };
 }
@@ -15543,7 +17357,7 @@ var BEHAVIORS = [
   "IF",
   "SEAS"
 ];
-var GOALS = {
+var GOALS2 = {
   LOSS: "\u041E\u0442\u0441\u043B\u0430\u0431\u0432\u0430\u043D\u0435",
   VISC: "\u0418\u0437\u0447\u0438\u0441\u0442\u0432\u0430\u043D\u0435 \u043D\u0430 \u043A\u043E\u0440\u0435\u043C\u043D\u0438\u0442\u0435 \u043C\u0430\u0437\u043D\u0438\u043D\u0438",
   GAIN: "\u041C\u0443\u0441\u043A\u0443\u043B\u043D\u0430 \u043C\u0430\u0441\u0430",
@@ -15769,17 +17583,17 @@ var FREQUENT = /* @__PURE__ */ new Set(["\u0447\u0435\u0441\u0442\u043E", "\u043
 function asList(value) {
   if (value == null || value === "") return [];
   if (Array.isArray(value)) return value.flatMap(asList);
-  return String(value).split(/[,;|·\n]/).map((s) => s.trim()).filter(Boolean);
+  return String(value).split(/[,;|·\n]/).map((s2) => s2.trim()).filter(Boolean);
 }
-function num(value) {
+function num2(value) {
   const n = parseFloat(String(value ?? "").replace(",", "."));
   return Number.isFinite(n) ? n : null;
 }
 function addAll(set, values) {
   for (const v of values || []) if (v) set.add(v);
 }
-function textHasTerm(text2, term) {
-  return normLabel(text2).includes(term);
+function textHasTerm(text3, term) {
+  return normLabel(text3).includes(term);
 }
 function readDietLabels(labels) {
   const out = { styles: [], patterns: [], exclusions: [], behaviors: [], unmapped: [] };
@@ -15806,8 +17620,8 @@ function addHit(out, hit) {
   if (hit.behavior) out.behaviors.push(hit.behavior);
 }
 function dietKeywordsOf(label) {
-  const text2 = normLabel(label);
-  const hits = DIET_KEYWORDS.filter(([term]) => text2.includes(term)).map(([, hit]) => hit);
+  const text3 = normLabel(label);
+  const hits = DIET_KEYWORDS.filter(([term]) => text3.includes(term)).map(([, hit]) => hit);
   return hits.length ? hits : null;
 }
 var PATTERN_STRICTNESS = ["omnivore", "pescatarian", "vegetarian", "vegan"];
@@ -15830,7 +17644,7 @@ var STYLE_PRIORITY = [
   "balanced"
 ];
 function firstStyle(styles) {
-  for (const s of STYLE_PRIORITY) if (styles.includes(s)) return s;
+  for (const s2 of STYLE_PRIORITY) if (styles.includes(s2)) return s2;
   return null;
 }
 function resolveConflicts(style, pattern, adjustments) {
@@ -15840,11 +17654,11 @@ function resolveConflicts(style, pattern, adjustments) {
   }
   return style;
 }
-function exclusionsFromText(text2) {
+function exclusionsFromText(text3) {
   const found = [];
-  if (!text2) return found;
+  if (!text3) return found;
   for (const [code, terms] of Object.entries(EXCLUSION_TERMS)) {
-    if (terms.some((t) => textHasTerm(text2, t))) found.push(code);
+    if (terms.some((t) => textHasTerm(text3, t))) found.push(code);
   }
   return found;
 }
@@ -15879,20 +17693,20 @@ function readConditions(userData, unmapped) {
   return codes;
 }
 function readProtocolFindings(userData, codes) {
-  const ms = new Set(asList(userData.metabolicSyndrome).map(normLabel));
-  const pressure = ms.has("\u043F\u043E\u0432\u0438\u0448\u0435\u043D\u043E \u043A\u0440\u044A\u0432\u043D\u043E \u043D\u0430\u043B\u044F\u0433\u0430\u043D\u0435");
-  const triglycerides = ms.has("\u043F\u043E\u0432\u0438\u0448\u0435\u043D\u0438 \u0442\u0440\u0438\u0433\u043B\u0438\u0446\u0435\u0440\u0438\u0434\u0438");
-  const lowHdl = ms.has("\u043D\u0438\u0441\u044A\u043A hdl \u0445\u043E\u043B\u0435\u0441\u0442\u0435\u0440\u043E\u043B");
-  const glucose = ms.has("\u043F\u043E\u0432\u0438\u0448\u0435\u043D\u0430 \u043A\u0440\u044A\u0432\u043D\u0430 \u0437\u0430\u0445\u0430\u0440");
+  const ms2 = new Set(asList(userData.metabolicSyndrome).map(normLabel));
+  const pressure = ms2.has("\u043F\u043E\u0432\u0438\u0448\u0435\u043D\u043E \u043A\u0440\u044A\u0432\u043D\u043E \u043D\u0430\u043B\u044F\u0433\u0430\u043D\u0435");
+  const triglycerides = ms2.has("\u043F\u043E\u0432\u0438\u0448\u0435\u043D\u0438 \u0442\u0440\u0438\u0433\u043B\u0438\u0446\u0435\u0440\u0438\u0434\u0438");
+  const lowHdl = ms2.has("\u043D\u0438\u0441\u044A\u043A hdl \u0445\u043E\u043B\u0435\u0441\u0442\u0435\u0440\u043E\u043B");
+  const glucose = ms2.has("\u043F\u043E\u0432\u0438\u0448\u0435\u043D\u0430 \u043A\u0440\u044A\u0432\u043D\u0430 \u0437\u0430\u0445\u0430\u0440");
   if (pressure) codes.add("HTN");
   if (triglycerides || lowHdl) codes.add("DYSL");
   if (glucose) codes.add("IR");
-  const waist = num(userData.waistCircumference);
+  const waist = num2(userData.waistCircumference);
   const waistLimit = userData.gender === "\u041C\u044A\u0436" ? 94 : 80;
   const waistHigh = waist != null && waist >= waistLimit;
   const criteria = [waistHigh, pressure, triglycerides, lowHdl, glucose].filter(Boolean).length;
   if (criteria >= 3) codes.add("METS");
-  if (asList(userData.giSymptoms).some((s) => normLabel(s) === "\u043A\u0438\u0441\u0435\u043B\u0438\u043D\u0438/\u0440\u0435\u0444\u043B\u0443\u043A\u0441")) codes.add("GERD");
+  if (asList(userData.giSymptoms).some((s2) => normLabel(s2) === "\u043A\u0438\u0441\u0435\u043B\u0438\u043D\u0438/\u0440\u0435\u0444\u043B\u0443\u043A\u0441")) codes.add("GERD");
 }
 function reproductiveStatus(userData = {}) {
   const none = { pregnant: false, lactating: false, lactationKcal: 0 };
@@ -15915,12 +17729,12 @@ function clinicalDefaultStyle(clinical, protocolId) {
   return null;
 }
 function mealsPerDayFrom(userData) {
-  const explicit = num(userData.mealsPerDay);
+  const explicit = num2(userData.mealsPerDay);
   if (explicit && explicit >= 2 && explicit <= 6) return Math.min(5, Math.max(3, Math.round(explicit)));
-  const text2 = asList(userData.eatingHabits).join(" ").toLowerCase();
-  if (/(^|\D)5\s*хран|пет\s*хран/.test(text2)) return 5;
-  if (/(^|\D)4\s*хран|четири\s*хран/.test(text2)) return 4;
-  if (/(^|\D)[23]\s*хран|три\s*хран|две\s*хран|без\s*междин/.test(text2)) return 3;
+  const text3 = asList(userData.eatingHabits).join(" ").toLowerCase();
+  if (/(^|\D)5\s*хран|пет\s*хран/.test(text3)) return 5;
+  if (/(^|\D)4\s*хран|четири\s*хран/.test(text3)) return 4;
+  if (/(^|\D)[23]\s*хран|три\s*хран|две\s*хран|без\s*междин/.test(text3)) return 3;
   return 5;
 }
 function slotsFor(mealsPerDay, skipsBreakfast) {
@@ -15928,7 +17742,7 @@ function slotsFor(mealsPerDay, skipsBreakfast) {
   if (mealsPerDay <= 3) slots = ["\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 2", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 4"];
   else if (mealsPerDay === 4) slots = ["\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 2", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 3", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 4"];
   else slots = [...ALL_SLOTS];
-  return skipsBreakfast ? slots.filter((s) => s !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1") : slots;
+  return skipsBreakfast ? slots.filter((s2) => s2 !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1") : slots;
 }
 function paceFor(goal, weightKg, lossKg) {
   if (goal !== "LOSS" && goal !== "VISC") return 0;
@@ -15941,13 +17755,13 @@ function compileProfile(userData = {}, overrides = {}) {
   const data = userData || {};
   const unmapped = [];
   const sex = data.gender === "\u041C\u044A\u0436" ? "M" : data.gender === "\u0416\u0435\u043D\u0430" ? "F" : "X";
-  const age = num(data.age);
-  const heightCm = num(data.height);
-  const weightKg = num(data.weight);
-  const lossKg = num(data.lossKg);
+  const age = num2(data.age);
+  const heightCm = num2(data.height);
+  const weightKg = num2(data.weight);
+  const lossKg = num2(data.lossKg);
   const daily = LEVEL_1_3.get(normLabel(data.dailyActivityLevel)) || 2;
   const sport = SPORT_LABELS.get(normLabel(data.sportActivity)) || { days: 0, band: 0 };
-  const sleepHours = SLEEP_HOURS.get(normLabel(data.sleepHours)) ?? num(data.sleepHours);
+  const sleepHours = SLEEP_HOURS.get(normLabel(data.sleepHours)) ?? num2(data.sleepHours);
   const stress = LEVEL_1_3.get(normLabel(data.stressLevel)) || null;
   const waterL = WATER_LITERS.get(normLabel(data.waterIntake)) ?? null;
   const prefs = readDietLabels([...asList(data.dietPreference), ...asList(data.dietPreference_other)]);
@@ -15977,7 +17791,7 @@ function compileProfile(userData = {}, overrides = {}) {
   const adjustments = [];
   const meds = interactionsFor(data);
   let style = resolveConflicts(
-    firstStyle(modifier.styles) || firstStyle(prefs.styles.filter((s) => s !== "balanced")) || (hints?.style && hints.style !== "balanced" ? hints.style : null) || clinicalDefaultStyle(clinical, protocolId) || "balanced",
+    firstStyle(modifier.styles) || firstStyle(prefs.styles.filter((s2) => s2 !== "balanced")) || (hints?.style && hints.style !== "balanced" ? hints.style : null) || clinicalDefaultStyle(clinical, protocolId) || "balanced",
     pattern,
     adjustments
   );
@@ -16028,8 +17842,8 @@ function compileProfile(userData = {}, overrides = {}) {
     heightCm,
     weightKg,
     lossKg,
-    waistCm: num(data.waistCircumference) ?? num(data._lastWaistCm),
-    bodyFatPct: num(data._enrichment?.essence?.metrics?.bodyFat?.last),
+    waistCm: num2(data.waistCircumference) ?? num2(data._lastWaistCm),
+    bodyFatPct: num2(data._enrichment?.essence?.metrics?.bodyFat?.last),
     clinical: CLINICAL.filter((c) => clinical.has(c)),
     protocol: protocolId,
     pregnant: repro.pregnant,
@@ -16129,7 +17943,7 @@ function encodeProfileCode(profile, energy = null) {
   if (energy && Number(energy.kcal) > 0) {
     seg.push(`K${intOr(energy.kcal)}P${intOr(energy.protein)}C${intOr(energy.carbs)}F${intOr(energy.fats)}`);
   }
-  const slotDigits = profile.slots.map((s) => s.replace("\u0425\u0440\u0430\u043D\u0435\u043D\u0435 ", "")).join("");
+  const slotDigits = profile.slots.map((s2) => s2.replace("\u0425\u0440\u0430\u043D\u0435\u043D\u0435 ", "")).join("");
   seg.push(`M${profile.mealsPerDay}:${slotDigits}`);
   seg.push(`D:${DIET_STYLES[profile.diet.style]}/${DIET_PATTERNS[profile.diet.pattern]}`);
   if (profile.exclusions.length) seg.push(`X:${profile.exclusions.join("+")}`);
@@ -16145,7 +17959,7 @@ function dietFromSignals(ctx = {}) {
   addAll(exclusions, exclusionsFromText(ctx.dietDislike));
   const pattern = strictestPattern(explicit.patterns);
   const style = resolveConflicts(
-    firstStyle(explicit.styles.filter((s) => s !== "balanced")) || firstStyle(hints.styles) || "balanced",
+    firstStyle(explicit.styles.filter((s2) => s2 !== "balanced")) || firstStyle(hints.styles) || "balanced",
     pattern,
     []
   );
@@ -16434,11 +18248,11 @@ function inferDishTags(dish) {
   if (dish.vegetarian) tags.add("vegetarian");
   const products = dish.products || [];
   const names = products.map((p) => p.name);
-  const totalGrams = products.reduce((s, p) => s + (p.grams || 0), 0) || 1;
+  const totalGrams = products.reduce((s2, p) => s2 + (p.grams || 0), 0) || 1;
   if (!names.some((n) => productNameHasAny(n, GLUTEN_PRODUCT_TERMS))) {
     tags.add("gluten_free");
   }
-  const liquidGrams = products.filter((p) => productNameHasAny(p.name, LIQUID_PRODUCT_TERMS)).reduce((s, p) => s + (p.grams || 0), 0);
+  const liquidGrams = products.filter((p) => productNameHasAny(p.name, LIQUID_PRODUCT_TERMS)).reduce((s2, p) => s2 + (p.grams || 0), 0);
   if (dish.timing?.includes("breakfast") && liquidGrams / totalGrams >= 0.45) {
     tags.add("liquid_breakfast");
   }
@@ -16449,7 +18263,7 @@ function inferDishTags(dish) {
     const carbParts = products.filter((p) => CARB_PRODUCT_TERMS.some(
       (t) => normalizeFoodKey(p.name).includes(normalizeFoodKey(t))
     ));
-    const carbGrams = carbParts.reduce((s, p) => s + (p.grams || 0), 0);
+    const carbGrams = carbParts.reduce((s2, p) => s2 + (p.grams || 0), 0);
     const hasMajorStarch = carbParts.some((p) => (p.grams || 0) >= 40);
     if (!hasMajorStarch && carbGrams / totalGrams <= 0.2) tags.add("low_carb");
   }
@@ -31399,9 +33213,9 @@ function getCatalogVersion() {
   if (versionCache) return versionCache;
   const all = getCatalogEntries();
   let h = 2166136261;
-  const fold = (s) => {
-    for (let i = 0; i < s.length; i++) {
-      h ^= s.charCodeAt(i);
+  const fold = (s2) => {
+    for (let i = 0; i < s2.length; i++) {
+      h ^= s2.charCodeAt(i);
       h = Math.imul(h, 16777619);
     }
   };
@@ -31810,11 +33624,11 @@ function normalizeAnalysisOutput(analysis, userData = null) {
     }
   }
   if (analysis.keyProblems.length < 3) {
-    const riskLines = [].concat(analysis.healthRisks || []).concat(analysis.nutritionalNeeds || []).filter((s) => typeof s === "string" && s.trim().length > 12);
-    for (const text2 of riskLines) {
+    const riskLines = [].concat(analysis.healthRisks || []).concat(analysis.nutritionalNeeds || []).filter((s2) => typeof s2 === "string" && s2.trim().length > 12);
+    for (const text3 of riskLines) {
       if (analysis.keyProblems.length >= 3) break;
-      const title = text2.length > 72 ? `${text2.slice(0, 69)}\u2026` : text2;
-      pushDerivedKeyProblem(analysis, title, text2);
+      const title = text3.length > 72 ? `${text3.slice(0, 69)}\u2026` : text3;
+      pushDerivedKeyProblem(analysis, title, text3);
     }
   }
   if (analysis.keyProblems.length < 3) {
@@ -32017,10 +33831,10 @@ function calorieTolerance(targetKcal) {
   return Math.max(MIN_CALORIE_TOLERANCE_KCAL, Math.round((Number(targetKcal) || 0) * CALORIE_TOLERANCE_PERCENT));
 }
 var MAX_MEAL_WEIGHT_GRAMS = 900;
-function expandReadyMealItems(items, extraDb = {}) {
+function expandReadyMealItems(items2, extraDb = {}) {
   const out = [];
   const index = buildRegistryIndex();
-  for (const item2 of items) {
+  for (const item2 of items2) {
     const { entry } = resolveCatalogEntry(item2.name);
     if (!entry || entry.group !== "ready_meal") {
       out.push(item2);
@@ -32134,30 +33948,30 @@ function lookupFoodProfile(name, extraDb = {}, { strictCatalog = true } = {}) {
   return { profile: arrayToProfile(GENERIC_FOOD_PROFILE), key: normalized, unknown: true };
 }
 function parseMealDescription(description) {
-  const items = [];
-  if (!description) return items;
+  const items2 = [];
+  if (!description) return items2;
   let lines = String(description).split(/\n/).map((l) => l.trim()).filter(Boolean);
   if (lines.length === 1 && lines[0].includes(";")) {
-    lines = lines[0].split(";").map((s) => s.trim()).filter(Boolean);
+    lines = lines[0].split(";").map((s2) => s2.trim()).filter(Boolean);
   }
   for (const line2 of lines) {
-    const chunks = line2.split(";").map((s) => s.replace(/^[•\-\*]\s*/, "").trim()).filter(Boolean);
+    const chunks = line2.split(";").map((s2) => s2.replace(/^[•\-\*]\s*/, "").trim()).filter(Boolean);
     for (const chunk of chunks) {
       const m = chunk.match(GRAM_LINE_RE);
       if (m) {
         const name2 = m[1].trim();
         const grams = Math.max(1, Math.round(parseFloat(String(m[2]).replace(",", "."))));
         const { profile: profile2, key: key2, unknown: unknown2 } = lookupFoodProfile(name2);
-        items.push({ name: name2, grams, key: key2, profile: profile2, unknown: !!unknown2 });
+        items2.push({ name: name2, grams, key: key2, profile: profile2, unknown: !!unknown2 });
         continue;
       }
       const name = chunk.trim();
       if (!name) continue;
       const { profile, key, unknown } = lookupFoodProfile(name);
-      items.push({ name, grams: 0, key, profile, unknown: !!unknown });
+      items2.push({ name, grams: 0, key, profile, unknown: !!unknown });
     }
   }
-  return expandReadyMealItems(items);
+  return expandReadyMealItems(items2);
 }
 function roundGrams(grams, step) {
   if (step != null) {
@@ -32169,8 +33983,8 @@ function roundGrams(grams, step) {
 }
 function mealWeightGramsFromDescription(meal) {
   if (!meal) return 0;
-  const items = parseMealDescription(meal.description);
-  let total = items.reduce((s, it) => s + (Number(it.grams) || 0), 0);
+  const items2 = parseMealDescription(meal.description);
+  let total = items2.reduce((s2, it) => s2 + (Number(it.grams) || 0), 0);
   if (meal.dessert && typeof meal.dessert === "object" && meal.dessert.weight) {
     const m = String(meal.dessert.weight).match(/(\d+(?:\.\d+)?)/);
     if (m) total += parseFloat(m[1]);
@@ -52162,9 +53976,9 @@ var SEASONS = dishesDoc.seasons;
 var SIDES = dishesDoc.sides;
 var catalogById = new Map(FOOD_CATALOG.map((e) => [e.id, e]));
 function per100Of(entry) {
-  const row = FOOD_NUTRITION_PER_100G[entry.nutritionKey];
-  if (!row) throw new Error(`\u0425\u0440\u0430\u043D\u0430\u0442\u0430 ${entry.id} \u043D\u044F\u043C\u0430 \u0445\u0440\u0430\u043D\u0438\u0442\u0435\u043B\u043D\u0438 \u0441\u0442\u043E\u0439\u043D\u043E\u0441\u0442\u0438 (${entry.nutritionKey})`);
-  return { kcal: row[0], protein: row[1], carbs: row[2], fats: row[3] };
+  const row2 = FOOD_NUTRITION_PER_100G[entry.nutritionKey];
+  if (!row2) throw new Error(`\u0425\u0440\u0430\u043D\u0430\u0442\u0430 ${entry.id} \u043D\u044F\u043C\u0430 \u0445\u0440\u0430\u043D\u0438\u0442\u0435\u043B\u043D\u0438 \u0441\u0442\u043E\u0439\u043D\u043E\u0441\u0442\u0438 (${entry.nutritionKey})`);
+  return { kcal: row2[0], protein: row2[1], carbs: row2[2], fats: row2[3] };
 }
 function servingGrams(def, per100) {
   if (def.serving) return def.serving;
@@ -52862,10 +54676,10 @@ function calculateActivityTDEE(bmr, data) {
   const activityData = calculateUnifiedActivityScore(data);
   const measured = Number(data?._enrichment?.activity?.steps);
   const perStep = kcalPerStep(data);
-  const cap = unverifiedActivityCap(data);
+  const cap2 = unverifiedActivityCap(data);
   const tdeeAt = (score) => {
     const full = calculateTDEE(bmr, score);
-    return cap && full > bmr * cap ? Math.round(bmr * cap) : full;
+    return cap2 && full > bmr * cap2 ? Math.round(bmr * cap2) : full;
   };
   if (!(measured > 0) || !(perStep > 0)) {
     const tdee = tdeeAt(activityData.combinedScore);
@@ -53266,8 +55080,8 @@ function lossForecastText(profile, energy) {
 }
 function syncForecastToEnergy(analysis, userData) {
   if (!analysis?.forecastOptimistic || !analysis._deterministicAnalysis) return;
-  const text2 = lossForecastText(compileProfile(userData || {}), analysis);
-  if (text2) analysis.forecastOptimistic.weight = text2;
+  const text3 = lossForecastText(compileProfile(userData || {}), analysis);
+  if (text3) analysis.forecastOptimistic.weight = text3;
 }
 function forecasts(profile, problems, energy) {
   const w = Number(profile.weightKg) || 0;
@@ -53427,7 +55241,7 @@ var D3 = { name: "\u0412\u0438\u0442\u0430\u043C\u0438\u043D D3", dosage: "1000\
 var B12 = { name: "\u0412\u0438\u0442\u0430\u043C\u0438\u043D B12", dosage: "250\u2013500 mcg", timing: "\u0441\u0443\u0442\u0440\u0438\u043D" };
 function profileRules(profile, userData, now) {
   const out = [];
-  const add = (s, reason) => out.push({ ...s, reason });
+  const add = (s2, reason) => out.push({ ...s2, reason });
   const c = new Set(profile.clinical || []);
   const pattern = profile.diet?.pattern;
   const style = profile.diet?.style;
@@ -53472,17 +55286,17 @@ function profileRules(profile, userData, now) {
 function supplementsFor(profile, userData = {}, { labs = [], protocol = [], protocolName = "", menu = [], now = null } = {}) {
   const out = [];
   const keys = /* @__PURE__ */ new Set();
-  const add = (s) => {
-    if (!s?.name) return;
-    const key = supplementKey(s.name);
+  const add = (s2) => {
+    if (!s2?.name) return;
+    const key = supplementKey(s2.name);
     if ([...keys].some((k) => k.startsWith(key) || key.startsWith(k))) return;
     keys.add(key);
-    out.push({ name: s.name, dosage: s.dosage || "", timing: s.timing || "", reason: s.reason || "" });
+    out.push({ name: s2.name, dosage: s2.dosage || "", timing: s2.timing || "", reason: s2.reason || "" });
   };
-  for (const s of labs || []) add(s);
-  for (const s of menu || []) add(s);
-  for (const s of protocol || []) add({ ...s, reason: s.reason || (protocolName ? `\u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B \u201E${protocolName}\u201C` : "\u043A\u043B\u0438\u043D\u0438\u0447\u0435\u043D \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B") });
-  for (const s of profileRules(profile, userData, now || /* @__PURE__ */ new Date())) add(s);
+  for (const s2 of labs || []) add(s2);
+  for (const s2 of menu || []) add(s2);
+  for (const s2 of protocol || []) add({ ...s2, reason: s2.reason || (protocolName ? `\u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B \u201E${protocolName}\u201C` : "\u043A\u043B\u0438\u043D\u0438\u0447\u0435\u043D \u043F\u0440\u043E\u0442\u043E\u043A\u043E\u043B") });
+  for (const s2 of profileRules(profile, userData, now || /* @__PURE__ */ new Date())) add(s2);
   return out.slice(0, MAX_SUPPLEMENTS);
 }
 
@@ -53606,8 +55420,8 @@ function buildPlanSummary({
 }
 
 // nutrition-engine/food-choice.js
-var lower = (s) => String(s || "").toLowerCase().replace(/\s+/g, " ").trim();
-var qualifierOf = (s) => (String(s || "").match(/\(([^)]*)\)/)?.[1] || "").toLowerCase().trim();
+var lower = (s2) => String(s2 || "").toLowerCase().replace(/\s+/g, " ").trim();
+var qualifierOf = (s2) => (String(s2 || "").match(/\(([^)]*)\)/)?.[1] || "").toLowerCase().trim();
 var stemOf = (key) => key.split(" ").map((w) => w.length > 3 ? w.replace(/[аъоуеиюя]+$/u, "") : w).join(" ");
 var PRIMARY_CATALOG_GROUP = (() => {
   const counts = {};
@@ -53813,8 +55627,8 @@ function cuisinePenalty(region, dish, kind) {
 // nutrition-engine/policy.js
 var MIN_UNIVERSALITY = 3;
 var NICHE = /лаврак|патеш|заеш|агнеш|дивеч|амарант|темпе/i;
-function words(text2) {
-  return String(text2 || "").split(/[,;\n/]|\sи\s/).map((s) => normalizeFoodKey(s)).filter((s) => s && s.length >= 3);
+function words(text3) {
+  return String(text3 || "").split(/[,;\n/]|\sи\s/).map((s2) => normalizeFoodKey(s2)).filter((s2) => s2 && s2.length >= 3);
 }
 var COMPOUND_WORDS = [
   /(овесени) ядки/gu,
@@ -54012,12 +55826,12 @@ function standardSum(daily, key) {
 }
 function dailyExchanges(target, policy) {
   const { kcal, macros } = target;
-  const s = policy.styleDef;
-  const bound = (g) => s.bounds?.[g] || [0, 99];
+  const s2 = policy.styleDef;
+  const bound = (g) => s2.bounds?.[g] || [0, 99];
   const daily = {
-    VEG: roundHalf(interpolate(s.anchors.VEG, kcal)) + (Number(target.extraVeg) || 0),
-    FRU: policy.hasAllowed("FRU") ? roundHalf(interpolate(s.anchors.FRU, kcal)) : 0,
-    MLK: policy.hasAllowed("MLK") ? roundHalf(interpolate(s.anchors.MLK, kcal) + (s.anchors.MLK.some((v) => v > 0) ? policy.extraServings.MLK || 0 : 0)) : 0,
+    VEG: roundHalf(interpolate(s2.anchors.VEG, kcal)) + (Number(target.extraVeg) || 0),
+    FRU: policy.hasAllowed("FRU") ? roundHalf(interpolate(s2.anchors.FRU, kcal)) : 0,
+    MLK: policy.hasAllowed("MLK") ? roundHalf(interpolate(s2.anchors.MLK, kcal) + (s2.anchors.MLK.some((v) => v > 0) ? policy.extraServings.MLK || 0 : 0)) : 0,
     SWT: 0
     // десертът е отделен от схемата — планировчикът го добавя към обяда
   };
@@ -54068,8 +55882,8 @@ function allocate(total, weights, bounds) {
   return { amounts: floored, overflow: Math.max(0, roundHalf(left)) };
 }
 function extraSlot(slots, skipsBreakfast, noLateMeal = false) {
-  const order = (skipsBreakfast ? ["\u0425\u0440\u0430\u043D\u0435\u043D\u0435 3", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1"] : ["\u0425\u0440\u0430\u043D\u0435\u043D\u0435 3", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5"]).filter((s) => !(noLateMeal && s === "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5"));
-  return order.find((s) => !slots.includes(s)) || null;
+  const order = (skipsBreakfast ? ["\u0425\u0440\u0430\u043D\u0435\u043D\u0435 3", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1"] : ["\u0425\u0440\u0430\u043D\u0435\u043D\u0435 3", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5"]).filter((s2) => !(noLateMeal && s2 === "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5"));
+  return order.find((s2) => !slots.includes(s2)) || null;
 }
 var BOUNDS_BASE_KCAL = 2400;
 var SLOT_ORDER = ["\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 2", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 3", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 4", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5"];
@@ -54080,28 +55894,28 @@ function distributeExchanges(daily, slots, policy, options = {}) {
   let current = [...slots];
   const added = [];
   for (let attempt = 0; ; attempt++) {
-    const quotas = Object.fromEntries(current.map((s) => [s, {}]));
+    const quotas = Object.fromEntries(current.map((s2) => [s2, {}]));
     let overflow = 0;
     for (const g of PLANNED_GROUPS) {
       const total = daily[g] || 0;
       const bias = options.groupBias?.[g] || {};
-      const weights = current.map((s) => Math.max(0, ((dist[s]?.[g] ?? 0) + (g === "PRO" && policy.proteinBoost ? PLANT_PROTEIN_SHIFT[s] || 0 : 0)) * (bias[s] ?? 1)));
-      const bounds = current.map((s) => {
-        const [lo, base] = MEAL_BOUNDS[s]?.[g] || [0, 0];
+      const weights = current.map((s2) => Math.max(0, ((dist[s2]?.[g] ?? 0) + (g === "PRO" && policy.proteinBoost ? PLANT_PROTEIN_SHIFT[s2] || 0 : 0)) * (bias[s2] ?? 1)));
+      const bounds = current.map((s2) => {
+        const [lo, base] = MEAL_BOUNDS[s2]?.[g] || [0, 0];
         const fatScale = g === "FAT" ? policy.styleDef.fatPartScale || 1 : 1;
         const hi = g === "SWT" ? base : roundHalf(base * appetite * fatScale);
-        const cap = g === "FAT" && policy.mealFatMax[s] != null ? Math.min(hi, policy.mealFatMax[s]) : hi;
-        return [total > 0 ? Math.min(lo, cap) : 0, cap];
+        const cap2 = g === "FAT" && policy.mealFatMax[s2] != null ? Math.min(hi, policy.mealFatMax[s2]) : hi;
+        return [total > 0 ? Math.min(lo, cap2) : 0, cap2];
       });
       const { amounts, overflow: over } = allocate(total, weights, bounds);
-      current.forEach((s, i) => {
-        quotas[s][g] = amounts[i];
+      current.forEach((s2, i) => {
+        quotas[s2][g] = amounts[i];
       });
       overflow += over;
     }
     const extra = overflow >= 0.5 ? extraSlot(current, options.skipsBreakfast, options.noLateMeal) : null;
     if (!extra) return { quotas, slots: current, added, overflow };
-    current = SLOT_ORDER.filter((s) => current.includes(s) || s === extra);
+    current = SLOT_ORDER.filter((s2) => current.includes(s2) || s2 === extra);
     added.push(extra);
   }
 }
@@ -54116,42 +55930,42 @@ function quotaTarget(quota) {
 }
 function capSnackTargets(meals, slots, dailyKcal) {
   const excess = { protein: 0, carbs: 0, fats: 0 };
-  for (const s of slots.filter((x) => SNACK_SLOTS.includes(x))) {
-    const t = meals[s].target;
-    const cap = s === "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5" ? Math.min(slotCeilingKcal(s, dailyKcal), LATE_SNACK_MAX_KCAL) : slotCeilingKcal(s, dailyKcal);
-    if (!(t.kcal > cap)) continue;
-    const f = cap / t.kcal;
+  for (const s2 of slots.filter((x) => SNACK_SLOTS.includes(x))) {
+    const t = meals[s2].target;
+    const cap2 = s2 === "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5" ? Math.min(slotCeilingKcal(s2, dailyKcal), LATE_SNACK_MAX_KCAL) : slotCeilingKcal(s2, dailyKcal);
+    if (!(t.kcal > cap2)) continue;
+    const f = cap2 / t.kcal;
     for (const k of MACROS) {
       excess[k] += t[k] * (1 - f);
       t[k] *= f;
     }
-    t.kcal = cap;
+    t.kcal = cap2;
   }
   const receivers = slots.filter((x) => !SNACK_SLOTS.includes(x));
   if (!receivers.length) return;
   for (const k of MACROS) {
-    const sum = receivers.reduce((a, s) => a + meals[s].target[k], 0);
-    for (const s of receivers) meals[s].target[k] += excess[k] * (sum > 0 ? meals[s].target[k] / sum : 1 / receivers.length);
+    const sum = receivers.reduce((a, s2) => a + meals[s2].target[k], 0);
+    for (const s2 of receivers) meals[s2].target[k] += excess[k] * (sum > 0 ? meals[s2].target[k] / sum : 1 / receivers.length);
   }
-  for (const s of receivers) {
-    const t = meals[s].target;
+  for (const s2 of receivers) {
+    const t = meals[s2].target;
     t.kcal = t.protein * 4 + t.carbs * 4 + t.fats * 9;
   }
 }
 function prescribe(target, slots, policy, options = {}) {
   const daily = dailyExchanges({ ...target, extraVeg: options.extraVeg }, policy);
   const { quotas, slots: finalSlots, added } = distributeExchanges(daily, slots, policy, { ...options, kcal: target.kcal });
-  const raw = Object.fromEntries(finalSlots.map((s) => [s, quotaTarget(quotas[s])]));
+  const raw = Object.fromEntries(finalSlots.map((s2) => [s2, quotaTarget(quotas[s2])]));
   const scale = {};
   for (const k of MACROS) {
-    const sum = finalSlots.reduce((a, s) => a + raw[s][k], 0);
+    const sum = finalSlots.reduce((a, s2) => a + raw[s2][k], 0);
     scale[k] = sum > 0 ? target.macros[k] / sum : 0;
   }
   const meals = {};
-  for (const s of finalSlots) {
-    const t = Object.fromEntries(MACROS.map((k) => [k, raw[s][k] * scale[k]]));
-    meals[s] = {
-      quota: quotas[s],
+  for (const s2 of finalSlots) {
+    const t = Object.fromEntries(MACROS.map((k) => [k, raw[s2][k] * scale[k]]));
+    meals[s2] = {
+      quota: quotas[s2],
       target: { ...t, kcal: t.protein * 4 + t.carbs * 4 + t.fats * 9 }
     };
   }
@@ -56478,23 +58292,23 @@ function mostlyLatin(sentence) {
   const cyr = (sentence.match(/[а-яё]/gi) || []).length;
   return latin >= 12 && latin > cyr * 1.5;
 }
-function textIssues(text2, options = {}) {
-  const s = String(text2 ?? "");
-  const out = RULES.filter(([, re2]) => re2.test(s)).map(([code]) => code);
+function textIssues(text3, options = {}) {
+  const s2 = String(text3 ?? "");
+  const out = RULES.filter(([, re2]) => re2.test(s2)).map(([code]) => code);
   const foreign = options.lang && options.lang !== "bg";
-  if (!foreign && s.split(/(?<=[.!?])\s+|\n+/).some(mostlyLatin)) out.push("english");
+  if (!foreign && s2.split(/(?<=[.!?])\s+|\n+/).some(mostlyLatin)) out.push("english");
   return out;
 }
-function isCleanClientText(text2) {
-  return textIssues(text2).length === 0;
+function isCleanClientText(text3) {
+  return textIssues(text3).length === 0;
 }
-function isCleanStaffText(text2) {
-  return textIssues(text2).every((code) => code === "third_person");
+function isCleanStaffText(text3) {
+  return textIssues(text3).every((code) => code === "third_person");
 }
-function guardClientText(text2, options = {}) {
+function guardClientText(text3, options = {}) {
   const foreign = options.lang && options.lang !== "bg";
   const fallback = "fallback" in options ? options.fallback : foreign ? "I could not answer that well. Try asking it another way." : "\u041D\u0435 \u0443\u0441\u043F\u044F\u0445 \u0434\u0430 \u043E\u0442\u0433\u043E\u0432\u043E\u0440\u044F \u0434\u043E\u0431\u0440\u0435 \u043D\u0430 \u0442\u043E\u0432\u0430. \u041E\u043F\u0438\u0442\u0430\u0439 \u0434\u0430 \u0437\u0430\u0434\u0430\u0434\u0435\u0448 \u0432\u044A\u043F\u0440\u043E\u0441\u0430 \u043F\u043E \u0434\u0440\u0443\u0433 \u043D\u0430\u0447\u0438\u043D.";
-  const src = String(text2 ?? "");
+  const src = String(text3 ?? "");
   if (!src.trim()) return { text: fallback, removed: [] };
   const removed = [];
   const lines = src.split("\n").map((line2) => {
@@ -56570,8 +58384,8 @@ function renderRecipe(dishId, labelsByRef, flavour = [], absentLabels = []) {
   if (!recipe) return null;
   const steps = [];
   for (const step of recipe.steps) {
-    const text2 = fillStep(step, labelsByRef);
-    if (text2) steps.push(text2);
+    const text3 = fillStep(step, labelsByRef);
+    if (text3) steps.push(text3);
   }
   if (!steps.length) return null;
   const known = steps.join(" ").toLowerCase();
@@ -56703,14 +58517,14 @@ var CATALOG_GROUP2 = {
 };
 function makePart(group, foods, range, extra = {}, fatScale = 1, appetite = 1) {
   const serving = servingOf(foods);
-  const cap = foods.reduce((a, id) => a + foodCap(id, fatScale, appetite), 0);
+  const cap2 = foods.reduce((a, id) => a + foodCap(id, fatScale, appetite), 0);
   return {
     group,
     foods,
     grams: foods.map(() => 0),
-    lo: Math.min(range[0] * serving, cap),
+    lo: Math.min(range[0] * serving, cap2),
     // Кето/палео: мазнината носи енергията — таванът на порцията е реалистичният максимум.
-    hi: group === "FAT" && fatScale > 1 ? cap : Math.min(range[1] * serving, cap),
+    hi: group === "FAT" && fatScale > 1 ? cap2 : Math.min(range[1] * serving, cap2),
     with: false,
     adjustable: ADJUSTABLE.has(group),
     side: null,
@@ -56779,8 +58593,8 @@ function refine(parts, fixed, target, carbsCap) {
   }
   return best;
 }
-function capitalize(s) {
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
+function capitalize(s2) {
+  return s2 ? s2[0].toUpperCase() + s2.slice(1) : s2;
 }
 function withPreposition2(word) {
   return /^[сз]/i.test(word) ? "\u0441\u044A\u0441" : "\u0441";
@@ -56907,21 +58721,21 @@ function present(built) {
 }
 var join = (labels) => labels.length > 1 ? `${labels.slice(0, -1).join(", ")} \u0438 ${labels[labels.length - 1]}` : labels[0];
 function mealBenefits(built) {
-  const items = present(built);
+  const items2 = present(built);
   const facts2 = [];
   const protein = Math.round(built.totals.protein);
   if (protein >= 25) facts2.push(`${protein} \u0433 \u0431\u0435\u043B\u0442\u044A\u043A \u2014 \u0434\u044A\u043B\u0433\u0430 \u0441\u0438\u0442\u043E\u0441\u0442 \u0438 \u0437\u0430\u043F\u0430\u0437\u0432\u0430\u043D\u0435 \u043D\u0430 \u043C\u0443\u0441\u043A\u0443\u043B\u043D\u0430\u0442\u0430 \u043C\u0430\u0441\u0430.`);
-  const oily = items.filter((x) => x.f.flags.has("oily_fish")).map((x) => x.f.label);
+  const oily = items2.filter((x) => x.f.flags.has("oily_fish")).map((x) => x.f.label);
   if (oily.length) facts2.push(`\u041E\u043C\u0435\u0433\u0430-3 \u043C\u0430\u0441\u0442\u043D\u0438 \u043A\u0438\u0441\u0435\u043B\u0438\u043D\u0438 \u043E\u0442 ${join(oily)}.`);
-  const legumes = items.filter((x) => x.f.group === "LEG" || x.f.id === "leg_peas").map((x) => x.f.label);
+  const legumes = items2.filter((x) => x.f.group === "LEG" || x.f.id === "leg_peas").map((x) => x.f.label);
   if (legumes.length) facts2.push(`\u0420\u0430\u0441\u0442\u0438\u0442\u0435\u043B\u0435\u043D \u0431\u0435\u043B\u0442\u044A\u043A \u0438 \u0444\u0438\u0431\u0440\u0438 \u043E\u0442 ${join(legumes)} \u2014 \u0431\u0430\u0432\u043D\u043E \u043F\u043E\u043A\u0430\u0447\u0432\u0430\u043D\u0435 \u043D\u0430 \u043A\u0440\u044A\u0432\u043D\u0430\u0442\u0430 \u0437\u0430\u0445\u0430\u0440.`);
-  const whole = items.filter((x) => x.f.group === "STA" && x.f.flags.has("whole_grain")).map((x) => x.f.label);
+  const whole = items2.filter((x) => x.f.group === "STA" && x.f.flags.has("whole_grain")).map((x) => x.f.label);
   if (whole.length) facts2.push(`\u0411\u0430\u0432\u043D\u0438 \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438 \u0438 \u0444\u0438\u0431\u0440\u0438 \u043E\u0442 ${join(whole)}.`);
-  const veg = items.filter((x) => x.f.group === "VEG").reduce((a, x) => a + x.grams, 0);
+  const veg = items2.filter((x) => x.f.group === "VEG").reduce((a, x) => a + x.grams, 0);
   if (veg >= 200) facts2.push(`${veg} \u0433 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438 \u2014 \u043E\u0431\u0435\u043C, \u0444\u0438\u0431\u0440\u0438 \u0438 \u0432\u0438\u0442\u0430\u043C\u0438\u043D\u0438 \u043F\u0440\u0438 \u043C\u0430\u043B\u043A\u043E \u043A\u0430\u043B\u043E\u0440\u0438\u0438.`);
-  const calcium = items.filter((x) => x.f.kind === "dairy" || x.f.group === "MLK").map((x) => x.f.label);
+  const calcium = items2.filter((x) => x.f.kind === "dairy" || x.f.group === "MLK").map((x) => x.f.label);
   if (calcium.length) facts2.push(`\u041A\u0430\u043B\u0446\u0438\u0439 \u043E\u0442 ${join([...new Set(calcium)])}.`);
-  const unsat = items.filter((x) => x.f.flags.has("nut") || x.f.flags.has("seed") || x.f.id === "fat_avocado" || x.f.id === "fat_olives").map((x) => x.f.label);
+  const unsat = items2.filter((x) => x.f.flags.has("nut") || x.f.flags.has("seed") || x.f.id === "fat_avocado" || x.f.id === "fat_olives").map((x) => x.f.label);
   if (unsat.length) facts2.push(`\u041D\u0435\u043D\u0430\u0441\u0438\u0442\u0435\u043D\u0438 \u043C\u0430\u0437\u043D\u0438\u043D\u0438 \u043E\u0442 ${join([...new Set(unsat)])}.`);
   return facts2.slice(0, 2).join(" ");
 }
@@ -56942,10 +58756,10 @@ var MAX_USES_PER_WEEK = { main: 2, breakfast: 3, snack: 3, late: 3 };
 var APPETITE_BASE_KCAL = 1800;
 var KIND_BASE_KCAL = { main: 550, breakfast: 450, snack: 250, late: 150 };
 function hashSeed(value) {
-  const s = String(value ?? "");
+  const s2 = String(value ?? "");
   let h = 2166136261;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
+  for (let i = 0; i < s2.length; i++) {
+    h ^= s2.charCodeAt(i);
     h = Math.imul(h, 16777619);
   }
   return h >>> 0;
@@ -57051,7 +58865,7 @@ function sequenceMains(counts, slots, rng) {
   for (let i = 0; i < slots.length; i++) {
     const { day: day2, type } = slots[i];
     const prev = out[i - 1];
-    const sameDay = slots.findIndex((s, j) => j < i && s.day === day2);
+    const sameDay = slots.findIndex((s2, j) => j < i && s2.day === day2);
     const otherToday = sameDay >= 0 ? out[sameDay] : null;
     const yesterday = out.filter((_, j) => slots[j].day === day2 - 1);
     const options = Object.keys(left).filter((k) => left[k] > 0);
@@ -57080,7 +58894,7 @@ function breakfastCounts(policy) {
   return { ...policy.styleDef.breakfasts || { eggs: 2, dairy: 2, bread: 2, porridge: 1 } };
 }
 function dishFit(dish, quota, policy, mealKind) {
-  const cap = {};
+  const cap2 = {};
   const floor = {};
   const add = (map, g, n) => {
     map[g] = (map[g] || 0) + n;
@@ -57089,15 +58903,15 @@ function dishFit(dish, quota, policy, mealKind) {
     if (!part.options.some((o) => o.every((id) => policy.allowed(id)))) continue;
     const scale = part.group === "FAT" ? policy.styleDef.fatPartScale || 1 : 1;
     for (const g of part.group === "LEG" ? ["STA", "PRO"] : [part.group]) {
-      add(cap, g, part.range[1] * scale);
+      add(cap2, g, part.range[1] * scale);
       add(floor, g, part.range[0]);
     }
   }
-  if (mealKind === "main" || mealKind === "breakfast") add(cap, "FAT", 3);
+  if (mealKind === "main" || mealKind === "breakfast") add(cap2, "FAT", 3);
   let penalty = 0;
   for (const [g, w] of Object.entries(FIT_WEIGHTS)) {
     const q = quota[g] || 0;
-    penalty += w * Math.max(0, q - (cap[g] || 0));
+    penalty += w * Math.max(0, q - (cap2[g] || 0));
     penalty += w * 0.5 * Math.max(0, (floor[g] || 0) - q - 0.5);
   }
   return penalty;
@@ -57428,18 +59242,18 @@ function planWeek({ prescription, policy, seed, freeDayNumber = null, previousWe
     }
   }
   const proteinCapacity = (d) => {
-    let cap = 0;
+    let cap2 = 0;
     for (const part of d.parts) {
       if ((part.group === "PRO" || part.group === "LEG") && part.options.some((o) => o.every((id) => policy.allowed(id)))) {
-        cap += part.range[1];
+        cap2 += part.range[1];
       }
     }
-    if (d.sides.includes("cheese") && SIDES.cheese.options.some((id) => policy.allowed(id))) cap += SIDES.cheese.range[1];
-    return cap;
+    if (d.sides.includes("cheese") && SIDES.cheese.options.some((id) => policy.allowed(id))) cap2 += SIDES.cheese.range[1];
+    return cap2;
   };
   const available = new Set(eligible.main.filter((d) => proteinCapacity(d) >= 3).map((d) => d.category));
   const frame = sequenceMains(mainsCounts(policy, mainSlots.length, available), mainSlots, rng);
-  const frameOf = new Map(mainSlots.map((s, i) => [`${s.day}:${s.type}`, frame[i]]));
+  const frameOf = new Map(mainSlots.map((s2, i) => [`${s2.day}:${s2.type}`, frame[i]]));
   const swappable = new Set(frame.filter((c) => c !== "red" && c !== "fish" && !(c in policy.mainsMin) && !(c in policy.mainsMax)));
   const bCounts = breakfastCounts(policy);
   const bFrame = sequenceMains(bCounts, [1, 2, 3, 4, 5, 6, 7].map((day2) => ({ day: day2, type: "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1" })), rng);
@@ -57677,12 +59491,12 @@ var KCAL_FLOOR = { M: 1500, F: 1200, X: 1200 };
 var r0 = (x) => Math.round(Number(x) || 0);
 var asList2 = (v) => (Array.isArray(v) ? v : v ? [v] : []).map(String);
 function sessionMinutesOf(label) {
-  const s = String(label || "");
-  if (/^до 30/i.test(s)) return 25;
-  if (/^30/.test(s)) return 40;
-  if (/^45/.test(s)) return 55;
-  if (/^60/.test(s)) return 75;
-  if (/^над 90/i.test(s)) return 100;
+  const s2 = String(label || "");
+  if (/^до 30/i.test(s2)) return 25;
+  if (/^30/.test(s2)) return 40;
+  if (/^45/.test(s2)) return 55;
+  if (/^60/.test(s2)) return 75;
+  if (/^над 90/i.test(s2)) return 100;
   return null;
 }
 var planDayOf = (dow) => dow === 0 ? 7 : dow;
@@ -57694,7 +59508,7 @@ function trainingWeek(profile, userData = {}) {
   const perWeek = pattern ? pattern.perWeek : profile.activity?.sportDays || 0;
   if (!(perWeek >= 0.5)) return { days: [], source: "none", confidence: 0, slot: null, fuel: "low", types: [], minutes: 0, sessionKcal: 0 };
   const list4 = types.length ? types : [OTHER_SESSION];
-  const met = list4.reduce((s, t) => s + t.met, 0) / list4.length;
+  const met = list4.reduce((s2, t) => s2 + t.met, 0) / list4.length;
   const kg = Number(profile.weightKg) || 70;
   const sessionKcal = pattern?.kcal > 0 ? pattern.kcal : r0((met - 1) * kg * minutes / 60);
   const order = ["glycolytic", "endurance", "mixed", "aerobic", "low"];
@@ -57851,10 +59665,10 @@ function weekTargets(profile, base, week, fasting, slots) {
     let window2 = null;
     if (fasting.active && x.kind !== "train") {
       window2 = fasting.windowText;
-      if (fasting.early) daySlots = daySlots.filter((s) => s !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5" && !(fasting.protocol === "tre16" && s === "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 3"));
-      else if (fasting.protocol !== "tre12") daySlots = daySlots.filter((s) => s !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1" && s !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5");
-      else daySlots = daySlots.filter((s) => s !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5");
-      if (daySlots.filter((s) => s === "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 2" || s === "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 4").length < 2) daySlots = [...slots];
+      if (fasting.early) daySlots = daySlots.filter((s2) => s2 !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5" && !(fasting.protocol === "tre16" && s2 === "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 3"));
+      else if (fasting.protocol !== "tre12") daySlots = daySlots.filter((s2) => s2 !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1" && s2 !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5");
+      else daySlots = daySlots.filter((s2) => s2 !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5");
+      if (daySlots.filter((s2) => s2 === "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 2" || s2 === "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 4").length < 2) daySlots = [...slots];
     }
     const bias = { STA: {}, FRU: {} };
     const hasBreakfast = daySlots.includes("\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1");
@@ -57897,7 +59711,7 @@ function describeMetabolicWeek(mw, profile) {
   const { week, fasting, days } = mw;
   const train = days.filter((d) => d.kind === "train");
   const rest = days.filter((d) => d.kind !== "train");
-  const avg = (list4, f) => list4.length ? Math.round(list4.reduce((s, d) => s + f(d), 0) / list4.length) : 0;
+  const avg = (list4, f) => list4.length ? Math.round(list4.reduce((s2, d) => s2 + f(d), 0) / list4.length) : 0;
   const lines = [];
   if (train.length && rest.length) {
     const tC = avg(train, (d) => d.macros.carbs);
@@ -57979,8 +59793,8 @@ function menuQuality(days, lib, profile, kcal) {
   const coverage = totalG ? fiberKnownG / totalG : 0;
   const fiberDay = coverage > 0 ? fiber / coverage / n : null;
   const fiberTarget = Math.round(14 * kcal / 1e3);
-  const items = [];
-  const add = (code, value, target, ok, text2) => items.push({ code, value, target, status: ok ? "ok" : "low", text: text2 });
+  const items2 = [];
+  const add = (code, value, target, ok, text3) => items2.push({ code, value, target, status: ok ? "ok" : "low", text: text3 });
   if (fiberDay != null) add("fiber", Math.round(fiberDay), fiberTarget, fiberDay >= fiberTarget * 0.9, `\u0424\u0438\u0431\u0440\u0438: ~${Math.round(fiberDay)} \u0433 \u0434\u043D\u0435\u0432\u043D\u043E (\u0446\u0435\u043B ${fiberTarget} \u0433 \u2014 14 \u0433 \u043D\u0430 1000 kcal).`);
   add("plants", plants.size, 30, plants.size >= 30, `\u0420\u0430\u0441\u0442\u0438\u0442\u0435\u043B\u043D\u043E \u0440\u0430\u0437\u043D\u043E\u043E\u0431\u0440\u0430\u0437\u0438\u0435: ${plants.size} \u0440\u0430\u0437\u043B\u0438\u0447\u043D\u0438 \u0440\u0430\u0441\u0442\u0438\u0442\u0435\u043B\u043D\u0438 \u0445\u0440\u0430\u043D\u0438 \u0437\u0430 \u0441\u0435\u0434\u043C\u0438\u0446\u0430\u0442\u0430 (\u0446\u0435\u043B 30 \u2014 \u0437\u0430 \u0447\u0440\u0435\u0432\u043D\u0430\u0442\u0430 \u043C\u0438\u043A\u0440\u043E\u0431\u0438\u043E\u0442\u0430).`);
   add("oily_fish", oilyFishMeals, 2, oilyFishMeals >= 2, `\u041C\u0430\u0437\u043D\u0430 \u0440\u0438\u0431\u0430: ${oilyFishMeals} \u043F\u044A\u0442\u0438 \u0441\u0435\u0434\u043C\u0438\u0447\u043D\u043E (\u0446\u0435\u043B 2 \u2014 \u043E\u043C\u0435\u0433\u0430-3 EPA/DHA).`);
@@ -58000,7 +59814,7 @@ function menuQuality(days, lib, profile, kcal) {
     const ratio = carbs / n / fiberDay;
     add("carb_fiber", Math.round(ratio * 10) / 10, 10, ratio <= 10, `\u0412\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438 \u043A\u044A\u043C \u0444\u0438\u0431\u0440\u0438: ${fmt(Math.round(ratio * 10) / 10)}:1 (\u0434\u043E 10:1 \u2014 \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438 \u0441 \u0444\u0438\u0431\u0440\u0438, \u043D\u0435 \u0440\u0430\u0444\u0438\u043D\u0438\u0440\u0430\u043D\u0438).`);
   }
-  return { items, fiberCoverage: Math.round(coverage * 100) };
+  return { items: items2, fiberCoverage: Math.round(coverage * 100) };
 }
 
 // data/engine/micronutrients.json
@@ -59504,7 +61318,7 @@ function microReport(days, microPer1002, profile, ctx = {}) {
   }
   const n = days.length || 1;
   const needs = microNeeds(profile, ctx);
-  const items = NUTRIENTS.map((code) => {
+  const items2 = NUTRIENTS.map((code) => {
     const value = total[code] / n;
     const target = needs[code];
     const pct = Math.round(value / target * 100);
@@ -59535,7 +61349,7 @@ function microReport(days, microPer1002, profile, ctx = {}) {
       advice: status === "ok" ? "" : advice(code, profile)
     };
   });
-  return { items, coverage: grams ? Math.round(known / grams * 100) : 0 };
+  return { items: items2, coverage: grams ? Math.round(known / grams * 100) : 0 };
 }
 
 // nutrition-engine/index.js
@@ -59599,8 +61413,8 @@ function applyModifications(profile, mods = []) {
     out.behaviors = [...out.behaviors, "IF"];
   }
   if (set.has("smaller_portions")) {
-    const extra = ["\u0425\u0440\u0430\u043D\u0435\u043D\u0435 3", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5"].find((s) => !out.slots.includes(s));
-    if (extra) out.slots = SLOT_ORDER2.filter((s) => out.slots.includes(s) || s === extra);
+    const extra = ["\u0425\u0440\u0430\u043D\u0435\u043D\u0435 3", "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5"].find((s2) => !out.slots.includes(s2));
+    if (extra) out.slots = SLOT_ORDER2.filter((s2) => out.slots.includes(s2) || s2 === extra);
   }
   out.mealsPerDay = out.slots.length;
   return out;
@@ -59610,8 +61424,8 @@ function capProtein(macros, capG) {
   return { protein: capG, carbs: macros.carbs + (macros.protein - capG), fats: macros.fats };
 }
 function increaseProtein(macros, profile) {
-  const cap = Math.round((Number(profile.weightKg) || 70) * 2.2);
-  const protein = Math.min(cap, Math.round(macros.protein * 1.15));
+  const cap2 = Math.round((Number(profile.weightKg) || 70) * 2.2);
+  const protein = Math.min(cap2, Math.round(macros.protein * 1.15));
   const added = protein - macros.protein;
   return { protein, carbs: Math.max(0, macros.carbs - added), fats: macros.fats };
 }
@@ -59650,7 +61464,7 @@ function buildNutritionPlan(userData, options) {
     onlyFoods: withChoiceNames(userData?.userFoodList, userData?._foodChoiceNames?.names),
     excludeFoods: withChoiceNames(userData?.userFoodExclude, userData?._foodChoiceNames?.names)
   });
-  const slots = policy.noLateMeal && profile.slots.length > 3 ? profile.slots.filter((s) => s !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5") : profile.slots;
+  const slots = policy.noLateMeal && profile.slots.length > 3 ? profile.slots.filter((s2) => s2 !== "\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5") : profile.slots;
   const rxOptions = {
     skipsBreakfast: profile.skipsBreakfast,
     noLateMeal: policy.noLateMeal,
@@ -59778,15 +61592,15 @@ var FREE_VEG = [
   ["\u0437\u0435\u043B\u0435", /зеле/i]
 ];
 function freeOf(policy, ctx) {
-  const items = [];
+  const items2 = [];
   const vegNames = [...FOODS.values()].filter((f) => f.group === "VEG" && policy.allowed(f.id)).map((f) => f.name);
   for (const [label, re2] of FREE_VEG) {
-    if (vegNames.some((n) => re2.test(n))) items.push(label);
+    if (vegNames.some((n) => re2.test(n))) items2.push(label);
   }
   const herbs = [...FOODS.values()].filter((f) => f.group === "FREE" && policy.allowed(f.id)).map((f) => f.name.toLowerCase());
-  if (herbs.length) items.push(`\u043F\u043E\u0434\u043F\u0440\u0430\u0432\u043A\u0438 \u0438 \u043E\u0432\u043A\u0443\u0441\u0438\u0442\u0435\u043B\u0438 (${herbs.slice(0, 5).join(", ")})`);
-  items.push(ctx.style === "keto" ? "\u0432\u043E\u0434\u0430, \u043D\u0435\u043F\u043E\u0434\u0441\u043B\u0430\u0434\u0435\u043D \u0447\u0430\u0439 \u0438 \u043A\u0430\u0444\u0435" : "\u0432\u043E\u0434\u0430, \u043D\u0435\u043F\u043E\u0434\u0441\u043B\u0430\u0434\u0435\u043D \u0447\u0430\u0439 \u0438 \u043A\u0430\u0444\u0435 (\u0431\u0435\u0437 \u0437\u0430\u0445\u0430\u0440)");
-  return items;
+  if (herbs.length) items2.push(`\u043F\u043E\u0434\u043F\u0440\u0430\u0432\u043A\u0438 \u0438 \u043E\u0432\u043A\u0443\u0441\u0438\u0442\u0435\u043B\u0438 (${herbs.slice(0, 5).join(", ")})`);
+  items2.push(ctx.style === "keto" ? "\u0432\u043E\u0434\u0430, \u043D\u0435\u043F\u043E\u0434\u0441\u043B\u0430\u0434\u0435\u043D \u0447\u0430\u0439 \u0438 \u043A\u0430\u0444\u0435" : "\u0432\u043E\u0434\u0430, \u043D\u0435\u043F\u043E\u0434\u0441\u043B\u0430\u0434\u0435\u043D \u0447\u0430\u0439 \u0438 \u043A\u0430\u0444\u0435 (\u0431\u0435\u0437 \u0437\u0430\u0445\u0430\u0440)");
+  return items2;
 }
 var EXCLUSION_TEXT = {
   GLU: ["\u0433\u043B\u0443\u0442\u0435\u043D (\u043F\u0448\u0435\u043D\u0438\u0446\u0430, \u0440\u044A\u0436, \u0435\u0447\u0435\u043C\u0438\u043A, \u0431\u0443\u043B\u0433\u0443\u0440, \u043A\u0443\u0441-\u043A\u0443\u0441)", "\u043D\u0435\u043F\u043E\u043D\u043E\u0441\u0438\u043C\u043E\u0441\u0442 \u043A\u044A\u043C \u0433\u043B\u0443\u0442\u0435\u043D"],
@@ -59975,10 +61789,10 @@ var SWAPS = [
 ];
 function swapsOf(ctx) {
   const out = [];
-  for (const s of SWAPS) {
-    if (s.deny && s.deny(ctx)) continue;
-    const to = typeof s.to === "function" ? s.to(ctx) : s.to;
-    if (to) out.push({ from: s.from, to });
+  for (const s2 of SWAPS) {
+    if (s2.deny && s2.deny(ctx)) continue;
+    const to = typeof s2.to === "function" ? s2.to(ctx) : s2.to;
+    if (to) out.push({ from: s2.from, to });
   }
   return out.slice(0, 10);
 }
@@ -60094,7 +61908,7 @@ var EXCLUSION_AVOID = {
   PORK: "\u0441\u0432\u0438\u043D\u0441\u043A\u043E"
 };
 var fmt4 = (n) => String(n).replace(".", ",");
-function round2(n) {
+function round3(n) {
   return Math.round(Number(n) || 0);
 }
 function portionsText(n, group, policy, exclusions) {
@@ -60105,7 +61919,7 @@ function recommendationsOf(prescription, stats, policy, exclusions) {
   const d = prescription.daily;
   const mains = stats.mains || {};
   const list4 = [];
-  list4.push(`\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438 \u043D\u0430 \u0432\u0441\u044F\u043A\u043E \u043E\u0441\u043D\u043E\u0432\u043D\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435 \u2014 \u043E\u043A\u043E\u043B\u043E ${round2(d.VEG * 100)} \u0433 \u0434\u043D\u0435\u0432\u043D\u043E`);
+  list4.push(`\u0417\u0435\u043B\u0435\u043D\u0447\u0443\u0446\u0438 \u043D\u0430 \u0432\u0441\u044F\u043A\u043E \u043E\u0441\u043D\u043E\u0432\u043D\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435 \u2014 \u043E\u043A\u043E\u043B\u043E ${round3(d.VEG * 100)} \u0433 \u0434\u043D\u0435\u0432\u043D\u043E`);
   if (d.FRU > 0) list4.push(`\u041F\u043B\u043E\u0434\u043E\u0432\u0435: ${portionsText(d.FRU, "FRU", policy, exclusions)}, \u0446\u0435\u043B\u0438 \u043F\u043B\u043E\u0434\u043E\u0432\u0435 \u0432\u043C\u0435\u0441\u0442\u043E \u0441\u043E\u043A`);
   if (d.MLK > 0) list4.push(`${policy.pattern === "vegan" || (exclusions || []).includes("LAC") ? "\u0420\u0430\u0441\u0442\u0438\u0442\u0435\u043B\u043D\u043E \u043C\u043B\u044F\u043A\u043E \u0438\u043B\u0438 \u0439\u043E\u0433\u0443\u0440\u0442" : "\u041A\u0438\u0441\u0435\u043B\u043E \u043C\u043B\u044F\u043A\u043E \u0438\u043B\u0438 \u043A\u0435\u0444\u0438\u0440"}: ${portionsText(d.MLK, "MLK", policy, exclusions)}`);
   if (mains.fish) list4.push(`\u0420\u0438\u0431\u0430 ${mains.fish} \u043F\u044A\u0442\u0438 \u0441\u0435\u0434\u043C\u0438\u0447\u043D\u043E${policy.styleDef.prefer?.includes("oily_fish") ? ", \u043F\u0440\u0435\u0434\u0438\u043C\u043D\u043E \u043C\u0430\u0437\u043D\u0430 (\u0441\u044C\u043E\u043C\u0433\u0430, \u0441\u043A\u0443\u043C\u0440\u0438\u044F, \u043F\u044A\u0441\u0442\u044A\u0440\u0432\u0430)" : ""}`);
@@ -60209,10 +62023,10 @@ function buildEngineStrategy(engine, userData, options) {
   const name = String(userData?.name || "").trim();
   const perKg = profile.weightKg ? (macros.protein / profile.weightKg).toFixed(1).replace(".", ",") : null;
   const dailyText = ["STA", "PRO", "VEG", "FRU", "MLK", "FAT", "SWT"].filter((g) => prescription.daily[g] > 0).map((g) => `${GROUPS[g].label.toLowerCase()} ${fmt4(prescription.daily[g])}`).join("; ");
-  const mealsText = slots.map((s) => `${MEAL_LABELS[s] || s} ~${round2(prescription.meals[s].target.kcal)} kcal`).join(" \xB7 ");
+  const mealsText = slots.map((s2) => `${MEAL_LABELS[s2] || s2} ~${round3(prescription.meals[s2].target.kcal)} kcal`).join(" \xB7 ");
   const mainsText = Object.entries(stats.mains || {}).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${CATEGORY_LABELS[k] || k} \xD7${n}`).join(", ");
   const added = prescription.addedSlots || [];
-  const addedNote = added.length ? `${added.length > 1 ? "\u0414\u043E\u0431\u0430\u0432\u0435\u043D\u0438 \u0441\u0430" : "\u0414\u043E\u0431\u0430\u0432\u0435\u043D\u0430 \u0435"} ${added.map((s) => (MEAL_LABELS[s] || s).toLowerCase()).join(" \u0438 ")}, \u0437\u0430 \u0434\u0430 \u0441\u0430 \u043F\u043E\u0440\u0446\u0438\u0438\u0442\u0435 \u0432 \u043E\u0441\u0442\u0430\u043D\u0430\u043B\u0438\u0442\u0435 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043D\u043E\u0440\u043C\u0430\u043B\u043D\u0438 \u043F\u043E \u0440\u0430\u0437\u043C\u0435\u0440.` : "";
+  const addedNote = added.length ? `${added.length > 1 ? "\u0414\u043E\u0431\u0430\u0432\u0435\u043D\u0438 \u0441\u0430" : "\u0414\u043E\u0431\u0430\u0432\u0435\u043D\u0430 \u0435"} ${added.map((s2) => (MEAL_LABELS[s2] || s2).toLowerCase()).join(" \u0438 ")}, \u0437\u0430 \u0434\u0430 \u0441\u0430 \u043F\u043E\u0440\u0446\u0438\u0438\u0442\u0435 \u0432 \u043E\u0441\u0442\u0430\u043D\u0430\u043B\u0438\u0442\u0435 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043D\u043E\u0440\u043C\u0430\u043B\u043D\u0438 \u043F\u043E \u0440\u0430\u0437\u043C\u0435\u0440.` : "";
   const rules = policy.rules || [];
   const lateKcal = prescription.meals["\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5"]?.target?.kcal;
   const blocked = userData?._engineBlockedTerms || [];
@@ -60224,14 +62038,14 @@ function buildEngineStrategy(engine, userData, options) {
       ...rules.map((r) => `${r.label}: ${r.basis}.`),
       ...(profile.adjustments || []).map((a) => a.split(": ").slice(1).join(": ") || a)
     ].join(" "),
-    welcomeMessage: welcomeText({ name, goal: GOALS[profile.goal] || "", label, kcal: options.kcal, meals: slots.length, freeDay: options.freeDayNumber, weekPlan }),
+    welcomeMessage: welcomeText({ name, goal: GOALS2[profile.goal] || "", label, kcal: options.kcal, meals: slots.length, freeDay: options.freeDayNumber, weekPlan }),
     planJustification: `\u0414\u043D\u0435\u0432\u043D\u0430\u0442\u0430 \u0441\u0445\u0435\u043C\u0430 (\u0432 \u043F\u043E\u0440\u0446\u0438\u0438): ${dailyText}. \u0412\u0441\u044F\u043A\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435 \u043F\u043E\u043B\u0443\u0447\u0430\u0432\u0430 \u0441\u0432\u043E\u044F \u0434\u044F\u043B \u043E\u0442 \u043F\u043E\u0440\u0446\u0438\u0438\u0442\u0435 \u0438 \u044F\u0441\u0442\u0438\u044F\u0442\u0430 \u0441\u0435 \u043E\u0440\u0430\u0437\u043C\u0435\u0440\u044F\u0432\u0430\u0442 \u043F\u043E \u043D\u0435\u0433\u043E \u2014 \u0437\u0430\u0442\u043E\u0432\u0430 \u043A\u0430\u043B\u043E\u0440\u0438\u0438\u0442\u0435 \u0438 \u043C\u0430\u043A\u0440\u043E\u043D\u0443\u0442\u0440\u0438\u0435\u043D\u0442\u0438\u0442\u0435 \u0441\u044A\u0432\u043F\u0430\u0434\u0430\u0442 \u0441 \u0446\u0435\u043B\u0442\u0430 \u043F\u0440\u0438 \u0440\u0435\u0430\u043B\u043D\u0438, \u043A\u0443\u0445\u043D\u0435\u043D\u0441\u043A\u0438 \u043A\u043E\u043B\u0438\u0447\u0435\u0441\u0442\u0432\u0430.`,
     longTermStrategy: "\u0412\u0441\u044F\u043A\u0430 \u0441\u0435\u0434\u043C\u0438\u0446\u0430 \u2014 \u043A\u0440\u0430\u0442\u044A\u043A \u043A\u043E\u043D\u0442\u0440\u043E\u043B\u0435\u043D \u043F\u0440\u0435\u0433\u043B\u0435\u0434: \u0442\u0435\u0433\u043B\u043E, \u0441\u043F\u0430\u0437\u0432\u0430\u043D\u0435 \u043D\u0430 \u043F\u043B\u0430\u043D\u0430, \u0433\u043B\u0430\u0434 \u0438 \u0435\u043D\u0435\u0440\u0433\u0438\u044F. \u041A\u0430\u043B\u043E\u0440\u0438\u0438\u0442\u0435 \u0441\u0435 \u043A\u043E\u0440\u0438\u0433\u0438\u0440\u0430\u0442 \u0441 \u0434\u043E 150 kcal \u0441\u0430\u043C\u043E \u043A\u043E\u0433\u0430\u0442\u043E \u043F\u043B\u0430\u043D\u044A\u0442 \u0435 \u0441\u043F\u0430\u0437\u0432\u0430\u043D \u0438 \u0440\u0435\u0437\u0443\u043B\u0442\u0430\u0442\u044A\u0442 \u0441\u0435 \u0440\u0430\u0437\u043C\u0438\u043D\u0430\u0432\u0430 \u0441 \u043E\u0447\u0430\u043A\u0432\u0430\u043D\u043E\u0442\u043E \u0434\u0432\u0435 \u043F\u043E\u0440\u0435\u0434\u043D\u0438 \u0441\u0435\u0434\u043C\u0438\u0446\u0438; \u0438\u043D\u0430\u0447\u0435 \u0441\u0435 \u0441\u043C\u0435\u043D\u044F \u0441\u0430\u043C\u043E \u043C\u0435\u043D\u044E\u0442\u043E.",
-    mealCountJustification: `${slots.length} \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F: ${slots.map((s) => MEAL_LABELS[s] || s).join(", ")}. ${addedNote}`.trim(),
-    afterDinnerMealJustification: slots.includes("\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5") ? `\u041A\u044A\u0441\u043D\u0430\u0442\u0430 \u0437\u0430\u043A\u0443\u0441\u043A\u0430 \u0435 \u043B\u0435\u043A\u0430 \u2014 \u043E\u043A\u043E\u043B\u043E ${round2(lateKcal)} kcal, \u043F\u0440\u0435\u0434\u0438\u043C\u043D\u043E \u043C\u043B\u0435\u0447\u043D\u0430 \u0438\u043B\u0438 \u0431\u0435\u043B\u0442\u044A\u0447\u043D\u0430.` : "\u041D\u0435 \u0441\u0430 \u043D\u0435\u043E\u0431\u0445\u043E\u0434\u0438\u043C\u0438",
+    mealCountJustification: `${slots.length} \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F: ${slots.map((s2) => MEAL_LABELS[s2] || s2).join(", ")}. ${addedNote}`.trim(),
+    afterDinnerMealJustification: slots.includes("\u0425\u0440\u0430\u043D\u0435\u043D\u0435 5") ? `\u041A\u044A\u0441\u043D\u0430\u0442\u0430 \u0437\u0430\u043A\u0443\u0441\u043A\u0430 \u0435 \u043B\u0435\u043A\u0430 \u2014 \u043E\u043A\u043E\u043B\u043E ${round3(lateKcal)} kcal, \u043F\u0440\u0435\u0434\u0438\u043C\u043D\u043E \u043C\u043B\u0435\u0447\u043D\u0430 \u0438\u043B\u0438 \u0431\u0435\u043B\u0442\u044A\u0447\u043D\u0430.` : "\u041D\u0435 \u0441\u0430 \u043D\u0435\u043E\u0431\u0445\u043E\u0434\u0438\u043C\u0438",
     weeklyMealPattern: `\u041E\u0441\u043D\u043E\u0432\u043D\u0438 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043F\u0440\u0435\u0437 \u0441\u0435\u0434\u043C\u0438\u0446\u0430\u0442\u0430: ${mainsText}. \u0415\u0434\u043D\u043E \u044F\u0441\u0442\u0438\u0435 \u0441\u0435 \u043F\u043E\u0432\u0442\u0430\u0440\u044F \u043D\u0430\u0439-\u043C\u043D\u043E\u0433\u043E \u0434\u0432\u0430 \u043F\u044A\u0442\u0438 \u0441\u0435\u0434\u043C\u0438\u0447\u043D\u043E.`,
     calorieDistribution: mealsText,
-    macroDistribution: `\u0411\u0435\u043B\u0442\u044A\u043A ${round2(macros.protein)} \u0433${perKg ? ` (${perKg} \u0433/\u043A\u0433)` : ""}, \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438 ${round2(macros.carbs)} \u0433, \u043C\u0430\u0437\u043D\u0438\u043D\u0438 ${round2(macros.fats)} \u0433 \u0441\u0440\u0435\u0434\u043D\u043E \u0437\u0430 \u0434\u0435\u043D\u044F \u2014 \u0441\u043F\u043E\u0440\u0435\u0434 \u043C\u043E\u0434\u0435\u043B\u0430 \u201E${policy.styleDef.label}\u201C.` + (trainDays.length && restDays.length ? ` \u0412 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u044A\u0447\u043D\u0438\u0442\u0435 \u0434\u043D\u0438 ~${avgOf(trainDays, "carbs")} \u0433 \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438 \u0438 ~${avgOf(trainDays, "kcal")} kcal, \u0432 \u043F\u043E\u0447\u0438\u0432\u043D\u0438\u0442\u0435 ~${avgOf(restDays, "carbs")} \u0433 \u0438 ~${avgOf(restDays, "kcal")} kcal; \u0431\u0435\u043B\u0442\u044A\u043A\u044A\u0442 \u0435 \u0435\u0434\u043D\u0430\u043A\u044A\u0432.` : ""),
+    macroDistribution: `\u0411\u0435\u043B\u0442\u044A\u043A ${round3(macros.protein)} \u0433${perKg ? ` (${perKg} \u0433/\u043A\u0433)` : ""}, \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438 ${round3(macros.carbs)} \u0433, \u043C\u0430\u0437\u043D\u0438\u043D\u0438 ${round3(macros.fats)} \u0433 \u0441\u0440\u0435\u0434\u043D\u043E \u0437\u0430 \u0434\u0435\u043D\u044F \u2014 \u0441\u043F\u043E\u0440\u0435\u0434 \u043C\u043E\u0434\u0435\u043B\u0430 \u201E${policy.styleDef.label}\u201C.` + (trainDays.length && restDays.length ? ` \u0412 \u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u044A\u0447\u043D\u0438\u0442\u0435 \u0434\u043D\u0438 ~${avgOf(trainDays, "carbs")} \u0433 \u0432\u044A\u0433\u043B\u0435\u0445\u0438\u0434\u0440\u0430\u0442\u0438 \u0438 ~${avgOf(trainDays, "kcal")} kcal, \u0432 \u043F\u043E\u0447\u0438\u0432\u043D\u0438\u0442\u0435 ~${avgOf(restDays, "carbs")} \u0433 \u0438 ~${avgOf(restDays, "kcal")} kcal; \u0431\u0435\u043B\u0442\u044A\u043A\u044A\u0442 \u0435 \u0435\u0434\u043D\u0430\u043A\u044A\u0432.` : ""),
     breakfastStrategy: !slots.includes("\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1") ? "\u0411\u0435\u0437 \u0437\u0430\u043A\u0443\u0441\u043A\u0430 \u2014 \u0434\u0435\u043D\u044F\u0442 \u0437\u0430\u043F\u043E\u0447\u0432\u0430 \u0441 \u043F\u044A\u0440\u0432\u043E\u0442\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435, \u0430 \u043F\u043E\u0440\u0446\u0438\u0438\u0442\u0435 \u0441\u0430 \u0440\u0430\u0437\u043F\u0440\u0435\u0434\u0435\u043B\u0435\u043D\u0438 \u0432 \u043E\u0441\u0442\u0430\u043D\u0430\u043B\u0438\u0442\u0435 \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F. \u0421\u0443\u0442\u0440\u0438\u043D \u043F\u0438\u0439 \u0432\u043E\u0434\u0430." : added.includes("\u0425\u0440\u0430\u043D\u0435\u043D\u0435 1") ? "\u041B\u0435\u043A\u0430 \u0437\u0430\u043A\u0443\u0441\u043A\u0430 \u2014 \u0440\u0430\u0437\u043F\u0440\u0435\u0434\u0435\u043B\u044F \u0445\u0440\u0430\u043D\u0430\u0442\u0430 \u0440\u0430\u0432\u043D\u043E\u043C\u0435\u0440\u043D\u043E \u043F\u0440\u0435\u0437 \u0434\u0435\u043D\u044F, \u0442\u0430\u043A\u0430 \u0447\u0435 \u043E\u0431\u044F\u0434\u044A\u0442 \u0438 \u0432\u0435\u0447\u0435\u0440\u044F\u0442\u0430 \u0434\u0430 \u0441\u0430 \u043D\u043E\u0440\u043C\u0430\u043B\u043D\u0438 \u043F\u043E\u0440\u0446\u0438\u0438." : "\u0417\u0430\u043A\u0443\u0441\u043A\u0430\u0442\u0430 \u0441\u044A\u0447\u0435\u0442\u0430\u0432\u0430 \u0431\u0435\u043B\u0442\u044A\u043A, \u0437\u044A\u0440\u043D\u0435\u043D\u0438 \u0438 \u043F\u043B\u043E\u0434 \u0438\u043B\u0438 \u0437\u0435\u043B\u0435\u043D\u0447\u0443\u043A.",
     mealTiming: {
       pattern: `${slots.length} \u0445\u0440\u0430\u043D\u0435\u043D\u0438\u044F`,
@@ -60269,7 +62083,7 @@ function buildEngineStrategy(engine, userData, options) {
     libraryDietProfile: libraryDietProfileOf(profile),
     exchangePlan: {
       daily: prescription.daily,
-      meals: Object.fromEntries(slots.map((s) => [s, prescription.meals[s].quota]))
+      meals: Object.fromEntries(slots.map((s2) => [s2, prescription.meals[s2].quota]))
     },
     engine: ENGINE_ID,
     _deterministicCore: true
@@ -60374,11 +62188,11 @@ function collectFreeText(userData = {}) {
   let total = 0;
   for (const [field, value] of Object.entries(userData || {})) {
     if (typeof value !== "string" || SKIP_KEY.test(field)) continue;
-    const text2 = value.trim().replace(/\s+/g, " ");
-    if (text2.length < 12 || !/\s/.test(text2)) continue;
-    if (total + text2.length > MAX_TEXT_CHARS) break;
-    out.push({ field, text: text2 });
-    total += text2.length;
+    const text3 = value.trim().replace(/\s+/g, " ");
+    if (text3.length < 12 || !/\s/.test(text3)) continue;
+    if (total + text3.length > MAX_TEXT_CHARS) break;
+    out.push({ field, text: text3 });
+    total += text3.length;
   }
   return out;
 }
@@ -60393,15 +62207,15 @@ function collectQuestionAnswers(userData = {}, protocolLabels = {}) {
     if (!question) continue;
     const answer = (Array.isArray(value) ? value : [value]).map((v) => String(v ?? "").trim()).filter((v) => v && !EMPTY_ANSWER.test(v)).join(", ");
     if (!answer) continue;
-    const text2 = `${String(question).trim()} \u2192 ${answer}`.replace(/\s+/g, " ");
-    if (total + text2.length > MAX_ANSWER_CHARS) break;
-    out.push({ field, text: text2 });
-    total += text2.length;
+    const text3 = `${String(question).trim()} \u2192 ${answer}`.replace(/\s+/g, " ");
+    if (total + text3.length > MAX_ANSWER_CHARS) break;
+    out.push({ field, text: text3 });
+    total += text3.length;
   }
   return out;
 }
 function profileBrief(profile) {
-  const goal = GOALS[profile.goal] || profile.goal;
+  const goal = GOALS2[profile.goal] || profile.goal;
   const rows = [
     `\u043F\u043E\u043B ${profile.sex}, \u0432\u044A\u0437\u0440\u0430\u0441\u0442 ${profile.age ?? "?"}, \u0440\u044A\u0441\u0442 ${profile.heightCm ?? "?"} \u0441\u043C, \u0442\u0435\u0433\u043B\u043E ${profile.weightKg ?? "?"} \u043A\u0433`,
     `\u0446\u0435\u043B: ${goal}${profile.pace ? ` (\u0442\u0435\u043C\u043F ${profile.pace})` : ""}`,
@@ -60414,10 +62228,10 @@ function profileBrief(profile) {
   ];
   return rows.join("\n");
 }
-function textHash(items) {
-  const s = items.map((i) => `${i.field}:${i.text}`).join("|");
+function textHash(items2) {
+  const s2 = items2.map((i) => `${i.field}:${i.text}`).join("|");
   let h = 5381;
-  for (let i = 0; i < s.length; i++) h = (h << 5) + h + s.charCodeAt(i) >>> 0;
+  for (let i = 0; i < s2.length; i++) h = (h << 5) + h + s2.charCodeAt(i) >>> 0;
   return h.toString(36);
 }
 var pickKnown = (list4, allowed) => [...new Set((Array.isArray(list4) ? list4 : []).map((x) => String(x).trim()).filter((x) => allowed.includes(x)))];
@@ -60458,13 +62272,13 @@ function weekDigest(weekPlan) {
 function normalizeSwaps(raw, weekPlan, max = 6) {
   const list4 = Array.isArray(raw?.swaps) ? raw.swaps : [];
   const out = [];
-  for (const s of list4) {
-    const day2 = Number(s?.day);
-    const type = /^H?(\d)$/i.test(String(s?.slot || s?.type || "")) ? `\u0425\u0440\u0430\u043D\u0435\u043D\u0435 ${String(s.slot || s.type).replace(/\D/g, "")}` : String(s?.type || "");
+  for (const s2 of list4) {
+    const day2 = Number(s2?.day);
+    const type = /^H?(\d)$/i.test(String(s2?.slot || s2?.type || "")) ? `\u0425\u0440\u0430\u043D\u0435\u043D\u0435 ${String(s2.slot || s2.type).replace(/\D/g, "")}` : String(s2?.type || "");
     const meal = weekPlan?.[`day${day2}`]?.meals?.find((m) => m.type === type);
-    const avoid = cleanTerms(s?.avoid, 3);
+    const avoid = cleanTerms(s2?.avoid, 3);
     if (!meal || !meal.macros || !avoid.length) continue;
-    out.push({ day: day2, type, avoid, reason: String(s?.reason || "").trim().slice(0, 160) });
+    out.push({ day: day2, type, avoid, reason: String(s2?.reason || "").trim().slice(0, 160) });
     if (out.length >= max) break;
   }
   return out;
@@ -60484,7 +62298,7 @@ var NEIGHBORS = {
 };
 var DIRECTIONS = Object.keys(NEIGHBORS);
 var STANCES = ["agree", "adjust", "object"];
-var text = (v, max = 400) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+var text2 = (v, max = 400) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
 var intOr2 = (v, d = null) => {
   const n = Math.round(Number(v));
   return Number.isFinite(n) ? n : d;
@@ -60499,11 +62313,11 @@ function normalizeGoalOpinion(raw) {
     intakePct: intOr2(raw.intakePct),
     extraGoals: pick(raw.extraGoals, Object.keys(import_goal_model2.default.GOAL_NAMES)),
     lead: pick(raw.lead, import_goal_model2.default.LEAD_METRICS, 5),
-    argument: text(raw.argument),
-    concerns: (Array.isArray(raw.concerns) ? raw.concerns : []).map((c) => text(c, 200)).filter(Boolean).slice(0, 3)
+    argument: text2(raw.argument),
+    concerns: (Array.isArray(raw.concerns) ? raw.concerns : []).map((c) => text2(c, 200)).filter(Boolean).slice(0, 3)
   };
 }
-function reviewGoalOpinion(model, opinion, round3 = 1) {
+function reviewGoalOpinion(model, opinion, round4 = 1) {
   const algo = model.algorithm;
   const out = (verdict, direction, intakePct, vetoes2 = [], objections2 = []) => ({ verdict, direction, intakePct, vetoes: vetoes2, objections: objections2 });
   if (!opinion) return out("agree", algo.direction, algo.intakePct);
@@ -60530,7 +62344,7 @@ function reviewGoalOpinion(model, opinion, round3 = 1) {
     objections.push(`\u0421\u043A\u043E\u043A \u043E\u0442 \u201E${import_goal_model2.default.DIRECTION_LABEL[algo.direction]}\u201C \u043A\u044A\u043C \u201E${import_goal_model2.default.DIRECTION_LABEL[dir]}\u201C \u0431\u0435\u0437 \u043C\u0435\u0436\u0434\u0438\u043D\u043D\u0430 \u0444\u0430\u0437\u0430.`);
   }
   if (!objections.length) return out(vetoes.length ? "veto" : "accept", dir, pct, vetoes);
-  if (round3 === 1) return out("rebut", algo.direction, algo.intakePct, vetoes, objections);
+  if (round4 === 1) return out("rebut", algo.direction, algo.intakePct, vetoes, objections);
   const edge = algo.intakePct + Math.sign(diff) * Math.min(Math.abs(diff), GOAL_SOFT_PCT);
   const edgePct = Math.max(lim.minPct, Math.min(lim.maxPct, edge));
   const nearDir = NEIGHBORS[algo.direction].includes(dir) || dir === algo.direction ? dir : algo.direction;
@@ -60546,8 +62360,8 @@ function normalizeWeeklyOpinion(raw) {
     calorieAdjust: intOr2(raw.calorieAdjust),
     addModifications: pick(raw.addModifications, MODIFICATION_CODES),
     removeModifications: pick(raw.removeModifications, MODIFICATION_CODES),
-    argument: text(raw.argument),
-    concerns: (Array.isArray(raw.concerns) ? raw.concerns : []).map((c) => text(c, 200)).filter(Boolean).slice(0, 3)
+    argument: text2(raw.argument),
+    concerns: (Array.isArray(raw.concerns) ? raw.concerns : []).map((c) => text2(c, 200)).filter(Boolean).slice(0, 3)
   };
 }
 function weeklyLimits(ctx) {
@@ -60570,7 +62384,7 @@ function weeklyLimits(ctx) {
   if (min > max) min = max = 0;
   return { min: Math.round(min), max: Math.round(max), reasons };
 }
-function reviewWeeklyOpinion(decision, opinion, ctx, round3 = 1) {
+function reviewWeeklyOpinion(decision, opinion, ctx, round4 = 1) {
   const algo = Number(decision.calorieAdjust) || 0;
   const mods = decision.modifications || [];
   const out = (verdict, calorieAdjust, modifications, vetoes2 = [], objections2 = []) => ({ verdict, calorieAdjust, modifications, vetoes: vetoes2, objections: objections2 });
@@ -60592,7 +62406,7 @@ function reviewWeeklyOpinion(decision, opinion, ctx, round3 = 1) {
   if (removing.length) objections.push(`\u041C\u0430\u0445\u0430\u043D\u0435 \u043D\u0430 \u043F\u0440\u043E\u043C\u0435\u043D\u0438, \u0438\u0437\u0432\u0435\u0434\u0435\u043D\u0438 \u043E\u0442 \u043E\u0442\u0433\u043E\u0432\u043E\u0440\u0438\u0442\u0435: ${removing.join(", ")}.`);
   const merged = (keepRemoved) => [.../* @__PURE__ */ new Set([...mods.filter((m) => keepRemoved || !removing.includes(m)), ...adding])];
   if (!objections.length) return out(vetoes.length ? "veto" : "accept", delta, merged(false), vetoes);
-  if (round3 === 1) return out("rebut", algo, mods, vetoes, objections);
+  if (round4 === 1) return out("rebut", algo, mods, vetoes, objections);
   let edge = algo + Math.sign(delta - algo) * Math.min(Math.abs(delta - algo), WEEKLY_SOFT_KCAL);
   if (algo !== 0 && Math.sign(edge) !== Math.sign(algo) && edge !== 0) edge = 0;
   edge = Math.max(lim.min, Math.min(lim.max, edge));
@@ -60607,8 +62421,8 @@ var VERDICT_TEXT = {
 };
 async function deliberate(io) {
   const transcript = [];
-  const say = (round3, from, t) => {
-    if (t) transcript.push({ round: round3, from, text: text(t, 600) });
+  const say = (round4, from, t) => {
+    if (t) transcript.push({ round: round4, from, text: text2(t, 600) });
   };
   let opinion = null;
   try {
@@ -60779,7 +62593,7 @@ function personAnswers(userData = {}) {
   const rows = [];
   for (const [key, label] of PERSON_FIELDS) {
     let v = asText(userData[key]);
-    if (key === "goal") v = GOALS[v] || v;
+    if (key === "goal") v = GOALS2[v] || v;
     if (v && v.length <= 400) rows.push(`${label}: ${v}`);
   }
   return rows.join("\n");
@@ -60795,7 +62609,7 @@ function menuForVoice(weekPlan) {
   return [...seen.values()].join("\n");
 }
 function planVoiceVars(profile, userData, plan) {
-  const s = plan?.strategy || {};
+  const s2 = plan?.strategy || {};
   const free = collectFreeText(userData);
   return {
     name: asText(userData?.name) || "\u043A\u043B\u0438\u0435\u043D\u0442\u0430",
@@ -60803,12 +62617,12 @@ function planVoiceVars(profile, userData, plan) {
     answers: personAnswers(userData) || "\u043D\u044F\u043C\u0430",
     freeText: free.length ? free.map((i) => `- ${i.text}`).join("\n") : "\u043D\u044F\u043C\u0430",
     planFacts: [
-      `\u0425\u0440\u0430\u043D\u0438\u0442\u0435\u043B\u0435\u043D \u043C\u043E\u0434\u0435\u043B: ${s.dietType || s.dietaryModifier || "\u2014"}`,
+      `\u0425\u0440\u0430\u043D\u0438\u0442\u0435\u043B\u0435\u043D \u043C\u043E\u0434\u0435\u043B: ${s2.dietType || s2.dietaryModifier || "\u2014"}`,
       `\u0425\u0440\u0430\u043D\u0435\u043D\u0438\u044F \u043D\u0430 \u0434\u0435\u043D: ${profile.slots?.length || "\u2014"}`,
-      s.weeklyMealPattern ? `\u0421\u0435\u0434\u043C\u0438\u0446\u0430: ${s.weeklyMealPattern}` : "",
-      s.freeDayNumber ? `\u0421\u0432\u043E\u0431\u043E\u0434\u043D\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435: \u0434\u0435\u043D ${s.freeDayNumber}` : ""
+      s2.weeklyMealPattern ? `\u0421\u0435\u0434\u043C\u0438\u0446\u0430: ${s2.weeklyMealPattern}` : "",
+      s2.freeDayNumber ? `\u0421\u0432\u043E\u0431\u043E\u0434\u043D\u043E \u0445\u0440\u0430\u043D\u0435\u043D\u0435: \u0434\u0435\u043D ${s2.freeDayNumber}` : ""
     ].filter(Boolean).join("\n"),
-    avoid: (s.foodsToAvoid || []).join(", ") || "\u043D\u044F\u043C\u0430",
+    avoid: (s2.foodsToAvoid || []).join(", ") || "\u043D\u044F\u043C\u0430",
     menu: menuForVoice(plan?.weekPlan) || "\u043D\u044F\u043C\u0430",
     emotionalProfile: emotionalProfileText(userData?._enrichment?.voice) || "\u043D\u044F\u043C\u0430"
   };
@@ -60852,9 +62666,9 @@ function traitGuidance(traits) {
 }
 var NUMBERS_RE = /\d+(?:[.,]\d+)?\s*(?:kcal|ккал\p{L}*|калори\p{L}*|грам\p{L}*|порци\p{L}*|mcg|мкг|mg|мг|ml|мл|iu|ме|гр|г|g|%)(?!\p{L})/iu;
 function cleanLine(v, max) {
-  const s = String(v ?? "").replace(/\s+/g, " ").trim();
-  if (!s || /[{}<>]/.test(s)) return "";
-  return s.length > max ? "" : s;
+  const s2 = String(v ?? "").replace(/\s+/g, " ").trim();
+  if (!s2 || /[{}<>]/.test(s2)) return "";
+  return s2.length > max ? "" : s2;
 }
 var ISSUE_REASONS = {
   ai_self: "\u0433\u043E\u0432\u043E\u0440\u0438 \u0437\u0430 \u0441\u0435\u0431\u0435 \u0441\u0438 \u043A\u0430\u0442\u043E AI/\u043C\u043E\u0434\u0435\u043B",
@@ -60870,26 +62684,26 @@ var ISSUE_REASONS = {
 };
 function makeReason(blockedTerms) {
   const terms = (blockedTerms || []).map((t) => String(t).toLowerCase().replace(/^без\s+/, "").trim()).filter((t) => t.length >= 3);
-  return (text2) => {
-    if (!text2) return "\u043F\u0440\u0430\u0437\u0435\u043D";
-    if (NUMBERS_RE.test(text2)) return "\u0441\u044A\u0434\u044A\u0440\u0436\u0430 \u043A\u043E\u043B\u0438\u0447\u0435\u0441\u0442\u0432\u0430 \u0438\u043B\u0438 \u043A\u0430\u043B\u043E\u0440\u0438\u0438 (\u0442\u0435 \u0441\u0430 \u0440\u0430\u0431\u043E\u0442\u0430 \u043D\u0430 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u0430\u0442\u0430)";
-    const issues = textIssues(text2);
+  return (text3) => {
+    if (!text3) return "\u043F\u0440\u0430\u0437\u0435\u043D";
+    if (NUMBERS_RE.test(text3)) return "\u0441\u044A\u0434\u044A\u0440\u0436\u0430 \u043A\u043E\u043B\u0438\u0447\u0435\u0441\u0442\u0432\u0430 \u0438\u043B\u0438 \u043A\u0430\u043B\u043E\u0440\u0438\u0438 (\u0442\u0435 \u0441\u0430 \u0440\u0430\u0431\u043E\u0442\u0430 \u043D\u0430 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u0430\u0442\u0430)";
+    const issues = textIssues(text3);
     if (issues.length) return issues.map((c) => ISSUE_REASONS[c] || c).join("; ");
-    const low = text2.toLowerCase();
+    const low = text3.toLowerCase();
     const term = terms.find((t) => low.includes(t));
     return term ? `\u0441\u043F\u043E\u043C\u0435\u043D\u0430\u0432\u0430 \u201E${term}\u201C, \u043A\u043E\u0435\u0442\u043E \u043A\u043B\u0438\u0435\u043D\u0442\u044A\u0442 \u043D\u0435 \u0431\u0438\u0432\u0430 \u0434\u0430 \u044F\u0434\u0435` : "";
   };
 }
 function makeChecker(blockedTerms) {
   const reason = makeReason(blockedTerms);
-  return (text2) => !reason(text2);
+  return (text3) => !reason(text3);
 }
 function rejectReason(raw, max, reason) {
-  const s = String(raw ?? "").replace(/\s+/g, " ").trim();
-  if (!s) return "";
-  if (s.length > max) return `\u0442\u0432\u044A\u0440\u0434\u0435 \u0434\u044A\u043B\u044A\u0433 (\u043D\u0430\u0434 ${max} \u0437\u043D\u0430\u043A\u0430)`;
-  if (/[{}<>]/.test(s)) return "\u0441\u044A\u0434\u044A\u0440\u0436\u0430 \u0441\u0438\u043C\u0432\u043E\u043B\u0438 \u043E\u0442 \u043A\u043E\u0434 \u0438\u043B\u0438 \u0448\u0430\u0431\u043B\u043E\u043D";
-  return reason(s);
+  const s2 = String(raw ?? "").replace(/\s+/g, " ").trim();
+  if (!s2) return "";
+  if (s2.length > max) return `\u0442\u0432\u044A\u0440\u0434\u0435 \u0434\u044A\u043B\u044A\u0433 (\u043D\u0430\u0434 ${max} \u0437\u043D\u0430\u043A\u0430)`;
+  if (/[{}<>]/.test(s2)) return "\u0441\u044A\u0434\u044A\u0440\u0436\u0430 \u0441\u0438\u043C\u0432\u043E\u043B\u0438 \u043E\u0442 \u043A\u043E\u0434 \u0438\u043B\u0438 \u0448\u0430\u0431\u043B\u043E\u043D";
+  return reason(s2);
 }
 function cleanList2(list4, ok, { min = 0, max = 6, len = 320 } = {}) {
   const out = [...new Set((Array.isArray(list4) ? list4 : []).map((x) => cleanLine(x, len)).filter(ok))].slice(0, max);
@@ -60900,18 +62714,18 @@ function normalizePlanVoice(raw, ctx, rejected = []) {
   const dishIds = ctx.dishIds instanceof Set ? ctx.dishIds : new Set(ctx.dishIds || []);
   const ok = makeChecker(ctx.blockedTerms);
   const portraitText = (v, max = 600) => {
-    const s = cleanLine(v, max);
-    return s && !NUMBERS_RE.test(s) ? s : "";
+    const s2 = cleanLine(v, max);
+    return s2 && !NUMBERS_RE.test(s2) ? s2 : "";
   };
   const p = raw.portrait && typeof raw.portrait === "object" ? raw.portrait : {};
   const portrait = {
     summary: portraitText(p.summary),
     emotional: portraitText(p.emotional),
     social: portraitText(p.social),
-    triggers: cleanList2(p.triggers, (s) => !NUMBERS_RE.test(s), { max: 6, len: 200 }),
+    triggers: cleanList2(p.triggers, (s2) => !NUMBERS_RE.test(s2), { max: 6, len: 200 }),
     personality: portraitText(p.personality),
     motivation: portraitText(p.motivation),
-    risks: cleanList2(p.risks, (s) => !NUMBERS_RE.test(s), { max: 4, len: 200 })
+    risks: cleanList2(p.risks, (s2) => !NUMBERS_RE.test(s2), { max: 4, len: 200 })
   };
   const t = raw.tone && typeof raw.tone === "object" ? raw.tone : {};
   const tone = {
@@ -60920,9 +62734,9 @@ function normalizePlanVoice(raw, ctx, rejected = []) {
     style: cleanLine(t.style, 160)
   };
   const reason = makeReason(ctx.blockedTerms);
-  const reject = (field, text2, max) => {
-    const why = rejectReason(text2, max, reason);
-    if (why) rejected.push({ field, text: String(text2).slice(0, max + 200), reason: why });
+  const reject = (field, text3, max) => {
+    const why = rejectReason(text3, max, reason);
+    if (why) rejected.push({ field, text: String(text3).slice(0, max + 200), reason: why });
   };
   const welcome = cleanLine(raw.welcome, 1200);
   const specialistNote = cleanLine(raw.specialistNote, 700);
@@ -60955,7 +62769,7 @@ function normalizePlanVoice(raw, ctx, rejected = []) {
 }
 var REPAIR_LIMIT = 8;
 function voiceRepairPrompt(rejected, ctx = {}) {
-  const items = rejected.slice(0, REPAIR_LIMIT).map((r, i) => `${i + 1}. [${r.field}] \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${r.reason}
+  const items2 = rejected.slice(0, REPAIR_LIMIT).map((r, i) => `${i + 1}. [${r.field}] \u041F\u0440\u0438\u0447\u0438\u043D\u0430: ${r.reason}
 \u0422\u0435\u043A\u0441\u0442: ${r.text}`).join("\n\n");
   return [
     "\u0422\u0438 \u0441\u0438 \u0440\u0435\u0434\u0430\u043A\u0442\u043E\u0440 \u0432 \u0435\u043A\u0438\u043F\u0430 \u043D\u0430 Nutriin. \u0421\u043B\u0435\u0434\u043D\u0438\u0442\u0435 \u0442\u0435\u043A\u0441\u0442\u043E\u0432\u0435 \u043A\u044A\u043C \u043A\u043B\u0438\u0435\u043D\u0442 \u0431\u044F\u0445\u0430 \u043E\u0442\u0445\u0432\u044A\u0440\u043B\u0435\u043D\u0438 \u043E\u0442 \u0430\u0432\u0442\u043E\u043C\u0430\u0442\u0438\u0447\u043D\u0430\u0442\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430.",
@@ -60963,21 +62777,21 @@ function voiceRepairPrompt(rejected, ctx = {}) {
     "\u041F\u0440\u0430\u0432\u0438\u043B\u0430: \u0431\u0435\u0437 \u0447\u0438\u0441\u043B\u0430 \u0437\u0430 \u0433\u0440\u0430\u043C\u043E\u0432\u0435, \u043A\u0430\u043B\u043E\u0440\u0438\u0438, \u043F\u043E\u0440\u0446\u0438\u0438, \u0434\u043E\u0437\u0438 \u0438 \u043F\u0440\u043E\u0446\u0435\u043D\u0442\u0438; \u0431\u0435\u0437 \u043F\u0440\u043E\u0434\u0443\u043A\u0442\u0438, \u043A\u043E\u0438\u0442\u043E \u043A\u043B\u0438\u0435\u043D\u0442\u044A\u0442 \u043D\u0435 \u0431\u0438\u0432\u0430 \u0434\u0430 \u044F\u0434\u0435; \u0431\u0435\u0437 \u043E\u0431\u0435\u0449\u0430\u043D\u0438\u044F \u0437\u0430 \u043B\u0435\u0447\u0435\u043D\u0438\u0435; \u0431\u0435\u0437 \u0441\u044A\u0432\u0435\u0442\u0438 \u0437\u0430 \u043B\u0435\u043A\u0430\u0440\u0441\u0442\u0432\u0430; \u0431\u0435\u0437 \u043A\u043E\u0434, \u0448\u0430\u0431\u043B\u043E\u043D\u0438 \u0438 \u0430\u043D\u0433\u043B\u0438\u0439\u0441\u043A\u0438; \u0435\u0441\u0442\u0435\u0441\u0442\u0432\u0435\u043D \u0431\u044A\u043B\u0433\u0430\u0440\u0441\u043A\u0438.",
     "\u0410\u043A\u043E \u0442\u0435\u043A\u0441\u0442\u044A\u0442 \u043D\u0435 \u043C\u043E\u0436\u0435 \u0434\u0430 \u0441\u0435 \u043F\u043E\u043F\u0440\u0430\u0432\u0438, \u043F\u0440\u043E\u043F\u0443\u0441\u043D\u0438 \u0433\u043E.",
     "",
-    items,
+    items2,
     "",
     '\u0412\u044A\u0440\u043D\u0438 \u0421\u0410\u041C\u041E JSON: {"items":[{"field":"<\u0441\u044A\u0449\u043E\u0442\u043E \u043F\u043E\u043B\u0435>","text":"<\u043F\u043E\u043F\u0440\u0430\u0432\u0435\u043D\u0438\u044F\u0442 \u0442\u0435\u043A\u0441\u0442>"}]}'
   ].join("\n");
 }
 function mergeVoiceRepair(voice, raw, ctx) {
-  const items = Array.isArray(raw?.items) ? raw.items : [];
-  if (!items.length) return voice;
+  const items2 = Array.isArray(raw?.items) ? raw.items : [];
+  if (!items2.length) return voice;
   const draft = { psychology: [], habits: [], activity: [], mealNotes: [], portrait: voice?.portrait, tone: voice?.tone };
-  for (const it of items) {
+  for (const it of items2) {
     const field = String(it?.field || "");
-    const text2 = String(it?.text || "");
-    if (field === "welcome" || field === "specialistNote") draft[field] = text2;
-    else if (field === "psychology" || field === "habits" || field === "activity") draft[field].push(text2);
-    else if (field.startsWith("mealNotes:")) draft.mealNotes.push({ dishId: field.slice(10), note: text2 });
+    const text3 = String(it?.text || "");
+    if (field === "welcome" || field === "specialistNote") draft[field] = text3;
+    else if (field === "psychology" || field === "habits" || field === "activity") draft[field].push(text3);
+    else if (field.startsWith("mealNotes:")) draft.mealNotes.push({ dishId: field.slice(10), note: text3 });
   }
   const fixed = normalizePlanVoice({ ...draft, psychology: [...voice?.psychology || [], ...draft.psychology], habits: [...voice?.habits || [], ...draft.habits], activity: [...voice?.activity || [], ...draft.activity] }, ctx);
   if (!fixed) return voice;
@@ -61005,13 +62819,13 @@ function voiceSummary(voice) {
 function applyPlanVoice(plan, voice) {
   if (!plan || !voice) return plan;
   plan.aiVoice = voice;
-  const s = plan.strategy || (plan.strategy = {});
-  if (voice.welcome) s.welcomeMessage = voice.welcome;
-  if (voice.specialistNote) s.specialistNote = voice.specialistNote;
-  s.addressForm = voice.tone.address;
+  const s2 = plan.strategy || (plan.strategy = {});
+  if (voice.welcome) s2.welcomeMessage = voice.welcome;
+  if (voice.specialistNote) s2.specialistNote = voice.specialistNote;
+  s2.addressForm = voice.tone.address;
   if (voice.psychology.length) {
     plan.psychology = [...voice.psychology];
-    s.psychologicalSupport = [...voice.psychology];
+    s2.psychologicalSupport = [...voice.psychology];
   }
   if (voice.habits.length) plan.personalHabits = [...voice.habits];
   if (voice.activity?.length) plan.personalActivity = [...voice.activity];
@@ -61379,9 +63193,9 @@ function decideWeeklyAdjustment({ checkin, goal, direction, kcal, tdee, floorKca
     reasons.push("\u0411\u0435\u0437 \u0434\u0430\u043D\u043D\u0438 \u0437\u0430 \u0442\u0435\u0433\u043B\u043E\u0442\u043E \u043A\u0430\u043B\u043E\u0440\u0438\u0438\u0442\u0435 \u043E\u0441\u0442\u0430\u0432\u0430\u0442 \u2014 \u043F\u0440\u0435\u0442\u0435\u0433\u043B\u0438 \u0441\u0435 \u0441\u0443\u0442\u0440\u0438\u043D \u043D\u0430 \u0433\u043B\u0430\u0434\u043D\u043E \u043F\u0440\u0435\u0434\u0438 \u0441\u043B\u0435\u0434\u0432\u0430\u0449\u0438\u044F \u043F\u0440\u0435\u0433\u043B\u0435\u0434.");
   }
   let deltaReason = delta ? reasons.length - 1 : -1;
-  const cancelDelta = (text2) => {
+  const cancelDelta = (text3) => {
     if (deltaReason >= 0) reasons[deltaReason] = reasons[deltaReason].replace(/\s—\s[^—]*$/, ".");
-    reasons.push(text2);
+    reasons.push(text3);
     deltaReason = -1;
   };
   if (losing && adherence != null && adherence >= 60 && checkin.hunger === 3 && checkin.energy === 3) {
@@ -61430,11 +63244,11 @@ function decideWeeklyAdjustment({ checkin, goal, direction, kcal, tdee, floorKca
   if (checkin.leanLoss) {
     onTrack = false;
     modifications.push("increase_protein");
-    const text2 = "\u041F\u043E \u0432\u0435\u0437\u043D\u0430\u0442\u0430 \u0447\u0430\u0441\u0442 \u043E\u0442 \u0437\u0430\u0433\u0443\u0431\u0435\u043D\u043E\u0442\u043E \u0442\u0435\u0433\u043B\u043E \u0435 \u043C\u0443\u0441\u043A\u0443\u043B\u043D\u0430 \u043C\u0430\u0441\u0430 \u2014 \u043F\u043E\u0432\u0435\u0447\u0435 \u0431\u0435\u043B\u0442\u044A\u043A, \u0431\u0435\u0437 \u043F\u043E-\u0433\u043E\u043B\u044F\u043C \u0434\u0435\u0444\u0438\u0446\u0438\u0442.";
+    const text3 = "\u041F\u043E \u0432\u0435\u0437\u043D\u0430\u0442\u0430 \u0447\u0430\u0441\u0442 \u043E\u0442 \u0437\u0430\u0433\u0443\u0431\u0435\u043D\u043E\u0442\u043E \u0442\u0435\u0433\u043B\u043E \u0435 \u043C\u0443\u0441\u043A\u0443\u043B\u043D\u0430 \u043C\u0430\u0441\u0430 \u2014 \u043F\u043E\u0432\u0435\u0447\u0435 \u0431\u0435\u043B\u0442\u044A\u043A, \u0431\u0435\u0437 \u043F\u043E-\u0433\u043E\u043B\u044F\u043C \u0434\u0435\u0444\u0438\u0446\u0438\u0442.";
     if (delta < 0) {
       delta = 0;
-      cancelDelta(text2);
-    } else reasons.push(text2);
+      cancelDelta(text3);
+    } else reasons.push(text3);
     changes.push("\u041F\u043E\u0432\u0435\u0447\u0435 \u0431\u0435\u043B\u0442\u044A\u043A \u0437\u0430 \u043F\u0430\u0437\u0435\u043D\u0435 \u043D\u0430 \u043C\u0443\u0441\u043A\u0443\u043B\u0438\u0442\u0435");
   }
   delta = Math.max(-MAX_WEEKLY_STEP, Math.min(MAX_WEEKLY_STEP, delta));
@@ -61511,13 +63325,13 @@ var WEEKLY_CYCLE_MS = 7 * 864e5;
 var WEEKLY_OVERDUE_GRACE_MS = 3 * 864e5;
 var AUTO_WEEKLY_MAX_STREAK = 2;
 var AUTO_WEEKLY_DORMANT_MS = 30 * 864e5;
-function autoWeeklyAction(s) {
-  if (!s.dueMs || s.now - s.dueMs < WEEKLY_OVERDUE_GRACE_MS) return "wait";
-  if (!s.hasPlan) return "no-plan";
-  if (s.pending) return "pending";
-  if (s.now - (s.activeMs || 0) > AUTO_WEEKLY_DORMANT_MS) return "dormant";
-  if ((s.autoStreak || 0) >= AUTO_WEEKLY_MAX_STREAK) return "streak";
-  if ((s.activeMs || 0) <= (s.lastReviewMs || 0)) return "quiet";
+function autoWeeklyAction(s2) {
+  if (!s2.dueMs || s2.now - s2.dueMs < WEEKLY_OVERDUE_GRACE_MS) return "wait";
+  if (!s2.hasPlan) return "no-plan";
+  if (s2.pending) return "pending";
+  if (s2.now - (s2.activeMs || 0) > AUTO_WEEKLY_DORMANT_MS) return "dormant";
+  if ((s2.autoStreak || 0) >= AUTO_WEEKLY_MAX_STREAK) return "streak";
+  if ((s2.activeMs || 0) <= (s2.lastReviewMs || 0)) return "quiet";
   return "run";
 }
 function needsSafetyRebuild(change, urgent) {
@@ -61769,11 +63583,11 @@ function digestDue(essence, digest, now = /* @__PURE__ */ new Date()) {
 }
 function normalizeDigest(raw, now = /* @__PURE__ */ new Date()) {
   if (!raw || typeof raw !== "object") return null;
-  const clean = (s, max, ok) => {
-    const t = String(s || "").trim().replace(/\s+/g, " ").slice(0, max);
+  const clean = (s2, max, ok) => {
+    const t = String(s2 || "").trim().replace(/\s+/g, " ").slice(0, max);
     return t && ok(t) ? t : "";
   };
-  const insights = (Array.isArray(raw.insights) ? raw.insights : []).map((s) => clean(s, 220, isCleanClientText)).filter(Boolean).slice(0, 4);
+  const insights = (Array.isArray(raw.insights) ? raw.insights : []).map((s2) => clean(s2, 220, isCleanClientText)).filter(Boolean).slice(0, 4);
   const coachNote = clean(raw.coachNote, 500, isCleanStaffText);
   const approach = [...new Set((Array.isArray(raw.approach) ? raw.approach : []).map(String).filter((c) => DIGEST_APPROACH[c]))].slice(0, 2);
   if (!insights.length && !coachNote) return null;
@@ -61803,7 +63617,7 @@ function between(series, now, fromDays, toDays) {
   const lo = now.getTime() - toDays * DAY_MS2;
   return series.filter((p) => p.t <= hi && p.t > lo);
 }
-var mean = (xs) => xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null;
+var mean = (xs) => xs.length ? xs.reduce((s2, x) => s2 + x, 0) / xs.length : null;
 var r1 = (v) => v == null ? null : Math.round(v * 10) / 10;
 var fmt5 = (v, d = 1) => String(Math.round(v * 10 ** d) / 10 ** d).replace(".", ",");
 function slopePerWeek(points) {
@@ -61812,13 +63626,13 @@ function slopePerWeek(points) {
   const ys = points.map((p) => p.value);
   const mx = mean(xs);
   const my = mean(ys);
-  let num2 = 0;
+  let num3 = 0;
   let den = 0;
   for (let i = 0; i < xs.length; i++) {
-    num2 += (xs[i] - mx) * (ys[i] - my);
+    num3 += (xs[i] - mx) * (ys[i] - my);
     den += (xs[i] - mx) ** 2;
   }
-  return den ? num2 / den : null;
+  return den ? num3 / den : null;
 }
 function edgeChange(points, n = 3) {
   if (points.length < 2) return null;
@@ -61886,7 +63700,7 @@ function trainingPattern(facts2, now = /* @__PURE__ */ new Date()) {
   const usual = byWeekday.map((p, i) => p >= 0.6 && n[i] >= 2 ? i : -1).filter((i) => i >= 0);
   const rest = byWeekday.map((p, i) => p <= 0.2 && n[i] >= 2 ? i : -1).filter((i) => i >= 0);
   const slots = yes.map(([, d]) => d.slot).filter(Boolean);
-  const am = slots.filter((s) => s === "am").length;
+  const am = slots.filter((s2) => s2 === "am").length;
   const slot = slots.length < 3 ? null : am / slots.length >= 0.7 ? "am" : am / slots.length <= 0.3 ? "pm" : "mixed";
   const regularity = Math.round(mean(byWeekday.map((p) => Math.max(p, 1 - p))) * 100) / 100;
   const mins = yes.map(([, d]) => d.minutes).filter((v) => v > 0);
@@ -61972,9 +63786,9 @@ function computeEssence(facts2, now = /* @__PURE__ */ new Date(), ctx = {}) {
   const workouts = between(dailySeries(facts2, "workout"), now, 0, 14);
   const trackedSince = Math.min(...(facts2 || []).filter((f) => TRACKED_SOURCES.has(f.source)).map((f) => Date.parse(f.at)), Infinity);
   if (workouts.length && now.getTime() - trackedSince >= 12 * DAY_MS2) {
-    const sessions = workouts.reduce((s, p) => s + (p.count || 1), 0);
+    const sessions = workouts.reduce((s2, p) => s2 + (p.count || 1), 0);
     const perWeek = sessions / 2;
-    metrics.workouts = { perWeek: r1(perWeek), minutesWeek: Math.round(workouts.reduce((s, p) => s + p.value, 0) / 2) };
+    metrics.workouts = { perWeek: r1(perWeek), minutesWeek: Math.round(workouts.reduce((s2, p) => s2 + p.value, 0) / 2) };
     overrides.sportActivity = sportLabelOf(perWeek);
     reasons.push(`\u0442\u0440\u0435\u043D\u0438\u0440\u043E\u0432\u043A\u0438 \u043F\u043E \u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E: ~${fmt5(perWeek)} \u0441\u0435\u0434\u043C\u0438\u0447\u043D\u043E`);
   }
@@ -62094,7 +63908,7 @@ function essenceText(essence, digest = null) {
   if (m.glucose?.morning) rows.push(`\u0437\u0430\u0445\u0430\u0440 \u0441\u0443\u0442\u0440\u0438\u043D ${fmt5(m.glucose.morning)} mmol/L`);
   const lines = [];
   if (rows.length) lines.push(`\u0434\u0430\u043D\u043D\u0438: ${rows.join("; ")}`);
-  const warn = (essence.signals || []).filter((s) => s.level === "warn" || s.code === "activity_shift").map((s) => s.text);
+  const warn = (essence.signals || []).filter((s2) => s2.level === "warn" || s2.code === "activity_shift").map((s2) => s2.text);
   if (warn.length) lines.push(`\u0441\u0438\u0433\u043D\u0430\u043B\u0438: ${warn.join(" ")}`);
   if (digest?.coachNote) lines.push(`\u043E\u0431\u043E\u0431\u0449\u0435\u043D\u0438\u0435: ${digest.coachNote}`);
   return lines.join(" | ").slice(0, 1600);
@@ -62109,7 +63923,7 @@ function deriveIris(facts2) {
   const fact = (facts2 || []).filter((f) => f.kind === "iris" && f.status !== "pending" && f.value?.analysis).sort((a2, b) => Date.parse(b.at) - Date.parse(a2.at))[0];
   if (!fact) return null;
   const a = fact.value.analysis;
-  const focus = (a.systems || []).filter((s) => s.priority).map((s) => s.label || s.key).slice(0, 3);
+  const focus = (a.systems || []).filter((s2) => s2.priority).map((s2) => s2.label || s2.key).slice(0, 3);
   const cautions = [
     ...(a.notices || []).map((n) => `IrisMap: ${n.title}${n.body ? ` \u2014 ${n.body}` : ""}`),
     REFERRAL_TEXT[a.eyeReferral] || ""
@@ -62131,17 +63945,17 @@ function deriveIris(facts2) {
     raw: { systems: a.systems || [], questionnaire: fact.value.questionnaire || null }
   };
 }
-function irisText(s) {
-  if (!s) return "";
+function irisText(s2) {
+  if (!s2) return "";
   const parts = [
-    `\u0438\u0440\u0438\u0441\u043E\u0432 \u0430\u043D\u0430\u043B\u0438\u0437 ${String(s.at || "").slice(0, 10)}`,
-    s.constitution ? `\u043A\u043E\u043D\u0441\u0442\u0438\u0442\u0443\u0446\u0438\u044F: ${s.constitution}` : "",
-    s.focus.length ? `\u0444\u043E\u043A\u0443\u0441: ${s.focus.join(", ")}` : "",
-    s.drivers.length ? `\u043D\u0430\u0441\u043E\u043A\u0438: ${s.drivers.join("; ")}` : "",
-    s.eatMore.length ? `\u043F\u043E\u0432\u0435\u0447\u0435: ${s.eatMore.join(", ")}` : "",
-    s.eatLess.length ? `\u043F\u043E-\u043C\u0430\u043B\u043A\u043E: ${s.eatLess.join(", ")}` : "",
-    s.recommendedTests.length ? `\u0438\u0437\u0441\u043B\u0435\u0434\u0432\u0430\u043D\u0438\u044F: ${s.recommendedTests.join(", ")}` : "",
-    s.complaints ? `\u043E\u043F\u043B\u0430\u043A\u0432\u0430\u043D\u0438\u044F: ${s.complaints}` : ""
+    `\u0438\u0440\u0438\u0441\u043E\u0432 \u0430\u043D\u0430\u043B\u0438\u0437 ${String(s2.at || "").slice(0, 10)}`,
+    s2.constitution ? `\u043A\u043E\u043D\u0441\u0442\u0438\u0442\u0443\u0446\u0438\u044F: ${s2.constitution}` : "",
+    s2.focus.length ? `\u0444\u043E\u043A\u0443\u0441: ${s2.focus.join(", ")}` : "",
+    s2.drivers.length ? `\u043D\u0430\u0441\u043E\u043A\u0438: ${s2.drivers.join("; ")}` : "",
+    s2.eatMore.length ? `\u043F\u043E\u0432\u0435\u0447\u0435: ${s2.eatMore.join(", ")}` : "",
+    s2.eatLess.length ? `\u043F\u043E-\u043C\u0430\u043B\u043A\u043E: ${s2.eatLess.join(", ")}` : "",
+    s2.recommendedTests.length ? `\u0438\u0437\u0441\u043B\u0435\u0434\u0432\u0430\u043D\u0438\u044F: ${s2.recommendedTests.join(", ")}` : "",
+    s2.complaints ? `\u043E\u043F\u043B\u0430\u043A\u0432\u0430\u043D\u0438\u044F: ${s2.complaints}` : ""
   ].filter(Boolean);
   return parts.join("; ").slice(0, 900);
 }
@@ -62157,9 +63971,9 @@ function deriveSiteQuiz(facts2) {
     reasons: [`\u0442\u0435\u0441\u0442 \u043E\u0442 ${v.site}`]
   };
 }
-function siteQuizText(s) {
-  if (!s || !s.lines.length) return "";
-  return `\u0442\u0435\u0441\u0442 \u043E\u0442 ${s.site} ${String(s.at || "").slice(0, 10)}: ${s.lines.join("; ")}`.slice(0, 700);
+function siteQuizText(s2) {
+  if (!s2 || !s2.lines.length) return "";
+  return `\u0442\u0435\u0441\u0442 \u043E\u0442 ${s2.site} ${String(s2.at || "").slice(0, 10)}: ${s2.lines.join("; ")}`.slice(0, 700);
 }
 
 // cross-check.js
@@ -62205,7 +64019,7 @@ var SYMPTOM_OPTIONS = [
   { value: "sometimes", label: "\u041F\u043E\u043D\u044F\u043A\u043E\u0433\u0430" },
   { value: "no", label: "\u041D\u0435" }
 ];
-var asList3 = (v) => (Array.isArray(v) ? v : String(v ?? "").split(/[,;|\n]/)).map((s) => String(s).trim()).filter(Boolean);
+var asList3 = (v) => (Array.isArray(v) ? v : String(v ?? "").split(/[,;|\n]/)).map((s2) => String(s2).trim()).filter(Boolean);
 var said = (data, field, values) => asList3(data?.[field]).some((x) => values.includes(x));
 var termKey = (t) => normLabel(t).replace(/[^a-zа-я0-9]+/gi, "_").slice(0, 40);
 function resolutionsOf(facts2) {
@@ -62234,7 +64048,7 @@ function crossCheck(data, derived, resolutions = {}) {
   const profile = compileProfile(plain);
   const clinical = /* @__PURE__ */ new Set([...profile.clinical || [], ...derived?.hints?.clinical || []]);
   const behaviors = /* @__PURE__ */ new Set([...profile.behaviors || [], ...derived?.hints?.behaviors || []]);
-  const signals = new Set((derived?.essence?.signals || []).map((s) => s.code));
+  const signals = new Set((derived?.essence?.signals || []).map((s2) => s2.code));
   const freeText = [data?.additionalNotes, data?.medicalConditions_other, data?.healthConditions_other, data?.dietDislike].filter(Boolean).join(" ");
   const noConditions = said(data, "medicalConditions", ["\u041D\u044F\u043C\u0430\u043C", "\u041D\u044F\u043C\u0430"]) || said(data, "healthConditions", ["\u041D\u044F\u043C\u0430\u043C", "\u041D\u044F\u043C\u0430"]);
   const conditionsText = [
@@ -62244,19 +64058,19 @@ function crossCheck(data, derived, resolutions = {}) {
     ...Object.keys(data || {}).filter((k) => /^medicalConditions_/.test(k)).flatMap((k) => asList3(data[k]))
   ].join(" ");
   const iris = derived?.irisRaw;
-  for (const s of (iris?.systems || []).filter((x) => x.priority)) {
-    const def = IRIS_SYSTEMS[s.key];
+  for (const s2 of (iris?.systems || []).filter((x) => x.priority)) {
+    const def = IRIS_SYSTEMS[s2.key];
     if (!def) continue;
     const evidence = [];
     for (const c of def.codes || []) if (clinical.has(c)) evidence.push(`\u0441\u044A\u0441\u0442\u043E\u044F\u043D\u0438\u0435 ${c}`);
     if (def.text && def.text.test(freeText)) evidence.push("\u043E\u043F\u043B\u0430\u043A\u0432\u0430\u043D\u0438\u044F \u0432\u044A\u0432 \u0432\u044A\u043F\u0440\u043E\u0441\u043D\u0438\u043A\u0430");
     for (const sig of def.signals || []) if (signals.has(sig)) evidence.push(`\u0443\u0441\u0442\u0440\u043E\u0439\u0441\u0442\u0432\u043E: ${sig}`);
     for (const b of def.behaviors || []) if (behaviors.has(b)) evidence.push("EmoEat / \u043D\u0430\u0432\u0438\u0446\u0438");
-    if (s.key === "nervous" && data?.stressLevel === "\u0412\u0438\u0441\u043E\u043A\u043E") evidence.push("\u0432\u0438\u0441\u043E\u043A \u0441\u0442\u0440\u0435\u0441");
-    const qid = `iris:${s.key}`;
+    if (s2.key === "nervous" && data?.stressLevel === "\u0412\u0438\u0441\u043E\u043A\u043E") evidence.push("\u0432\u0438\u0441\u043E\u043A \u0441\u0442\u0440\u0435\u0441");
+    const qid = `iris:${s2.key}`;
     const answer = resolutions[qid];
     if (YES.includes(answer)) evidence.push("\u043F\u043E\u0442\u0432\u044A\u0440\u0434\u0435\u043D\u043E \u043E\u0442 \u043A\u043B\u0438\u0435\u043D\u0442\u0430");
-    const denied = s.key === "nervous" ? data?.stressLevel === "\u041D\u0438\u0441\u043A\u043E" && !evidence.length : noConditions && !evidence.length;
+    const denied = s2.key === "nervous" ? data?.stressLevel === "\u041D\u0438\u0441\u043A\u043E" && !evidence.length : noConditions && !evidence.length;
     let status = evidence.length ? "confirmed" : "unconfirmed";
     if (answer === "no") status = "rejected";
     else if (!evidence.length && denied && def.ask) {
@@ -62268,7 +64082,7 @@ function crossCheck(data, derived, resolutions = {}) {
     const applied = status === "confirmed" && !!def.action && !blockedBy.length;
     if (applied) approach.push(def.action);
     hypotheses.push({
-      system: s.key,
+      system: s2.key,
       label: def.label,
       status,
       evidence: [...new Set(evidence)],
@@ -62560,7 +64374,7 @@ function recent(facts2, kind, days, now) {
 function dailyMeanRanked(facts2, kind, days, now) {
   const from = now.getTime() - days * DAY_MS3;
   const vals = dailySeries(facts2, kind).filter((p) => p.t >= from).map((p) => p.value);
-  return { days: vals.length, mean: vals.length ? vals.reduce((s, x) => s + x, 0) / vals.length : null };
+  return { days: vals.length, mean: vals.length ? vals.reduce((s2, x) => s2 + x, 0) / vals.length : null };
 }
 function activityLabelOf(steps) {
   if (steps < 5e3) return "\u041D\u0438\u0441\u043A\u043E";
@@ -62654,9 +64468,9 @@ function settleActivityShift(activity, essence) {
   }
   const k = (n) => (Math.round(n / 100) * 100).toLocaleString("bg-BG");
   const now = `~${k(sh.recent)} \u043A\u0440\u0430\u0447\u043A\u0438 \u0434\u043D\u0435\u0432\u043D\u043E`;
-  const text2 = sh.auto ? `\u041A\u0440\u0430\u0447\u043A\u0438\u0442\u0435 \u0441\u0430 \u0441\u043F\u0430\u0434\u043D\u0430\u043B\u0438 \u0434\u043E ${now} (\u043E\u0431\u0438\u0447\u0430\u0439\u043D\u043E ~${k(sh.prior)}) \u0437\u0430\u0435\u0434\u043D\u043E \u0441 \u043D\u0430\u0442\u043E\u0432\u0430\u0440\u0432\u0430\u043D\u0435 \u043F\u043E \u043F\u0443\u043B\u0441\u0430 \u2014 \u043F\u0440\u0438\u0435\u043C\u0430 \u0441\u0435 \u0437\u0430 \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E; \u043F\u043B\u0430\u043D\u044A\u0442 \u043E\u0441\u0442\u0430\u0432\u0430 \u043F\u043E \u043E\u0431\u0438\u0447\u0430\u0439\u043D\u0438\u0442\u0435.` : sh.answer === "temporary" ? `\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0430\u0442\u0430 \u0441\u0435\u0434\u043C\u0438\u0446\u0430 \u2014 ${now} \u043F\u0440\u0438 \u043E\u0431\u0438\u0447\u0430\u0439\u043D\u0438 ~${k(sh.prior)}; \u043F\u043E \u0442\u0432\u043E\u044F \u043E\u0442\u0433\u043E\u0432\u043E\u0440 \u0435 \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E, \u043F\u043B\u0430\u043D\u044A\u0442 \u043E\u0441\u0442\u0430\u0432\u0430 \u043F\u043E \u043E\u0431\u0438\u0447\u0430\u0439\u043D\u0438\u0442\u0435.` : sh.answer === "lasting" ? `\u0414\u0432\u0438\u0436\u0435\u043D\u0438\u0435\u0442\u043E \u0435 \u043D\u0430 \u043D\u043E\u0432\u043E \u043D\u0438\u0432\u043E \u2014 ${now} (\u043F\u0440\u0435\u0434\u0438 ~${k(sh.prior)}); \u0440\u0430\u0437\u0445\u043E\u0434\u044A\u0442 \u0441\u0435 \u0441\u043C\u044F\u0442\u0430 \u043F\u043E \u043D\u0435\u0433\u043E \u043E\u0442 \u0441\u043B\u0435\u0434\u0432\u0430\u0449\u0438\u044F \u0441\u0435\u0434\u043C\u0438\u0447\u0435\u043D \u043F\u0440\u0435\u0433\u043B\u0435\u0434.` : `\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0430\u0442\u0430 \u0441\u0435\u0434\u043C\u0438\u0446\u0430 \u2014 ${now} \u043F\u0440\u0438 \u043E\u0431\u0438\u0447\u0430\u0439\u043D\u0438 ~${k(sh.prior)}. \u041F\u043B\u0430\u043D\u044A\u0442 \u0441\u043B\u0435\u0434\u0432\u0430 \u043E\u0431\u0438\u0447\u0430\u0439\u043D\u0438\u0442\u0435; \u0430\u043A\u043E \u043F\u0440\u043E\u043C\u044F\u043D\u0430\u0442\u0430 \u0441\u0435 \u0437\u0430\u0434\u044A\u0440\u0436\u0438, \u0440\u0430\u0437\u0445\u043E\u0434\u044A\u0442 \u044F \u043F\u043E\u0441\u043B\u0435\u0434\u0432\u0430 \u0441\u0430\u043C.`;
-  essence.signals = (essence.signals || []).filter((s) => s.code !== "activity_drop");
-  essence.signals.push({ code: "activity_shift", level: "info", text: text2 });
+  const text3 = sh.auto ? `\u041A\u0440\u0430\u0447\u043A\u0438\u0442\u0435 \u0441\u0430 \u0441\u043F\u0430\u0434\u043D\u0430\u043B\u0438 \u0434\u043E ${now} (\u043E\u0431\u0438\u0447\u0430\u0439\u043D\u043E ~${k(sh.prior)}) \u0437\u0430\u0435\u0434\u043D\u043E \u0441 \u043D\u0430\u0442\u043E\u0432\u0430\u0440\u0432\u0430\u043D\u0435 \u043F\u043E \u043F\u0443\u043B\u0441\u0430 \u2014 \u043F\u0440\u0438\u0435\u043C\u0430 \u0441\u0435 \u0437\u0430 \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E; \u043F\u043B\u0430\u043D\u044A\u0442 \u043E\u0441\u0442\u0430\u0432\u0430 \u043F\u043E \u043E\u0431\u0438\u0447\u0430\u0439\u043D\u0438\u0442\u0435.` : sh.answer === "temporary" ? `\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0430\u0442\u0430 \u0441\u0435\u0434\u043C\u0438\u0446\u0430 \u2014 ${now} \u043F\u0440\u0438 \u043E\u0431\u0438\u0447\u0430\u0439\u043D\u0438 ~${k(sh.prior)}; \u043F\u043E \u0442\u0432\u043E\u044F \u043E\u0442\u0433\u043E\u0432\u043E\u0440 \u0435 \u0432\u0440\u0435\u043C\u0435\u043D\u043D\u043E, \u043F\u043B\u0430\u043D\u044A\u0442 \u043E\u0441\u0442\u0430\u0432\u0430 \u043F\u043E \u043E\u0431\u0438\u0447\u0430\u0439\u043D\u0438\u0442\u0435.` : sh.answer === "lasting" ? `\u0414\u0432\u0438\u0436\u0435\u043D\u0438\u0435\u0442\u043E \u0435 \u043D\u0430 \u043D\u043E\u0432\u043E \u043D\u0438\u0432\u043E \u2014 ${now} (\u043F\u0440\u0435\u0434\u0438 ~${k(sh.prior)}); \u0440\u0430\u0437\u0445\u043E\u0434\u044A\u0442 \u0441\u0435 \u0441\u043C\u044F\u0442\u0430 \u043F\u043E \u043D\u0435\u0433\u043E \u043E\u0442 \u0441\u043B\u0435\u0434\u0432\u0430\u0449\u0438\u044F \u0441\u0435\u0434\u043C\u0438\u0447\u0435\u043D \u043F\u0440\u0435\u0433\u043B\u0435\u0434.` : `\u041F\u043E\u0441\u043B\u0435\u0434\u043D\u0430\u0442\u0430 \u0441\u0435\u0434\u043C\u0438\u0446\u0430 \u2014 ${now} \u043F\u0440\u0438 \u043E\u0431\u0438\u0447\u0430\u0439\u043D\u0438 ~${k(sh.prior)}. \u041F\u043B\u0430\u043D\u044A\u0442 \u0441\u043B\u0435\u0434\u0432\u0430 \u043E\u0431\u0438\u0447\u0430\u0439\u043D\u0438\u0442\u0435; \u0430\u043A\u043E \u043F\u0440\u043E\u043C\u044F\u043D\u0430\u0442\u0430 \u0441\u0435 \u0437\u0430\u0434\u044A\u0440\u0436\u0438, \u0440\u0430\u0437\u0445\u043E\u0434\u044A\u0442 \u044F \u043F\u043E\u0441\u043B\u0435\u0434\u0432\u0430 \u0441\u0430\u043C.`;
+  essence.signals = (essence.signals || []).filter((s2) => s2.code !== "activity_drop");
+  essence.signals.push({ code: "activity_shift", level: "info", text: text3 });
 }
 function withoutAnsweredSteps(facts2) {
   const answered = new Set((facts2 || []).filter((f) => f?.kind === "activity_check").map((f) => dayOf2(f.at)));
@@ -62684,7 +64498,7 @@ function deriveEnrichment(store, now = /* @__PURE__ */ new Date(), sex = "X", ct
   }
   const weights = recent(facts2, "weight", 3, now);
   if (weights.length) {
-    const w = weights.reduce((s, f) => s + Number(f.value), 0) / weights.length;
+    const w = weights.reduce((s2, f) => s2 + Number(f.value), 0) / weights.length;
     checkin.weightKg = Math.round(w * 10) / 10;
     checkin.weightDays = new Set(weights.map((f) => dayOf2(f.at)).filter(Boolean)).size;
   }
@@ -62822,22 +64636,22 @@ var TOPIC_WORDS = {
 var PATTERN_WORDS = /веган|вегетариан|месо|растителн/i;
 var ALLERGY_WORDS = /алерги|непоносим/i;
 var ALLERGY_RELATED = { \u043B\u0430\u043A\u0442\u043E\u0437\u0430: /мляко|млечн|сирене|кисело мляко/i, \u0433\u043B\u0443\u0442\u0435\u043D: /глутен|хляб|пшениц|тестен/i };
-var stem = (s) => String(s || "").toLowerCase().replace(/[^a-zа-я0-9]/gi, "").slice(0, 5);
-function matches(q, text2) {
+var stem = (s2) => String(s2 || "").toLowerCase().replace(/[^a-zа-я0-9]/gi, "").slice(0, 5);
+function matches2(q, text3) {
   const topic = TOPIC_WORDS[q.id] ? q.id : q.id.split(":")[0];
   if (TOPIC_WORDS[topic]) {
-    if (TOPIC_WORDS[topic].test(text2)) return true;
+    if (TOPIC_WORDS[topic].test(text3)) return true;
     if (topic === "meds") {
       const name = stem((q.text.match(/„([^“]+)“/) || [])[1]);
-      return name.length >= 4 && text2.toLowerCase().includes(name);
+      return name.length >= 4 && text3.toLowerCase().includes(name);
     }
     return false;
   }
-  if (q.id.startsWith("pattern:")) return PATTERN_WORDS.test(text2);
+  if (q.id.startsWith("pattern:")) return PATTERN_WORDS.test(text3);
   if (q.id.startsWith("allergy:")) {
     const term = q.id.slice("allergy:".length).replace(/_/g, " ");
-    const s = stem(term);
-    return ALLERGY_WORDS.test(text2) || s.length >= 4 && text2.toLowerCase().includes(s) || !!ALLERGY_RELATED[term]?.test(text2);
+    const s2 = stem(term);
+    return ALLERGY_WORDS.test(text3) || s2.length >= 4 && text3.toLowerCase().includes(s2) || !!ALLERGY_RELATED[term]?.test(text3);
   }
   return false;
 }
@@ -62853,8 +64667,8 @@ function sanitizeQuestions(raw) {
   }));
 }
 function relevantQuestion(questions, message, askedId = "") {
-  const text2 = String(message || "");
-  return questions.find((q) => q.id === askedId) || questions.find((q) => matches(q, text2)) || null;
+  const text3 = String(message || "");
+  return questions.find((q) => q.id === askedId) || questions.find((q) => matches2(q, text3)) || null;
 }
 function clarifyPromptBlock(q, { asked = false } = {}) {
   const opts = q.options.map((o) => `${o.value} = \u201E${o.label}\u201C`).join("; ");
@@ -62867,8 +64681,8 @@ ${asked ? "\u0422\u043E\u0437\u0438 \u0432\u044A\u043F\u0440\u043E\u0441 \u0432\
 - \u0410\u043A\u043E \u043D\u0435 \u043E\u0442\u0433\u043E\u0432\u0430\u0440\u044F \u044F\u0441\u043D\u043E, \u043D\u043E \u0442\u0435\u043C\u0430\u0442\u0430 \u0435 \u0441\u0432\u044A\u0440\u0437\u0430\u043D\u0430, \u0437\u0430\u0434\u0430\u0439\u0442\u0435 \u0432\u044A\u043F\u0440\u043E\u0441\u0430 \u0435\u0441\u0442\u0435\u0441\u0442\u0432\u0435\u043D\u043E, \u0441 \u0432\u0430\u0448\u0438 \u0434\u0443\u043C\u0438, \u0432 \u043A\u0440\u0430\u044F \u043D\u0430 \u043E\u0442\u0433\u043E\u0432\u043E\u0440\u0430 \u0438 \u0434\u043E\u0431\u0430\u0432\u0435\u0442\u0435 \u043C\u0430\u0440\u043A\u0435\u0440 [ASK:${q.id}].
 - \u041D\u0435 \u0438\u0437\u043C\u0438\u0441\u043B\u044F\u0439\u0442\u0435 \u043E\u0442\u0433\u043E\u0432\u043E\u0440 \u0432\u043C\u0435\u0441\u0442\u043E \u043A\u043B\u0438\u0435\u043D\u0442\u0430. \u041F\u0440\u0438 \u0441\u044A\u043C\u043D\u0435\u043D\u0438\u0435 \u2014 \u043F\u0438\u0442\u0430\u0439\u0442\u0435. \u041C\u0430\u0440\u043A\u0435\u0440\u0438\u0442\u0435 \u043D\u0435 \u0441\u0435 \u0432\u0438\u0436\u0434\u0430\u0442 \u043E\u0442 \u043A\u043B\u0438\u0435\u043D\u0442\u0430.`;
 }
-function extractClarify(text2, q) {
-  let out = String(text2 || "");
+function extractClarify(text3, q) {
+  let out = String(text3 || "");
   let resolved = null;
   let asked = null;
   const re2 = /\[(RESOLVE|ASK):([^\]=]+)(?:=([^\]]+))?\]/g;
@@ -63090,7 +64904,7 @@ var emptyRecord = () => ({ days: {}, bonus: 0, spent: 0, issued: {}, grants: [],
 var BANK_AGE = 100;
 function earnedOf(r, liveDays) {
   const banked = r?.days || {};
-  let sum = Object.values(banked).reduce((s, p) => s + (Number(p) || 0), 0);
+  let sum = Object.values(banked).reduce((s2, p) => s2 + (Number(p) || 0), 0);
   for (const [k, p] of Object.entries(liveDays || {})) sum += Math.max(0, (Number(p) || 0) - (Number(banked[k]) || 0));
   return sum + (Number(r?.bonus) || 0) + (Number(r?.inviteBonus) || 0) + (Number(r?.challengeBonus) || 0);
 }
@@ -63158,8 +64972,8 @@ async function handleAdminRewardsReport(url, env, { respond, now = Date.now() })
       if (m.a != null && today2 - m.a < 30) people.active30++;
       people.tiers[(Number.isFinite(m.t) ? m.t : -1) + 1]++;
       const sbk = m.sb != null ? m.sb : (() => {
-        const s = Number(m.s) || 0;
-        return s === 0 ? 0 : s < 7 ? 1 : s < 21 ? 2 : s < 66 ? 3 : 4;
+        const s2 = Number(m.s) || 0;
+        return s2 === 0 ? 0 : s2 < 7 ? 1 : s2 < 21 ? 2 : s2 < 66 ? 3 : 4;
       })();
       people.streaks[["0", "1-6", "7-20", "21-65", "66+"][sbk] || "0"]++;
       const c = Number(m.c) || 0;
@@ -63255,7 +65069,7 @@ function activityPolicyOf(a) {
   const out = { reward: a.reward !== false, maxPct: max };
   const w = a.weights;
   if (w && typeof w === "object" && ADH_PARTS.every((k) => Number.isFinite(Number(w[k])) && Number(w[k]) >= 0 && Number(w[k]) <= 100)) {
-    const sum = ADH_PARTS.reduce((s, k) => s + Number(w[k]), 0);
+    const sum = ADH_PARTS.reduce((s2, k) => s2 + Number(w[k]), 0);
     if (sum >= 90 && sum <= 110) out.weights = Object.fromEntries(ADH_PARTS.map((k) => [k, Number(w[k])]));
   }
   if (ADH_GROUPS.includes(a.group)) out.group = a.group;
@@ -63620,7 +65434,7 @@ async function handleBillingCheckout(request, env, { respond }) {
       if (!holder || !back) return respond({ error: "bad_request" }, 400);
       meta.holder = holder;
     }
-    const s = await stripe2(env, "POST", "checkout/sessions", {
+    const s2 = await stripe2(env, "POST", "checkout/sessions", {
       mode: "payment",
       locale: "auto",
       allow_promotion_codes: "true",
@@ -63633,7 +65447,7 @@ async function handleBillingCheckout(request, env, { respond }) {
       success_url: withParam(back, "paid", "{CHECKOUT_SESSION_ID}"),
       cancel_url: back
     });
-    return respond({ url: s.url, mode: stripeMode(env), product: id, price: P.price });
+    return respond({ url: s2.url, mode: stripeMode(env), product: id, price: P.price });
   } catch (e) {
     return respond({ error: "stripe", message: e.message }, 502);
   }
@@ -63658,17 +65472,17 @@ async function grantPlan(env, userId, productId, sessionId, now = Date.now()) {
     stripe: { mode: stripeMode(env), session: sessionId, sessions: [...sessions, sessionId].slice(-20) }
   }, now);
 }
-async function applySession(env, s, now) {
-  const doneKey = `billing:done:${s.id}`;
+async function applySession(env, s2, now) {
+  const doneKey = `billing:done:${s2.id}`;
   const done = await env.page_content.get(doneKey);
   if (done) return { ok: true, repeat: true, ...JSON.parse(done) };
-  if (s.payment_status !== "paid") return { ok: false, status: s.payment_status || s.status };
-  const m = s.metadata || {};
+  if (s2.payment_status !== "paid") return { ok: false, status: s2.payment_status || s2.status };
+  const m = s2.metadata || {};
   const P = import_pricing_config2.default.product(m.product);
   if (!P) return { ok: false, status: "unknown" };
   let result = { product: m.product };
   if (P.kind === "plan") {
-    const rec = await grantPlan(env, m.userId, m.product, s.id, now);
+    const rec = await grantPlan(env, m.userId, m.product, s2.id, now);
     result = { ...result, userId: m.userId, tier: rec.tier, until: rec.until };
     if (okVoucher(m.voucher)) {
       const vk = `iris_voucher:${m.voucher}`;
@@ -63681,7 +65495,7 @@ async function applySession(env, s, now) {
     await env.page_content.put(ck, String((Number(await env.page_content.get(ck)) || 0) + 1), { expirationTtl: 400 * 86400 });
     const voucher = randomCode();
     const until = now + import_pricing_config2.default.IRIS_DISCOUNT_DAYS * DAY_MS5;
-    await env.page_content.put(`iris_voucher:${voucher}`, JSON.stringify({ amount: P.price, until, deviceId: m.deviceId, session: s.id }), { expirationTtl: (import_pricing_config2.default.IRIS_DISCOUNT_DAYS + 30) * 86400 });
+    await env.page_content.put(`iris_voucher:${voucher}`, JSON.stringify({ amount: P.price, until, deviceId: m.deviceId, session: s2.id }), { expirationTtl: (import_pricing_config2.default.IRIS_DISCOUNT_DAYS + 30) * 86400 });
     result = { ...result, deviceId: m.deviceId, voucher, voucherUntil: until, amount: P.price };
   } else if (P.kind === "emoeat") {
     const k = `emoeat_credit:${m.holder}`;
@@ -63701,8 +65515,8 @@ async function handleBillingConfirm(request, env, { respond, now = Date.now() } 
   const done = await env.page_content.get(`billing:done:${sessionId}`);
   if (done) return respond({ ok: true, repeat: true, ...JSON.parse(done) });
   try {
-    const s = await stripe2(env, "GET", `checkout/sessions/${sessionId}`);
-    return respond(await applySession(env, { ...s, id: sessionId }, now));
+    const s2 = await stripe2(env, "GET", `checkout/sessions/${sessionId}`);
+    return respond(await applySession(env, { ...s2, id: sessionId }, now));
   } catch (e) {
     return respond({ error: "stripe", message: e.message }, 502);
   }
@@ -63744,10 +65558,10 @@ async function handleBillingWebhook(request, env, { respond, now = Date.now() } 
   if (!["checkout.session.completed", "checkout.session.async_payment_succeeded"].includes(event.type)) {
     return respond({ received: true, ignored: event.type });
   }
-  const s = event.data?.object;
-  if (!s?.id || s.mode !== "payment") return respond({ received: true, ignored: "not_payment" });
+  const s2 = event.data?.object;
+  if (!s2?.id || s2.mode !== "payment") return respond({ received: true, ignored: "not_payment" });
   try {
-    const r = await applySession(env, s, now);
+    const r = await applySession(env, s2, now);
     return respond({ received: true, ...r });
   } catch (e) {
     return respond({ error: "apply_failed", message: e.message }, 500);
@@ -63782,7 +65596,7 @@ async function dailySpend(env, now = Date.now()) {
   if (memo.day === day2 && now - memo.at < 3e4) return memo.usd;
   if (!env.page_content) return 0;
   const vals = await Promise.all([...Array(SHARDS)].map((_, i) => env.page_content.get(`spend:${day2}:${i}`).catch(() => null)));
-  const usd = vals.reduce((s, v) => s + (Number(v) || 0), 0);
+  const usd = vals.reduce((s2, v) => s2 + (Number(v) || 0), 0);
   memo = { day: day2, at: now, usd };
   return usd;
 }
@@ -64006,12 +65820,12 @@ async function handleIrisGemini(request, env, url, { notify } = (
     headers: { "Content-Type": "application/json", "x-goog-api-key": env.GEMINI_API_KEY },
     body
   });
-  const text2 = await r.text();
+  const text3 = await r.text();
   try {
-    await noteSpend(env, m[1], JSON.parse(text2)?.usageMetadata, { notify });
+    await noteSpend(env, m[1], JSON.parse(text3)?.usageMetadata, { notify });
   } catch (_) {
   }
-  return new Response(text2, { status: r.status, headers: { "Content-Type": "application/json", ...IRIS_CORS } });
+  return new Response(text3, { status: r.status, headers: { "Content-Type": "application/json", ...IRIS_CORS } });
 }
 
 // node_modules/@anthropic-ai/sdk/internal/tslib.mjs
@@ -64069,9 +65883,9 @@ var validatePositiveInteger = (name, n) => {
   return n;
 };
 var CREDENTIAL_OPTIONS = ["apiKey", "authToken", "credentials", "config", "profile"];
-var safeJSON = (text2) => {
+var safeJSON = (text3) => {
   try {
-    return JSON.parse(text2);
+    return JSON.parse(text3);
   } catch (err2) {
     return void 0;
   }
@@ -64080,7 +65894,7 @@ function checkNever(_value) {
 }
 
 // node_modules/@anthropic-ai/sdk/internal/utils/sleep.mjs
-var sleep = (ms, signal) => new Promise((resolve) => {
+var sleep = (ms2, signal) => new Promise((resolve) => {
   if (signal?.aborted)
     return resolve();
   const onAbort = () => {
@@ -64090,7 +65904,7 @@ var sleep = (ms, signal) => new Promise((resolve) => {
   const timer = setTimeout(() => {
     signal?.removeEventListener("abort", onAbort);
     resolve();
-  }, ms);
+  }, ms2);
   signal?.addEventListener("abort", onAbort, { once: true });
 });
 
@@ -65583,7 +67397,7 @@ async function* _iterSSEMessages(response, controller) {
     throw new AnthropicError(`Attempted to iterate over a response with no body`);
   }
   const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
-  let text2 = "";
+  let text3 = "";
   let event = null;
   let data = [];
   let raw = [];
@@ -65616,36 +67430,36 @@ async function* _iterSSEMessages(response, controller) {
   for await (const chunk of ReadableStreamToAsyncIterable(response.body)) {
     if (chunk == null)
       continue;
-    text2 += decoder.decode(typeof chunk === "string" ? encodeUTF8(chunk) : chunk, { stream: true });
+    text3 += decoder.decode(typeof chunk === "string" ? encodeUTF8(chunk) : chunk, { stream: true });
     let start = 0;
-    if (!text2.includes("\r")) {
+    if (!text3.includes("\r")) {
       let end;
-      while ((end = text2.indexOf("\n", start)) !== -1) {
-        const sse = takeLine(text2.slice(start, end));
+      while ((end = text3.indexOf("\n", start)) !== -1) {
+        const sse = takeLine(text3.slice(start, end));
         start = end + 1;
         if (sse)
           yield sse;
       }
     } else {
-      for (let i = 0; i < text2.length; i++) {
-        const char = text2[i];
+      for (let i = 0; i < text3.length; i++) {
+        const char = text3[i];
         if (char !== "\n" && char !== "\r")
           continue;
-        if (char === "\r" && i + 1 === text2.length)
+        if (char === "\r" && i + 1 === text3.length)
           break;
-        const sse = takeLine(text2.slice(start, i));
-        if (char === "\r" && text2[i + 1] === "\n")
+        const sse = takeLine(text3.slice(start, i));
+        if (char === "\r" && text3[i + 1] === "\n")
           i++;
         start = i + 1;
         if (sse)
           yield sse;
       }
     }
-    text2 = text2.slice(start);
+    text3 = text3.slice(start);
   }
-  text2 += decoder.decode();
-  if (text2) {
-    for (const line2 of text2.replace(/\r$/, "").split(/\r\n|[\n\r]/)) {
+  text3 += decoder.decode();
+  if (text3) {
+    for (const line2 of text3.replace(/\r$/, "").split(/\r\n|[\n\r]/)) {
       const sse = takeLine(line2);
       if (sse)
         yield sse;
@@ -65679,11 +67493,11 @@ function* iterateHeaders(headers) {
     shouldClear = true;
     iter = Object.entries(headers ?? {});
   }
-  for (let row of iter) {
-    const name = row[0];
+  for (let row2 of iter) {
+    const name = row2[0];
     if (typeof name !== "string")
       throw new TypeError("expected header name to be a string");
-    const values = isReadonlyArray(row[1]) ? row[1] : [row[1]];
+    const values = isReadonlyArray(row2[1]) ? row2[1] : [row2[1]];
     let didClear = false;
     for (const value of values) {
       if (value === void 0)
@@ -65957,11 +67771,11 @@ function attributeValue(value, type) {
   }
 }
 function headerValue(value, type) {
-  const items = (value ?? "").split(",").map((item2) => item2.trim()).filter(Boolean);
-  if (value == null || items.length === 0) {
+  const items2 = (value ?? "").split(",").map((item2) => item2.trim()).filter(Boolean);
+  if (value == null || items2.length === 0) {
     return void 0;
   }
-  return typeof type === "object" ? items : value;
+  return typeof type === "object" ? items2 : value;
 }
 function serverAttributes(url) {
   try {
@@ -66593,8 +68407,8 @@ async function defaultParseResponse(client, props) {
       const json2 = await response.json();
       return addResponseIDs(json2, response);
     }
-    const text2 = await response.text();
-    return text2;
+    const text3 = await response.text();
+    return text3;
   })().finally(() => {
     if (!props.options.stream && !props.options.__binaryResponse) {
       releaseRequestSignal(props.controller);
@@ -66869,8 +68683,8 @@ function setContentAttributes(span, attributes, limit2) {
   };
   const values = {};
   const blocks = toolResult?.map((block) => JSON.stringify(block));
-  const length = [...stopSequences ?? [], ...blocks ?? []].reduce((sum, text2) => sum + text2.length + 1, 2) + serialize(others, values) + serialize(messages, values);
-  const sizeOf = 3 * length <= limit2 ? (text2) => 3 * text2.length : utf8Length;
+  const length = [...stopSequences ?? [], ...blocks ?? []].reduce((sum, text3) => sum + text3.length + 1, 2) + serialize(others, values) + serialize(messages, values);
+  const sizeOf = 3 * length <= limit2 ? (text3) => 3 * text3.length : utf8Length;
   const sizeOfMessages = () => Object.keys(messages).reduce((sum, key) => sum + sizeOf(values[key] ?? ""), 0);
   const stopSequencesSize = stopSequences?.reduce((sum, each) => sum + sizeOf(each), 0) ?? 0;
   const keepsStopSequences = stopSequences !== void 0 && stopSequencesSize <= limit2;
@@ -66989,15 +68803,15 @@ function truncateToolResultContent(blocks, limit2, sizeOf) {
   }
   return { json: "[" + kept.join(",") + "]", size, truncated: kept.length < blocks.length };
 }
-function utf8Length(text2) {
+function utf8Length(text3) {
   let size = 0;
-  for (let index = 0; index < text2.length; index++) {
-    const unit = text2.charCodeAt(index);
+  for (let index = 0; index < text3.length; index++) {
+    const unit = text3.charCodeAt(index);
     if (unit < 128) {
       size += 1;
     } else if (unit < 2048) {
       size += 2;
-    } else if (unit >= 55296 && unit < 56320 && (text2.charCodeAt(index + 1) & 64512) === 56320) {
+    } else if (unit >= 55296 && unit < 56320 && (text3.charCodeAt(index + 1) & 64512) === 56320) {
       size += 4;
       index++;
     } else {
@@ -67551,8 +69365,8 @@ var AbstractPage = /* @__PURE__ */ (() => {
       this.body = body;
     }
     hasNextPage() {
-      const items = this.getPaginatedItems();
-      if (!items.length)
+      const items2 = this.getPaginatedItems();
+      if (!items2.length)
         return false;
       return this.nextPageRequestOptions() != null;
     }
@@ -69135,8 +70949,8 @@ function backoff(attempt, baseMs, capMs) {
 function jitter(lowMs, highMs) {
   return lowMs + Math.random() * (highMs - lowMs);
 }
-function applyJitter(ms) {
-  return ms * (1 - Math.random() * 0.25);
+function applyJitter(ms2) {
+  return ms2 * (1 - Math.random() * 0.25);
 }
 
 // node_modules/@anthropic-ai/sdk/lib/helper-client.mjs
@@ -69453,13 +71267,13 @@ var ToolError = /* @__PURE__ */ (() => {
 var LINE_UNSAFE = "\\x00-\\x1f\\x7f-\\x9f\\u061c\\u200e\\u200f\\u2028\\u2029\\u202a-\\u202e\\u2066-\\u2069";
 var CONTROL_RE = /* @__PURE__ */ (() => new RegExp(`[${LINE_UNSAFE}]+`, "g"))();
 var LONE_SURROGATE_RE = /[\uD800-\uDFFF]/gu;
-function wellFormed(text2) {
-  return text2.replace(LONE_SURROGATE_RE, "\uFFFD");
+function wellFormed(text3) {
+  return text3.replace(LONE_SURROGATE_RE, "\uFFFD");
 }
 var FIELD_MAX = 4096;
 var LOG_MAX = 200;
-function oneLine(text2, limit2 = FIELD_MAX) {
-  return cutPoints(wellFormed(text2).replace(CONTROL_RE, " ").trim(), limit2);
+function oneLine(text3, limit2 = FIELD_MAX) {
+  return cutPoints(wellFormed(text3).replace(CONTROL_RE, " ").trim(), limit2);
 }
 function logSafe(name) {
   return oneLine(name, LOG_MAX);
@@ -69473,18 +71287,18 @@ function thrownErrorText(e) {
 function errorText(error) {
   return cutPoints(wellFormed(thrownErrorText(error)), FIELD_MAX);
 }
-function cutPoints(text2, limit2) {
-  if (text2.length <= limit2)
-    return text2;
+function cutPoints(text3, limit2) {
+  if (text3.length <= limit2)
+    return text3;
   let end = 0;
   let points = 0;
-  for (const ch of text2) {
+  for (const ch of text3) {
     if (points === limit2)
       break;
     points += 1;
     end += ch.length;
   }
-  return text2.slice(0, end);
+  return text3.slice(0, end);
 }
 function errorTextContent(content) {
   if (typeof content === "string")
@@ -69690,8 +71504,8 @@ var SessionToolRunner = /* @__PURE__ */ (() => {
      * `EnvironmentWorker` keeps this equal to the lease TTL each heartbeat
      * reports; applies to a send already retrying.
      */
-    _setSendRetryWindow(ms) {
-      __classPrivateFieldSet(this, _SessionToolRunner_sendRetryWindowMs, ms, "f");
+    _setSendRetryWindow(ms2) {
+      __classPrivateFieldSet(this, _SessionToolRunner_sendRetryWindowMs, ms2, "f");
     }
     async *[(_SessionToolRunner_consumed = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_controller = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_detachExternal = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_requestOpts = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_toolByName = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_logger = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_seen = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_answered = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_confirmationVerdicts = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_awaitingConfirmation = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_results = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_inFlightCount = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_sendRetryWindowMs = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_onIdle = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_idleClock = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_otelContext = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_primaryThreadId = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_historyRead = /* @__PURE__ */ new WeakMap(), _SessionToolRunner_instances = /* @__PURE__ */ new WeakSet(), Symbol.asyncIterator)]() {
       if (__classPrivateFieldGet(this, _SessionToolRunner_consumed, "f")) {
@@ -70393,13 +72207,13 @@ var EnvironmentWorker = /* @__PURE__ */ (() => {
   };
   return EnvironmentWorker2;
 })();
-async function withTimeout(p, ms) {
+async function withTimeout(p, ms2) {
   let timer;
   try {
     return await Promise.race([
       p.then(() => false, () => false),
       new Promise((resolve) => {
-        timer = setTimeout(() => resolve(true), ms);
+        timer = setTimeout(() => resolve(true), ms2);
       })
     ]);
   } finally {
@@ -71120,9 +72934,9 @@ var Memories = class extends APIResource {
    * ```
    */
   create(memoryStoreID, params, options) {
-    const { view, betas, workspace_id, ...body } = params;
+    const { view: view2, betas, workspace_id, ...body } = params;
     return this._client.post(path`/v1/memory_stores/${memoryStoreID}/memories`, {
-      query: { view },
+      query: { view: view2 },
       body,
       ...options,
       headers: buildHeaders([
@@ -71186,9 +73000,9 @@ var Memories = class extends APIResource {
    * ```
    */
   update(memoryID, params, options) {
-    const { memory_store_id, view, betas, workspace_id, ...body } = params;
+    const { memory_store_id, view: view2, betas, workspace_id, ...body } = params;
     return this._client.post(path`/v1/memory_stores/${memory_store_id}/memories/${memoryID}`, {
-      query: { view },
+      query: { view: view2 },
       body,
       ...options,
       headers: buildHeaders([
@@ -72637,10 +74451,10 @@ var BetaMessageStream = /* @__PURE__ */ (() => {
       }
     }
     /** @internal A method so that the tool runner's stream can act before and after an event's listeners. */
-    _deliverEvent(event, snapshot) {
+    _deliverEvent(event, snapshot2) {
       this._emit("_rawEvent", event);
-      if (snapshot)
-        this._emit("streamEvent", event, snapshot);
+      if (snapshot2)
+        this._emit("streamEvent", event, snapshot2);
     }
     async _fromReadableStream(readableStream, options) {
       const signal = options?.signal;
@@ -72772,73 +74586,73 @@ var BetaMessageStream = /* @__PURE__ */ (() => {
       if (this.ended) {
         throw new AnthropicError(`stream has ended, this shouldn't happen`);
       }
-      const snapshot = __classPrivateFieldGet(this, _BetaMessageStream_currentMessageSnapshot, "f");
-      if (!snapshot) {
+      const snapshot2 = __classPrivateFieldGet(this, _BetaMessageStream_currentMessageSnapshot, "f");
+      if (!snapshot2) {
         throw new AnthropicError(`request ended without sending any chunks`);
       }
       __classPrivateFieldSet(this, _BetaMessageStream_currentMessageSnapshot, void 0, "f");
-      return maybeParseBetaMessage(snapshot, __classPrivateFieldGet(this, _BetaMessageStream_params, "f"), { logger: __classPrivateFieldGet(this, _BetaMessageStream_logger, "f") });
+      return maybeParseBetaMessage(snapshot2, __classPrivateFieldGet(this, _BetaMessageStream_params, "f"), { logger: __classPrivateFieldGet(this, _BetaMessageStream_logger, "f") });
     }, _BetaMessageStream_accumulateMessage = function _BetaMessageStream_accumulateMessage2(event) {
-      let snapshot = __classPrivateFieldGet(this, _BetaMessageStream_currentMessageSnapshot, "f");
+      let snapshot2 = __classPrivateFieldGet(this, _BetaMessageStream_currentMessageSnapshot, "f");
       if (event.type === "message_start") {
-        if (snapshot) {
+        if (snapshot2) {
           throw new AnthropicError(`Unexpected event order, got ${event.type} before receiving "message_stop"`);
         }
         return event.message;
       }
-      if (!snapshot)
+      if (!snapshot2)
         return;
       switch (event.type) {
         case "message_stop":
-          return snapshot;
+          return snapshot2;
         case "message_delta":
-          snapshot.stop_reason = event.delta.stop_reason;
-          snapshot.stop_sequence = event.delta.stop_sequence;
-          snapshot.stop_details = event.delta.stop_details;
-          snapshot.usage.output_tokens = event.usage.output_tokens;
+          snapshot2.stop_reason = event.delta.stop_reason;
+          snapshot2.stop_sequence = event.delta.stop_sequence;
+          snapshot2.stop_details = event.delta.stop_details;
+          snapshot2.usage.output_tokens = event.usage.output_tokens;
           if (event.delta.container != null) {
-            snapshot.container = event.delta.container;
+            snapshot2.container = event.delta.container;
           }
           if (event.context_management != null) {
-            snapshot.context_management = event.context_management;
+            snapshot2.context_management = event.context_management;
           }
           if (event.input_transformations != null) {
-            snapshot.input_transformations = event.input_transformations;
+            snapshot2.input_transformations = event.input_transformations;
           }
           if (event.usage.input_tokens != null) {
-            snapshot.usage.input_tokens = event.usage.input_tokens;
+            snapshot2.usage.input_tokens = event.usage.input_tokens;
           }
           if (event.usage.cache_creation_input_tokens != null) {
-            snapshot.usage.cache_creation_input_tokens = event.usage.cache_creation_input_tokens;
+            snapshot2.usage.cache_creation_input_tokens = event.usage.cache_creation_input_tokens;
           }
           if (event.usage.cache_read_input_tokens != null) {
-            snapshot.usage.cache_read_input_tokens = event.usage.cache_read_input_tokens;
+            snapshot2.usage.cache_read_input_tokens = event.usage.cache_read_input_tokens;
           }
           if (event.usage.server_tool_use != null) {
-            snapshot.usage.server_tool_use = event.usage.server_tool_use;
+            snapshot2.usage.server_tool_use = event.usage.server_tool_use;
           }
           if (event.usage.iterations != null) {
-            snapshot.usage.iterations = event.usage.iterations;
+            snapshot2.usage.iterations = event.usage.iterations;
           }
           if (event.usage.fallback_credit != null) {
-            snapshot.usage.fallback_credit = event.usage.fallback_credit;
+            snapshot2.usage.fallback_credit = event.usage.fallback_credit;
           }
           if (event.usage.output_tokens_details != null) {
-            snapshot.usage.output_tokens_details = event.usage.output_tokens_details;
+            snapshot2.usage.output_tokens_details = event.usage.output_tokens_details;
           }
-          return snapshot;
+          return snapshot2;
         case "content_block_start":
-          snapshot.content.push(event.content_block);
+          snapshot2.content.push(event.content_block);
           if (event.content_block.type === "fallback") {
-            snapshot.model = event.content_block.to.model;
+            snapshot2.model = event.content_block.to.model;
           }
-          return snapshot;
+          return snapshot2;
         case "content_block_delta": {
-          const snapshotContent = snapshot.content.at(event.index);
+          const snapshotContent = snapshot2.content.at(event.index);
           switch (event.delta.type) {
             case "text_delta": {
               if (snapshotContent?.type === "text") {
-                snapshot.content[event.index] = {
+                snapshot2.content[event.index] = {
                   ...snapshotContent,
                   text: (snapshotContent.text || "") + event.delta.text
                 };
@@ -72847,7 +74661,7 @@ var BetaMessageStream = /* @__PURE__ */ (() => {
             }
             case "citations_delta": {
               if (snapshotContent?.type === "text") {
-                snapshot.content[event.index] = {
+                snapshot2.content[event.index] = {
                   ...snapshotContent,
                   citations: [...snapshotContent.citations ?? [], event.delta.citation]
                 };
@@ -72857,13 +74671,13 @@ var BetaMessageStream = /* @__PURE__ */ (() => {
             case "input_json_delta": {
               if (snapshotContent && tracksToolInput(snapshotContent)) {
                 const jsonBuf = (snapshotContent[JSON_BUF_PROPERTY] || "") + event.delta.partial_json;
-                snapshot.content[event.index] = withLazyInput(snapshotContent, jsonBuf);
+                snapshot2.content[event.index] = withLazyInput(snapshotContent, jsonBuf);
               }
               break;
             }
             case "thinking_delta": {
               if (snapshotContent?.type === "thinking") {
-                snapshot.content[event.index] = {
+                snapshot2.content[event.index] = {
                   ...snapshotContent,
                   thinking: snapshotContent.thinking + event.delta.thinking
                 };
@@ -72872,7 +74686,7 @@ var BetaMessageStream = /* @__PURE__ */ (() => {
             }
             case "signature_delta": {
               if (snapshotContent?.type === "thinking") {
-                snapshot.content[event.index] = {
+                snapshot2.content[event.index] = {
                   ...snapshotContent,
                   signature: event.delta.signature
                 };
@@ -72885,17 +74699,17 @@ var BetaMessageStream = /* @__PURE__ */ (() => {
                 if ("encrypted_content" in event.delta) {
                   block.encrypted_content = event.delta.encrypted_content;
                 }
-                snapshot.content[event.index] = block;
+                snapshot2.content[event.index] = block;
               }
               break;
             }
             default:
               checkNever(event.delta);
           }
-          return snapshot;
+          return snapshot2;
         }
         case "content_block_stop": {
-          const snapshotContent = snapshot.content.at(event.index);
+          const snapshotContent = snapshot2.content.at(event.index);
           if (snapshotContent && tracksToolInput(snapshotContent) && JSON_BUF_PROPERTY in snapshotContent) {
             let input;
             try {
@@ -72911,10 +74725,10 @@ var BetaMessageStream = /* @__PURE__ */ (() => {
               writable: true
             });
           }
-          return snapshot;
+          return snapshot2;
         }
         default:
-          return snapshot;
+          return snapshot2;
       }
     }, _BetaMessageStream_toolInputParseError = function _BetaMessageStream_toolInputParseError2(block, err2) {
       const jsonBuf = block[JSON_BUF_PROPERTY];
@@ -81018,15 +82832,15 @@ var BetaToolRunnerStream = /* @__PURE__ */ (() => {
     get toolCalls() {
       return __classPrivateFieldGet(this, _BetaToolRunnerStream_toolCalls, "f");
     }
-    _deliverEvent(event, snapshot) {
+    _deliverEvent(event, snapshot2) {
       var _a2;
       __classPrivateFieldSet(this, _BetaToolRunnerStream_emitted, (_a2 = __classPrivateFieldGet(this, _BetaToolRunnerStream_emitted, "f"), _a2++, _a2), "f");
-      const block = event.type === "content_block_stop" ? snapshot?.content[event.index] : void 0;
+      const block = event.type === "content_block_stop" ? snapshot2?.content[event.index] : void 0;
       const closed = block?.type === "tool_use" ? block : void 0;
       if (closed) {
         __classPrivateFieldGet(this, _BetaToolRunnerStream_toolCalls, "f").push(closed);
       }
-      super._deliverEvent(event, snapshot);
+      super._deliverEvent(event, snapshot2);
       __classPrivateFieldGet(this, _BetaToolRunnerStream_instances, "m", _BetaToolRunnerStream_track).call(this, event, closed);
       __classPrivateFieldGet(this, _BetaToolRunnerStream_instances, "m", _BetaToolRunnerStream_release).call(this);
     }
@@ -81335,10 +83149,10 @@ var ThreadState = /* @__PURE__ */ (() => {
      * thread because the server holds either the whole reply or none of it. `completedBlocks` is how many content
      * blocks received `content_block_stop`.
      */
-    recordPartialReply(snapshot, completedBlocks) {
-      if (__classPrivateFieldGet(this, _ThreadState_instances, "m", _ThreadState_dropsRefusedTurn).call(this, snapshot))
+    recordPartialReply(snapshot2, completedBlocks) {
+      if (__classPrivateFieldGet(this, _ThreadState_instances, "m", _ThreadState_dropsRefusedTurn).call(this, snapshot2))
         return;
-      __classPrivateFieldGet(this, _ThreadState_instances, "m", _ThreadState_storeTurn).call(this, partialReply(snapshot, completedBlocks), { partial: true });
+      __classPrivateFieldGet(this, _ThreadState_instances, "m", _ThreadState_storeTurn).call(this, partialReply(snapshot2, completedBlocks), { partial: true });
       if (this.previousMessageId !== null) {
         __classPrivateFieldGet(this, _ThreadState_instances, "m", _ThreadState_startNewThread).call(this, "stream_ended_before_message_stop");
       }
@@ -81515,12 +83329,12 @@ function rejectThreadField(fields) {
 function definedEntries(object) {
   return Object.fromEntries(Object.entries(object).filter(([, value]) => value !== void 0));
 }
-function partialReply(snapshot, completedBlocks) {
-  const content = snapshot.content.slice(0, completedBlocks);
-  const unfinished2 = snapshot.content[completedBlocks];
+function partialReply(snapshot2, completedBlocks) {
+  const content = snapshot2.content.slice(0, completedBlocks);
+  const unfinished2 = snapshot2.content[completedBlocks];
   if (unfinished2?.type === "text" && unfinished2.text)
     content.push(unfinished2);
-  return content.length ? { ...snapshot, content } : null;
+  return content.length ? { ...snapshot2, content } : null;
 }
 function withoutCacheControl(value) {
   if (!isObj(value))
@@ -82539,15 +84353,15 @@ var BetaMessageThread = class _BetaMessageThread {
     let received;
     let completedBlocks = 0;
     let stopped = false;
-    stream2.on("streamEvent", (event, snapshot) => {
+    stream2.on("streamEvent", (event, snapshot2) => {
       if (stopped)
         return;
-      received = snapshot;
+      received = snapshot2;
       if (event.type === "content_block_stop")
         completedBlocks += 1;
       if (event.type === "message_stop") {
         stopped = true;
-        this._state.recordReply(turn, snapshot);
+        this._state.recordReply(turn, snapshot2);
         this._state.endTurn(turn);
       }
     });
@@ -83412,58 +85226,58 @@ var MessageStream = /* @__PURE__ */ (() => {
       if (this.ended) {
         throw new AnthropicError(`stream has ended, this shouldn't happen`);
       }
-      const snapshot = __classPrivateFieldGet(this, _MessageStream_currentMessageSnapshot, "f");
-      if (!snapshot) {
+      const snapshot2 = __classPrivateFieldGet(this, _MessageStream_currentMessageSnapshot, "f");
+      if (!snapshot2) {
         throw new AnthropicError(`request ended without sending any chunks`);
       }
       __classPrivateFieldSet(this, _MessageStream_currentMessageSnapshot, void 0, "f");
-      return maybeParseMessage(snapshot, __classPrivateFieldGet(this, _MessageStream_params, "f"), { logger: __classPrivateFieldGet(this, _MessageStream_logger, "f") });
+      return maybeParseMessage(snapshot2, __classPrivateFieldGet(this, _MessageStream_params, "f"), { logger: __classPrivateFieldGet(this, _MessageStream_logger, "f") });
     }, _MessageStream_accumulateMessage = function _MessageStream_accumulateMessage2(event) {
-      let snapshot = __classPrivateFieldGet(this, _MessageStream_currentMessageSnapshot, "f");
+      let snapshot2 = __classPrivateFieldGet(this, _MessageStream_currentMessageSnapshot, "f");
       if (event.type === "message_start") {
-        if (snapshot) {
+        if (snapshot2) {
           throw new AnthropicError(`Unexpected event order, got ${event.type} before receiving "message_stop"`);
         }
         return event.message;
       }
-      if (!snapshot)
+      if (!snapshot2)
         return;
       switch (event.type) {
         case "message_stop":
-          return snapshot;
+          return snapshot2;
         case "message_delta":
-          snapshot.stop_reason = event.delta.stop_reason;
-          snapshot.stop_sequence = event.delta.stop_sequence;
-          snapshot.stop_details = event.delta.stop_details;
-          snapshot.usage.output_tokens = event.usage.output_tokens;
+          snapshot2.stop_reason = event.delta.stop_reason;
+          snapshot2.stop_sequence = event.delta.stop_sequence;
+          snapshot2.stop_details = event.delta.stop_details;
+          snapshot2.usage.output_tokens = event.usage.output_tokens;
           if (event.delta.container != null) {
-            snapshot.container = event.delta.container;
+            snapshot2.container = event.delta.container;
           }
           if (event.usage.input_tokens != null) {
-            snapshot.usage.input_tokens = event.usage.input_tokens;
+            snapshot2.usage.input_tokens = event.usage.input_tokens;
           }
           if (event.usage.cache_creation_input_tokens != null) {
-            snapshot.usage.cache_creation_input_tokens = event.usage.cache_creation_input_tokens;
+            snapshot2.usage.cache_creation_input_tokens = event.usage.cache_creation_input_tokens;
           }
           if (event.usage.cache_read_input_tokens != null) {
-            snapshot.usage.cache_read_input_tokens = event.usage.cache_read_input_tokens;
+            snapshot2.usage.cache_read_input_tokens = event.usage.cache_read_input_tokens;
           }
           if (event.usage.server_tool_use != null) {
-            snapshot.usage.server_tool_use = event.usage.server_tool_use;
+            snapshot2.usage.server_tool_use = event.usage.server_tool_use;
           }
           if (event.usage.output_tokens_details != null) {
-            snapshot.usage.output_tokens_details = event.usage.output_tokens_details;
+            snapshot2.usage.output_tokens_details = event.usage.output_tokens_details;
           }
-          return snapshot;
+          return snapshot2;
         case "content_block_start":
-          snapshot.content.push({ ...event.content_block });
-          return snapshot;
+          snapshot2.content.push({ ...event.content_block });
+          return snapshot2;
         case "content_block_delta": {
-          const snapshotContent = snapshot.content.at(event.index);
+          const snapshotContent = snapshot2.content.at(event.index);
           switch (event.delta.type) {
             case "text_delta": {
               if (snapshotContent?.type === "text") {
-                snapshot.content[event.index] = {
+                snapshot2.content[event.index] = {
                   ...snapshotContent,
                   text: (snapshotContent.text || "") + event.delta.text
                 };
@@ -83472,7 +85286,7 @@ var MessageStream = /* @__PURE__ */ (() => {
             }
             case "citations_delta": {
               if (snapshotContent?.type === "text") {
-                snapshot.content[event.index] = {
+                snapshot2.content[event.index] = {
                   ...snapshotContent,
                   citations: [...snapshotContent.citations ?? [], event.delta.citation]
                 };
@@ -83482,13 +85296,13 @@ var MessageStream = /* @__PURE__ */ (() => {
             case "input_json_delta": {
               if (snapshotContent && tracksToolInput2(snapshotContent)) {
                 const jsonBuf = (snapshotContent[JSON_BUF_PROPERTY] || "") + event.delta.partial_json;
-                snapshot.content[event.index] = withLazyInput(snapshotContent, jsonBuf);
+                snapshot2.content[event.index] = withLazyInput(snapshotContent, jsonBuf);
               }
               break;
             }
             case "thinking_delta": {
               if (snapshotContent?.type === "thinking") {
-                snapshot.content[event.index] = {
+                snapshot2.content[event.index] = {
                   ...snapshotContent,
                   thinking: snapshotContent.thinking + event.delta.thinking
                 };
@@ -83497,7 +85311,7 @@ var MessageStream = /* @__PURE__ */ (() => {
             }
             case "signature_delta": {
               if (snapshotContent?.type === "thinking") {
-                snapshot.content[event.index] = {
+                snapshot2.content[event.index] = {
                   ...snapshotContent,
                   signature: event.delta.signature
                 };
@@ -83507,10 +85321,10 @@ var MessageStream = /* @__PURE__ */ (() => {
             default:
               checkNever(event.delta);
           }
-          return snapshot;
+          return snapshot2;
         }
         case "content_block_stop": {
-          const snapshotContent = snapshot.content.at(event.index);
+          const snapshotContent = snapshot2.content.at(event.index);
           if (snapshotContent && tracksToolInput2(snapshotContent) && JSON_BUF_PROPERTY in snapshotContent) {
             Object.defineProperty(snapshotContent, "input", {
               value: snapshotContent.input,
@@ -83519,10 +85333,10 @@ var MessageStream = /* @__PURE__ */ (() => {
               writable: true
             });
           }
-          return snapshot;
+          return snapshot2;
         }
         default:
-          return snapshot;
+          return snapshot2;
       }
     }, Symbol.asyncIterator)]() {
       const pushQueue = [];
@@ -87531,12 +89345,12 @@ function requireSecureTokenEndpoint(baseURL) {
   throw new WorkloadIdentityError(`Refusing to send credential over non-https token endpoint "${baseURL}"`);
 }
 async function parseTokenResponse(resp, requestId) {
-  const text2 = await readLimitedText(resp);
+  const text3 = await readLimitedText(resp);
   let data;
   try {
-    data = JSON.parse(text2);
+    data = JSON.parse(text3);
   } catch {
-    throw new WorkloadIdentityError(`Token endpoint returned non-JSON response (status ${resp.status})`, resp.status, redactSensitive(text2), requestId);
+    throw new WorkloadIdentityError(`Token endpoint returned non-JSON response (status ${resp.status})`, resp.status, redactSensitive(text3), requestId);
   }
   if (!data.access_token) {
     throw new WorkloadIdentityError(`Token endpoint response missing access_token: ${JSON.stringify(redactSensitive(data))}`, resp.status, redactSensitive(data), requestId);
@@ -88011,8 +89825,8 @@ function oidcFederationProvider(config) {
     }
     const requestId = resp.headers.get("Request-Id");
     if (!resp.ok) {
-      const text2 = await resp.text().catch(() => "");
-      const redacted = redactSensitive(text2);
+      const text3 = await resp.text().catch(() => "");
+      const redacted = redactSensitive(text3);
       let hint = "";
       if (resp.status === 401) {
         const hintMiddle = config.workspaceId ? "" : "If your federation rule is scoped to multiple workspaces, set the ANTHROPIC_WORKSPACE_ID environment variable, the 'workspace_id' config key, or the `workspaceId` option. ";
@@ -88085,8 +89899,8 @@ function userOAuthProvider(config) {
     }
     const requestId = resp.headers.get("Request-Id");
     if (!resp.ok) {
-      const text2 = await resp.text().catch(() => "");
-      throw new WorkloadIdentityError(`User OAuth refresh failed (HTTP ${resp.status}): ${redactSensitive(text2)}`, resp.status, redactSensitive(text2), requestId);
+      const text3 = await resp.text().catch(() => "");
+      throw new WorkloadIdentityError(`User OAuth refresh failed (HTTP ${resp.status}): ${redactSensitive(text3)}`, resp.status, redactSensitive(text3), requestId);
     }
     const data = await parseTokenResponse(resp, requestId);
     const expiresIn = Number(data.expires_in);
@@ -88902,7 +90716,7 @@ var BaseAnthropic = /* @__PURE__ */ (() => {
           if (!headers.has(k))
             headers.set(k, v);
         }
-        const existing = headers.get("anthropic-beta")?.split(",").map((s) => s.trim());
+        const existing = headers.get("anthropic-beta")?.split(",").map((s2) => s2.trim());
         if (!existing?.includes(OAUTH_API_BETA_HEADER)) {
           headers.set("anthropic-beta", [...existing ?? [], OAUTH_API_BETA_HEADER].join(","));
         }
@@ -89105,7 +90919,7 @@ var BaseAnthropic = /* @__PURE__ */ (() => {
       const request = this.makeTracedRequest(options, null);
       return new PagePromise(this, request, Page2);
     }
-    async fetchWithTimeout(url, init, ms, controller, requestOptions, logCtx) {
+    async fetchWithTimeout(url, init, ms2, controller, requestOptions, logCtx) {
       const { signal, method, ...options } = init || {};
       const abort = this._makeAbort(controller);
       if (signal) {
@@ -89124,7 +90938,7 @@ var BaseAnthropic = /* @__PURE__ */ (() => {
       }
       const baseFetch = this.fetch;
       const timedFetch = async (innerUrl, innerInit) => {
-        const timeout = setTimeout(abort, ms);
+        const timeout = setTimeout(abort, ms2);
         try {
           return await baseFetch.call(void 0, innerUrl, innerInit);
         } finally {
@@ -89827,8 +91641,8 @@ async function askClaude(client, messages, effort) {
     messages
   }).finalMessage();
   if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") return { message, result: null };
-  const text2 = message.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-  return { message, result: JSON.parse(text2) };
+  const text3 = message.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  return { message, result: JSON.parse(text3) };
 }
 async function runPlanReview(env, { clientId, planUpdatedAt }, { reconcile, addSpend: addSpend2, notify, client, now = Date.now() } = {}) {
   const c = JSON.parse(await env.page_content.get(`client:${clientId}`) || "null");
@@ -90016,8 +91830,8 @@ async function read(env, { prompt, base64, mimeType, schema, effort, client }) {
   if (message.stop_reason === "refusal" || message.stop_reason === "max_tokens") {
     throw new Error(`Claude: ${message.stop_reason}`);
   }
-  const text2 = message.content.filter((b) => b.type === "text").map((b) => b.text).join("");
-  return { result: JSON.parse(text2), usd };
+  const text3 = message.content.filter((b) => b.type === "text").map((b) => b.text).join("");
+  return { result: JSON.parse(text3), usd };
 }
 var claudeReaderAvailable = (env) => Boolean(env.ANTHROPIC_API_KEY);
 function readLabsWithClaude(env, { prompt, base64, mimeType, client }) {
@@ -90090,12 +91904,12 @@ function normalizeAiris(p) {
   const analysis = {
     constitution: str2(a.constitution, 200),
     summary: str2(a.summary, 700),
-    systems: (Array.isArray(a.systems) ? a.systems : []).slice(0, 10).map((s) => ({
-      key: str2(s?.key, 30),
-      label: str2(s?.label, 60),
-      score: numIn(s?.score, 0, 100),
-      priority: !!s?.priority
-    })).filter((s) => s.key),
+    systems: (Array.isArray(a.systems) ? a.systems : []).slice(0, 10).map((s2) => ({
+      key: str2(s2?.key, 30),
+      label: str2(s2?.label, 60),
+      score: numIn(s2?.score, 0, 100),
+      priority: !!s2?.priority
+    })).filter((s2) => s2.key),
     drivers: (Array.isArray(a.drivers) ? a.drivers : []).slice(0, 10).map((d) => ({
       system: str2(d?.system, 30),
       strength: ["high", "medium", "low"].includes(d?.strength) ? d.strength : "low",
@@ -90105,7 +91919,7 @@ function normalizeAiris(p) {
     })).filter((d) => d.action || d.observation),
     eatMore: list3(a.eatMore, 15, 80),
     eatLess: list3(a.eatLess, 15, 80),
-    supplements: (Array.isArray(a.supplements) ? a.supplements : []).slice(0, 8).map((s) => ({ name: str2(s?.name, 80), dosage: str2(s?.dosage, 60) })).filter((s) => s.name),
+    supplements: (Array.isArray(a.supplements) ? a.supplements : []).slice(0, 8).map((s2) => ({ name: str2(s2?.name, 80), dosage: str2(s2?.dosage, 60) })).filter((s2) => s2.name),
     recommendedTests: list3(a.recommendedTests, 10, 120),
     notices: (Array.isArray(a.notices) ? a.notices : []).slice(0, 6).map((n) => ({ level: n?.level === "critical" ? "critical" : "caution", title: str2(n?.title, 100), body: str2(n?.body, 300) })).filter((n) => n.title),
     eyeReferral: ["none", "routine", "soon", "urgent"].includes(a.eyeReferral) ? a.eyeReferral : "none"
@@ -90115,7 +91929,7 @@ function normalizeAiris(p) {
 }
 var SITE_SOURCES = { daotslabna: "daotslabna.com", lifeprotocols: "life-protocols.com" };
 var pick2 = (v, allowed) => allowed.includes(v) ? v : null;
-var pickList = (v, allowed) => Array.isArray(v) ? [...new Set(v.filter((x) => allowed.includes(x)))].slice(0, 12) : [];
+var pickList2 = (v, allowed) => Array.isArray(v) ? [...new Set(v.filter((x) => allowed.includes(x)))].slice(0, 12) : [];
 var SITE_CONDITIONS = ["hypertension", "diabetes", "thyroid", "autoimmune", "kidney", "liver", "cardiovascular", "pregnancy", "breastfeeding", "none", "other"];
 var SITE_MEDS = ["anticoagulants", "statins", "ssri", "hormone_therapy", "thyroid_meds", "none", "other"];
 var SITE_ALLERGIES = ["shellfish", "soy", "gluten", "lactose", "nuts", "none", "other"];
@@ -90132,13 +91946,13 @@ function normalizeSiteQuiz(raw) {
     activity: pick2(a.activity, ["regular", "moderate", "rare"]),
     diet: pick2(a.diet, ["omnivore", "vegetarian", "vegan", "keto", "other"]),
     diet_other: str2(a.diet_other, 120),
-    conditions: pickList(a.conditions, SITE_CONDITIONS),
+    conditions: pickList2(a.conditions, SITE_CONDITIONS),
     conditions_other: str2(a.conditions_other, 200),
-    medications: pickList(a.medications, SITE_MEDS),
+    medications: pickList2(a.medications, SITE_MEDS),
     medications_other: str2(a.medications_other, 200),
-    allergies: pickList(a.allergies, SITE_ALLERGIES),
+    allergies: pickList2(a.allergies, SITE_ALLERGIES),
     allergies_other: str2(a.allergies_other, 200),
-    symptoms: pickList(a.symptoms, SITE_SYMPTOMS),
+    symptoms: pickList2(a.symptoms, SITE_SYMPTOMS),
     symptoms_other: str2(a.symptoms_other, 200),
     priority: pick2(a.priority, ["otshalvane", "longevity", "energy", "skin", "sleep", "cognition", "joints"]),
     weight_goal: pick2(a.weight_goal, ["1-5", "5-10", "10-20", "20+"]),
@@ -90151,6 +91965,30 @@ function normalizeSiteQuiz(raw) {
   };
   if (!answers2.sex && !answers2.weight_kg) return null;
   return { answers: answers2, protocol };
+}
+var XB_GOALS = ["fat", "tone", "belly", "cellulite", "drain", "muscle", "back", "massage", "energy", "antiage"];
+var XB_COND = ["diabetes", "bp", "thyroid", "gut", "cholesterol", "anemia", "menopause", "postpartum", "stress", "desk"];
+var XB_INTOL = ["lactose", "gluten", "nuts", "eggs", "fish"];
+var XB_FOCUS = ["abs", "glutes", "legs", "arms", "back", "chest"];
+function normalizeXbStudio(raw) {
+  const p = raw.profile && typeof raw.profile === "object" ? raw.profile : {};
+  const year = (/* @__PURE__ */ new Date()).getUTCFullYear();
+  const profile = {
+    name: str2(p.name, 60),
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str2(p.email, 120)) ? str2(p.email, 120).toLowerCase() : "",
+    sex: pick2(p.sex, ["F", "M"]),
+    by: numIn(p.by, year - 100, year - 12),
+    h: numIn(p.h, 100, 230),
+    w: numIn(p.w, 30, 250),
+    goals: pickList2(p.goals, XB_GOALS).slice(0, 3),
+    fit: pick2(p.fit, ["low", "mid", "high"]),
+    diet: pick2(p.diet, ["omni", "vegetarian", "vegan"]),
+    intol: pickList2(p.intol, XB_INTOL),
+    cond: pickList2(p.cond, XB_COND),
+    focus: pickList2(p.focus, XB_FOCUS)
+  };
+  if (!profile.goals.length && !profile.w && !profile.sex) return null;
+  return { studio: str2(raw.studio, 80), profile };
 }
 function normalizeHandoff(raw, now = /* @__PURE__ */ new Date()) {
   if (!raw || typeof raw !== "object") return null;
@@ -90166,6 +92004,10 @@ function normalizeHandoff(raw, now = /* @__PURE__ */ new Date()) {
   if (SITE_SOURCES[raw.source]) {
     const body = normalizeSiteQuiz(raw);
     return body ? { v: 1, source: raw.source, at, ...body } : null;
+  }
+  if (raw.source === "xbstudio") {
+    const body = normalizeXbStudio(raw);
+    return body ? { v: 1, source: "xbstudio", at, ...body } : null;
   }
   return null;
 }
@@ -90186,6 +92028,13 @@ function handoffToFacts(h) {
       source: "airis",
       status: "confirmed"
     }];
+  }
+  if (h.source === "xbstudio") {
+    const facts2 = [];
+    if (h.profile?.w) facts2.push({ kind: "weight", value: h.profile.w, unit: "kg", at: h.at, source: "xbstudio", status: "confirmed" });
+    const lines = xbLines(h);
+    if (lines.length) facts2.push({ kind: "site_quiz", value: { site: `XB-Studio${h.studio ? ` (${h.studio})` : ""}`, lines, cautions: [] }, at: h.at, source: "xbstudio", status: "confirmed" });
+    return facts2;
   }
   if (SITE_SOURCES[h.source]) {
     const facts2 = [];
@@ -90208,7 +92057,7 @@ var SPORT = {
   "very-active": "\u0412\u0438\u0441\u043E\u043A\u0430 (5\u20137 \u0434\u043D\u0438 \u0441\u0435\u0434\u043C\u0438\u0447\u043D\u043E)"
 };
 var STRESS = { low: "\u041D\u0438\u0441\u043A\u043E", moderate: "\u0421\u0440\u0435\u0434\u043D\u043E", high: "\u0412\u0438\u0441\u043E\u043A\u043E", "very-high": "\u0412\u0438\u0441\u043E\u043A\u043E" };
-var GOALS2 = { "\u041E\u0442\u0441\u043B\u0430\u0431\u0432\u0430\u043D\u0435": "\u041E\u0442\u0441\u043B\u0430\u0431\u0432\u0430\u043D\u0435", "\u041F\u043E\u0434\u043E\u0431\u0440\u044F\u0432\u0430\u043D\u0435 \u043D\u0430 \u0437\u0434\u0440\u0430\u0432\u0435\u0442\u043E": "\u041F\u043E\u0434\u043E\u0431\u0440\u044F\u0432\u0430\u043D\u0435 \u043D\u0430 \u0437\u0434\u0440\u0430\u0432\u0435\u0442\u043E" };
+var GOALS3 = { "\u041E\u0442\u0441\u043B\u0430\u0431\u0432\u0430\u043D\u0435": "\u041E\u0442\u0441\u043B\u0430\u0431\u0432\u0430\u043D\u0435", "\u041F\u043E\u0434\u043E\u0431\u0440\u044F\u0432\u0430\u043D\u0435 \u043D\u0430 \u0437\u0434\u0440\u0430\u0432\u0435\u0442\u043E": "\u041F\u043E\u0434\u043E\u0431\u0440\u044F\u0432\u0430\u043D\u0435 \u043D\u0430 \u0437\u0434\u0440\u0430\u0432\u0435\u0442\u043E" };
 var DIET = { "\u0412\u0435\u0433\u0435\u0442\u0430\u0440\u0438\u0430\u043D\u0441\u043A\u0438": "\u0412\u0435\u0433\u0435\u0442\u0430\u0440\u0438\u0430\u043D\u0441\u043A\u0430", "\u0412\u0435\u0433\u0430\u043D": "\u0412\u0435\u0433\u0430\u043D", "\u0418\u043D\u0442\u0435\u0440\u043C\u0438\u0442\u0435\u043D\u0442\u0435\u043D \u0444\u0430\u0441\u0442\u0438\u043D\u0433": "\u0424\u0430\u0441\u0442\u0438\u043D\u0433", "\u041A\u0435\u0442\u043E": "\u041A\u0435\u0442\u043E", "\u0421\u0440\u0435\u0434\u0438\u0437\u0435\u043C\u043D\u043E\u043C\u043E\u0440\u0441\u043A\u0430": "\u0421\u0440\u0435\u0434\u0438\u0437\u0435\u043C\u043D\u043E\u043C\u043E\u0440\u0441\u043A\u0430" };
 var HABIT_TO = {
   "\u041F\u0440\u0435\u0441\u043A\u0430\u0447\u0430\u043D\u0435 \u043D\u0430 \u0437\u0430\u043A\u0443\u0441\u043A\u0430": ["eatingHabits", "\u041D\u0435 \u0437\u0430\u043A\u0443\u0441\u0432\u0430\u043C"],
@@ -90224,7 +92073,7 @@ function airisPrefill(q) {
   if (q.age) out.age = String(Math.round(q.age));
   if (q.height) out.height = String(Math.round(q.height));
   if (q.weight) out.weight = String(q.weight);
-  const goals = (q.goals || []).map((g) => GOALS2[g]).filter(Boolean);
+  const goals = (q.goals || []).map((g) => GOALS3[g]).filter(Boolean);
   if (goals.length) out.goal = [...new Set(goals)];
   if (SPORT[q.activityLevel]) out.sportActivity = SPORT[q.activityLevel];
   if (STRESS[q.stressLevel]) out.stressLevel = STRESS[q.stressLevel];
@@ -90386,7 +92235,85 @@ function siteQuizSummary(h) {
   ].filter(Boolean);
   return { lines, cautions };
 }
+var XB_GOAL_TO = {
+  fat: "\u041E\u0442\u0441\u043B\u0430\u0431\u0432\u0430\u043D\u0435",
+  belly: "\u0418\u0437\u0447\u0438\u0441\u0442\u0432\u0430\u043D\u0435 \u043D\u0430 \u043A\u043E\u0440\u0435\u043C\u043D\u0438\u0442\u0435 \u043C\u0430\u0437\u043D\u0438\u043D\u0438",
+  tone: "\u0421\u0442\u044F\u0433\u0430\u043D\u0435 \u0438 \u043E\u0444\u043E\u0440\u043C\u044F\u043D\u0435 \u043D\u0430 \u0442\u044F\u043B\u043E\u0442\u043E",
+  muscle: "\u0421\u0442\u044F\u0433\u0430\u043D\u0435 \u0438 \u043E\u0444\u043E\u0440\u043C\u044F\u043D\u0435 \u043D\u0430 \u0442\u044F\u043B\u043E\u0442\u043E",
+  cellulite: "\u0410\u043D\u0442\u0438\u0446\u0435\u043B\u0443\u043B\u0438\u0442\u043D\u0430 \u043F\u0440\u043E\u0433\u0440\u0430\u043C\u0430",
+  drain: "\u0414\u0435\u0442\u043E\u043A\u0441 \u0438 \u043F\u0440\u043E\u0447\u0438\u0441\u0442\u0432\u0430\u043D\u0435",
+  antiage: "\u0410\u043D\u0442\u0438\u0435\u0439\u0434\u0436\u0438\u043D\u0433",
+  back: "\u041F\u043E\u0434\u043E\u0431\u0440\u044F\u0432\u0430\u043D\u0435 \u043D\u0430 \u0437\u0434\u0440\u0430\u0432\u0435\u0442\u043E",
+  massage: "\u041F\u043E\u0434\u043E\u0431\u0440\u044F\u0432\u0430\u043D\u0435 \u043D\u0430 \u0437\u0434\u0440\u0430\u0432\u0435\u0442\u043E",
+  energy: "\u041F\u043E\u0434\u043E\u0431\u0440\u044F\u0432\u0430\u043D\u0435 \u043D\u0430 \u0437\u0434\u0440\u0430\u0432\u0435\u0442\u043E"
+};
+var XB_GOAL_TEXT = {
+  fat: "\u043E\u0442\u0441\u043B\u0430\u0431\u0432\u0430\u043D\u0435",
+  tone: "\u0441\u0442\u044F\u0433\u0430\u043D\u0435 \u0438 \u0442\u043E\u043D\u0443\u0441",
+  belly: "\u043F\u043B\u043E\u0441\u044A\u043A \u043A\u043E\u0440\u0435\u043C",
+  cellulite: "\u0430\u043D\u0442\u0438\u0446\u0435\u043B\u0443\u043B\u0438\u0442\u0435\u043D \u0435\u0444\u0435\u043A\u0442",
+  drain: "\u043E\u0442\u0432\u043E\u0434\u043D\u044F\u0432\u0430\u043D\u0435",
+  muscle: "\u043C\u0443\u0441\u043A\u0443\u043B\u043D\u0430 \u043C\u0430\u0441\u0430 \u0438 \u0441\u0438\u043B\u0430",
+  back: "\u0437\u0434\u0440\u0430\u0432 \u0433\u0440\u044A\u0431 \u0438 \u0441\u0442\u043E\u0439\u043A\u0430",
+  massage: "\u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435",
+  energy: "\u0435\u043D\u0435\u0440\u0433\u0438\u044F \u0438 \u043F\u043E-\u043C\u0430\u043B\u043A\u043E \u0441\u0442\u0440\u0435\u0441",
+  antiage: "\u0441\u0442\u0435\u0433\u043D\u0430\u0442\u0430 \u043A\u043E\u0436\u0430 \u0438 \u043F\u043E\u0434\u043C\u043B\u0430\u0434\u044F\u0432\u0430\u043D\u0435"
+};
+var XB_HEALTH = {
+  diabetes: "\u0414\u0438\u0430\u0431\u0435\u0442 / \u0418\u043D\u0441\u0443\u043B\u0438\u043D\u043E\u0432\u0430 \u0440\u0435\u0437\u0438\u0441\u0442\u0435\u043D\u0442\u043D\u043E\u0441\u0442",
+  thyroid: "\u0429\u0438\u0442\u043E\u0432\u0438\u0434\u043D\u0430 \u0436\u043B\u0435\u0437\u0430 (\u0425\u0430\u0448\u0438\u043C\u043E\u0442\u043E \u0438 \u0434\u0440.)",
+  gut: "\u0425\u0440\u0430\u043D\u043E\u0441\u043C\u0438\u043B\u0430\u0442\u0435\u043B\u043D\u0438 \u043F\u0440\u043E\u0431\u043B\u0435\u043C\u0438",
+  bp: "\u0421\u044A\u0440\u0434\u0435\u0447\u043D\u043E-\u0441\u044A\u0434\u043E\u0432\u0438 \u0437\u0430\u0431\u043E\u043B\u044F\u0432\u0430\u043D\u0438\u044F",
+  cholesterol: "\u041C\u0435\u0442\u0430\u0431\u043E\u043B\u0438\u0442\u043D\u0438 \u043D\u0430\u0440\u0443\u0448\u0435\u043D\u0438\u044F",
+  anemia: "\u0410\u043D\u0435\u043C\u0438\u044F",
+  menopause: "\u041C\u0435\u043D\u043E\u043F\u0430\u0443\u0437\u0430",
+  postpartum: "\u0421\u043B\u0435\u0434 \u0431\u0440\u0435\u043C\u0435\u043D\u043D\u043E\u0441\u0442"
+};
+var XB_INTOL_TEXT = { lactose: "\u043B\u0430\u043A\u0442\u043E\u0437\u0430", gluten: "\u0433\u043B\u0443\u0442\u0435\u043D", nuts: "\u044F\u0434\u043A\u0438", eggs: "\u044F\u0439\u0446\u0430", fish: "\u0440\u0438\u0431\u0430 \u0438 \u043C\u043E\u0440\u0441\u043A\u0438 \u0434\u0430\u0440\u043E\u0432\u0435" };
+var XB_FIT = { low: "\u041D\u0438\u0441\u043A\u0430 (1\u20132 \u0434\u043D\u0438 \u0441\u0435\u0434\u043C\u0438\u0447\u043D\u043E)", mid: "\u041D\u0438\u0441\u043A\u0430 (1\u20132 \u0434\u043D\u0438 \u0441\u0435\u0434\u043C\u0438\u0447\u043D\u043E)", high: "\u0421\u0440\u0435\u0434\u043D\u0430 (2\u20134 \u0434\u043D\u0438 \u0441\u0435\u0434\u043C\u0438\u0447\u043D\u043E)" };
+var XB_COND_TEXT = { stress: "\u0441\u0442\u0440\u0435\u0441 \u0438\u043B\u0438 \u043B\u043E\u0448 \u0441\u044A\u043D", desk: "\u0441\u0435\u0434\u044F\u0449\u0430 \u0440\u0430\u0431\u043E\u0442\u0430" };
+function xbPrefill(h) {
+  const p = h?.profile;
+  if (!p) return {};
+  const out = {};
+  if (p.name) out.name = p.name;
+  if (p.email) out.email = p.email;
+  if (p.sex) out.gender = p.sex === "F" ? "\u0416\u0435\u043D\u0430" : "\u041C\u044A\u0436";
+  if (p.by) out.age = String(new Date(h.at || Date.now()).getUTCFullYear() - p.by);
+  if (p.h) out.height = String(Math.round(p.h));
+  if (p.w) out.weight = String(p.w);
+  const goals = [...new Set(p.goals.map((g) => XB_GOAL_TO[g]).filter(Boolean))];
+  if (p.cond.includes("postpartum")) goals.push("\u0412\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435 \u043D\u0430 \u0442\u044F\u043B\u043E\u0442\u043E \u0441\u043B\u0435\u0434 \u0431\u0440\u0435\u043C\u0435\u043D\u043D\u043E\u0441\u0442");
+  if (goals.length) out.goal = goals;
+  if (XB_FIT[p.fit]) out.sportActivity = XB_FIT[p.fit];
+  if (p.cond.includes("stress")) out.stressLevel = "\u0412\u0438\u0441\u043E\u043A\u043E";
+  if (p.diet) out.dietPreference = [{ omni: "\u041D\u044F\u043C\u0430\u043C \u043F\u0440\u0435\u0434\u043F\u043E\u0447\u0438\u0442\u0430\u043D\u0438\u044F", vegetarian: "\u0412\u0435\u0433\u0435\u0442\u0430\u0440\u0438\u0430\u043D\u0441\u043A\u0430", vegan: "\u0412\u0435\u0433\u0430\u043D" }[p.diet]];
+  if (p.intol.length) out.dietDislike = p.intol.map((x) => XB_INTOL_TEXT[x]).join(", ");
+  const health = [...new Set(p.cond.map((c) => XB_HEALTH[c]).filter(Boolean))];
+  if (p.intol.length) health.push("\u0410\u043B\u0435\u0440\u0433\u0438\u0438 \u0438 \u0445\u0440\u0430\u043D\u0438\u0442\u0435\u043B\u043D\u0430 \u043D\u0435\u043F\u043E\u043D\u043E\u0441\u0438\u043C\u043E\u0441\u0442");
+  if (health.length) out.healthConditions = health;
+  if (p.cond.includes("bp")) out["healthConditions_\u0421\u044A\u0440\u0434\u0435\u0447\u043D\u043E-\u0441\u044A\u0434\u043E\u0432\u0438 \u0437\u0430\u0431\u043E\u043B\u044F\u0432\u0430\u043D\u0438\u044F"] = HYPERTENSION_OPTION;
+  if (p.cond.includes("cholesterol")) out["healthConditions_\u041C\u0435\u0442\u0430\u0431\u043E\u043B\u0438\u0442\u043D\u0438 \u043D\u0430\u0440\u0443\u0448\u0435\u043D\u0438\u044F"] = "\u0414\u0438\u0441\u043B\u0438\u043F\u0438\u0434\u0435\u043C\u0438\u044F (\u0432\u0438\u0441\u043E\u043A \u0445\u043E\u043B\u0435\u0441\u0442\u0435\u0440\u043E\u043B \u0438\u043B\u0438 \u0442\u0440\u0438\u0433\u043B\u0438\u0446\u0435\u0440\u0438\u0434\u0438)";
+  const notes = [
+    p.goals.length ? `\u0446\u0435\u043B\u0438: ${p.goals.map((g) => XB_GOAL_TEXT[g]).join(", ")}` : "",
+    "\u0442\u0440\u0435\u043D\u0438\u0440\u0430 EMS (XBODY) \u0432 \u0441\u0442\u0443\u0434\u0438\u043E",
+    p.cond.includes("desk") ? "\u0441\u0435\u0434\u044F\u0449\u0430 \u0440\u0430\u0431\u043E\u0442\u0430" : ""
+  ].filter(Boolean);
+  out.additionalNotes = `\u041E\u0442 \u0441\u0442\u0443\u0434\u0438\u043E\u0442\u043E${h.studio ? ` ${h.studio}` : ""} (XB-Studio): ${notes.join("; ")}`.slice(0, 800);
+  return out;
+}
+function xbLines(h) {
+  const p = h.profile;
+  return [
+    p.goals.length ? `\u0446\u0435\u043B\u0438: ${p.goals.map((g) => XB_GOAL_TEXT[g]).join(", ")}` : "",
+    "\u0442\u0440\u0435\u043D\u0438\u0440\u0430 EMS \u0432 \u0441\u0442\u0443\u0434\u0438\u043E" + (h.studio ? ` (${h.studio})` : ""),
+    p.diet && p.diet !== "omni" ? `\u0440\u0435\u0436\u0438\u043C: ${p.diet === "vegan" ? "\u0432\u0435\u0433\u0430\u043D\u0441\u043A\u043E" : "\u0432\u0435\u0433\u0435\u0442\u0430\u0440\u0438\u0430\u043D\u0441\u043A\u043E"}` : "",
+    p.intol.length ? `\u043D\u0435\u043F\u043E\u043D\u043E\u0441\u0438\u043C\u043E\u0441\u0442\u0438: ${p.intol.map((x) => XB_INTOL_TEXT[x]).join(", ")}` : "",
+    p.cond.length ? `\u0434\u0430 \u0441\u0435 \u0438\u043C\u0430 \u043F\u0440\u0435\u0434\u0432\u0438\u0434: ${p.cond.map((c) => XB_HEALTH[c] || XB_COND_TEXT[c] || c).join(", ")}` : ""
+  ].filter(Boolean);
+}
 function prefillFor(h) {
+  if (h?.source === "xbstudio") return xbPrefill(h);
   if (h?.source === "airis") return airisPrefill(h.questionnaire);
   if (SITE_SOURCES[h?.source]) return sitePrefill(h);
   return {};
@@ -90398,6 +92325,14 @@ function handoffPreview(h) {
       source: "emoeat",
       title: "\u0415\u043C\u043E\u0446\u0438\u043E\u043D\u0430\u043B\u0435\u043D \u043F\u0440\u043E\u0444\u0438\u043B (EmoEat)",
       lines: [h.profile.archetype?.name ? `\u0410\u0440\u0445\u0435\u0442\u0438\u043F: ${h.profile.archetype.name}` : "", h.profile.intensity ? `\u0418\u043D\u0442\u0435\u043D\u0437\u0438\u0442\u0435\u0442: ${h.profile.intensity}` : "", h.profile.drivers.length ? `\u0414\u0432\u0438\u0433\u0430\u0442\u0435\u043B\u0438: ${h.profile.drivers.join(", ")}` : ""].filter(Boolean),
+      at: h.at
+    };
+  }
+  if (h.source === "xbstudio") {
+    return {
+      source: "xbstudio",
+      title: `\u041F\u0440\u043E\u0444\u0438\u043B \u043E\u0442 \u0441\u0442\u0443\u0434\u0438\u043E\u0442\u043E${h.studio ? ` ${h.studio}` : ""}`,
+      lines: [...xbLines(h).slice(0, 3), "\u041D\u043E\u0432 \u043F\u0440\u043E\u0444\u0438\u043B: \u043E\u0442\u0433\u043E\u0432\u043E\u0440\u0438\u0442\u0435 \u043F\u043E\u043F\u044A\u043B\u0432\u0430\u0442 \u0432\u044A\u043F\u0440\u043E\u0441\u043D\u0438\u043A\u0430 \u2014 \u0432\u044A\u043F\u0440\u043E\u0441\u0438\u0442\u0435, \u043D\u0430 \u043A\u043E\u0438\u0442\u043E \u0432\u0435\u0447\u0435 \u0441\u0438 \u043E\u0442\u0433\u043E\u0432\u043E\u0440\u0438\u043B(\u0430), \u043D\u0435 \u0441\u0435 \u0437\u0430\u0434\u0430\u0432\u0430\u0442 \u043E\u0442\u043D\u043E\u0432\u043E."],
       at: h.at
     };
   }
@@ -90420,7 +92355,7 @@ function handoffPreview(h) {
     title: "\u0418\u0440\u0438\u0441\u043E\u0432 \u0430\u043D\u0430\u043B\u0438\u0437 (IrisMap)",
     lines: [
       a.constitution ? `\u041A\u043E\u043D\u0441\u0442\u0438\u0442\u0443\u0446\u0438\u044F: ${a.constitution}` : "",
-      a.systems.filter((s) => s.priority).length ? `\u0424\u043E\u043A\u0443\u0441: ${a.systems.filter((s) => s.priority).map((s) => s.label || s.key).join(", ")}` : "",
+      a.systems.filter((s2) => s2.priority).length ? `\u0424\u043E\u043A\u0443\u0441: ${a.systems.filter((s2) => s2.priority).map((s2) => s2.label || s2.key).join(", ")}` : "",
       a.drivers.length ? `\u0425\u0440\u0430\u043D\u0438\u0442\u0435\u043B\u043D\u0438 \u043D\u0430\u0441\u043E\u043A\u0438: ${a.drivers.length}` : "",
       "\u041E\u0442\u0433\u043E\u0432\u043E\u0440\u0438\u0442\u0435 \u043E\u0442 \u0432\u044A\u043F\u0440\u043E\u0441\u043D\u0438\u043A\u0430 \u043F\u043E\u043F\u044A\u043B\u0432\u0430\u0442 \u0432\u044A\u043F\u0440\u043E\u0441\u043D\u0438\u043A\u0430 \u043D\u0430 Nutriin \u2014 \u043C\u043E\u0436\u0435\u0448 \u0434\u0430 \u0433\u0438 \u043F\u0440\u043E\u043C\u0435\u043D\u0438\u0448."
     ].filter(Boolean),
@@ -90504,20 +92439,20 @@ var LAB_PROBLEMS = {
   )
 };
 var DEVICE_PROBLEMS = {
-  recovery_low: (s) => problem(
+  recovery_low: (s2) => problem(
     "Sleep",
     60,
     "\u041D\u0435\u0434\u043E\u0441\u0442\u0430\u0442\u044A\u0447\u043D\u043E \u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435",
-    s.text,
+    s2.text,
     "\u041F\u043E-\u0433\u043E\u043B\u044F\u043C \u0434\u0435\u0444\u0438\u0446\u0438\u0442 \u0432 \u0442\u043E\u0437\u0438 \u043F\u0435\u0440\u0438\u043E\u0434 \u0437\u0430\u0431\u0430\u0432\u044F \u0440\u0435\u0437\u0443\u043B\u0442\u0430\u0442\u0430 \u0438 \u0432\u0434\u0438\u0433\u0430 \u0430\u043F\u0435\u0442\u0438\u0442\u0430.",
     "\u0421\u0442\u0430\u0431\u0438\u043B\u0435\u043D \u043F\u0443\u043B\u0441 \u0438 \u043F\u043E-\u0434\u043E\u0431\u0440\u043E \u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435",
     "DEV_RECOVERY"
   ),
-  lean_loss: (s) => problem(
+  lean_loss: (s2) => problem(
     "Nutrition",
     64,
     "\u0417\u0430\u0433\u0443\u0431\u0430 \u043D\u0430 \u043C\u0443\u0441\u043A\u0443\u043B\u043D\u0430 \u043C\u0430\u0441\u0430",
-    s.text,
+    s2.text,
     "\u041F\u043E-\u0431\u0430\u0432\u043D\u0430 \u043E\u0431\u043C\u044F\u043D\u0430 \u0438 \u0435\u0444\u0435\u043A\u0442 \u201E\u0439\u043E-\u0439\u043E\u201C.",
     "\u041E\u0442\u0441\u043B\u0430\u0431\u0432\u0430\u043D\u0435 \u043E\u0442 \u043C\u0430\u0437\u043D\u0438\u043D\u0438, \u043D\u0435 \u043E\u0442 \u043C\u0443\u0441\u043A\u0443\u043B\u0438",
     "DEV_LEAN"
@@ -90534,7 +92469,7 @@ function sourceOfCode(code, codeSources, baseProfile) {
 function dimensionScores(problems) {
   const out = {};
   for (const d of DIMENSIONS) {
-    const load = problems.filter((p) => p.category === d.key && !p.preventive).reduce((s, p) => s + Math.max(0, p.severityValue - 35) * 0.8, 0);
+    const load = problems.filter((p) => p.category === d.key && !p.preventive).reduce((s2, p) => s2 + Math.max(0, p.severityValue - 35) * 0.8, 0);
     out[d.key] = Math.max(15, Math.min(100, Math.round(100 - load)));
   }
   return out;
@@ -90551,8 +92486,8 @@ function reanalyze(baseData, enrichedData, energy = {}, sex = "X") {
     if (l.key === "hdl" && labCodes.has("DYSL")) continue;
     extra.push({ ...LAB_PROBLEMS[l.key](l), sources: ["labs"] });
   }
-  for (const s of d.essence?.signals || []) {
-    if (DEVICE_PROBLEMS[s.code]) extra.push({ ...DEVICE_PROBLEMS[s.code](s), sources: ["device"] });
+  for (const s2 of d.essence?.signals || []) {
+    if (DEVICE_PROBLEMS[s2.code]) extra.push({ ...DEVICE_PROBLEMS[s2.code](s2), sources: ["device"] });
   }
   const hypotheses = d.crossCheck?.hypotheses || [];
   const confirmed = hypotheses.filter((h) => h.status === "confirmed");
@@ -90799,11 +92734,11 @@ function huaweiPoints(json2) {
   const out = [];
   for (const set of sets) {
     for (const p of set.samplePoints || set.samplePoint || []) {
-      const ms = huaweiMs(p.endTime ?? p.startTime);
-      if (!ms) continue;
+      const ms2 = huaweiMs(p.endTime ?? p.startTime);
+      if (!ms2) continue;
       const fields = huaweiFields(p.value || p.fieldValues || []);
       out.push({
-        day: ymd(new Date(ms)),
+        day: ymd(new Date(ms2)),
         fields,
         num: (...names) => {
           for (const n of names) if (fields[n] != null) return fields[n];
@@ -90849,7 +92784,7 @@ var PROVIDERS = {
       });
       await safe(async () => {
         const r = await getJson(fetchFn, `${A}/1.2/user/-/sleep/date/${range}.json`, token);
-        out.push(...facts("sleep", sumByDay((r.sleep || []).map((s) => ({ day: s.dateOfSleep, value: Number(s.minutesAsleep) / 60 }))), "fitbit", round1));
+        out.push(...facts("sleep", sumByDay((r.sleep || []).map((s2) => ({ day: s2.dateOfSleep, value: Number(s2.minutesAsleep) / 60 }))), "fitbit", round1));
       });
       await safe(async () => {
         const r = await getJson(fetchFn, `${A}/1/user/-/body/log/weight/date/${range}.json`, token);
@@ -90888,10 +92823,10 @@ var PROVIDERS = {
       });
       await safe(async () => {
         const r = await getJson(fetchFn, `${A}/sleep?${q}`, token);
-        const nights = (r.data || []).filter((s) => s.type === "long_sleep" || !s.type);
-        out.push(...facts("sleep", sumByDay(nights.map((s) => ({ day: s.day, value: Number(s.total_sleep_duration) / 3600 }))), "oura", round1));
-        out.push(...facts("hrv", nights.map((s) => ({ day: s.day, value: Number(s.average_hrv) })), "oura", Math.round));
-        out.push(...facts("resting_hr", nights.map((s) => ({ day: s.day, value: Number(s.lowest_heart_rate) })), "oura", Math.round));
+        const nights = (r.data || []).filter((s2) => s2.type === "long_sleep" || !s2.type);
+        out.push(...facts("sleep", sumByDay(nights.map((s2) => ({ day: s2.day, value: Number(s2.total_sleep_duration) / 3600 }))), "oura", round1));
+        out.push(...facts("hrv", nights.map((s2) => ({ day: s2.day, value: Number(s2.average_hrv) })), "oura", Math.round));
+        out.push(...facts("resting_hr", nights.map((s2) => ({ day: s2.day, value: Number(s2.lowest_heart_rate) })), "oura", Math.round));
       });
       await safe(async () => {
         const r = await getJson(fetchFn, `${A}/workout?${q}`, token);
@@ -90959,7 +92894,7 @@ var PROVIDERS = {
       });
       await safe(async () => {
         const b = await post("https://wbsapi.withings.net/v2/sleep", { action: "getsummary", startdateymd: ymd(from), enddateymd: ymd(to), data_fields: "total_sleep_time" });
-        out.push(...facts("sleep", sumByDay((b.series || []).map((s) => ({ day: s.date, value: Number(s.data?.total_sleep_time) / 3600 }))), "withings", round1));
+        out.push(...facts("sleep", sumByDay((b.series || []).map((s2) => ({ day: s2.date, value: Number(s2.data?.total_sleep_time) / 3600 }))), "withings", round1));
       });
       return out;
     }
@@ -91225,7 +93160,7 @@ function validateOverlayEntry(entry) {
   if (!entry.name?.trim()) errors.push("name required");
   if (!entry.nutritionKey?.trim()) errors.push("nutritionKey required");
   if (!GROUPS2.has(entry.group)) errors.push(`group must be one of ${[...GROUPS2].join(", ")}`);
-  if (!Array.isArray(entry.slots) || !entry.slots.length || entry.slots.some((s) => !SLOTS.has(s))) {
+  if (!Array.isArray(entry.slots) || !entry.slots.length || entry.slots.some((s2) => !SLOTS.has(s2))) {
     errors.push("slots must include PRO|ENG|VOL|FAT");
   }
   if (!Array.isArray(entry.timing) || !entry.timing.length || entry.timing.some((t) => !TIMINGS.has(t))) {
@@ -91338,8 +93273,8 @@ async function deleteOverlayEntry(env, id) {
 }
 
 // worker.entry.js
-var adminSpendNotify = (env) => async (text2) => {
-  await sendPushNotificationToUser("admin", { title: "AI \u0440\u0430\u0437\u0445\u043E\u0434", body: text2, url: "/admin.html", notificationType: "admin_budget" }, env);
+var adminSpendNotify = (env) => async (text3) => {
+  await sendPushNotificationToUser("admin", { title: "AI \u0440\u0430\u0437\u0445\u043E\u0434", body: text3, url: "/admin.html", notificationType: "admin_budget" }, env);
 };
 var MIN_AGE = 13;
 var MAX_AGE = 100;
@@ -91807,7 +93742,7 @@ ${protocol.emphasis.map((e) => `  - ${e}`).join("\n")}
 ${protocol.restrictions.map((r) => `  - ${r}`).join("\n")}
 
 \u{1F48A} \u041F\u0420\u041E\u0422\u041E\u041A\u041E\u041B\u041D\u0410 \u0421\u0423\u041F\u041B\u0415\u041C\u0415\u041D\u0422\u0410\u0426\u0418\u042F (\u0417\u0410\u0414\u042A\u041B\u0416\u0418\u0422\u0415\u041B\u041D\u0410 \u0411\u0410\u0417\u0410):
-${protocol.supplements.map((s) => `  - ${s.name}: ${s.dosage} | \u041A\u043E\u0433\u0430: ${s.timing}`).join("\n")}
+${protocol.supplements.map((s2) => `  - ${s2.name}: ${s2.dosage} | \u041A\u043E\u0433\u0430: ${s2.timing}`).join("\n")}
 
 \u{1F37D}\uFE0F \u041F\u0420\u0415\u041F\u041E\u0420\u042A\u0427\u0410\u041D \u0422\u0418\u041F \u0414\u0418\u0415\u0422\u0410: ${protocol.dietTypeHint}
 \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
@@ -92484,25 +94419,25 @@ function normalizePepProductDosage(dosage) {
   if (glued) return `${glued[1]} ${glued[2].toLowerCase()}`;
   return raw;
 }
-function normalizePepProductRow(row) {
+function normalizePepProductRow(row2) {
   return {
-    id: Number(row.id),
-    baseName: normalizePepProductBaseName(row.baseName ?? row.base_name ?? ""),
-    dosage: normalizePepProductDosage(row.dosage ?? ""),
-    purchasePrice: Number(row.purchasePrice ?? row.purchase_price ?? 0)
+    id: Number(row2.id),
+    baseName: normalizePepProductBaseName(row2.baseName ?? row2.base_name ?? ""),
+    dosage: normalizePepProductDosage(row2.dosage ?? ""),
+    purchasePrice: Number(row2.purchasePrice ?? row2.purchase_price ?? 0)
   };
 }
-function normalizePepSaleRow(row) {
+function normalizePepSaleRow(row2) {
   return {
-    id: Number(row.id),
-    productId: Number(row.productId ?? row.product_id),
-    productName: String(row.productName ?? row.product_name ?? "").trim(),
-    quantity: Number(row.quantity ?? 0),
-    multiplier: Number(row.multiplier ?? 0),
-    comment: String(row.comment ?? ""),
-    date: String(row.date ?? row.sale_date ?? ""),
-    revenue: Number(row.revenue ?? 0),
-    cost: Number(row.cost ?? 0)
+    id: Number(row2.id),
+    productId: Number(row2.productId ?? row2.product_id),
+    productName: String(row2.productName ?? row2.product_name ?? "").trim(),
+    quantity: Number(row2.quantity ?? 0),
+    multiplier: Number(row2.multiplier ?? 0),
+    comment: String(row2.comment ?? ""),
+    date: String(row2.date ?? row2.sale_date ?? ""),
+    revenue: Number(row2.revenue ?? 0),
+    cost: Number(row2.cost ?? 0)
   };
 }
 function buildPepSaleRecord(product, data, forcedId = null) {
@@ -92569,8 +94504,8 @@ async function pepD1SetUpdatedAt(env, updatedAt = pepNowISO()) {
 }
 async function pepD1GetUpdatedAt(env) {
   await ensurePepD1Schema(env);
-  const row = await env.PEP_DB.prepare(`SELECT value FROM pep_meta WHERE key = 'updated_at'`).first();
-  return row?.value || null;
+  const row2 = await env.PEP_DB.prepare(`SELECT value FROM pep_meta WHERE key = 'updated_at'`).first();
+  return row2?.value || null;
 }
 async function pepD1ListProducts(env) {
   await ensurePepD1Schema(env);
@@ -93076,9 +95011,9 @@ function sanitizeJSON(jsonStr) {
   result = result.replace(/](\s*){/g, "],$1{");
   return result;
 }
-function extractBalancedJSON(text2) {
-  let firstBrace = text2.indexOf("{");
-  let firstBracket = text2.indexOf("[");
+function extractBalancedJSON(text3) {
+  let firstBrace = text3.indexOf("{");
+  let firstBracket = text3.indexOf("[");
   let startIndex = -1;
   let startChar = null;
   if (firstBrace !== -1 && (firstBracket === -1 || firstBrace < firstBracket)) {
@@ -93094,8 +95029,8 @@ function extractBalancedJSON(text2) {
   let bracketCount = 0;
   let inString = false;
   let escapeNext = false;
-  for (let i = startIndex; i < text2.length; i++) {
-    const char = text2[i];
+  for (let i = startIndex; i < text3.length; i++) {
+    const char = text3[i];
     if (escapeNext) {
       escapeNext = false;
       continue;
@@ -93119,9 +95054,9 @@ function extractBalancedJSON(text2) {
         bracketCount--;
       }
       if (startChar === "{" && braceCount === 0) {
-        return text2.substring(startIndex, i + 1);
+        return text3.substring(startIndex, i + 1);
       } else if (startChar === "[" && bracketCount === 0) {
-        return text2.substring(startIndex, i + 1);
+        return text3.substring(startIndex, i + 1);
       }
     }
   }
@@ -93208,8 +95143,8 @@ function normalizeStrategyDessertFlag(strategy, userData) {
   }
   const conditions = userData?.medicalConditions;
   const blocked = Array.isArray(conditions) && conditions.some((c) => {
-    const s = String(c);
-    return s.includes("\u0414\u0438\u0430\u0431\u0435\u0442") || s.includes("\u0418\u043D\u0441\u0443\u043B\u0438\u043D\u043E\u0432\u0430 \u0440\u0435\u0437\u0438\u0441\u0442\u0435\u043D\u0442\u043D\u043E\u0441\u0442");
+    const s2 = String(c);
+    return s2.includes("\u0414\u0438\u0430\u0431\u0435\u0442") || s2.includes("\u0418\u043D\u0441\u0443\u043B\u0438\u043D\u043E\u0432\u0430 \u0440\u0435\u0437\u0438\u0441\u0442\u0435\u043D\u0442\u043D\u043E\u0441\u0442");
   });
   strategy.includeDessert = !blocked;
 }
@@ -93322,8 +95257,8 @@ function overlayDeterministicPresentation(mealPlan, strategy) {
   if (loves.length) mealPlan.recommendations = [...loves];
   if (blocked.length) {
     mealPlan.forbidden = blocked.map((t) => {
-      const s = String(t);
-      return s.startsWith("\u0411\u0435\u0437 ") ? s : `\u0411\u0435\u0437 ${s}`;
+      const s2 = String(t);
+      return s2.startsWith("\u0411\u0435\u0437 ") ? s2 : `\u0411\u0435\u0437 ${s2}`;
     });
   }
   if (strategy.psychologicalSupport?.length) {
@@ -94153,9 +96088,9 @@ async function handleGetPlanJobStatus(request, env) {
   if (!raw) return jsonResponse2({ status: "not_found" });
   return jsonResponse2(JSON.parse(raw));
 }
-function chatContextHasMealGrams(text2) {
-  if (!text2) return false;
-  return text2.split("\n").some((line2) => /^day\d+\|/.test(line2) && /\|\d+\|\d+\|\d+\|\d+\|\d+\|/.test(line2));
+function chatContextHasMealGrams(text3) {
+  if (!text3) return false;
+  return text3.split("\n").some((line2) => /^day\d+\|/.test(line2) && /\|\d+\|\d+\|\d+\|\d+\|\d+\|/.test(line2));
 }
 function photoPlanContextText(dietPlan) {
   if (!dietPlan) return "";
@@ -95390,6 +97325,7 @@ var ADMIN_ASSISTANT_CACHE_TTL = "3600s";
 var ADMIN_ASSISTANT_SESSION_TTL = 3600;
 var ADMIN_ASSISTANT_SESSION_PREFIX = "admin_assistant_session:";
 var DEFAULT_GEMINI_PLAN_MODEL = "gemini-3.6-flash";
+var STUDIO_NUTRI_MODEL = "gemini-3.8-flash";
 var DEFAULT_GEMINI_LITE_MODEL = "gemini-3.5-flash-lite";
 var ADMIN_ASSISTANT_DEFAULT_MODEL = DEFAULT_GEMINI_PLAN_MODEL;
 var ADMIN_ASSISTANT_SYSTEM_INSTRUCTION = `\u0422\u0438 \u0441\u0438 Nutriin AI \u0430\u0441\u0438\u0441\u0442\u0435\u043D\u0442 \u0437\u0430 \u0430\u0434\u043C\u0438\u043D\u0438\u0441\u0442\u0440\u0430\u0442\u043E\u0440-\u043D\u0443\u0442\u0440\u0438\u0446\u0438\u043E\u043D\u0438\u0441\u0442.
@@ -95918,9 +97854,9 @@ ${cardText}` }] });
   }
   const data = await response.json();
   await noteSpend(env, normalizedModel, data.usageMetadata);
-  const text2 = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-  if (!text2) throw new Error("Gemini \u0432\u044A\u0440\u043D\u0430 \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
-  return JSON.parse(text2);
+  const text3 = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+  if (!text3) throw new Error("Gemini \u0432\u044A\u0440\u043D\u0430 \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
+  return JSON.parse(text3);
 }
 async function callGeminiAssistantResilient(env, session, card, message, planUpdatedAt, analyticsSyncedAt) {
   const userMessage = message.trim();
@@ -97633,7 +99569,7 @@ function validatePlan(plan, userData, substitutions = []) {
               errors.push(err2);
               stepErrors.step3_mealplan.push(err2);
             }
-            const dayKcal = Number(day2.dailyTotals?.calories) || day2.meals.reduce((s, m) => s + (Number(m.calories) || 0), 0);
+            const dayKcal = Number(day2.dailyTotals?.calories) || day2.meals.reduce((s2, m) => s2 + (Number(m.calories) || 0), 0);
             const schemeKcal = Number(dayTarget.calories) || 0;
             if (dayKcal > 0 && schemeKcal > 0) {
               const tol = calorieTolerance(schemeKcal);
@@ -97830,7 +99766,7 @@ function validatePlan(plan, userData, substitutions = []) {
     }
     if (userData.medicalConditions.includes("\u0410\u043D\u0435\u043C\u0438\u044F") && userData.dietPreference && (userData.dietPreference.includes("\u0412\u0435\u0433\u0435\u0442\u0430\u0440\u0438\u0430\u043D\u0441\u043A\u0430") || userData.dietPreference.includes("\u0412\u0435\u0433\u0430\u043D"))) {
       const supplements = plan.supplements || [];
-      const hasIronSupplement = supplements.some((s) => /желяз|желез|iron/i.test(typeof s === "string" ? s : String(s?.name || "")));
+      const hasIronSupplement = supplements.some((s2) => /желяз|желез|iron/i.test(typeof s2 === "string" ? s2 : String(s2?.name || "")));
       if (!hasIronSupplement) {
         const error = "\u041F\u0440\u0438 \u0430\u043D\u0435\u043C\u0438\u044F \u0438 \u0432\u0435\u0433\u0435\u0442\u0430\u0440\u0438\u0430\u043D\u0441\u043A\u0430/\u0432\u0435\u0433\u0430\u043D \u0434\u0438\u0435\u0442\u0430 \u0435 \u0437\u0430\u0434\u044A\u043B\u0436\u0438\u0442\u0435\u043B\u043D\u0430 \u0434\u043E\u0431\u0430\u0432\u043A\u0430 \u0441 \u0436\u0435\u043B\u044F\u0437\u043E";
         errors.push(error);
@@ -97841,15 +99777,15 @@ function validatePlan(plan, userData, substitutions = []) {
   if (Array.isArray(plan.supplements) && plan.supplements.length) {
     const ix = interactionsFor(userData);
     if (ix.rules.length) {
-      const asObjects = plan.supplements.map((s) => typeof s === "string" ? { name: s } : s);
+      const asObjects = plan.supplements.map((s2) => typeof s2 === "string" ? { name: s2 } : s2);
       const { kept, dropped } = applySupplementInteractions(asObjects, ix);
       for (const d of dropped) {
         const error = `\u041E\u041F\u0410\u0421\u041D\u041E: ${d.name} \u0432\u0437\u0430\u0438\u043C\u043E\u0434\u0435\u0439\u0441\u0442\u0432\u0430 \u0441 ${d.because}`;
         errors.push(error);
         stepErrors.step4_final.push(error);
       }
-      kept.forEach((s) => {
-        if (s.timing !== asObjects.find((o) => o.name === s.name)?.timing) warnings.push(`${s.name}: ${s.timing}`);
+      kept.forEach((s2) => {
+        if (s2.timing !== asObjects.find((o) => o.name === s2.name)?.timing) warnings.push(`${s2.name}: ${s2.timing}`);
       });
     }
   }
@@ -97918,8 +99854,8 @@ function validatePlan(plan, userData, substitutions = []) {
         day2.meals.forEach((meal, mealIndex) => {
           if (Array.isArray(meal.alternatives)) {
             meal.alternatives = meal.alternatives.filter((alt) => {
-              const text2 = `${alt.name || ""} ${alt.description || ""}`.toLowerCase();
-              if (/грах|peas/.test(text2) && /риба|fish/.test(text2)) return false;
+              const text3 = `${alt.name || ""} ${alt.description || ""}`.toLowerCase();
+              if (/грах|peas/.test(text3) && /риба|fish/.test(text3)) return false;
               return applyFoodSubstitutions(structuredClone(alt), substitutions).length === 0;
             });
             if (!meal.alternatives.length) delete meal.alternatives;
@@ -98044,7 +99980,7 @@ async function aiHelperJson(env, promptKey, vars, data, stepName) {
     return null;
   }
 }
-var freeTextBlock = (items) => items.length ? items.map((i) => `- ${i.text}`).join("\n") : "\u043D\u044F\u043C\u0430";
+var freeTextBlock = (items2) => items2.length ? items2.map((i) => `- ${i.text}`).join("\n") : "\u043D\u044F\u043C\u0430";
 function planVoiceEnabled(env = {}) {
   const v = env?.PLAN_AI_VOICE;
   return !(v === "0" || v === "false" || v === false);
@@ -98063,7 +99999,7 @@ async function writePlanVoice(env, data, plan, options = {}) {
   try {
     const template = await getCustomPrompt(env, "admin_plan_voice_prompt") || DEFAULT_PLAN_VOICE_PROMPT;
     const vars = planVoiceVars(compileProfile(data), data, plan);
-    const prompt = Object.entries(vars).reduce((s, [k, v]) => s.split(`{${k}}`).join(String(v)), String(template));
+    const prompt = Object.entries(vars).reduce((s2, [k, v]) => s2.split(`{${k}}`).join(String(v)), String(template));
     const response = await callAIModel(env, prompt, 3500, "plan_voice", null, data, null);
     const ctx = { dishIds: planDishIds(plan.weekPlan), blockedTerms };
     const rejected = [];
@@ -98095,20 +100031,20 @@ function personalHacks(plan, baseHacks, protocolHacks = null) {
 }
 async function applyIntakeHints(env, data) {
   await applyFoodChoiceNames(env, data);
-  const items = collectFreeText(data);
-  const freeFields = new Set(items.map((i) => i.field));
+  const items2 = collectFreeText(data);
+  const freeFields = new Set(items2.map((i) => i.field));
   const answers2 = collectQuestionAnswers(data, protocolQuestionLabels(data.clinicalProtocol)).filter((a) => !freeFields.has(a.field));
   const { _aiHints: previous, ...rest } = data;
   const profile = compileProfile(rest);
   const unmapped = profile.unmapped || [];
-  if (!items.length && !unmapped.length && !answers2.length) {
+  if (!items2.length && !unmapped.length && !answers2.length) {
     delete data._aiHints;
     return;
   }
-  const hash = textHash([...items, ...answers2, ...unmapped.map((u) => ({ field: "unmapped", text: u }))]);
+  const hash = textHash([...items2, ...answers2, ...unmapped.map((u) => ({ field: "unmapped", text: u }))]);
   if (previous?.hash === hash) return;
   const raw = await aiHelperJson(env, "admin_intake_hints_prompt", {
-    freeText: freeTextBlock(items),
+    freeText: freeTextBlock(items2),
     answers: freeTextBlock(answers2),
     profileSummary: profileBrief(profile),
     unmapped: unmapped.length ? unmapped.map((u) => `- ${u}`).join("\n") : "\u043D\u044F\u043C\u0430",
@@ -98129,7 +100065,7 @@ async function applyFoodChoiceNames(env, data) {
     delete data._foodChoiceNames;
     return;
   }
-  const hash = textHash(names.map((text2) => ({ field: "food_choice", text: text2 })));
+  const hash = textHash(names.map((text3) => ({ field: "food_choice", text: text3 })));
   if (data._foodChoiceNames?.hash === hash) return;
   const raw = await aiHelperJson(env, "admin_food_choice_prompt", {
     names: names.map((n) => `- ${n}`).join("\n"),
@@ -98213,10 +100149,10 @@ ${ctx.answersText}` : ""].join(""),
       schema: GOAL_OPINION_SCHEMA,
       context: [vars.proposal, vars.profileSummary, vars.body, vars.goals, vars.freeText].join("\n\n")
     }, data, "council_rebuttal")),
-    review: (opinion2, round3) => {
+    review: (opinion2, round4) => {
       extraGoals = [.../* @__PURE__ */ new Set([...extraGoals, ...opinion2?.extraGoals || []])];
       model = compileWithoutCouncil(data, extraGoals).goalModel;
-      return reviewGoalOpinion(model, opinion2, round3);
+      return reviewGoalOpinion(model, opinion2, round4);
     }
   });
   const { result, opinion, transcript } = outcome;
@@ -98265,7 +100201,7 @@ async function reviewWeeklyDecisionWithCouncil(env, data, decision, ctx) {
     softKcal: WEEKLY_SOFT_KCAL,
     modificationCodes: COUNCIL_MODIFICATION_CODES.map((k) => `${k} (${PLAN_MODIFICATION_CODES[k]})`).join(", ")
   };
-  const review = (opinion2, round3) => reviewWeeklyOpinion(decision, opinion2, ctx, round3);
+  const review = (opinion2, round4) => reviewWeeklyOpinion(decision, opinion2, ctx, round4);
   const { result, opinion, transcript } = await deliberate({
     ask: async () => normalizeWeeklyOpinion(await aiHelperJson(env, "admin_weekly_council_prompt", vars, data, "weekly_council")),
     rebut: async (op, objections) => normalizeWeeklyOpinion(await aiHelperJson(env, "admin_council_rebuttal_prompt", {
@@ -98720,8 +100656,8 @@ function parseThinkingBudget(raw) {
 }
 function trimKv(value) {
   if (value == null) return null;
-  const s = String(value).trim();
-  return s || null;
+  const s2 = String(value).trim();
+  return s2 || null;
 }
 async function getAdminConfig(env) {
   const now = Date.now();
@@ -99108,23 +101044,23 @@ async function callDeepSeek2(env, content, modelName, maxTokens = null, jsonMode
     if (data.error) throw new Error(`DeepSeek API \u0433\u0440\u0435\u0448\u043A\u0430: ${data.error.message || JSON.stringify(data.error)}`);
     const choice = data.choices?.[0];
     if (!choice?.message) throw new Error("DeepSeek API \u0432\u044A\u0440\u043D\u0430 \u043D\u0435\u0432\u0430\u043B\u0438\u0434\u0435\u043D \u0444\u043E\u0440\u043C\u0430\u0442 \u043D\u0430 \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
-    const text2 = String(choice.message.content || "");
+    const text3 = String(choice.message.content || "");
     if (choice.finish_reason === "length") {
-      if (text2.trim()) {
+      if (text3.trim()) {
         console.warn("[DeepSeek] Token limit reached (finish_reason: length). Logging partial response.");
-        return text2;
+        return text3;
       }
       throw new Error("DeepSeek AI \u0434\u043E\u0441\u0442\u0438\u0433\u043D\u0430 \u043B\u0438\u043C\u0438\u0442\u0430 \u043D\u0430 \u0434\u044A\u043B\u0436\u0438\u043D\u0430.");
     }
     if (choice.finish_reason === "content_filter") throw new Error("DeepSeek AI \u043E\u0442\u043A\u0430\u0437\u0430 \u043E\u0442\u0433\u043E\u0432\u043E\u0440 (\u0444\u0438\u043B\u0442\u044A\u0440 \u0437\u0430 \u0441\u044A\u0434\u044A\u0440\u0436\u0430\u043D\u0438\u0435).");
     if (choice.finish_reason === "insufficient_system_resource") throw new Error("DeepSeek API error: 503 insufficient_system_resource");
-    return text2;
+    return text3;
   });
   try {
-    let text2 = await once();
-    if (!text2.trim()) text2 = await once();
-    if (!text2.trim()) throw new Error("DeepSeek \u0432\u044A\u0440\u043D\u0430 \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
-    return text2;
+    let text3 = await once();
+    if (!text3.trim()) text3 = await once();
+    if (!text3.trim()) throw new Error("DeepSeek \u0432\u044A\u0440\u043D\u0430 \u043F\u0440\u0430\u0437\u0435\u043D \u043E\u0442\u0433\u043E\u0432\u043E\u0440");
+    return text3;
   } catch (error) {
     console.error("DeepSeek API call failed:", error);
     throw new Error(`DeepSeek API failed: ${error.message}`);
@@ -100771,8 +102707,8 @@ function serializeEmoeatProfile(profile) {
     return String(value).replace(/[\r\n]+/g, " ").trim().slice(0, maxLen);
   };
   const count2 = (value) => {
-    const num2 = Number(value);
-    return Number.isFinite(num2) ? Math.max(0, Math.min(100, Math.round(num2))) : 0;
+    const num3 = Number(value);
+    return Number.isFinite(num3) ? Math.max(0, Math.min(100, Math.round(num3))) : 0;
   };
   const list4 = (value) => Array.isArray(value) ? value.slice(0, 8) : [];
   const lines = [];
@@ -101508,25 +103444,25 @@ async function handleWordingSave(request, env) {
   } catch {
     return jsonResponse2({ error: "bad_json" }, 400);
   }
-  const s = (v, n2) => String(v == null ? "" : v).slice(0, n2);
-  const edits = (Array.isArray(body?.edits) ? body.edits : []).slice(0, 300).map((e) => ({ old: s(e?.old, 4e3), new: s(e?.new, 4e3), where: s(e?.where, 300) })).filter((e) => e.old !== e.new);
-  const note = s(body?.note, 8e3);
+  const s2 = (v, n2) => String(v == null ? "" : v).slice(0, n2);
+  const edits = (Array.isArray(body?.edits) ? body.edits : []).slice(0, 300).map((e) => ({ old: s2(e?.old, 4e3), new: s2(e?.new, 4e3), where: s2(e?.where, 300) })).filter((e) => e.old !== e.new);
+  const note = s2(body?.note, 8e3);
   const id = `${Date.now()}:${crypto.randomUUID().slice(0, 8)}`;
-  const num2 = (v, lo, hi) => {
+  const num3 = (v, lo, hi) => {
     const x = Number(v);
     return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : null;
   };
   const slots = [];
   let n = 0;
   for (const sl of (Array.isArray(body?.slots) ? body.slots : []).slice(0, 12)) {
-    const items = [];
+    const items2 = [];
     for (const it of (Array.isArray(sl?.items) ? sl.items : []).slice(0, 12)) {
       const item2 = {
-        x: num2(it?.x, 0, 100) ?? 50,
-        y: num2(it?.y, 0, 100) ?? 50,
-        z: num2(it?.z, 1, 4) ?? 1,
-        alt: s(it?.alt, 400),
-        name: s(it?.name, 120),
+        x: num3(it?.x, 0, 100) ?? 50,
+        y: num3(it?.y, 0, 100) ?? 50,
+        z: num3(it?.z, 1, 4) ?? 1,
+        alt: s2(it?.alt, 400),
+        name: s2(it?.name, 120),
         only: ["mobile", "desktop", "light", "dark"].includes(it?.only) ? it.only : ""
       };
       const data = typeof it?.data === "string" && /^data:image\/(webp|jpeg|png);base64,/.test(it.data) && it.data.length < 12e6 ? it.data : "";
@@ -101535,29 +103471,29 @@ async function handleWordingSave(request, env) {
         item2.type = data.slice(5, data.indexOf(";"));
         await env.page_content.put(item2.key, data);
       } else {
-        item2.src = s(it?.src, 1e3);
+        item2.src = s2(it?.src, 1e3);
         if (!item2.src) continue;
       }
-      items.push(item2);
+      items2.push(item2);
     }
     slots.push({
-      slot: s(sl?.slot, 60),
-      where: s(sl?.where, 300),
-      fx: s(sl?.fx, 20),
-      every: s(sl?.every, 4),
-      ratio: s(sl?.ratio, 10),
-      width: s(sl?.width, 4),
-      items
+      slot: s2(sl?.slot, 60),
+      where: s2(sl?.where, 300),
+      fx: s2(sl?.fx, 20),
+      every: s2(sl?.every, 4),
+      ratio: s2(sl?.ratio, 10),
+      width: s2(sl?.width, 4),
+      items: items2
     });
   }
   if (!edits.length && !note.trim() && !slots.length) return jsonResponse2({ error: "\u041D\u044F\u043C\u0430 \u0440\u0435\u0434\u0430\u043A\u0446\u0438\u0438" }, 400);
   const rec = {
     id,
     at: (/* @__PURE__ */ new Date()).toISOString(),
-    site: s(body?.site, 60),
-    page: s(body?.page, 120),
-    url: s(body?.url, 500),
-    lang: s(body?.lang, 8),
+    site: s2(body?.site, 60),
+    page: s2(body?.page, 120),
+    url: s2(body?.url, 500),
+    lang: s2(body?.lang, 8),
     edits,
     slots,
     note,
@@ -101591,14 +103527,14 @@ async function handleWordingSave(request, env) {
 async function handleWordingList(request, env) {
   if (!env.page_content) return jsonResponse2({ error: ERROR_MESSAGES.KV_NOT_CONFIGURED }, 500);
   const list4 = await env.page_content.list({ prefix: "wording:", limit: 200 });
-  const items = (await Promise.all(list4.keys.map((k) => env.page_content.get(k.name).catch(() => null)))).filter(Boolean).map((v) => {
+  const items2 = (await Promise.all(list4.keys.map((k) => env.page_content.get(k.name).catch(() => null)))).filter(Boolean).map((v) => {
     try {
       return JSON.parse(v);
     } catch {
       return null;
     }
   }).filter(Boolean);
-  return jsonResponse2({ ok: true, items });
+  return jsonResponse2({ ok: true, items: items2 });
 }
 async function handleSetBlacklist(request, env) {
   if (!checkAdminSecret2(request, env)) {
@@ -101609,8 +103545,8 @@ async function handleSetBlacklist(request, env) {
       return jsonResponse2({ error: ERROR_MESSAGES.KV_NOT_CONFIGURED }, 500);
     }
     const data = await request.json();
-    const items = (data.items || []).map((i) => typeof i === "string" ? i.trim().toLowerCase() : "").filter(Boolean);
-    const blacklist = items.map((item2) => ({ item: item2, mode: "ban" }));
+    const items2 = (data.items || []).map((i) => typeof i === "string" ? i.trim().toLowerCase() : "").filter(Boolean);
+    const blacklist = items2.map((item2) => ({ item: item2, mode: "ban" }));
     await env.page_content.put("food_blacklist", JSON.stringify(blacklist));
     invalidateFoodListsCache();
     return jsonResponse2({ success: true, blacklist });
@@ -101805,10 +103741,10 @@ async function handleSetMainlist(request, env) {
       return jsonResponse2({ error: ERROR_MESSAGES.KV_NOT_CONFIGURED }, 500);
     }
     const data = await request.json();
-    const items = (data.items || []).map((i) => typeof i === "string" ? i.trim().toLowerCase() : "").filter(Boolean);
-    await env.page_content.put("food_mainlist", JSON.stringify(items));
+    const items2 = (data.items || []).map((i) => typeof i === "string" ? i.trim().toLowerCase() : "").filter(Boolean);
+    await env.page_content.put("food_mainlist", JSON.stringify(items2));
     invalidateFoodListsCache();
-    return jsonResponse2({ success: true, mainlist: items });
+    return jsonResponse2({ success: true, mainlist: items2 });
   } catch (error) {
     console.error("Error setting mainlist:", error);
     return jsonResponse2({ error: `Failed to set mainlist: ${error.message}` }, 500);
@@ -101961,17 +103897,17 @@ async function handleLoadMainlistPreset(request, env) {
     const raw = await env.page_content.get("food_mainlist_presets");
     const presets = raw ? JSON.parse(raw) : {};
     if (!(name in presets)) return jsonResponse2({ error: `Preset "${name}" not found` }, 404);
-    const items = presets[name];
-    if (!Array.isArray(items)) {
+    const items2 = presets[name];
+    if (!Array.isArray(items2)) {
       return jsonResponse2({ error: `Preset "${name}" has invalid format` }, 400);
     }
-    if (items.length === 0) {
+    if (items2.length === 0) {
       return jsonResponse2({ error: `Preset "${name}" is empty and cannot be loaded` }, 400);
     }
-    await env.page_content.put("food_mainlist", JSON.stringify(items));
+    await env.page_content.put("food_mainlist", JSON.stringify(items2));
     await env.page_content.put("food_mainlist_enabled", "true");
     invalidateFoodListsCache();
-    return jsonResponse2({ success: true, mainlist: items, enabled: true });
+    return jsonResponse2({ success: true, mainlist: items2, enabled: true });
   } catch (error) {
     console.error("Error loading mainlist preset:", error);
     return jsonResponse2({ error: `Failed to load preset: ${error.message}` }, 500);
@@ -102672,8 +104608,8 @@ async function handleGetCalendarIcs(request, env) {
   function fmtDt(d) {
     return `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
   }
-  function esc3(s) {
-    return String(s).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n?|\n/g, "\\n");
+  function esc3(s2) {
+    return String(s2).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r\n?|\n/g, "\\n");
   }
   const dtstamp = fmtDt(/* @__PURE__ */ new Date());
   function makeEvent(type, day2, h, m, title, body) {
@@ -103022,8 +104958,8 @@ var FIREBASE_USER_ID_PREFIX = "fb_";
 async function verifyFirebaseIdToken(idToken, env) {
   const parts = idToken.split(".");
   if (parts.length !== 3) throw new Error("Malformed JWT");
-  const b64decode = (s) => {
-    const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+  const b64decode = (s2) => {
+    const b64 = s2.replace(/-/g, "+").replace(/_/g, "/");
     const pad = b64.padEnd(b64.length + (4 - b64.length % 4) % 4, "=");
     return JSON.parse(atob(pad));
   };
@@ -103257,8 +105193,8 @@ async function ingestEnrichmentFacts(env, userId, facts2, meta = {}) {
     try {
       const client = await kvGetJSON(env, `client:${profile.clientId}`);
       if (client) {
-        const text2 = profileContextText(nextData._enrichment);
-        client.healthEssence = text2 ? { text: text2, at: nextStore.updatedAt, sources: nextData._enrichment?.essence?.sources || [] } : null;
+        const text3 = profileContextText(nextData._enrichment);
+        client.healthEssence = text3 ? { text: text3, at: nextStore.updatedAt, sources: nextData._enrichment?.essence?.sources || [] } : null;
         if (profile.moduleSources) client.moduleSources = profile.moduleSources;
         if (urgent) {
           client.enrichmentAlert = { at: nextStore.updatedAt, reasons: change.reasons, cautions: nextData._enrichment?.hints?.cautions || [] };
@@ -103342,11 +105278,11 @@ async function countHandoff(env, source, event) {
 async function handleHandoffCreate(request, env) {
   try {
     if (!env.page_content) return jsonResponse2({ error: ERROR_MESSAGES.KV_NOT_CONFIGURED }, 500);
-    const text2 = await request.text();
-    if (text2.length > HANDOFF_MAX_BYTES) return jsonResponse2({ error: "\u041F\u0440\u0430\u0442\u043A\u0430\u0442\u0430 \u0435 \u0442\u0432\u044A\u0440\u0434\u0435 \u0433\u043E\u043B\u044F\u043C\u0430." }, 413);
+    const text3 = await request.text();
+    if (text3.length > HANDOFF_MAX_BYTES) return jsonResponse2({ error: "\u041F\u0440\u0430\u0442\u043A\u0430\u0442\u0430 \u0435 \u0442\u0432\u044A\u0440\u0434\u0435 \u0433\u043E\u043B\u044F\u043C\u0430." }, 413);
     let raw;
     try {
-      raw = JSON.parse(text2);
+      raw = JSON.parse(text3);
     } catch (_) {
       return jsonResponse2({ error: "\u041D\u0435\u0432\u0430\u043B\u0438\u0434\u0435\u043D JSON" }, 400);
     }
@@ -103369,11 +105305,11 @@ async function handleSessionMoveCreate(request, env) {
   try {
     if (!env.page_content) return jsonResponse2({ error: ERROR_MESSAGES.KV_NOT_CONFIGURED }, 500);
     if (!SESSION_MOVE_FROM.test(request.headers.get("Origin") || "")) return jsonResponse2({ error: "forbidden" }, 403);
-    const text2 = await request.text();
-    if (text2.length > SESSION_MOVE_MAX_BYTES) return jsonResponse2({ error: "too_large" }, 413);
+    const text3 = await request.text();
+    if (text3.length > SESSION_MOVE_MAX_BYTES) return jsonResponse2({ error: "too_large" }, 413);
     let body;
     try {
-      body = JSON.parse(text2);
+      body = JSON.parse(text3);
     } catch (_) {
       return jsonResponse2({ error: "\u041D\u0435\u0432\u0430\u043B\u0438\u0434\u0435\u043D JSON" }, 400);
     }
@@ -103466,7 +105402,7 @@ async function handoffFactsForGeneration(env, token) {
     return [];
   }
 }
-var HANDOFF_SOURCES = ["emoeat", "airis", "daotslabna", "lifeprotocols"];
+var HANDOFF_SOURCES = ["emoeat", "airis", "daotslabna", "lifeprotocols", "xbstudio"];
 async function handleAdminHandoffStats(request, env) {
   try {
     const url = new URL(request.url);
@@ -103612,11 +105548,11 @@ async function handleDeviceExtract(request, env) {
 }
 async function handleDocumentAssess(request, env) {
   try {
-    const { userId, idToken, imageData, mimeType, text: text2, note } = await request.json();
+    const { userId, idToken, imageData, mimeType, text: text3, note } = await request.json();
     if (!userId) return jsonResponse2({ error: "Missing userId" }, 400);
     const authError = await checkFirebaseOwner(userId, idToken, env, request);
     if (authError) return authError;
-    const plain = String(text2 || "").trim().slice(0, 12e3);
+    const plain = String(text3 || "").trim().slice(0, 12e3);
     if (!imageData && !plain) return jsonResponse2({ error: "\u0414\u043E\u0431\u0430\u0432\u0438 \u0444\u0430\u0439\u043B \u0438\u043B\u0438 \u0442\u0435\u043A\u0441\u0442." }, 400);
     const profile = await kvGetJSON(env, `user_profile:${userId}`);
     const data = applyEnrichment(normalizeQuestionnaireData({ ...profile?.userData || {} }), profile?.enrichment || { facts: [] });
@@ -103698,8 +105634,8 @@ async function handleEnrichmentDelete(request, env) {
         const client = await kvGetJSON(env, `client:${profile.clientId}`);
         if (client) {
           const d = facts2.length ? applyEnrichment(normalizeQuestionnaireData({ ...profile.userData || {} }), profile.enrichment)?._enrichment : null;
-          const text2 = d ? profileContextText(d) : "";
-          client.healthEssence = text2 ? { text: text2, at: profile.enrichment.updatedAt, sources: d?.essence?.sources || [] } : null;
+          const text3 = d ? profileContextText(d) : "";
+          client.healthEssence = text3 ? { text: text3, at: profile.enrichment.updatedAt, sources: d?.essence?.sources || [] } : null;
           await kvPutJSON(env, `client:${profile.clientId}`, client, null);
         }
       } catch (e) {
@@ -103837,13 +105773,13 @@ async function handleLinksStart(request, env) {
   }
 }
 var APP_INTENT_URL = "intent:#Intent;action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;package=com.biocode.nutriplan;end";
-function linkResultPage(ok, title, text2, fromApp = false) {
+function linkResultPage(ok, title, text3, fromApp = false) {
   const esc3 = (v) => String(v).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   const html = `<!doctype html><html lang="bg"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nutriin</title>
 <style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,sans-serif;background:#EEFDFC;color:#032E36}
 main{max-width:360px;padding:32px 24px;text-align:center}h1{font-size:22px;margin:12px 0 8px}p{color:#335;line-height:1.5}.i{font-size:44px;color:${ok ? "#05737D" : "#B45309"}}
 a{display:inline-block;margin-top:16px;padding:12px 20px;border-radius:12px;background:#05737D;color:#fff;text-decoration:none}</style></head>
-<body><main><div class="i">${ok ? "\u2713" : "!"}</div><h1>${esc3(title)}</h1><p>${esc3(text2)}</p><a id="back" href="${fromApp ? APP_INTENT_URL : "https://nutriin.app/index.html?app=1&tab=profile"}">\u041E\u0431\u0440\u0430\u0442\u043D\u043E \u0432 Nutriin</a></main>
+<body><main><div class="i">${ok ? "\u2713" : "!"}</div><h1>${esc3(title)}</h1><p>${esc3(text3)}</p><a id="back" href="${fromApp ? APP_INTENT_URL : "https://nutriin.app/index.html?app=1&tab=profile"}">\u041E\u0431\u0440\u0430\u0442\u043D\u043E \u0432 Nutriin</a></main>
 ${fromApp ? `<script>setTimeout(function(){location.href=${JSON.stringify(APP_INTENT_URL)};},${ok ? 600 : 2500});<\/script>` : ""}</body></html>`;
   return new Response(html, { status: ok ? 200 : 400, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
@@ -104033,7 +105969,7 @@ async function buildHealthDigest(env, data) {
     if (!e) return null;
     const template = await getCustomPrompt(env, "admin_health_digest_prompt") || DEFAULT_HEALTH_DIGEST_PROMPT;
     const vars = {
-      essence: JSON.stringify({ metrics: e.metrics, signals: (e.signals || []).map((s) => s.text) }),
+      essence: JSON.stringify({ metrics: e.metrics, signals: (e.signals || []).map((s2) => s2.text) }),
       goal: String(data.goal || "\u043D\u0435 \u0435 \u043F\u043E\u0441\u043E\u0447\u0435\u043D\u0430").slice(0, 80),
       kcal: String(data.planKcal || data.dailyCalories || "\u043D\u0435 \u0435 \u0438\u0437\u0447\u0438\u0441\u043B\u0435\u043D"),
       approachList: Object.entries(DIGEST_APPROACH).map(([k, v]) => `${k} (${v})`).join(", ")
@@ -104672,10 +106608,10 @@ function xbodyViberWhen(iso) {
   const m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::\d{2})?([+-]\d{2}):?(\d{2})$/.exec(String(iso || ""));
   if (!m) return null;
   const offset = `${m[6]}:${m[7]}`;
-  const ms = (/* @__PURE__ */ new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00${offset}`)).getTime();
-  if (!Number.isFinite(ms)) return null;
+  const ms2 = (/* @__PURE__ */ new Date(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00${offset}`)).getTime();
+  if (!Number.isFinite(ms2)) return null;
   const wd = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]))).getUTCDay();
-  return { ms, day: `${XBODY_BG_DAYS[wd]}, ${m[3]}.${m[2]}`, hm: `${m[4]}:${m[5]}`, ymd: `${m[1]}-${m[2]}-${m[3]}`, offset };
+  return { ms: ms2, day: `${XBODY_BG_DAYS[wd]}, ${m[3]}.${m[2]}`, hm: `${m[4]}:${m[5]}`, ymd: `${m[1]}-${m[2]}-${m[3]}`, offset };
 }
 function xbodyViberPlan(event, appt, now = Date.now()) {
   const when = xbodyViberWhen(appt && appt.datetime);
@@ -104777,10 +106713,10 @@ async function handleXbodyViberTest(request, env) {
   if (!await xbodyViberAuth(request, env)) return jsonResponse2({ error: "unauthorized" }, 401);
   const b = await request.json().catch(() => null);
   const to = xbodyViberPhone(b && b.to);
-  const text2 = String(b && b.text || "\u0422\u0435\u0441\u0442 \u043E\u0442 XBODY Burgas \u2713").slice(0, 1e3);
+  const text3 = String(b && b.text || "\u0422\u0435\u0441\u0442 \u043E\u0442 XBODY Burgas \u2713").slice(0, 1e3);
   if (!to || !env.page_content) return jsonResponse2({ error: "bad phone" }, 400);
   const key = xbodyOutKey(Date.now(), `t${Date.now()}`, "test");
-  await env.page_content.put(key, JSON.stringify({ to, text: text2, tries: 0 }), { expirationTtl: 86400 });
+  await env.page_content.put(key, JSON.stringify({ to, text: text3, tries: 0 }), { expirationTtl: 86400 });
   return jsonResponse2({ ok: true, id: key });
 }
 async function dropXbodyApptCache(env, email) {
@@ -104958,8 +106894,8 @@ function xbodyCodePrice(price, kept) {
 function xbodyCodeExpiry(data) {
   const v = data && data.expiration;
   if (!v) return null;
-  const ms = new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? `${v}T23:59:59+03:00` : v).getTime();
-  return Number.isFinite(ms) ? ms : null;
+  const ms2 = new Date(/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? `${v}T23:59:59+03:00` : v).getTime();
+  return Number.isFinite(ms2) ? ms2 : null;
 }
 function xbodyCodeKey(email, phone) {
   const e = String(email || "").trim().toLowerCase();
@@ -105078,8 +107014,8 @@ async function xbodyReadBooking(request) {
     sms: !(body && body.sms === false),
     terms: Boolean(body && body.terms === true),
     times: [...new Set((Array.isArray(body && body.times) ? body.times : []).map(String))].filter((t) => /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:?\d{2}$/.test(t)).filter((t) => {
-      const ms = new Date(t.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")).getTime();
-      return Number.isFinite(ms) && ms > now && ms < now + 120 * 864e5;
+      const ms2 = new Date(t.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")).getTime();
+      return Number.isFinite(ms2) && ms2 > now && ms2 < now + 120 * 864e5;
     }).sort()
   };
   if (!out.email.includes("@") || xbodyPhoneKey(out.phone).length < 6 || !out.times.length || out.times.length > XBODY_BOOK_MAX) {
@@ -105379,8 +107315,8 @@ async function xbodyReadManage(request, withTime) {
   if (!XBODY_ACUITY_CALENDARS[out.calendar]) return { error: jsonResponse2({ error: "\u041D\u0435\u0432\u0430\u043B\u0438\u0434\u043D\u0438 \u0434\u0430\u043D\u043D\u0438." }, 400) };
   let ok = out.email.includes("@") && xbodyPhoneKey(out.phone).length >= 6 && /^\d{1,15}$/.test(out.id);
   if (ok && withTime) {
-    const ms = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:?\d{2}$/.test(out.time) ? new Date(out.time.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")).getTime() : NaN;
-    ok = Number.isFinite(ms) && ms > Date.now() && ms < Date.now() + 120 * 864e5;
+    const ms2 = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}[+-]\d{2}:?\d{2}$/.test(out.time) ? new Date(out.time.replace(/([+-]\d{2})(\d{2})$/, "$1:$2")).getTime() : NaN;
+    ok = Number.isFinite(ms2) && ms2 > Date.now() && ms2 < Date.now() + 120 * 864e5;
   }
   if (!ok) return { error: jsonResponse2({ error: "\u041D\u0435\u0432\u0430\u043B\u0438\u0434\u043D\u0438 \u0434\u0430\u043D\u043D\u0438." }, 400) };
   return out;
@@ -105648,7 +107584,14 @@ var worker_entry_default = {
         return r.status === 200 ? (await r.json()).days || {} : null;
       },
       // …and the client's own Acuity hours in "my hours" of the studio app (cancel / move through Acuity)
-      acuityClient: xbodyStudioClient(env)
+      acuityClient: xbodyStudioClient(env),
+      // "Хранене за целите" (studio-platform/nutrition.js): client text in Bulgarian → the strongest Gemini Flash; JSON; the
+      // daily budget. 'write' thinks (the foods, the day by the scale); 'proof' — a Bulgarian editor's pass over the same JSON.
+      // The answer is cached for 30 days per kind of person, so the two calls are rare.
+      ai: async (prompt, kind) => {
+        if (!await budgetOk(env, "free")) throw new Error("budget");
+        return callGemini2(env, prompt, STUDIO_NUTRI_MODEL, 3e3, true, kind === "proof" ? "low" : "medium", kind === "proof" ? 0.1 : 0.4);
+      }
     });
     if (studioResp) return studioResp;
     if (request.method === "OPTIONS") {
@@ -106009,6 +107952,8 @@ var worker_entry_default = {
         return await handleLinksCallback(request, env, url.pathname.split("/").pop());
       } else if (url.pathname === "/api/system/auth-domains" && request.method === "POST") {
         return await handleAuthDomains(request, env);
+      } else if (url.pathname === "/api/system/studio-fcm" && request.method === "POST") {
+        return await fcmSetup(request, env);
       } else if (url.pathname === "/api/system/email-domain" && request.method === "POST") {
         return await handleEmailDomain(request, env, { respond: jsonResponse2 });
       } else if (url.pathname === "/api/links/sync" && request.method === "POST") {
@@ -106183,6 +108128,11 @@ var worker_entry_default = {
       let { payload } = body;
       console.log(`Queue consumer: received job ${jobId}${type ? ` (${type})` : ""}`);
       try {
+        if (type === "studio_arrive") {
+          console.log(`[studio] arrive ${body.id}: ${await studioArrive(env, body)}`);
+          message.ack();
+          continue;
+        }
         if (type === "weekly_adapt") {
           if (!payload && payloadKey) payload = await kvGetJSON(env, payloadKey);
           if (!payload) {

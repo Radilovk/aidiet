@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { strict as assert } from 'node:assert';
-import { handleStudioApi, handleStudioSite } from '../studio-platform/index.js';
+import { handleStudioApi, handleStudioSite, studioArrive } from '../studio-platform/index.js';
 import { slotsForMonth, zonedMs, zonedParts, tzOffset } from '../studio-platform/slots.js';
 import { normalizeSettings } from '../studio-platform/settings.js';
 import { normalizeNutriInput, APPLIES, GOALS as N_GOALS, FOOD_COND, INTOL as N_INTOL } from '../studio-platform/nutrition.js';
@@ -1101,6 +1101,39 @@ await t('activity for the trainer: a day summary from the phone, cleaned, at mos
   db.prepare("UPDATE client_activity SET studio_id = 'act-x' WHERE studio_id = 'act'").run();   // as after „Спри и изтрий“: the automation's send does not bring it back
   assert.equal((await api('POST', 'activity', { ...T, auto: true, checkin: true, data: { steps: 1 } })).d.skipped, 'stopped');
   db.prepare("UPDATE client_activity SET studio_id = 'act' WHERE studio_id = 'act-x'").run();
+  {   // the silent push 10 minutes before the hour (iPhone 1.4+): planned on booking through the queue, sent only when due
+    const q = [];
+    env.PLAN_QUEUE = { send: async (m, o) => { q.push([m, o]); } };
+    const sentA = [], before = globalThis.fetch;
+    globalThis.fetch = async (input, init = {}) => {
+      if (!String(input).startsWith('https://api.push.apple.com/3/device/')) return before(input, init);
+      sentA.push({ headers: init.headers, body: JSON.parse(init.body) }); return new Response('', { status: 200 });
+    };
+    const { privateKey: pk } = globalThis.process.getBuiltinModule('node:crypto').generateKeyPairSync('ec', { namedCurve: 'P-256' });
+    try {
+      const bk2 = await api('POST', 'book', { ...E, token: T.token, times: [z(at + 3600e3)] });
+      assert.equal(bk2.d.booked.length, 1, JSON.stringify(bk2.d));
+      const m = q.find((x) => x[0].type === 'studio_arrive' && x[0].id === bk2.d.booked[0].id);
+      assert.ok(m, 'planned on booking'); assert.ok(m[1].delaySeconds > 0 && m[1].delaySeconds <= 12 * 3600);
+      assert.equal(await studioArrive(env, m[0]), 'later');   // not due yet: back in the queue
+      const ph = db.prepare('SELECT phone FROM bookings WHERE id = ?').get(m[0].id).phone;
+      db.prepare("INSERT INTO push_tokens (studio_id, phone, token, created_at) VALUES ('act', ?, ?, ?)").run(ph, 'c3'.repeat(32), Date.now());
+      const soon = Date.now() + 9 * 60e3;
+      db.prepare('UPDATE bookings SET start_ms = ? WHERE id = ?').run(soon, m[0].id);
+      assert.equal(await studioArrive(env, { ...m[0], start: soon + 30e3 }), 'gone');   // the hour is not at the message's time any more (moved): nothing
+      env.APNS_KEY_P8 = pk.export({ type: 'pkcs8', format: 'pem' }); env.APNS_KEY_ID = 'KEY1234567'; env.APNS_TEAM_ID = 'TEAM123456';
+      assert.equal(await studioArrive(env, { ...m[0], start: soon }), 'sent');
+      assert.equal(sentA.length, 1); assert.equal(sentA[0].headers['apns-push-type'], 'background'); assert.equal(sentA[0].headers['apns-priority'], '5');
+      assert.deepEqual(sentA[0].body.aps, { 'content-available': 1 }); assert.equal(sentA[0].body.xb, 'arrive');
+      db.prepare("UPDATE client_activity SET studio_id = 'act-x' WHERE studio_id = 'act'").run();
+      assert.equal(await studioArrive(env, { ...m[0], start: soon }), 'no_consent');   // after „Спри и изтрий“: nothing
+      db.prepare("UPDATE client_activity SET studio_id = 'act' WHERE studio_id = 'act-x'").run();
+      db.prepare('DELETE FROM bookings WHERE id = ?').run(m[0].id);   // out of the way of the checks below
+      db.prepare("DELETE FROM push_tokens WHERE studio_id = 'act'").run();
+    } finally {
+      globalThis.fetch = before; delete env.PLAN_QUEUE; delete env.APNS_KEY_P8; delete env.APNS_KEY_ID; delete env.APNS_TEAM_ID;
+    }
+  }
   assert.equal(JSON.parse(db.prepare("SELECT data FROM client_activity WHERE studio_id = 'act'").get().data).steps, 8450);
   await api('POST', 'activity', { ...T, checkin: true, data: { steps: 9100 } });
   const r3 = db.prepare("SELECT * FROM client_activity WHERE studio_id = 'act'").get();

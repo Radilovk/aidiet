@@ -11,7 +11,7 @@
  */
 import { normalizeSettings, publicSettings } from './settings.js';
 import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, tzOffset } from './slots.js';
-import { pushTo, pushReady, apnsReady, fcmReady, pushDevices, savePushToken, forgetPushTokens } from './push.js';
+import { pushTo, pushReady, apnsReady, fcmReady, pushDevices, savePushToken, forgetPushTokens, wakeIos } from './push.js';
 export { fcmSetup } from './push.js';
 import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
@@ -182,6 +182,34 @@ async function upsertClient(env, studioId, phone, fields) {
   ).bind(studioId, phone, fields.name || '', fields.email || '', Date.now()).run();
 }
 
+/* ── the silent push 10 minutes before a booked hour (iPhone 1.4+ reads Apple Health and sends the day with the app
+      closed): a delayed queue message per hour, re-sent while the hour is further than the queue's 12 hours — no cron
+      (the project has none). Sent only if the hour still stands, the studio has the activity on and the client has sent
+      before (the consent; nothing after „Спри и изтрий“). ── */
+const ARRIVE_LEAD = 10 * 60e3, QUEUE_MAX_DELAY_S = 12 * 3600;
+async function planArrive(env, studioId, id, start) {
+  if (!env.PLAN_QUEUE) return;
+  const wait = Math.floor((start - ARRIVE_LEAD - Date.now()) / 1000);
+  if (wait < 30) return;
+  await env.PLAN_QUEUE.send({ type: 'studio_arrive', jobId: 'arrive-' + id, studio: studioId, id, start }, { delaySeconds: Math.min(wait, QUEUE_MAX_DELAY_S) })
+    .catch((e) => console.warn('[studio] arrive plan:', e.message));
+}
+/** the queue's message (worker.entry.js queue()) → 'later' | 'sent' | why not */
+export async function studioArrive(env, m) {
+  const now = Date.now();
+  const wait = Math.floor((m.start - ARRIVE_LEAD - now) / 1000);
+  if (wait > 60) { await env.PLAN_QUEUE.send(m, { delaySeconds: Math.min(wait, QUEUE_MAX_DELAY_S) }); return 'later'; }
+  if (now > m.start) return 'late';
+  const bk = await env.STUDIO_DB.prepare("SELECT phone FROM bookings WHERE id = ? AND studio_id = ? AND status = 'booked' AND start_ms = ?")
+    .bind(m.id, m.studio, m.start).first();
+  if (!bk) return 'gone';
+  const studio = await loadStudio(env, m.studio);
+  if (!studio || !studio.settings.activity) return 'off';
+  const had = await env.STUDIO_DB.prepare('SELECT 1 AS y FROM client_activity WHERE studio_id = ? AND phone = ? LIMIT 1').bind(studio.id, bk.phone).first();
+  if (!had) return 'no_consent';
+  return (await wakeIos(env, studio, bk.phone)) ? 'sent' : 'no_device';
+}
+
 /* ── Хранене за целите (settings.nutrition): categories only, the answer cached for the same categories ── */
 async function handleNutrition(env, studio, b) {
   if (!studio.settings.nutrition) return err('not_found', 404);
@@ -254,7 +282,7 @@ async function insertHour(env, studio, st, cal, f) {
      WHERE NOT EXISTS (SELECT 1 FROM bookings x WHERE x.studio_id = ? AND x.status = 'booked' AND x.start_ms < ? AND x.end_ms > ?${c.sql})${notMine}`,
   ).bind(f.id, studio.id, f.start, f.end, f.phone, f.name, f.code || '', f.card_pm || '', f.card_last4 || '', f.customer || '', f.source, f.now, f.now,
     studio.id, f.end + pad, f.start - pad, ...c.args, studio.id, f.phone, f.end, f.start).run();
-  if (r.meta && r.meta.changes) return 'ok';
+  if (r.meta && r.meta.changes) { await planArrive(env, studio.id, f.id, f.start); return 'ok'; }
   if (cal !== null) await db.prepare('DELETE FROM booking_cal WHERE booking_id = ?').bind(f.id).run();
   const own = await db.prepare("SELECT 1 AS y FROM bookings WHERE studio_id = ? AND phone = ? AND status = 'booked' AND start_ms < ? AND end_ms > ?")
     .bind(studio.id, f.phone, f.end, f.start).first();
@@ -573,15 +601,14 @@ async function handleActivity(env, studio, path, b, ctx) {
   }
   if (!studio.settings.activity) return err('off', 403);
   const os = b.os === 'ios' || b.os === 'android' ? b.os : '';
-  // a send the client did not start (the iPhone shortcut's automation runs on its own): kept only before a booked hour
+  // a send the client did not start (marked auto): kept only before a booked hour
   // — from 3 hours before it to 15 minutes after its start, as the consent says; otherwise answered and dropped
   if (b.auto === true || b.auto === 'true' || b.auto === 'Yes') {
     const now = Date.now();
     const near = await env.STUDIO_DB.prepare("SELECT 1 AS y FROM bookings WHERE studio_id = ? AND phone = ? AND status = 'booked' AND start_ms <= ? AND start_ms >= ? LIMIT 1")
       .bind(studio.id, client.phone, now + 3 * 3600e3, now - 15 * 60e3).first();
     if (!near) return json({ ok: true, skipped: 'no_hour' });
-    // after „Спри и изтрий“ the automation may still run on the phone: nothing comes back until the app itself sends again
-    // (connecting again, or the shortcut's set-up run — both without auto)
+    // after „Спри и изтрий“ nothing marked auto comes back until the app itself sends again (connecting again)
     const had = await env.STUDIO_DB.prepare('SELECT 1 AS y FROM client_activity WHERE studio_id = ? AND phone = ? LIMIT 1').bind(studio.id, client.phone).first();
     if (!had) return json({ ok: true, skipped: 'stopped' });
   }
@@ -1002,6 +1029,7 @@ async function moveAs(env, ctx, studio, b, o, st, cal = null) {
   ).bind(ms, ms + len, Date.now(), o.bk.id, studio.id, o.bk.id, ms + len + pad, ms - pad, ...c.args, studio.id, o.bk.phone, o.bk.id, ms + len, ms).run();
   if (!r.meta || !r.meta.changes) return err('taken', 409);
   const moved = { ...o.bk, start_ms: ms, end_ms: ms + len };
+  await planArrive(env, studio.id, o.bk.id, ms);   // the old one finds the hour moved and does nothing
   await bumpRev(env, studio.id);
   ctx.waitUntil((async () => {
     await viberBooking(env, studio, 'moved', moved);

@@ -57,12 +57,18 @@ Apple, отговори за App Store Connect, демо студио, текс�
 известия за реклама (само напомняне за собствен час), има изтриване на данни в приложението, политика и страница за
 помощ, манифест за поверителност в пакета, без проследяване, и демо студио за ревюиращия.
 
-## Активност за треньора — Android (Health Connect, APK 1.4+) и iPhone (Apple Health, версия 1.3 — в App Review)
+## Активност за треньора — Android (Health Connect, APK 1.4+) и iPhone (Apple Health, 1.3+; при затворено приложение — 1.4+)
 - Плъгинът `@capgo/capacitor-health` (само **четене**): Android — Health Connect (`scripts/patch-android.py`: само 7-те
   вида за четене, без запис, minSdk 26, екранът с политиката; APK-то е от GitHub — без преглед в магазин); iPhone —
   HealthKit (entitlement, `NSHealthShareUsageDescription`, Health/Fitness в `PrivacyInfo.xcprivacy` и в App Privacy,
   бележките за прегледа в `APP-STORE-SUBMISSION.md`). iOS workflow-ът спира билд без тях.
-- До одобрението живото iPhone приложение няма плъгина: временният път е Apple „Бързи команди“ (`STUDIO_SHORTCUT.md`).
+- При затворено приложение (след съгласието): Android 1.5+ — будилник 10 мин преди часа (`android-extra/Arrive*.java`);
+  iPhone 1.4+ — `ios-extra/XbArrive.swift`: събуждане от Apple Health при нови крачки, фоново опресняване преди часа и тихо
+  известие от сървъра (`{xb: "arrive"}`, content-available). И двете четат и пращат само в прозореца преди записан час.
+- **Надграждане без нов билд:** `XbArrive.plan({…, cfg})` приема от страницата прозореца (`before`/`after`), паузата (`gap`)
+  и още данни (`extra`: `[{key, type: HKQuantityTypeIdentifier…, unit, mode: sum|latest|avg, hours}]`); `authorize({read})`
+  показва екрана на Apple за още видове; `status()` връща `v` (2) — страницата проверява, преди да ползва нещо по-ново.
+  Плъгинът `@capgo/capacitor-health` чете на преден план ~28 вида (пулс, кислород, мазнини, VO₂max…) — също без ревю.
 - Страницата (`studio.html`) показва „Активност за треньора“ само в приложение с плъгина — iPhone, по-стари APK и браузърът
   не го виждат. Кога се чете и изпраща (само преди записан час, рядко) — `studio-platform/README.md`. Google Play (ако
   приложението отиде там): Health Connect иска декларация в Play Console за всеки вид данни.

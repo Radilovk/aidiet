@@ -3,7 +3,7 @@
 // consent sheet, the first send right away (the hour is near); NO second send within 90 minutes on reopening, one after;
 // the reminder 10 minutes before with „Пристигнах“; the admin's line under the hour (the warning for a weaker recovery) and its detail with the days; „Спри и
 // изтрий“; the studio's switch off → nothing offered; a browser without the plugin → nothing offered. Screenshots 390 px.
-// An iPhone without the Health plugin (the store build until the Apple Health build is approved) and without the shortcut link: nothing offered.
+// An iPhone without the Health plugin (a build before 1.3): nothing offered.
 //   PLAYWRIGHT_MODULES=/opt/node-tools node scripts/ui/test-studio-ui-activity.mjs
 import { readFileSync, mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -134,7 +134,7 @@ await step('the consent sheet: what, when, who; connect → asked once, sent rig
   await page.waitForSelector(`.sheet [data-a=on]:has-text("${HNAME}")`);
   const t = await page.innerText('.sheet');
   for (const w of ['крачките', 'съня', 'пулса']) if (!t.includes(w)) throw new Error('the sheet lacks: ' + w);
-  if (t.length > 160) throw new Error('the sheet says too much: ' + t.length);
+  if (t.length > 185) throw new Error('the sheet says too much: ' + t.length);   // 185: Apple wants "also with the app closed" in sight, not only behind (i)
   await page.click('.sheet [data-info=act]');   // the details only behind (i)
   const it = await page.innerText('.imodal');
   for (const w of ['Крачки', 'сънят', 'пулсът в покой', 'преди Ваш час', '10 минути', 'Спри']) if (!it.includes(w)) throw new Error('the (i) lacks: ' + w);
@@ -271,7 +271,7 @@ await step('the studio switches it off (Настройки → Вход и пр�
   if (await page.locator('.sheet [data-go=act]').count()) throw new Error('offered while the studio has it off');
 });
 
-await step('iPhone without the Health plugin and without the shortcut link: no offer after booking, no menu row, nothing sent', async () => {
+await step('iPhone without the Health plugin: no offer after booking, no menu row, nothing sent', async () => {
   page = await newPage(true, 'ios', true);
   const before = posts;
   await page.goto(PAGE);
