@@ -280,7 +280,7 @@ try {
       const loc = locs.find((l) => l.attributes.locale === locale) || locs[0];
       await api('PATCH', `/v1/appStoreVersionLocalizations/${loc.id}`, { data: { type: 'appStoreVersionLocalizations', id: loc.id, attributes: {
         description: T.description, keywords: T.keywords, promotionalText: T.promo, supportUrl: T.support, marketingUrl: T.marketing || 'https://biocode.website/studio-support.html',
-        ...(vers.length > 1 ? { whatsNew: process.env.WHATS_NEW || 'Instant notice when the studio books or changes your appointment, a soft new reminder sound, studio links that open in the app, and an optional Sunday overview of your week.' } : {}) } } });
+        ...(vers.length > 1 ? { whatsNew: process.env.WHATS_NEW || 'Activity for the trainer (optional): connect Apple Health and your trainer sees your steps, sleep and resting pulse before your session, to match the training to your day. A reminder 10 minutes before your session with an "I have arrived" button.' } : {}) } } });
     });
     await step('авторско право', async () => {
       await api('PATCH', `/v1/appStoreVersions/${ver.id}`, { data: { type: 'appStoreVersions', id: ver.id, attributes: { copyright: `${new Date().getFullYear()} Biocode` } } });
