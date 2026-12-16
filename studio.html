@@ -678,6 +678,7 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .xfood > .i { color: var(--muted); }
 .xfood + .xfood { margin-top: 10px; } .xgap { height: 6px; }
 .xfood[disabled] { cursor: default; } .xfood[disabled] .xf-ic { filter: saturate(.35); opacity: .7; }
+.xf-ic.xf-goals { background: linear-gradient(145deg, #F59E0B, #EA580C); } .xfood[data-go=mygoals] { margin-bottom: 10px; }
 .xf-ic.xf-body { background: linear-gradient(145deg, #38BDF8, #4F46E5); } .xf-ic.xf-train { background: linear-gradient(145deg, color-mix(in srgb, var(--brand) 78%, #fff), var(--brand)); }
 .xfood small.xf-when { font-size: 12px; margin-top: 3px; opacity: .85; }
 .xf-new { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--brand); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
@@ -2621,8 +2622,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     else if (card) cancel.push('При неявяване часът се таксува автоматично от картата Ви.');
     parts.push(['Промяна, отказ и неявяване', cancel]);
     if (cfg.viber) parts.push(['Напомняния', ['Потвърждения и напомняния получавате по Viber на посочения телефон. Напомнянията са част от услугата.']]);
-    else if (cfg.rules.reminderHours) parts.push(['Напомняния', [`Приложението Ви напомня с известие на телефона вечерта преди часа и ${cfg.rules.reminderHours} ч. преди него. По желание — и всяка неделя с часовете за седмицата. Включват се и се изключват от Профил → Напомняния.`]]);
-    parts.push(['Лични данни', ['Името, телефонът и (по желание) имейлът се ползват само за записванията, напомнянията и връзка с Вас. Можете да ги изтриете по всяко време от Моят профил → Изтрий данните ми.']]);
+    else if (cfg.rules.reminderHours) parts.push(['Напомняния', [`Приложението Ви напомня с известие на телефона вечерта преди часа и ${cfg.rules.reminderHours} ч. преди него. По желание — и всяка неделя с часовете за седмицата. Включват се и се изключват от Моят профил → Лични данни и известия.`]]);
+    parts.push(['Лични данни', ['Името, телефонът и (по желание) имейлът се ползват само за записванията, напомнянията и връзка с Вас. Можете да ги изтриете по всяко време от Моят профил → Лични данни и известия → Изтрий данните ми.']]);
     const own = (cfg.texts.terms || '').trim();
     if (own) parts.push([`Правила на ${cfg.brand.name}`, [own]]);
     return parts;
@@ -2644,16 +2645,15 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   function openProfile() {
     if (!cfg) return;
     const ahead = mine.filter((h) => h.status === 'booked' && zonedMs(h.time.slice(0, 10), h.time.slice(11), tz()) > Date.now()).length;
-    // four rows (owner, 2026-11): what is booked · how it goes · who I am (data, training profile, notifications) · the studio
-    // (address, hours, rules, help, privacy, another studio) — every rare thing lives one level down, never as its own row
+    // one theme per row (owner, 2026-12): what is booked · my goals and the plan (the goals' profile inside) · cards / offers ·
+    // me and my settings. The studio (address, hours, rules, help, privacy, another studio) is the main screen's foot.
     const el = sheet(`<h3>Моят профил</h3>
       <ul class="menu">
         <li><button data-p="mine">${ic('cal')}<span>Моите часове<small>${ahead === 1 ? '1 предстоящ час' : ahead ? ahead + ' предстоящи часа' : 'Няма предстоящи'}</small></span><span class="go">${ic('chev')}</span></button></li>
         ${window.Xems && Xems.on() ? Xems.menuItems() : ''}
         ${shopCards().length || myCards.some((c) => c.status !== 'canceled') ? `<li><button data-p="cards">${ic('ticket')}<span>Карти и пакети<small>${esc(cardsSummary())}</small></span><span class="go">${ic('chev')}</span></button></li>` : ''}
         ${me.token && promos.length ? `<li><button data-p="promos">${ic('gift')}<span>Подаръци и оферти<small>${promoNew() ? (promoNew() === 1 ? '1 ново' : promoNew() + ' нови') : promos.length === 1 ? '1 активно' : promos.length + ' активни'}</small></span><span class="go">${ic('chev')}</span></button></li>` : ''}
-        <li><button data-p="me">${ic('user')}<span>Профил<small>${esc([me.name || 'Още не сте записвали час', APP && nativeLN() ? (remPrefs().hours ? 'напомняния вкл.' : 'без напомняния') : ''].filter(Boolean).join(' · '))}</small></span><span class="go">${ic('chev')}</span></button></li>
-        <li><button data-p="studio">${ic('pin')}<span>Студиото<small>${cfg.address ? esc(cfg.address) : 'Адрес, работно време, правила'}</small></span><span class="go">${ic('chev')}</span></button></li>
+        <li><button data-p="me">${ic('user')}<span>Лични данни и известия<small>${esc([me.name || 'Още не сте записвали час', APP && nativeLN() ? (remPrefs().hours ? 'напомняния вкл.' : 'без напомняния') : ''].filter(Boolean).join(' · '))}</small></span><span class="go">${ic('chev')}</span></button></li>
       </ul><button class="btn sec" data-close>Затвори</button>`, (e) => {
       const b = e.target.closest('[data-p]');
       if (!b) return;
@@ -2695,7 +2695,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   /* Профил: who I am for the studio (name, e-mail, phone), the training profile (XEMS studios), the notifications, delete */
   function openMe() {
     const p = remPrefs(), h = cfg.rules.reminderHours, ln = APP && nativeLN();
-    sheet(`<h3>Профил</h3>
+    sheet(`<h3>Лични данни и известия</h3>
       ${me.token ? `<label class="f">Име и фамилия<input id="md-name" value="${esc(me.name || '')}" autocomplete="name"></label>
       <label class="f">Имейл<input id="md-email" type="email" value="${esc(me.email || '')}" autocomplete="email"></label>
       ${cfg.acuity ? '<p class="small muted">С имейла, с който сте записвали часове досега, ги виждате и тук.</p>' : ''}
@@ -2703,7 +2703,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <ul class="list">${me.token ? '' : `<li><span class="muted">Име</span><span>${esc(me.name || '—')}</span></li>`}<li><span class="muted">Телефон</span><span>${esc(me.phone || '—')}</span></li>
       ${me.card ? `<li><span class="muted">Карта</span><span>${esc(cardName(me.card))}</span></li>` : ''}${codeOk(me.code) ? `<li><span class="muted">Код</span><span>${esc(me.code.code)}</span></li>` : ''}</ul>
       ${cfg.pinLogin && me.token ? `<ul class="menu"><li><button data-go="pin-change">${ic('lock')}<span>ПИН за вход<small>Смяна на ПИН-а</small></span><span class="go">${ic('chev')}</span></button></li></ul>` : ''}
-      ${window.Xems && Xems.on() ? `<ul class="menu">${Xems.dataItem()}</ul>` : ''}
       ${actOffered() ? `<ul class="menu"><li><button data-go="act">${ic('steps')}<span>Активност за треньора<small>${actSt.on ? esc(healthName()) + ' · свързано' : 'Крачки, сън, пулс от ' + esc(healthName())}</small></span><span class="go">${ic('chev')}</span></button></li></ul>` : ''}
       ${ln ? `<p class="sec-title" style="margin:18px 0 0">Известия</p>
       <label class="tick"><input type="checkbox" id="rp-hours" ${p.hours ? 'checked' : ''}><span>Преди всеки час<small class="muted" style="display:block">Вечерта преди в 19:00${h ? `, ${h} ч. преди` : ''}${cfg.activity ? ' и 10 мин. преди' : ''}</small></span></label>
@@ -4267,7 +4266,17 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       ? `Тази седмица ${w.now} от ${w.target}${w.rhythm >= 2 ? ` · ритъм ${w.rhythm} седм.` : ''}` : xems() ? 'Седмицата, храненето, тялото, тренировките' : 'Седмицата и храненето';
     return `<li><button data-p="xems-card">${ic('chart')}<span>Моите цели и план${news() ? ' <b style="color:var(--brand)">•</b>' : ''}<small>${esc(prog)}</small></span><span class="go">${ic('chev')}</span></button></li>`;   // the food: one card inside
   }
-  /* the training profile, as one row inside Профил */
+  /* „Моите цели“: the goals' profile (goals, body, food, health for EMS), the first card of „Моите цели и план“ */
+  function goalsCard() {
+    const done = sent();
+    const p = prof();
+    const miss = done ? missing(p) : [];
+    const gs = labels(GOALS, goalsOf(p));
+    const line = !done ? 'Цели, ръст, тегло — отнема около минута' : miss.length ? 'Остава: ' + miss.join(', ')
+      : [gs.join(' · '), p.w ? kg(p.w) + '\u00a0кг' : '', p.h ? p.h + '\u00a0см' : ''].filter(Boolean).join(' · ');
+    return `<button class="xfood" data-go="mygoals"><span class="xf-ic xf-goals">${ic('idcard')}</span><span><b>Моите цели</b><small>${esc(line)}</small></span>${ic('chev')}</button>`;
+  }
+  /* the training profile, as one row (kept for callers; the menu shows it inside „Моите цели и план“) */
   function dataItem() {
     const done = sent();
     const miss = done ? missing(prof()) : null;
@@ -4426,7 +4435,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const status = f.now >= f.target ? 'Целта за седмицата е изпълнена.'
       : inWeek ? `Записан${inWeek > 1 ? 'и' : ''}: ${booked.filter((x) => x.t < mon + 7 * 864e5).map((x) => dayName(x.t) + ' · ' + x.h.time.slice(11)).join(', ')}`
       : `Още ${f.target - f.now} за целта.`;
-    let html = `<h3>Моите цели и план</h3>
+    let html = `<h3>Моите цели и план</h3>${goalsCard()}
       <div class="xweek">${ring(f.now, f.target)}<div><b>Тази седмица</b><small>${esc(status)}</small>
         <div class="xbadges">${f.rhythm >= 2 ? `<span class="xbadge">Ритъм · ${f.rhythm} седмици</span>` : ''}${f.course
           ? `<span class="xbadge">${esc(f.course.name)} · ${f.course.n >= f.course.of ? 'курсът е завършен' : f.course.n + ' от ' + f.course.of}</span>` : ''}</div></div></div>`;
@@ -4472,6 +4481,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
 
     A.sheet(html + back, (e) => {
       if (e.target.closest('[data-go=nutri]')) { openNutri(); return; }
+      if (e.target.closest('[data-go=mygoals]')) { open('xems-data'); return; }
       if (e.target.closest('[data-xb]')) A.openProfile();
       else if (e.target.closest('[data-go=report]')) openReport();
       else if (e.target.closest('[data-go=body]')) openBody();
@@ -4617,7 +4627,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   function openData(edit) {
     if (!st || !edit) { st = prof(); health = (st.contra || []).length ? true : st.healthNo ? false : null; }
     const c = contact();
-    let html = `<h3>${nutri() ? 'За тренировките и храненето' : 'Профил за тренировките'}</h3>`;
+    let html = `<h3>Моите цели</h3>`;
     if (!edit) {
       html += `<ul class="list">${row('За Вас', [st.sex ? (st.sex === 'F' ? 'Жена' : 'Мъж') : '', st.by ? (new Date().getFullYear() - st.by) + ' г.' : '', st.h ? st.h + ' см' : '', st.w ? st.w + ' кг' : ''].filter(Boolean).join(' · '))}
         ${row(goalsOf(st).length > 1 ? 'Цели' : 'Цел', labels(GOALS, goalsOf(st)).join(', '))}${row('Спорт', labels(FITNESS, [st.fit])[0])}${row('Зони', labels(FOCUS, st.focus).join(', '))}
@@ -4656,7 +4666,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     });
   }
   const onClick = (edit) => async (e) => {
-    if (e.target.closest('[data-xb]')) { if (edit && sent()) openData(false); else A.openMe(); return; }
+    if (e.target.closest('[data-xb]')) { if (edit && sent()) openData(false); else openHub(); return; }
     if (e.target.closest('[data-go=edit]')) { openData(true); return; }
     const chip = e.target.closest('.xchip');
     if (chip) {
@@ -4713,10 +4723,10 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         const e = (d && d.error) || '', m = String((d && d.message) || '');
         if (r.status === 404 || e === 'unknown_studio') return 'Студиото още не приема профила онлайн — кажете на треньора. Данните са запазени на телефона. (studio)';
         if (r.status === 429) return 'Сървърът е зает — опитайте след минута. Данните са запазени на телефона. (' + (e || 429) + ')';
-        if (/name/.test(m)) return 'Името в Профил е твърде кратко — поправете го и опитайте пак. (name)';
-        if (/phone/.test(m)) return 'Телефонът в Профил не изглежда правилен — поправете го и опитайте пак. (phone)';
-        if (/email/.test(m)) return 'Имейлът в Профил не изглежда правилен — поправете го и опитайте пак. (email)';
-        if (/contact/.test(m)) return 'Нужен е телефон или имейл в Профил. (contact)';
+        if (/name/.test(m)) return 'Името в „Лични данни и известия“ е твърде кратко — поправете го и опитайте пак. (name)';
+        if (/phone/.test(m)) return 'Телефонът в „Лични данни и известия“ не изглежда правилен — поправете го и опитайте пак. (phone)';
+        if (/email/.test(m)) return 'Имейлът в „Лични данни и известия“ не изглежда правилен — поправете го и опитайте пак. (email)';
+        if (/contact/.test(m)) return 'Нужен е телефон или имейл в „Лични данни и известия“. (contact)';
         return 'Не успяхме да запазим. Опитайте отново след малко. (' + (e || r.status) + ')';
       })(r, d);
     } catch (_) { A.unbusy(go); err.textContent = 'Няма връзка. Данните са запазени на телефона — опитайте отново.'; }
