@@ -15,7 +15,7 @@ import { pushTo, pushReady, apnsReady, fcmReady, pushDevices, savePushToken, for
 export { fcmSetup } from './push.js';
 import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
-import { normalizeNutriInput, nutritionFor } from './nutrition.js';
+import { normalizeNutriInput, nutritionFor, basicNutri } from './nutrition.js';
 import { saveActivity, activityForBookings, activityOf, forgetActivity, toTablet } from './activity.js';
 import { cardsOf, pickCards, useCard, releaseCard, cardOfBookings, cardSkips, cardSkip, clientCardRequest, clientCardGuarantee, clientCardCancel, adminCards, adminCard, adminCardSell, forgetCards } from './cards.js';
 
@@ -187,6 +187,7 @@ async function handleNutrition(env, studio, b) {
   if (!studio.settings.nutrition) return err('not_found', 404);
   const input = normalizeNutriInput(b);
   if (!input) return err('goals');
+  if (b.tier === 'basic') return json({ ok: true, ...basicNutri(input) });   // before a weigh-in: no AI, at once
   const out = await nutritionFor(env, input, aiHook);
   return json({ ok: true, ...out });
 }
