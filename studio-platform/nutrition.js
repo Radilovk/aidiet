@@ -87,8 +87,12 @@ function normalizeBody(x) {
     kcal: kcal >= 1200 && kcal <= 4500 ? kcal : 0,
     protein: protein >= 40 && protein <= 260 ? protein : 0,
   };
+  // the client's phone (Apple Health / Health Connect): kept only when said — an empty key would change every cached answer's key
+  const move = one(x.move, ['low', 'mid', 'high']), sleep = one(x.sleep, ['short']);
+  if (move) body.move = move;
+  if (sleep) body.sleep = sleep;
   if (body.src === 'profile') { body.fat = ''; body.visc = ''; body.water = ''; body.trend = ''; }   // only the scale measures these
-  return body.kcal || body.fat || body.visc || body.water || body.trend ? body : null;
+  return body.kcal || body.fat || body.visc || body.water || body.trend || body.move || body.sleep ? body : null;
 }
 export const ageBand = (age) => (!age ? '' : age < 25 ? '<25' : age < 35 ? '25-34' : age < 45 ? '35-44' : age < 55 ? '45-54' : age < 65 ? '55-64' : '65+');
 
@@ -108,6 +112,7 @@ function bodyLines(i) {
       b.water && 'body water low', b.trend && `weight ${{ down: 'going down', up: 'going up', flat: 'stable' }[b.trend]} over the last weeks`].filter(Boolean);
     if (m.length) out.push(`Measured on the studio's body-composition scale: ${m.join('; ')}. Let this shape the choices (e.g. visceral fat → fewer sugars and refined carbs, more fibre; low body water → water and watery foods; fat below range → no restriction).`);
   }
+  if (b.move) out.push(`Measured by the client's phone (Apple Health / Health Connect): ${{ low: 'under 5,000 steps a day on average (a sedentary day — suggest easy ways to move more, e.g. walking)', mid: '5,000–10,000 steps a day on average', high: 'over 10,000 steps a day on average (an active day — enough carbohydrate and protein, no harsh cuts)' }[b.move]}.`);
   if (b.kcal) out.push(`Daily target (computed from ${b.src === 'scale' ? 'the scale' : 'height, weight, age and activity'}): about ${b.kcal} kcal${b.protein ? ` and ${b.protein} g protein` : ''}. The amounts in "day" must add up to roughly this.`);
   return out.length ? out.join('\n') + '\n' : '';
 }
@@ -406,12 +411,16 @@ export function basicNutri(i) {
   for (const [name, why] of plant) seen.add(name);
   const ok = (l) => l.filter((x) => !breaks(x.name, i));   // what the person cannot eat goes before the lists are cut
   const green = ok([...plant.map(([name, why]) => ({ name, why })), ...merge(1)]), yellow = ok(merge(2)), red = merge(3);
-  const rules = [...(i.diet === 'vegan' ? ['Протеин от бобови, тофу или семки във всяко хранене.', 'Витамин B12 — задължително като добавка при веганско хранене; попитайте лекар или фармацевт.']
+  const move = i.body && i.body.move, sleep = i.body && i.body.sleep;
+  const phone = [move === 'low' && 'По крачките от телефона се движите малко — 20–30 минути ходене на ден е най-лесният начин да изразходвате повече.',
+    move === 'high' && 'По крачките от телефона се движите много — не режете храната рязко; въглехидратите и протеинът Ви трябват.',
+    sleep === 'short' && 'Сънят снощи е кратък — тогава апетитът за сладко е по-силен; закуска с протеин и лягане по-рано помагат.'].filter(Boolean);
+  const rules = [...phone, ...(i.diet === 'vegan' ? ['Протеин от бобови, тофу или семки във всяко хранене.', 'Витамин B12 — задължително като добавка при веганско хранене; попитайте лекар или фармацевт.']
     : i.diet === 'vegetarian' ? [`Протеин от ${[!i.intol.includes('eggs') && 'яйца', !i.intol.includes('lactose') && 'млечни', 'бобови', 'тофу'].filter(Boolean).join(', ').replace(/, ([^,]+)$/, ' или $1')} във всяко хранене.`] : []),
     ...first[4].filter((r) => !(i.diet !== 'omni' && /^Протеин във всяко хранене/.test(r))), ...gs.slice(1).map((g) => B[g][4][0]), ...i.cond.map((c) => COND_RULE[c]).filter(Boolean)];
   const raw = { summary: first[0], green, yellow, red,
     day: ['Закуска', 'Обяд', 'Вечеря'].map((t) => ({ title: t, text: safeDayText(t, i) })), supplements: [] };   // the day: only to pass the guard
   const out = cleanNutri(raw, i);
   return { summary: out.summary, green: out.green.slice(0, 10), yellow: out.yellow.slice(0, 8), red: out.red.slice(0, 8),
-    day: [], supplements: [], rules: [...new Set(rules)].filter((r) => !(i.diet !== 'omni' && /^Протеин във всяко хранене/.test(r))).slice(0, 7), basic: true };
+    day: [], supplements: [], rules: [...new Set(rules)].filter((r) => !(i.diet !== 'omni' && /^Протеин във всяко хранене/.test(r))).slice(0, 8), basic: true };
 }

@@ -679,6 +679,14 @@ await t('the basic advice (no AI, before a weigh-in): every goal has its own lis
   assert.match(P({ goals: ['tone'], diet: 'vegan' }).rules.join(' '), /B12/);
   assert.ok(!/млечни/.test(P({ goals: ['tone'], diet: 'vegetarian', intol: ['lactose'] }).rules.join(' ')), 'no dairy rule with lactose');
   assert.match(P({ goals: ['fat'], cond: ['bp'] }).rules.join(' '), /кръвно/);
+  // the phone (Apple Health / Health Connect): bands only; they shape the rules and reach the model's prompt
+  const mv = normalizeNutriInput({ goals: ['fat'], sex: 'F', age: '25-34', body: { src: 'profile', kcal: 1800, move: 'low', sleep: 'short', steps: 4200 } });
+  assert.deepEqual([mv.body.move, mv.body.sleep, mv.body.steps], ['low', 'short', undefined], 'bands only, no counts');
+  const rb = basicNutri(mv).rules.join(' ');
+  assert.match(rb, /ходене/); assert.match(rb, /Сънят снощи/);
+  const { nutriPrompt } = await import('../studio-platform/nutrition.js');
+  assert.match(nutriPrompt(normalizeNutriInput({ goals: ['muscle'], sex: 'M', body: { src: 'scale', kcal: 2600, move: 'high' } })), /over 10,000 steps/);
+  assert.equal(normalizeNutriInput({ goals: ['fat'], sex: 'F', body: { move: 'lots' } }).body, null, 'an unknown band is dropped');
 });
 
 await t('the Nutriin mark and word ride inside the studio page, the same as the brand files (no path to break)', () => {
