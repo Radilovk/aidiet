@@ -38,10 +38,14 @@ final class XbArriveCore {
         return c
     }
 
-    func plan(url: String, studio: String, phone: String, token: String, at: [Double]) -> Int {
+    func plan(url: String, studio: String, phone: String, token: String, at: [Double], cfg: [String: Any]) -> Int {
         let now = Date().timeIntervalSince1970 * 1000
-        let next = Array(at.filter { $0 > now - 15 * 60e3 }.sorted().prefix(20))
-        UserDefaults.standard.set(["url": url, "studio": studio, "phone": phone, "token": token, "at": next], forKey: key)
+        let next = Array(at.filter { $0 > now - 15 * 60e3 }.sorted().prefix(40))
+        // cfg (optional, from the page — changes without a new build): before / after (ms around the hour), gap (ms between
+        // sends), extra ([{key, type: an HK identifier, unit, mode: sum | latest | avg, hours}]) — more data, same consent
+        // kept as JSON bytes: a null inside would make UserDefaults throw (an Objective-C exception, i.e. a crash)
+        let raw = JSONSerialization.isValidJSONObject(cfg) ? ((try? JSONSerialization.data(withJSONObject: cfg)) ?? Data()) : Data()
+        UserDefaults.standard.set(["url": url, "studio": studio, "phone": phone, "token": token, "at": next, "cfg": raw], forKey: key)
         observe()
         schedule()
         return next.count
@@ -99,15 +103,19 @@ final class XbArriveCore {
     func maybeSend(_ done: @escaping () -> Void) {
         guard let c = config(), let at = c["at"] as? [Double], let url = URL(string: c["url"] as? String ?? "") else { done(); return }
         let now = Date().timeIntervalSince1970 * 1000
-        let near = at.contains { t in let hour = t + 10 * 60e3; return now >= hour - 3 * 3600e3 && now <= hour + 5 * 60e3 }
+        let cfg = (c["cfg"] as? Data).flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any] ?? [:]
+        let num = { (k: String, d: Double, lo: Double, hi: Double) -> Double in min(max((cfg[k] as? NSNumber)?.doubleValue ?? d, lo), hi) }
+        let before = num("before", 3 * 3600e3, 0, 12 * 3600e3), after = num("after", 5 * 60e3, 0, 2 * 3600e3), gap = num("gap", 40 * 60e3, 5 * 60e3, 12 * 3600e3)
+        let near = at.contains { t in let hour = t + 10 * 60e3; return now >= hour - before && now <= hour + after }
         let last = UserDefaults.standard.double(forKey: key + ".sent")
         lock.lock()
-        let go = near && now - last > 40 * 60e3 && !sending
+        let go = near && now - last > gap && !sending
         if go { sending = true }
         lock.unlock()
         guard go else { done(); return }
         DispatchQueue.global(qos: .utility).async {
-            let data = self.read()
+            var data = self.read()
+            self.readExtra(cfg["extra"] as? [[String: Any]] ?? [], into: &data)
             let finish = { self.lock.lock(); self.sending = false; self.lock.unlock(); done() }
             guard !data.isEmpty else { finish(); return }
             let body: [String: Any] = ["studio": c["studio"] ?? "", "phone": c["phone"] ?? "", "token": c["token"] ?? "", "os": "ios", "data": data]
@@ -209,6 +217,69 @@ final class XbArriveCore {
         return out
     }
 
+    /// units by name — only these (HKUnit(from:) would crash the app on a wrong string)
+    static func unit(_ s: String) -> HKUnit? {
+        switch s {
+        case "count": return .count()
+        case "count/min": return HKUnit.count().unitDivided(by: .minute())
+        case "kcal": return .kilocalorie()
+        case "kg": return .gramUnit(with: .kilo)
+        case "g": return .gram()
+        case "m": return .meter()
+        case "km": return .meterUnit(with: .kilo)
+        case "cm": return .meterUnit(with: .centi)
+        case "%": return .percent()
+        case "ms": return .secondUnit(with: .milli)
+        case "s": return .second()
+        case "min": return .minute()
+        case "degC": return .degreeCelsius()
+        case "mL": return .literUnit(with: .milli)
+        case "L": return .liter()
+        case "mmHg": return .millimeterOfMercury()
+        case "mg/dL": return HKUnit.gramUnit(with: .milli).unitDivided(by: .literUnit(with: .deci))
+        case "mmol/L": return HKUnit.moleUnit(with: .milli, molarMass: HKUnitMolarMassBloodGlucose).unitDivided(by: .liter())
+        case "mL/(kg*min)": return HKUnit.literUnit(with: .milli).unitDivided(by: HKUnit.gramUnit(with: .kilo).unitMultiplied(by: .minute()))
+        default: return nil
+        }
+    }
+
+    /// more of Apple Health by the page's list (cfg.extra): sum (since midnight, or the last `hours`), latest (≤ hours), avg
+    func readExtra(_ list: [[String: Any]], into out: inout [String: Any]) {
+        let now = Date()
+        for x in list.prefix(20) {
+            guard let k = x["key"] as? String, k.range(of: "^[a-zA-Z0-9_]{1,24}$", options: .regularExpression) != nil, out[k] == nil,
+                  let id = x["type"] as? String, id.hasPrefix("HKQuantityTypeIdentifier"),
+                  let type = HKQuantityType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: id)),
+                  let u = XbArriveCore.unit(x["unit"] as? String ?? ""), type.is(compatibleWith: u) else { continue }
+            let hours = min(max((x["hours"] as? NSNumber)?.doubleValue ?? 24, 1), 24 * 31)
+            let from = now.addingTimeInterval(-hours * 3600)
+            let mode = x["mode"] as? String ?? "latest"
+            if mode == "sum" {
+                guard type.aggregationStyle == .cumulative else { continue }
+                let a = x["hours"] == nil ? Calendar.current.startOfDay(for: now) : from
+                if let v = sum(HKQuantityTypeIdentifier(rawValue: id), u, a, now), v > 0 { out[k] = (v * 10).rounded() / 10 }
+                continue
+            }
+            let vs = samples(type, from, now).compactMap { ($0 as? HKQuantitySample)?.quantity.doubleValue(for: u) }
+            guard !vs.isEmpty else { continue }
+            let v = mode == "avg" ? vs.reduce(0, +) / Double(vs.count) : vs[vs.count - 1]
+            out[k] = (v * 10).rounded() / 10
+        }
+    }
+
+    /// Apple's own permission screen for more data types (the page's list; only known types; read only)
+    func authorize(_ ids: [String], _ done: @escaping (Bool) -> Void) {
+        guard HKHealthStore.isHealthDataAvailable() else { done(false); return }
+        var set = Set<HKObjectType>()
+        for id in ids.prefix(40) {
+            if id.hasPrefix("HKQuantityTypeIdentifier"), let t = HKQuantityType.quantityType(forIdentifier: HKQuantityTypeIdentifier(rawValue: id)) { set.insert(t) }
+            if id.hasPrefix("HKCategoryTypeIdentifier"), let t = HKCategoryType.categoryType(forIdentifier: HKCategoryTypeIdentifier(rawValue: id)) { set.insert(t) }
+            if id == "HKWorkoutTypeIdentifier" { set.insert(HKObjectType.workoutType()) }
+        }
+        guard !set.isEmpty else { done(false); return }
+        store.requestAuthorization(toShare: nil, read: set) { ok, _ in done(ok) }
+    }
+
     static func typeOf(_ t: HKWorkoutActivityType) -> String {
         switch t {
         case .running: return "running"
@@ -233,11 +304,14 @@ public class XbArrivePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "background", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "plan", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "cancel", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "authorize", returnType: CAPPluginReturnPromise),
+        CAPPluginMethod(name: "sendNow", returnType: CAPPluginReturnPromise),
     ]
 
     /// Apple never tells an app whether reading is allowed — the Health permission already covers the background
     @objc func status(_ call: CAPPluginCall) {
-        call.resolve(["available": HKHealthStore.isHealthDataAvailable(), "granted": true])
+        // v: what this build can do (2: cfg, extra, authorize, sendNow) — the page asks before it uses something newer
+        call.resolve(["available": HKHealthStore.isHealthDataAvailable(), "granted": true, "v": 2])
     }
 
     @objc func background(_ call: CAPPluginCall) {
@@ -248,8 +322,20 @@ public class XbArrivePlugin: CAPPlugin, CAPBridgedPlugin {
     @objc func plan(_ call: CAPPluginCall) {
         let at = (call.options["at"] as? [Any] ?? []).compactMap { ($0 as? NSNumber)?.doubleValue }
         let n = XbArriveCore.shared.plan(url: call.getString("url") ?? "", studio: call.getString("studio") ?? "",
-                                         phone: call.getString("phone") ?? "", token: call.getString("token") ?? "", at: at)
+                                         phone: call.getString("phone") ?? "", token: call.getString("token") ?? "", at: at,
+                                         cfg: call.options["cfg"] as? [String: Any] ?? [:])
         call.resolve(["planned": n])
+    }
+
+    /// {read: ["HKQuantityTypeIdentifier…", …]} — Apple's screen for more types (read only)
+    @objc func authorize(_ call: CAPPluginCall) {
+        let ids = (call.options["read"] as? [Any] ?? []).compactMap { $0 as? String }
+        XbArriveCore.shared.authorize(ids) { ok in call.resolve(["ok": ok]) }
+    }
+
+    /// the background path once, now (a check from the page; the same window and gap rules)
+    @objc func sendNow(_ call: CAPPluginCall) {
+        XbArriveCore.shared.maybeSend { call.resolve() }
     }
 
     @objc func cancel(_ call: CAPPluginCall) {

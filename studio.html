@@ -1974,38 +1974,18 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       }
     } catch (e) { console.warn('reminders', e); }
   }
-  /* ── the phone's activity for the trainer: Health Connect (Android) and Apple Health (the iPhone build with the Health
-        plugin, in App Review; until then the "Shortcuts" route below) ──
+  /* ── the phone's activity for the trainer: Health Connect (Android) and Apple Health (iPhone) ──
      Only after the client says yes. Only day summaries (steps and active kcal so far today, the 7-day step average,
      last night's sleep, resting heart rate and HRV with the client's own 14-day norm, workouts in 48 h, the latest
      weight). Sent ONLY before a booked hour: when the app is opened in the 3 hours before it — at most every 90 minutes
-     — and with „Пристигнах“ on the reminder 10 minutes before. Never a stream: a few requests per training. „Спри“ deletes it. */
+     —, with „Пристигнах“ on the reminder 10 minutes before, and by the app itself with the app closed (XbArrive: Android
+     1.5+, iPhone 1.4+). Never a stream: a few requests per training. „Спри“ deletes it. */
   const HEALTH_READ = ['steps', 'calories', 'sleep', 'restingHeartRate', 'heartRateVariability', 'weight', 'workouts'];
   const healthPlugin = () => (APP && window.Capacitor.Plugins && window.Capacitor.Plugins.Health) || null;
-  /* iPhone until the Apple Health build is approved: Apple's own "Shortcuts" app reads Apple Health and sends the day
-     (STUDIO_SHORTCUT.md). The client adds it once with Apple's button; the app runs it when it is opened before an hour
-     and from the reminder 10 minutes before (the shortcut posts to /api/s/activity and opens the app again). */
-  const SC_NAME = 'XB-Studio Health';
-  const SC_LINK = '';   // the shortcut's iCloud link (empty → not offered)
-  const scMode = () => Boolean(APP && platform() === 'ios' && SC_LINK && !healthPlugin());
-  /* iPhone 1.3 (Apple Health, but no background part yet — that is 1.4, XbArrive.swift): the same shortcut, once, run by
-     the client's own automation in "Shortcuts" (Apple lets only the person make one) — the day goes with the app closed.
-     The shortcut keeps what the app gave it (a file in Shortcuts) and sends with auto: the server keeps it only in the
-     3 hours before a booked hour. Gone by itself once the app can do it (1.4: XbArrive answers). */
-  let nativeBg = null;   // null: not asked yet; true: the app reads in the background itself; false: it cannot
-  function probeNativeBg() {
-    if (nativeBg !== null || !APP) return;
-    if (isAndroid()) { nativeBg = Boolean(arrivePlug()); return; }
-    const X = arrivePlug();
-    if (!X) { nativeBg = false; return; }
-    X.status().then(() => { nativeBg = true; }, () => { nativeBg = false; });
-  }
-  const scAuto = () => Boolean(APP && platform() === 'ios' && SC_LINK && healthPlugin() && nativeBg === false && actOn());
-  const scInput = () => JSON.stringify({ u: `${API}/api/s/activity?studio=${encodeURIComponent(STUDIO)}`, s: STUDIO, p: me.phone, t: me.token });
   const healthName = () => (platform() === 'ios' ? 'Apple Health' : 'Health Connect');
   let actSt = load('act', {});   // { on, at (last send), last (what was sent), checked (booking id), asked }
   const actSave = (p) => { actSt = { ...actSt, ...p }; save('act', actSt); };
-  const actOffered = () => Boolean((healthPlugin() || scMode()) && cfg && cfg.activity && me.token);
+  const actOffered = () => Boolean(healthPlugin() && cfg && cfg.activity && me.token);
   const actOn = () => Boolean(actOffered() && actSt.on);
   const hourStart = (h) => zonedMs(h.time.slice(0, 10), h.time.slice(11), tz());
   function actHour(before, after) {   // my booked hour starting in [now - after, now + before]
@@ -2082,12 +2062,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   let actBusy = false;
   async function sendActivity(checkin) {
     if (!actOn() || actBusy) return null;
-    if (scMode()) {   // the shortcut reads Apple Health and posts itself; nothing to wait for here
-      const pl = { u: `${API}/api/s/activity?studio=${encodeURIComponent(STUDIO)}`, s: STUDIO, p: me.phone, t: me.token, c: Boolean(checkin) };
-      actSave({ at: Date.now() });
-      location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(SC_NAME)}&input=text&text=${encodeURIComponent(JSON.stringify(pl))}`;
-      return {};
-    }
     actBusy = true;
     try {
       const data = await readActivity();
@@ -2130,7 +2104,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     return arriveIos;
   };
   function arrivePlan() {
-    probeNativeBg();
     const X = arrivePlug();
     if (!X) return;
     if (!actOn()) { X.cancel().catch(() => {}); return; }
@@ -2154,45 +2127,19 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const on = actSt.on;
     sheet(`<h3>Активност за треньора</h3>
       <p>Треньорът ще вижда крачките, съня и пулса Ви. Ползват се и за съветите за хранене. <button type="button" class="ibtn" data-info="act" aria-label="Какво точно">${ic('info')}</button></p>
-      ${on && actSt.at && !scMode() ? `<p class="small muted">Последно: ${esc(new Date(actSt.at).toLocaleString('bg-BG', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}${actSt.last && actSummary(actSt.last) ? ' — ' + esc(actSummary(actSt.last)) : ''}</p>` : on ? '<p class="small muted">Свързано ✓</p>' : ''}
-      ${on && scAuto() ? (actSt.sc === 2 ? '<p class="small muted">Изпраща се и при затворено приложение ✓</p>'
-        : actSt.sc === 1 ? `<div class="policy act-sc">${ic('steps')}<div><b>Последна стъпка в „Бързи команди“</b><br>Автоматизация → + → Пристигане → студиото → Веднага → ${esc(SC_NAME)}
-          <br><button class="link" data-a="sc-open">Отвори „Бързи команди“</button> · <button class="link" data-a="sc-done">Готово</button></div></div>`
-        : `<button class="btn sec" data-a="sc">${ic('steps')}Изпращай и без да отваряте приложението</button>`) : ''}
+      ${on && actSt.at ? `<p class="small muted">Последно: ${esc(new Date(actSt.at).toLocaleString('bg-BG', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}${actSt.last && actSummary(actSt.last) ? ' — ' + esc(actSummary(actSt.last)) : ''}</p>` : on ? '<p class="small muted">Свързано ✓</p>' : ''}
       <p class="err" id="act-err" role="alert"></p>
       <div class="acts">${on ? `<button class="btn sec" data-a="off">${ic('trash')}Спри и изтрий</button>` : `<button class="btn" data-a="on">${ic('check')}Свържи ${esc(healthName())}</button>`}
       <button class="btn quiet" data-a="back">${back ? 'Назад' : on ? 'Затвори' : 'Не сега'}</button></div>`, async (e) => {
       const a = e.target.closest('[data-a]');
       if (!a) return;
       if (a.dataset.a === 'back') { if (back) back(); else closeSheet(); return; }
-      if (a.dataset.a === 'sc-open') { location.href = 'shortcuts://'; return; }
-      if (a.dataset.a === 'sc-done') { actSave({ sc: 2 }); openActivity(back); return; }
-      if (a.dataset.a === 'sc') {   // Apple's "Add Shortcut", then one run that leaves the shortcut what it needs (and sends the day)
-        actSave({ sc: 1 });
-        location.href = SC_LINK;
-        let step = 0;
-        const again = () => {
-          if (document.visibilityState !== 'visible') return;
-          if (step++ === 0) { setTimeout(() => { location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(SC_NAME)}&input=text&text=${encodeURIComponent(scInput())}`; }, 500); return; }
-          document.removeEventListener('visibilitychange', again);
-          openActivity(back);
-        };
-        setTimeout(() => document.addEventListener('visibilitychange', again), 800);
-        openActivity(back); return;
-      }
       busy(a, '…');
       if (a.dataset.a === 'off') {
         await api('POST', 'activity-off', { phone: me.phone, token: me.token }).catch(() => null);
-        actSave({ on: false, at: 0, last: null, checked: null, local: null, localAt: 0, sc: 0 });
+        actSave({ on: false, at: 0, last: null, checked: null, local: null, localAt: 0 });
         arrivePlan();
         toast('Спряно. Изпратеното е изтрито.');
-        openActivity(back); return;
-      }
-      if (scMode()) {   // Apple's "Add Shortcut" button; the first run asks for Apple Health (Apple's own screen)
-        actSave({ on: true, asked: true });
-        location.href = SC_LINK;
-        const back = () => { if (document.visibilityState !== 'visible') return; document.removeEventListener('visibilitychange', back); setTimeout(() => sendActivity(false), 600); };
-        setTimeout(() => document.addEventListener('visibilitychange', back), 800);
         openActivity(back); return;
       }
       const H = healthPlugin();
@@ -4599,7 +4546,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     muscle: 'Протеин във всяко хранене и без пропуснати хранения — мускулите растат от достатъчно храна.' };
   /* ── "i": a short explanation in its own window, over whatever is open ── */
   const INFO = {
-    act: ['Активност за треньора', 'Крачки и активни калории днес, сънят снощи, пулсът в покой и HRV спрямо Вашата норма, тренировките за 48 часа, теглото.\n\nИзпраща се само преди Ваш час: при отваряне на приложението до 3 часа преди него и с „Пристигнах“ 10 минути преди началото.\n\nСъветите за хранене ги ползват на телефона: калориите — по крачките Ви, теглото — от приложението за здраве. Към сървъра за съветите отиват само групи, напр. „много движение“.\n\nВижда го само студиото. „Спри и изтрий“ го маха.'],
+    act: ['Активност за треньора', 'Крачки и активни калории днес, сънят снощи, пулсът в покой и HRV спрямо Вашата норма, тренировките за 48 часа, теглото.\n\nИзпраща се само преди Ваш час (до 3 часа преди него) — от самото приложение, и когато е затворено: не е нужно да го отваряте. Също с „Пристигнах“ 10 минути преди началото.\n\nСъветите за хранене ги ползват на телефона: калориите — по крачките Ви, теглото — от приложението за здраве. Към сървъра за съветите отиват само групи, напр. „много движение“.\n\nВижда го само студиото. „Спри и изтрий“ го маха.'],
     intol: ['Непоносимост или алергия', 'Храни, които тялото Ви не понася добре или на които сте алергични. Махаме ги от съветите.\nПри алергия с тежка реакция — винаги по указанията на лекаря.'],
     goals: ['Цели', 'Първата е основната — по нея се смятат калориите.\nНякои цели искат обратното: мускулната маса — повече храна, отслабването — по-малко. Затова не вървят заедно.'],
     phone: ['Къде са данните', 'Профилът е на телефона Ви. За съветите към сървъра отиват само категории — цели, възраст, режим, непоносимости. Без име и телефон.\nКъм Nutriin — само ако го изберете Вие.'],

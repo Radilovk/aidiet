@@ -37,6 +37,11 @@ info["NSHealthShareUsageDescription"] = (
 info["NSHealthUpdateUsageDescription"] = (
     "XB-Studio only reads from Apple Health and never writes to it.")
 
+# a photo from the camera in a page form (<input type=file>): iOS closes an app that opens the camera without this text
+# — there so a later page (e.g. a meal photo for the nutrition tips) needs no new build; nothing asks for it until then
+info["NSCameraUsageDescription"] = (
+    "XB-Studio uses the camera only when you choose to take a photo to attach (for example a meal for your nutrition tips).")
+
 # before a booked hour the app reads the day by itself (XbArrive.swift): iOS's background refresh + Health's delivery
 # + a silent push from the studio's server 10 minutes before the hour (no sound, no text): it only wakes the app to send
 info["UIBackgroundModes"] = sorted(set(info.get("UIBackgroundModes", [])) | {"fetch", "remote-notification"})
