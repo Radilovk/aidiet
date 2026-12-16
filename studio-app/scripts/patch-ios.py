@@ -38,7 +38,8 @@ info["NSHealthUpdateUsageDescription"] = (
     "XB-Studio only reads from Apple Health and never writes to it.")
 
 # before a booked hour the app reads the day by itself (XbArrive.swift): iOS's background refresh + Health's delivery
-info["UIBackgroundModes"] = sorted(set(info.get("UIBackgroundModes", [])) | {"fetch"})
+# + a silent push from the studio's server 10 minutes before the hour (no sound, no text): it only wakes the app to send
+info["UIBackgroundModes"] = sorted(set(info.get("UIBackgroundModes", [])) | {"fetch", "remote-notification"})
 info["BGTaskSchedulerPermittedIdentifiers"] = ["com.biocode.studios.arrive"]
 
 with plist_path.open("wb") as f:
@@ -85,3 +86,18 @@ if "XbBridgeViewController" not in sb:
     sb = sb.replace(old, 'customClass="XbBridgeViewController" customModule="App" customModuleProvider="target"', 1)
     board.write_text(sb)
     print("Main.storyboard: XbBridgeViewController")
+
+# the silent push before the hour ({"xb": "arrive"}, content-available): wakes the app, which reads and sends the day
+src = delegate.read_text()
+if "didReceiveRemoteNotification userInfo" not in src:
+    method = """
+    func application(_ application: UIApplication, didReceiveRemoteNotification userInfo: [AnyHashable: Any],
+                     fetchCompletionHandler completionHandler: @escaping (UIBackgroundFetchResult) -> Void) {
+        guard (userInfo["xb"] as? String) == "arrive" else { completionHandler(.noData); return }
+        XbArriveCore.shared.maybeSend { completionHandler(.newData) }
+    }
+"""
+    end = src.rstrip().rfind("}")
+    src = src[:end] + method + src[end:]
+    delegate.write_text(src)
+    print("AppDelegate.swift: the silent push before the hour")
