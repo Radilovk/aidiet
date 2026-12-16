@@ -219,7 +219,7 @@ try {
         '   the latest weight — and sends it ONLY to the user\'s own studio, ONLY before the user\'s own booked appointment (when the',
         '   app is opened in the 3 hours before it, and when "Пристигнах" / "I have arrived" is tapped on the reminder 10 minutes',
         '   before), so the trainer can set the intensity of the in-person EMS session. Not used for ads, never sold or shared with',
-        '   anyone else, never written to Health (Guidelines 5.1.2, 5.1.3, 27.x). "Спри и изтрий" deletes it at once.',
+        '   anyone else, never written to Health (Guidelines 5.1.2, 5.1.3). "Спри и изтрий" deletes it at once.',
         '',
         'Privacy policy, support and rules: "Моят профил" and the buttons at the top of the studio page.',
         'The only notifications are reminders for the user\'s own booked appointments.',
