@@ -572,7 +572,7 @@ async function handleActivity(env, studio, path, b, ctx) {
   }
   if (!studio.settings.activity) return err('off', 403);
   const os = b.os === 'ios' || b.os === 'android' ? b.os : '';
-  const r = await saveActivity(env, studio, client.phone, b.data, { checkin: b.checkin === true, os });
+  const r = await saveActivity(env, studio, client.phone, b.data, { checkin: b.checkin === true || b.checkin === 1 || b.checkin === 'true' || b.checkin === 'Yes', os });   // the iPhone shortcut may send checkin as text
   ctx.waitUntil(toTablet(studio, client, r));   // the studio's tablet (XEMS) takes it with its inbox poll
   return json({ ok: r.ok, at: r.at, kept: r.kept || undefined });
 }

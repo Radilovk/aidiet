@@ -1,9 +1,9 @@
 // The phone's activity for the trainer (studio.html, the store app) in a real browser against the real API (an in-memory D1):
 // a fake phone with Capacitor + the Health plugin (Apple Health / Health Connect). The offer once after a booking, the
 // consent sheet, the first send right away (the hour is near); NO second send within 90 minutes on reopening, one after;
-// „Пристигнах“; the admin's line under the hour (the warning for a weaker recovery) and its detail with the days; „Спри и
+// the reminder 10 minutes before with „Пристигнах“; the admin's line under the hour (the warning for a weaker recovery) and its detail with the days; „Спри и
 // изтрий“; the studio's switch off → nothing offered; a browser without the plugin → nothing offered. Screenshots 390 px.
-// Android only (Health Connect): an iPhone — even one with a Health plugin — is offered nothing (no Apple Health, no extra App Review).
+// An iPhone without the Health plugin (the store build until the Apple Health build is approved) and without the shortcut link: nothing offered.
 //   PLAYWRIGHT_MODULES=/opt/node-tools node scripts/ui/test-studio-ui-activity.mjs
 import { readFileSync, mkdirSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -52,15 +52,18 @@ const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_C
 let fails = 0;
 const errors = [];
 let posts = 0;   // POST /api/s/activity — what the server gets from the phone
-async function newPage(phone, plat = PLATFORM) {
+async function newPage(phone, plat = PLATFORM, noHealth = false) {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
-  if (phone) await ctx.addInitScript((plat) => {
+  if (phone) await ctx.addInitScript(({ plat, noHealth }) => {
     const H = Date.now(), h = 3600e3;
     const at = (ms) => new Date(ms).toISOString();
     const t0 = new Date(); t0.setHours(0, 0, 0, 0);
     window.__hc = { reads: 0, asked: 0 };
+    window.__ln = { sched: [], types: [], on: {} };
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => plat, Plugins: {
-      LocalNotifications: { checkPermissions: async () => ({ display: 'denied' }), requestPermissions: async () => ({ display: 'denied' }), getPending: async () => ({ notifications: [] }), cancel: async () => {}, schedule: async () => {} },
+      LocalNotifications: { checkPermissions: async () => ({ display: 'granted' }), requestPermissions: async () => ({ display: 'granted' }), getPending: async () => ({ notifications: [] }), cancel: async () => {},
+        schedule: async ({ notifications }) => { window.__ln.sched = notifications; }, registerActionTypes: async ({ types }) => { window.__ln.types = types; },
+        addListener: (ev, fn) => { window.__ln.on[ev] = fn; return { remove() {} }; } },
       Health: {
         isAvailable: async () => ({ available: true }),
         requestAuthorization: async ({ read }) => { window.__hc.asked++; return { readAuthorized: read, readDenied: [] }; },
@@ -84,7 +87,8 @@ async function newPage(phone, plat = PLATFORM) {
         },
         queryWorkouts: async () => { window.__hc.reads++; return { workouts: [{ workoutType: 'running', duration: 1800, totalEnergyBurned: 280, startDate: at(H - 5.5 * h), endDate: at(H - 5 * h) }] }; },
       } } };
-  }, plat);
+    if (noHealth) delete window.Capacitor.Plugins.Health;
+  }, { plat, noHealth });
   const page = await ctx.newPage();
   page.setDefaultTimeout(8000);
   page.on('pageerror', (e) => errors.push(e.message));
@@ -118,7 +122,7 @@ await step('book the nearest hour in the app → the offer once, under the remin
   await page.click('[data-go=book]');
   await page.waitForSelector('text=Записани');
   await page.waitForSelector('.act-offer');
-  if (!(await page.innerText('.act-offer')).includes(HNAME)) throw new Error('the offer does not name ' + HNAME);
+  if (!/крачките/.test(await page.innerText('.act-offer'))) throw new Error('the offer does not say what');
   eq(posts, 0, 'sent before the consent');
   await shot('act-1-offer');
 });
@@ -126,7 +130,12 @@ await step('the consent sheet: what, when, who; connect → asked once, sent rig
   await page.click('#act-go');
   await page.waitForSelector(`.sheet [data-a=on]:has-text("${HNAME}")`);
   const t = await page.innerText('.sheet');
-  for (const w of ['Крачки', 'Сънят', 'Пулс в покой', 'Само преди Ваш час', 'Никога на заден план', 'Спри']) if (!t.includes(w)) throw new Error('the sheet lacks: ' + w);
+  for (const w of ['крачките', 'съня', 'пулса']) if (!t.includes(w)) throw new Error('the sheet lacks: ' + w);
+  if (t.length > 160) throw new Error('the sheet says too much: ' + t.length);
+  await page.click('.sheet [data-info=act]');   // the details only behind (i)
+  const it = await page.innerText('.imodal');
+  for (const w of ['Крачки', 'сънят', 'пулсът в покой', 'преди Ваш час', '10 минути', 'Спри']) if (!it.includes(w)) throw new Error('the (i) lacks: ' + w);
+  await page.click('.imodal [data-ix]');
   await shot('act-2-consent');
   await shot('act-2-consent-dark', true);
   await page.click('.sheet [data-a=on]');
@@ -139,7 +148,7 @@ await step('the consent sheet: what, when, who; connect → asked once, sent rig
   eq(d.rhr, 62, 'rhr'); eq(d.rhr14, 55, 'rhr14'); eq(d.hrv, 45, 'hrv'); eq(d.hrv14, 50, 'hrv14'); eq(d.weight, 72.4, 'weight');
   eq(d.workouts && d.workouts[0].type, 'running', 'workout'); eq(d.workouts[0].min, 30, 'workout minutes');
   eq(r.os, PLATFORM, 'os'); if (r.checkin) throw new Error('a check-in');
-  if (!/Последно изпратено/.test(await page.innerText('.sheet')) || !/6\u00a0450 крачки/.test(await page.innerText('.sheet'))) throw new Error('the sheet does not say what was sent');
+  if (!/Последно:/.test(await page.innerText('.sheet')) || !/6\u00a0450 крачки/.test(await page.innerText('.sheet'))) throw new Error('the sheet does not say what was sent');
   await shot('act-3-connected');
   await page.click('.sheet [data-a=back]');
 });
@@ -156,21 +165,24 @@ await step('reopening the app within 90 minutes: no second send; after 90 minute
   await page.waitForTimeout(800);
   eq(posts, 2, 'more than one send on reopening');
 });
-await step('„Пристигнах“ on the hour\'s full screen (opened near the hour) and in the list: sends with the check-in, then goes', async () => {
-  await page.waitForSelector('.upcoming [data-up=here]');
-  await shot('act-4-upcoming');
-  await shot('act-4-upcoming-dark', true);
-  await page.click('.upcoming [data-up=ok]');   // "Ще дойда": the screen goes, the list keeps „Пристигнах“
+await step('the reminder 10 minutes before: „Тренировката Ви започва след 10 минути“ with „Пристигнах“ → sends with the check-in; no button on the main screen', async () => {
+  await page.waitForSelector('.upcoming');
+  await page.click('.upcoming [data-up=ok]');
   await page.waitForSelector('.upcoming', { state: 'detached' });
-  await page.waitForSelector('#checkin-btn:not(.hidden)');
-  await shot('act-4-checkin-dark', true);
-  await shot('act-4-checkin');
-  eq(posts, 2, 'sent by "Ще дойда"');
-  await page.click('#checkin-btn');
+  if (await page.locator('#checkin-btn, [data-checkin]').count()) throw new Error('„Пристигнах“ still on the main screen');
+  await waitFor(() => page.evaluate(() => window.__ln.sched.some((n) => n.actionTypeId === 'ARRIVE')), 'the 10-minute reminder scheduled');
+  const n = await page.evaluate(() => window.__ln.sched.find((x) => x.actionTypeId === 'ARRIVE'));
+  eq(n.title, 'Тренировката Ви започва след 10 минути', 'title');
+  const start = db.prepare("SELECT start_ms FROM bookings WHERE studio_id='fit' AND status='booked' ORDER BY start_ms").get().start_ms;
+  eq(new Date(n.schedule.at).getTime(), start - 10 * 60e3, '10 minutes before');
+  const types = await page.evaluate(() => window.__ln.types);
+  const ar = types.find((t) => t.id === 'ARRIVE');
+  if (!ar || ar.actions[0].title !== 'Пристигнах' || !ar.actions[0].foreground) throw new Error('the „Пристигнах“ button');
+  eq(posts, 2, 'sent before the tap');
+  await page.evaluate((x) => window.__ln.on.localNotificationActionPerformed({ actionId: 'here', notification: x }), n);
   await page.waitForSelector('text=Добре дошли');
   await waitFor(() => row().checkin > 0, 'the check-in');
   eq(posts, 3, 'the sends');
-  await page.waitForSelector('#checkin-btn.hidden', { state: 'attached' });
   await page.waitForTimeout(3600);   // the toast goes
 });
 
@@ -183,7 +195,7 @@ await step('a browser without the plugin: no offer, no menu row', async () => {
   await page.fill('#onb-name', 'Мария Колева'); await page.fill('#onb-phone', '0888 333 444'); await page.fill('#onb-email', 'maria@example.com'); await page.check('#onb-terms'); await page.click('#onb-go');
   await page.waitForSelector('#onb', { state: 'hidden' });
   await page.click('#fab'); await page.click('[data-p=me]');
-  await page.waitForSelector('.sheet [data-go=forget]');
+  await page.waitForSelector('.sheet h3:has-text("Профил")');
   if (await page.locator('.sheet [data-go=act]').count()) throw new Error('offered without the plugin');
   await page.click('.sheet [data-back]'); await page.click('.sheet [data-close]').catch(() => {});
 });
@@ -231,7 +243,7 @@ await step('the client: „Спри и изтрий“ → the server forgets it
   await page.waitForSelector('#s-name:has-text("XBODY Фит")');
   await page.waitForTimeout(1200);
   eq(posts, before, 'sent after stop');
-  if (await page.locator('#checkin-btn:not(.hidden), .upcoming [data-up=here]').count()) throw new Error('„Пристигнах“ after stop');
+  if (await page.locator('.upcoming [data-up=here]').count()) throw new Error('„Пристигнах“ after stop');
 });
 await step('the studio switches it off (Настройки → Вход и приложение) → the app offers nothing', async () => {
   page = adminPage;
@@ -246,12 +258,12 @@ await step('the studio switches it off (Настройки → Вход и пр�
   await page.reload();
   await page.waitForSelector('#s-name:has-text("XBODY Фит")');
   await page.click('#fab'); await page.click('[data-p=me]');
-  await page.waitForSelector('.sheet [data-go=forget]');
+  await page.waitForSelector('.sheet h3:has-text("Профил")');
   if (await page.locator('.sheet [data-go=act]').count()) throw new Error('offered while the studio has it off');
 });
 
-await step('iPhone (even with a Health plugin): no offer after booking, no menu row, nothing sent', async () => {
-  page = await newPage(true, 'ios');
+await step('iPhone without the Health plugin and without the shortcut link: no offer after booking, no menu row, nothing sent', async () => {
+  page = await newPage(true, 'ios', true);
   const before = posts;
   await page.goto(PAGE);
   await page.waitForSelector('#onb:not(.hidden)');
@@ -271,15 +283,14 @@ await step('iPhone (even with a Health plugin): no offer after booking, no menu 
   if (await page.locator('.act-offer').count()) throw new Error('offered on iPhone');
   await page.click('.sheet [data-close], .sheet .btn').catch(() => {});
   await page.evaluate(() => { try { window.StudioApp.closeSheet(); } catch (_) {} document.querySelectorAll('.upcoming').forEach((x) => x.remove()); });
-  for (let i = 0; i < 3 && !(await page.locator('.sheet [data-go=forget]').count()); i++) {   // a closing sheet can eat the first tap (slow CI)
+  for (let i = 0; i < 3 && !(await page.locator('.sheet h3:has-text("Профил")').count()); i++) {   // a closing sheet can eat the first tap (slow CI)
     await page.waitForTimeout(400);
     await page.click('#fab'); await page.click('[data-p=me]').catch(() => {});
-    await page.waitForSelector('.sheet [data-go=forget]', { timeout: 4000 }).catch(() => {});
+    await page.waitForSelector('.sheet h3:has-text("Профил")', { timeout: 4000 }).catch(() => {});
   }
-  await page.waitForSelector('.sheet [data-go=forget]');
+  await page.waitForSelector('.sheet h3:has-text("Профил")');
   if (await page.locator('.sheet [data-go=act]').count()) throw new Error('the menu row on iPhone');
-  if (await page.locator('#checkin-btn:not(.hidden)').count()) throw new Error('„Пристигнах“ on iPhone');
-  eq(await page.evaluate(() => window.__hc.reads + window.__hc.asked), 0, 'Health touched on iPhone');
+
   eq(posts, before, 'sent from iPhone');
 });
 
