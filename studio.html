@@ -681,6 +681,14 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .xf-ic.xf-goals { background: linear-gradient(145deg, #F59E0B, #EA580C); } .xfood[data-go=mygoals] { margin-bottom: 10px; }
 .xf-ic.xf-body { background: linear-gradient(145deg, #38BDF8, #4F46E5); } .xf-ic.xf-train { background: linear-gradient(145deg, color-mix(in srgb, var(--brand) 78%, #fff), var(--brand)); }
 .xfood small.xf-when { font-size: 12px; margin-top: 3px; opacity: .85; }
+.xf-tag { font-style: normal; font-size: 11px; font-weight: 700; color: var(--muted); background: color-mix(in srgb, var(--muted) 16%, transparent); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
+.xfood small.xf-up { display: flex; align-items: center; gap: 5px; font-size: 12px; margin-top: 4px; color: #4F46E5; font-weight: 600; } .xf-up .i { width: 14px; height: 14px; }
+@media (prefers-color-scheme: dark) { .xfood small.xf-up { color: #A5B4FC; } .nf-up { color: #C7D2FE; } }
+.nf-up { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0 4px; padding: 12px 14px; border-radius: 16px; font-size: 14px; line-height: 1.45; color: #3730A3;
+  background: linear-gradient(135deg, rgba(56,189,248,.14), rgba(79,70,229,.14)); border: 1px solid rgba(79,70,229,.22); }
+.nf-up .i { flex: none; width: 22px; height: 22px; margin-top: 1px; } .nf-up b { display: block; font-size: 15px; margin-bottom: 2px; }
+.nf-rules { display: grid; gap: 8px; } .nf-rules div { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--soft); font-size: 14px; line-height: 1.4; }
+.nf-rules .i { color: #12935A; flex: none; width: 18px; height: 18px; margin-top: 1px; }
 .xf-new { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--brand); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
 /* Nutriin: its own world — deep teal glass, light in the corners, the apple in one line */
 .nb, .ni-hero { position: relative; overflow: hidden; isolation: isolate; color: #EAF6F2; border-radius: 26px;
@@ -4264,7 +4272,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const w = facts();
     const prog = news() ? (card.n === 0 ? 'Ново измерване' : 'Нов анализ от тренировката') : w && w.known
       ? `Тази седмица ${w.now} от ${w.target}${w.rhythm >= 2 ? ` · ритъм ${w.rhythm} седм.` : ''}` : xems() ? 'Седмицата, храненето, тялото, тренировките' : 'Седмицата и храненето';
-    return `<li><button data-p="xems-card">${ic('chart')}<span>Моите цели и план${news() ? ' <b style="color:var(--brand)">•</b>' : ''}<small>${esc(prog)}</small></span><span class="go">${ic('chev')}</span></button></li>`;   // the food: one card inside
+    return `<li><button data-p="xems-card">${ic('chart')}<span>Моите цели и план${news() || planNew() ? ' <b style="color:var(--brand)">•</b>' : ''}<small>${esc(prog)}</small></span><span class="go">${ic('chev')}</span></button></li>`;   // the food: one card inside
   }
   /* „Моите цели“: the goals' profile (goals, body, food, health for EMS), the first card of „Моите цели и план“ */
   function goalsCard() {
@@ -4444,8 +4452,11 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     else html += '<div class="xgap"></div>';
     if (nutri() && !fp.stop) {   // one card: everything about the food is behind it
       const has = goalsOf(prof()).length;
-      html += `<button class="xfood" data-go="nutri"><span class="xf-ic">${ic('apple')}</span><span><b>Съвети за хранене</b><small>${has && fp.kcal
-        ? `${thousands(fp.kcal)} kcal · ${fp.protein} г протеин · ${String(fp.water).replace('.', ',')} л вода` : has ? 'Храни, денят, добавки' : 'Изберете целите си'}</small>
+      const tierTag = !has ? '' : planNew() ? ' <i class="xf-new">ново</i>' : xems() && !fullTier() ? ' <i class="xf-tag">Основни</i>' : '';
+      const tierLine = !has ? '' : xems() && !fullTier() ? `<small class="xf-up">${ic('scale')}Подробен план — след измерване на кантара</small>`
+        : fp.scaleAt ? `<small class="xf-when">Подробен план · по кантара от ${esc(dShort(fp.scaleAt))}</small>` : '';
+      html += `<button class="xfood" data-go="nutri"><span class="xf-ic">${ic('apple')}</span><span><b>Съвети за хранене${tierTag}</b><small>${has && fp.kcal
+        ? `${thousands(fp.kcal)} kcal · ${fp.protein} г протеин · ${String(fp.water).replace('.', ',')} л вода` : has ? 'Храни, денят, добавки' : 'Изберете целите си'}</small>${tierLine}
         <i class="xf-dots"><em class="nf-green"></em><em class="nf-yellow"></em><em class="nf-red"></em></i></span>${ic('chev')}</button>`;
     } else if (fp.stop) html += `<div class="policy">${ic('info')}<div>При ${fp.stop} храненето се определя заедно със специалист. Попитайте треньора си при следващата тренировка.</div></div>`;
     else if (fp.kcal) {
@@ -4733,12 +4744,16 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   };
   /* ── Хранене за моите цели (studio setting "nutrition"): foods in three colours, the day, supplements — and Nutriin ── */
   const SAFE_COND = ['postpartum', 'stress', 'desk'];
+  /* the detailed plan (the model: the day with amounts, supplements, the body's summary) comes after a weigh-in on the studio's
+     scale; before it — the basic advice, at once, without AI. A studio without the tablet's scale: the detailed plan from the profile. */
+  const fullTier = () => !xems() || Boolean(foodPlan().scaleAt);
+  const planNew = () => xems() && nutri() && fullTier() && !load('fullSeen', 0);
   function nutriInput() {
     const p = prof();
     const age = p.by ? new Date().getFullYear() - p.by : 0;
     const band = !age ? '' : age < 25 ? '<25' : age < 35 ? '25-34' : age < 45 ? '35-44' : age < 55 ? '45-54' : age < 65 ? '55-64' : '65+';
     return { goals: goalsOf(p), sex: p.sex || '', age: band, fit: p.fit || '', diet: p.diet || 'omni', intol: (p.intol || []).slice().sort(),
-      cond: [...(p.fcond || []), ...(p.cond || []).filter((c) => SAFE_COND.includes(c))].sort(), body: bodyOf(p) };
+      cond: [...(p.fcond || []), ...(p.cond || []).filter((c) => SAFE_COND.includes(c))].sort(), body: bodyOf(p), tier: fullTier() ? 'full' : 'basic' };
   }
   /* the body for the advice: the studio's scale (from the trainer's tablet, found by the phone / e-mail) — else the profile.
      Only bands and rounded targets go to the server (a few kinds of people share one cached answer; no exact numbers). */
@@ -4801,14 +4816,16 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <div class="xtile">${ic('egg')}<b>${fp.protein}<em>г</em></b><small>протеин</small></div><div class="xtile">${ic('drop')}<b>${String(fp.water).replace('.', ',')}<em>л</em></b><small>вода</small></div></div>`;
     }
     if (!d) return html + thinkHtml();
+    if (d.basic) html += `<div class="nf-up">${ic('scale')}<span><b>Основни съвети</b>Измерете се на кантара в студиото — ще получите подробен план: примерен ден с количества и добавки, по състава на тялото Ви.</span></div>`;
     if (fp.scaleAt) html += `<p class="nf-scale">${ic('scale')}<span>Съобразено с кантара от ${esc(new Date(fp.scaleAt).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' }))}</span></p>`;
     if (d.summary) html += `<p class="nf-lead">${esc(d.summary)}</p>`;
     html += `<p class="sec-title">Храни${infoBtn('colors')}</p><div class="nf-tl">${gList('nf-green', 'Препоръчани', d.green)}${gList('nf-yellow', 'С мярка', d.yellow)}${gList('nf-red', 'Избягвайте', d.red)}</div>`;
+    if ((d.rules || []).length) html += `<p class="sec-title">Как да се храните</p><div class="nf-rules">${d.rules.map((x) => `<div>${ic('check')}<span>${esc(x)}</span></div>`).join('')}</div>`;
     if ((d.day || []).length) html += `<p class="sec-title">Денят</p><div class="nf-day">${d.day.map((x) =>
       `<div><span class="ico">${ic(dayIc(x.title))}</span><span><b>${esc(x.title)}</b>${esc(x.text)}</span></div>`).join('')}</div>`;
     if ((d.supplements || []).length) html += `<p class="sec-title">Добавки${infoBtn('supps')}</p><div class="nf-sup">${d.supplements.map((x) =>
       `<div>${ic('pill')}<span><b>${esc(x.name)}</b>${x.why ? ` <small>· ${esc(x.why)}</small>` : ''}</span></div>`).join('')}</div>`;
-    return html + niBanner();
+    return html + (d.basic ? '' : niBanner());   // Nutriin: with the detailed plan, not with the basic advice
   }
   async function openNutri() {
     const p = prof();
@@ -4828,6 +4845,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     }
     if (cardId()) { await loadFood().catch(() => false); thinkWait = false; thinkTick(); }
     const input = nutriInput();
+    if (input.tier === 'full' && xems()) save('fullSeen', Date.now());
     const k = JSON.stringify(input);
     const c = load('nutri', null);
     const fresh = c && c.k === k && c.d && Date.now() - c.at < 7 * 864e5;

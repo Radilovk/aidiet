@@ -656,6 +656,31 @@ await t('the day and the supplements are guarded too: a vegetarian with lactose 
   assert.equal(v.summary, 'Комбинирайте протеин с броколи. Яжте повече.');   // «Вие», the spelling
 });
 
+await t('the basic advice (no AI, before a weigh-in): every goal has its own lists and rules; the personas get nothing they cannot eat', async () => {
+  const { basicNutri, breaks, GOALS: NG } = await import('../studio-platform/nutrition.js');
+  const P = (b) => basicNutri(normalizeNutriInput({ sex: 'F', age: '25-34', diet: 'omni', ...b }));
+  for (const g of Object.keys(NG)) {
+    const d = P({ goals: [g] });
+    assert.ok(d.basic && d.summary && d.green.length >= 4 && d.red.length >= 2 && d.rules.length >= 2, g);
+    assert.deepEqual([d.day.length, d.supplements.length], [0, 0], 'no day plan and no supplements in the basic advice: ' + g);
+  }
+  assert.notDeepEqual(P({ goals: ['muscle'] }).green.map((x) => x.name), P({ goals: ['fat'] }).green.map((x) => x.name), 'the goals differ');
+  const PROT = /тофу|боб|яйца|пилешк|риба|кисело мляко|извара|соев/i;
+  for (const [b, bad] of [
+    [{ goals: ['muscle'], sex: 'M', diet: 'vegan', intol: ['nuts'] }, ['пилеш', 'говеж', 'яйц', 'извара', '"ядки', 'риба', 'бадем']],
+    [{ goals: ['cellulite', 'tone'], diet: 'vegetarian', intol: ['lactose'] }, ['пилеш', 'риба', 'кисело мляко', 'извара', 'сирене']],
+    [{ goals: ['fat'], sex: 'M', intol: ['gluten', 'fish'] }, ['хляб', 'риба', 'овес']]]) {
+    const d = P(b), i = normalizeNutriInput({ sex: 'F', age: '25-34', diet: 'omni', ...b });
+    const txt = JSON.stringify([d.green, d.yellow]).toLowerCase();
+    for (const x of bad) assert.ok(!txt.includes(x), x + ' in ' + JSON.stringify(b) + ': ' + txt);
+    for (const x of [...d.green, ...d.yellow]) assert.equal(breaks(x.name, i), '', x.name);
+    assert.ok(d.green.filter((x) => PROT.test(x.name)).length >= 2, 'protein sources in green for ' + JSON.stringify(b));
+  }
+  assert.match(P({ goals: ['tone'], diet: 'vegan' }).rules.join(' '), /B12/);
+  assert.ok(!/млечни/.test(P({ goals: ['tone'], diet: 'vegetarian', intol: ['lactose'] }).rules.join(' ')), 'no dairy rule with lactose');
+  assert.match(P({ goals: ['fat'], cond: ['bp'] }).rules.join(' '), /кръвно/);
+});
+
 await t('the Nutriin mark and word ride inside the studio page, the same as the brand files (no path to break)', () => {
   const page = readFileSync(new URL('../studio.html', import.meta.url), 'utf8');
   const mini = (f) => readFileSync(new URL('../brand/' + f, import.meta.url), 'utf8').trim().replace(/>\s+</g, '><').replace(/\s+/g, ' ');

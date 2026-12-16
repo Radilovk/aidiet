@@ -400,7 +400,23 @@ await step('XEMS module: off by default; with the studio code — Моите ц�
   eq(body && body.src, 'scale', 'the scale in the advice'); eq(body.fat, 'ok', 'fat band (24% for a woman)');
   if (!body.kcal || body.kcal % 100 || JSON.stringify(body).includes('71')) throw new Error('exact numbers to the server: ' + JSON.stringify(body));
   await page.waitForSelector('.sheet .nf-scale');
+  eq(JSON.parse(req.postData()).tier, 'full', 'measured on the scale: the detailed plan');
+  eq(await page.locator('.sheet .nf-up').count(), 0, 'no "basic" note with the detailed plan');
   await page.screenshot({ path: `${OUT}/app-n-scale.png` });
+  await page.evaluate(() => window.StudioApp.closeSheet());
+  // before a weigh-in (the last one older than 120 days): the basic advice at once, a note for the scale, no Nutriin yet
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (/food$/.test(k)) { const f = JSON.parse(localStorage.getItem(k)); f.t = Date.now() - 200 * 864e5; localStorage.setItem(k, JSON.stringify(f)); } });
+  await page.click('#fab'); await page.click('[data-p=xems-card]');
+  await page.waitForSelector('.sheet .xfood[data-go=nutri] .xf-tag:has-text("Основни")');
+  await page.waitForSelector('.sheet .xfood[data-go=nutri] .xf-up:has-text("Подробен план — след измерване на кантара")');
+  await page.screenshot({ path: `${OUT}/app-n-basic-hub.png` });
+  const [rb] = await Promise.all([page.waitForRequest((r) => r.url().includes('/api/s/nutrition') && JSON.parse(r.postData()).tier === 'basic'), page.click('.sheet .xfood[data-go=nutri]')]);
+  eq(JSON.parse(rb.postData()).body.src, 'profile', 'the profile, not the old scale');
+  await page.waitForSelector('.sheet .nf-up:has-text("Основни съвети")');
+  await page.waitForSelector('.sheet .nf-rules div');
+  await page.waitForSelector('.sheet .nf-green .nf-f');
+  eq(await page.locator('.sheet .nf-day, .sheet .nf-sup, .sheet .nb').count(), 0, 'no day plan, no supplements, no Nutriin in the basic advice');
+  await page.screenshot({ path: `${OUT}/app-n-basic.png`, fullPage: true });
   await page.evaluate(() => window.StudioApp.closeSheet());
 });
 await step('every link stays in the app: rules, studio buttons, help — a full-screen page with Close; a sheet under it stays', async () => {
