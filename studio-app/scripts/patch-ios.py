@@ -30,8 +30,9 @@ info["CFBundleDisplayName"] = "XB-Studio"
 # Apple Health, read only: „Активност за треньора“ (only after the client says yes; only before a booked hour)
 info["NSHealthShareUsageDescription"] = (
     "XB-Studio reads your steps, active energy, sleep, resting heart rate, HRV, workouts and weight from Apple Health "
-    "and sends a short summary of your day to your studio's trainer before your booked session, so the training "
-    "can match how you feel. You choose what to share and can stop at any time.")
+    "and sends a short summary of your day to your studio's trainer before your booked session (also with the app closed, "
+    "after you connect it), so the training can match how you feel. It also tunes your nutrition tips. You choose what to "
+    "share and can stop at any time.")
 # Apple requires it because the Health library has write calls; the app never writes (requestAuthorization: read only)
 info["NSHealthUpdateUsageDescription"] = (
     "XB-Studio only reads from Apple Health and never writes to it.")
