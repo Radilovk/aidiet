@@ -512,7 +512,7 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 @keyframes mIn { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .sheet.swap > *, .m-in { animation: none; } }
 .xchip:active { transform: scale(.96); }
-.xchip[aria-pressed="true"] { background: color-mix(in srgb, var(--brand) 10%, var(--card)); border-color: var(--brand); color: var(--brand); }
+.xchip[aria-pressed="true"] { background: color-mix(in srgb, var(--text) 9%, var(--card)); border-color: var(--text); color: var(--text); }   /* a choice, not a warning: never red */
 .xnums { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 8px; align-items: end; }
 .xnum { white-space: nowrap; }
 .xnum span { display: flex; align-items: center; gap: 4px; }
@@ -523,10 +523,13 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .xwait { margin: 4px 0 0; font-size: 13px; }
 .xhint { font-size: 12px; color: var(--muted); margin: 6px 0 0; min-height: 16px; }
 .nf-goals { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: -2px 0 4px; }
-.nf-goals span { padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--brand); background: color-mix(in srgb, var(--brand) 11%, transparent); }
+/* food is green, supplements amber — never the studio's own colour (red reads as "something is wrong" — owner, 2026-12) */
+:root { --food: #12935A; --supp: #B7791F; }
+@media (prefers-color-scheme: dark) { :root { --food: #34D399; --supp: #FACC15; } }
+.nf-goals span { padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; color: var(--text); background: color-mix(in srgb, var(--food) 16%, transparent); }
 .nf-scale { display: inline-flex; align-items: center; gap: 6px; margin: 10px 0 0; padding: 5px 10px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
-  background: color-mix(in srgb, var(--brand) 9%, transparent); color: var(--brand); }
-.nf-scale .i { width: 16px; height: 16px; }
+  background: color-mix(in srgb, var(--food) 12%, transparent); color: var(--text); }
+.nf-scale .i { width: 16px; height: 16px; color: var(--food); }
 .nf-lead { font-size: 16px; line-height: 1.45; font-weight: 600; margin: 14px 2px 4px; letter-spacing: -.01em; }
 .nf-tl { display: grid; gap: 14px; padding: 14px; border-radius: 20px; background: var(--soft); }
 .nf-g h4 { display: flex; align-items: center; gap: 7px; margin: 0 0 8px; font-size: 13px; font-weight: 700; color: var(--dot); }
@@ -540,15 +543,15 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .nf-why:empty { display: none; }
 .nf-green { --dot: #23955a; } .nf-yellow { --dot: #c98a00; } .nf-red { --dot: #d14343; }
 .nf-day { position: relative; display: grid; gap: 2px; }
-.nf-day::before { content: ''; position: absolute; left: 17px; top: 18px; bottom: 18px; width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--brand) 22%, transparent); }
+.nf-day::before { content: ''; position: absolute; left: 17px; top: 18px; bottom: 18px; width: 2px; border-radius: 2px; background: color-mix(in srgb, var(--food) 28%, transparent); }
 .nf-day > div { position: relative; display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; padding: 6px 0; }
-.nf-day .ico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--card, #fff); color: var(--brand); box-shadow: 0 0 0 2px color-mix(in srgb, var(--brand) 22%, transparent); }
+.nf-day .ico { width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; background: var(--card, #fff); color: var(--food); box-shadow: 0 0 0 2px color-mix(in srgb, var(--food) 32%, transparent); }
 .nf-day .ico .i { width: 18px; height: 18px; }
 .nf-day b { display: block; font-size: 13px; color: var(--muted); font-weight: 600; margin-top: 1px; }
 .nf-day span { font-size: 15px; line-height: 1.35; }
 .nf-sup { display: grid; gap: 6px; }
 .nf-sup div { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: var(--soft); font-size: 14px; }
-.nf-sup .i { color: var(--brand); flex: none; width: 18px; height: 18px; }
+.nf-sup .i { color: var(--supp); flex: none; width: 18px; height: 18px; }
 .nf-sup small { color: var(--muted); }
 .nf-note { font-size: 12px; color: var(--muted); text-align: center; margin: 14px 8px 0; }
 /* an offer, a gift, news from the studio: a glass card over a soft veil; the picture says what it is */
@@ -619,7 +622,7 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .pm-row.off { opacity: .55; }
 .pm-list .pm-row .btn.mini { align-self: start; }
 .pr-empty { display: grid; justify-items: center; gap: 6px; padding: 26px 18px; text-align: center; color: var(--muted); border-radius: 22px; background: var(--soft); }
-.pr-empty .i { width: 40px; height: 40px; color: var(--brand); }
+.pr-empty .i { width: 40px; height: 40px; color: var(--food); }
 .pr-empty p { margin: 0; font-size: 14px; line-height: 1.5; }
 /* the list in Моят профил */
 .pm-list { display: grid; gap: 8px; margin: 4px 0 14px; }
@@ -636,11 +639,11 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .fab.dot::after { content: ''; position: absolute; top: 6px; right: 8px; width: 10px; height: 10px; border-radius: 50%; background: #E5484D; box-shadow: 0 0 0 2px var(--card, #fff); }
 /* the advice being written: a breathing apple, the steps light up in turn */
 .nf-think { margin-top: 14px; padding: 22px 16px 18px; border-radius: 22px; background: var(--soft); text-align: center; }
-.nf-orb { position: relative; width: 76px; height: 76px; margin: 2px auto 14px; display: grid; place-items: center; border-radius: 50%; color: var(--brand);
-  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--brand) 16%, var(--card)), color-mix(in srgb, var(--brand) 6%, var(--card))); }
+.nf-orb { position: relative; width: 76px; height: 76px; margin: 2px auto 14px; display: grid; place-items: center; border-radius: 50%; color: var(--food);
+  background: radial-gradient(circle at 50% 40%, color-mix(in srgb, var(--food) 16%, var(--card)), color-mix(in srgb, var(--food) 6%, var(--card))); }
 .nf-orb .i { width: 30px; height: 30px; animation: nfBreath 3.2s ease-in-out infinite; }
-.nf-orb i { position: absolute; inset: -6px; border-radius: 50%; border: 2px solid transparent; border-top-color: color-mix(in srgb, var(--brand) 70%, transparent); animation: nfTurn 2.4s linear infinite; }
-.nf-orb i + i { inset: -12px; border-top-color: transparent; border-bottom-color: color-mix(in srgb, var(--brand) 35%, transparent); animation-duration: 3.6s; animation-direction: reverse; }
+.nf-orb i { position: absolute; inset: -6px; border-radius: 50%; border: 2px solid transparent; border-top-color: color-mix(in srgb, var(--food) 70%, transparent); animation: nfTurn 2.4s linear infinite; }
+.nf-orb i + i { inset: -12px; border-top-color: transparent; border-bottom-color: color-mix(in srgb, var(--food) 35%, transparent); animation-duration: 3.6s; animation-direction: reverse; }
 @keyframes nfTurn { to { transform: rotate(360deg); } }
 @keyframes nfBreath { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
 .nf-think-t { margin: 0 0 12px; font-size: 16px; font-weight: 700; }
@@ -649,9 +652,9 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .nf-steps .i { flex: none; width: 20px; height: 20px; padding: 3px; border-radius: 50%; color: transparent; box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--muted) 45%, transparent);
   transition: background-color .3s ease, color .3s ease, box-shadow .3s ease; }
 .nf-steps li.on { color: var(--text); }
-.nf-steps li.on .i { box-shadow: inset 0 0 0 2px var(--brand); animation: nfDot 1.4s ease-in-out infinite; }
+.nf-steps li.on .i { box-shadow: inset 0 0 0 2px var(--food); animation: nfDot 1.4s ease-in-out infinite; }
 .nf-steps li.done { color: var(--text); }
-.nf-steps li.done .i { background: var(--brand); color: #fff; box-shadow: none; }
+.nf-steps li.done .i { background: var(--food); color: #fff; box-shadow: none; }
 @keyframes nfDot { 0%, 100% { opacity: 1; } 50% { opacity: .45; } }
 @media (prefers-reduced-motion: reduce) { .nf-orb .i, .nf-orb i, .nf-steps li.on .i { animation: none; } }
 .nf-skel { height: 34px; border-radius: 12px; background: var(--soft); animation: nfPulse 1.2s ease-in-out infinite alternate; }
@@ -688,8 +691,8 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
   background: linear-gradient(135deg, rgba(56,189,248,.14), rgba(79,70,229,.14)); border: 1px solid rgba(79,70,229,.22); }
 .nf-up .i { flex: none; width: 22px; height: 22px; margin-top: 1px; } .nf-up b { display: block; font-size: 15px; margin-bottom: 2px; }
 .nf-rules { display: grid; gap: 8px; } .nf-rules div { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--soft); font-size: 14px; line-height: 1.4; }
-.nf-rules .i { color: #12935A; flex: none; width: 18px; height: 18px; margin-top: 1px; }
-.xf-new { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--brand); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
+.nf-rules .i { color: var(--food); flex: none; width: 18px; height: 18px; margin-top: 1px; }
+.xf-new { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: #12935A; border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
 /* Nutriin: its own world — deep teal glass, light in the corners, the apple in one line */
 .nb, .ni-hero { position: relative; overflow: hidden; isolation: isolate; color: #EAF6F2; border-radius: 26px;
   background: radial-gradient(120% 90% at 100% 0%, rgba(0,224,220,.34), transparent 55%), radial-gradient(90% 90% at 0% 100%, rgba(16,204,80,.30), transparent 60%),
@@ -717,13 +720,13 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .ni-sub { display: flex; align-items: center; justify-content: center; gap: 2px; font-size: 13px; color: var(--muted); margin: 0 0 4px; }
 .btn.ni, .btn.ni:not(.sec):not(.danger):not(.quiet) { background: linear-gradient(120deg, #0A6B66 0%, #14935A 55%, #22B35E 100%) !important; box-shadow: 0 12px 26px -12px rgba(10,107,102,.7) !important; color: #fff; }
 .xtile { text-align: center; padding: 14px 6px; border-radius: 16px; background: var(--soft); }
-.xtile .i { color: var(--brand); width: 22px; height: 22px; }
+.xtile .i { color: var(--food); width: 22px; height: 22px; }
 .xtile b { display: block; font-size: 22px; margin-top: 4px; }
 .xtile b em { font-style: normal; font-size: 14px; margin-left: 2px; }
 .xtile small { font-size: 11px; color: var(--muted); }
 .xtips { display: grid; gap: 8px; }
 .xtip { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 14px; background: var(--soft); font-size: 14px; }
-.xtip .i { color: var(--brand); margin-top: 1px; }
+.xtip .i { color: var(--food); margin-top: 1px; }
 .xtip small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
 /* Моят прогрес: the week first (ring), then after the training, food, the report */
 .xweek { display: flex; gap: 14px; align-items: center; padding: 14px; border-radius: 18px; background: var(--soft); margin-top: 6px; }
@@ -732,7 +735,7 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .xring { width: 64px; height: 64px; flex: none; }
 .xring circle { fill: none; stroke-width: 7; }
 .xring .bg { stroke: color-mix(in srgb, var(--muted) 22%, transparent); }
-.xring .fg { stroke: var(--brand); stroke-linecap: round; animation: xringIn .9s cubic-bezier(.16, 1, .3, 1) .12s both; }
+.xring .fg { stroke: var(--food); stroke-linecap: round; animation: xringIn .9s cubic-bezier(.16, 1, .3, 1) .12s both; }
 @keyframes xringIn { from { stroke-dasharray: 0 var(--c); } to { stroke-dasharray: var(--d) var(--c); } }
 .xadv summary { transition: background .15s, transform .12s; } .xadv summary:active { transform: scale(.985); }
 .xadv[open] p { animation: xadvIn .22s ease both; } @keyframes xadvIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
@@ -742,12 +745,12 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .xring text { font: 700 15px/1 system-ui, sans-serif; fill: var(--text); text-anchor: middle; }
 .xbadges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .xbadges:empty { display: none; }
-.xbadge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--brand) 12%, var(--card)); color: var(--brand); }
+.xbadge { padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; background: color-mix(in srgb, var(--food) 14%, var(--card)); color: var(--text); }
 .xadvs { display: grid; gap: 6px; }
 .xadv { border-radius: 14px; background: var(--soft); }
 .xadv summary { display: flex; gap: 10px; align-items: center; padding: 11px 12px; cursor: pointer; list-style: none; font-size: 15px; }
 .xadv summary::-webkit-details-marker { display: none; }
-.xadv summary .i { color: var(--brand); flex: none; }
+.xadv summary .i { color: var(--food); flex: none; }
 .xadv summary span { flex: 1; }
 .xadv summary .i:last-child { color: var(--muted); width: 16px; height: 16px; transform: rotate(90deg); transition: transform .2s; }
 .xadv[open] summary .i:last-child { transform: rotate(-90deg); }
@@ -759,7 +762,7 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .xnext b { display: block; font-size: 16px; margin-top: 2px; }
 .xnext span:not(.ok) { flex: 1; color: var(--muted); }
 .xnext span b { color: var(--text); }
-.xnext .i { color: var(--brand); }
+.xnext .i { color: var(--food); }
 .xnext .ok .i { color: var(--ok); }
 .xnext.go { cursor: pointer; }
 .xnext.go:active { transform: scale(.98); }
@@ -1798,7 +1801,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const TIP_BASE = 1920000000;    // the advice (XEMS studios): after a training, when the rest is over — between the two
   const remPrefs = () => ({ hours: true, weekly: false, ...load('remPrefs', {}) });
   const WD_SHORT = ['Нд', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
-  const remTitle = (x) => (x.kind === 'arrive' ? 'Тренировката Ви започва след 10 минути' : x.kind === 'tip' ? x.title || cfg.brand.name : x.kind === 'week' && x.week.length ? `Твоята седмица · ${cfg.brand.name}` : cfg.brand.name);
+  const remTitle = (x) => (x.kind === 'arrive' ? 'Тренировката Ви започва след 10 минути' : x.kind === 'tip' ? x.title || cfg.brand.name : x.kind === 'week' && x.week.length ? `Вашата седмица · ${cfg.brand.name}` : cfg.brand.name);
   /* the week in facts (owner, 2026-11): how many last week against the goal, what is booked, the rhythm — never a stock phrase.
      XEMS studios give the goal's own weekly target and rhythm (Xems.facts); every other studio: 2 a week, the held hours. */
   const plural = (n) => (n === 1 ? 'тренировка' : 'тренировки');
@@ -1849,7 +1852,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     slot.innerHTML = `<div style="margin:12px 0 4px;padding:12px;border-radius:18px;background:var(--soft)">
       <div style="display:flex;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.10)">
         <div class="logo" style="width:36px;height:36px;border-radius:9px;flex:none;font-size:17px">${esc((cfg.brand.name || '?').slice(0, 1).toUpperCase())}</div>
-        <div style="min-width:0"><b style="display:block;font-size:14px">${esc(cfg.brand.name)}</b><span class="small muted">Утре в 18:00 — очакваме те.</span></div>
+        <div style="min-width:0"><b style="display:block;font-size:14px">${esc(cfg.brand.name)}</b><span class="small muted">Утре в 18:00 — очакваме Ви.</span></div>
       </div>
       <p class="small muted" style="margin:8px 2px 0">Вечерта преди, ${h} ч. преди${cfg.activity ? ' и 10 мин. преди' : ''} часа.</p>
       <button class="btn mini" id="rem-on" style="width:100%;margin-top:8px;padding:11px">${ic('bell')}Включи напомнянията</button></div>`;
@@ -1871,17 +1874,32 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   function setRemPref(k, v) { save('remPrefs', { ...remPrefs(), [k]: v }); syncReminders(false); }
   /* Android (APK 1.2.3+): reminders open full screen over the lock screen — Android 14+ asks the user to allow it once */
   const fsPlugin = () => (isAndroid() && window.Capacitor.Plugins.XbFullScreen) || null;
+  /* Android 12+ (APK 1.6+): "Аларми и напомняния" — without it Android may hold a reminder back by several minutes
+     (the one 10 minutes before the hour too). Older APKs do not ask for it: their system switch stays grey and off. */
+  async function exactOk() {
+    const ln = nativeLN();
+    if (!ln || !isAndroid() || !ln.checkExactNotificationSetting) return true;
+    try { const capApp = window.Capacitor.Plugins.App; if (!capApp || newer('1.6.0', (await capApp.getInfo()).version)) return true; } catch (_) { return true; }   // an older APK cannot be given it
+    try { return (await ln.checkExactNotificationSetting()).exact_alarm !== 'denied'; } catch (_) { return true; }
+  }
   async function renderFullScreenRow() {
     const box = document.getElementById('rp-fs');
     const fs = fsPlugin();
     if (!box || !fs) return;
     let ok = true;
     try { ok = (await fs.check()).granted; } catch (_) {}
-    box.innerHTML = ok
+    const exact = await exactOk();
+    const exactRow = exact ? '' : `<div class="card" style="margin:6px 0 12px;padding:14px"><b style="display:block;margin-bottom:4px">Напомняния точно навреме</b>
+          <span class="small muted">Без това разрешение телефонът може да забави напомнянето с няколко минути.</span>
+          <button class="btn mini" id="rp-ex-go" style="width:100%;margin-top:10px">Разреши</button></div>`;
+    const back = () => { const again = () => { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', again); syncReminders(false); renderFullScreenRow(); } };
+      document.addEventListener('visibilitychange', again); };
+    setTimeout(() => { const b = document.getElementById('rp-ex-go'); if (b) b.onclick = async () => { try { await nativeLN().changeExactNotificationSetting(); } catch (_) {} back(); }; }, 0);
+    box.innerHTML = exactRow + (ok
       ? '<p class="small" style="color:var(--ok);margin:4px 0 10px">Напомнянията се показват на цял екран</p>'
       : `<div class="card" style="margin:6px 0 12px;padding:14px"><b style="display:block;margin-bottom:4px">Напомняне на цял екран</b>
-          <span class="small muted">Като будилник — и на заключен екран. Разреши веднъж в настройките на телефона.</span>
-          <button class="btn mini" id="rp-fs-go" style="width:100%;margin-top:10px">Разреши</button></div>`;
+          <span class="small muted">Като будилник — и на заключен екран. Разрешете веднъж в настройките на телефона.</span>
+          <button class="btn mini" id="rp-fs-go" style="width:100%;margin-top:10px">Разреши</button></div>`);
     if (!ok) $('rp-fs-go').onclick = async () => {
       try { await fs.openSettings(); } catch (_) {}
       // back from the settings: the row shows the new state
@@ -2806,12 +2824,12 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const late = h.start - Date.now() < free * 3600e3;
     el.innerHTML = `<div class="up-inner">
       <div class="up-ring"><div class="logo" id="up-logo"></div></div>
-      <p class="up-kicker">Твоята тренировка</p>
+      <p class="up-kicker">Вашата тренировка</p>
       <h2 class="up-when">${esc(dayLabel(h.time.slice(0, 10)))}</h2>
       <div class="up-time">${esc(h.time.slice(11))}</div>
-      <p class="up-left" id="up-left">Очакваме те ${esc(untilText(h.start - Date.now()))}</p>
+      <p class="up-left" id="up-left">Очакваме Ви ${esc(untilText(h.start - Date.now()))}</p>
       <p class="up-where">${esc(cfg.brand.name)}${cfg.address ? `<br><span>${esc(cfg.address)}</span>` : ''}</p>
-      <div class="up-prep"><span>${ic('drop')}Вода</span><span>${ic('user')}Удобни дрехи</span><span>${ic('clock')}Ела 5 мин по-рано</span></div>
+      <div class="up-prep"><span>${ic('drop')}Вода</span><span>${ic('user')}Удобни дрехи</span><span>${ic('clock')}Елате 5 мин по-рано</span></div>
       <div class="up-acts">
         <button class="btn up-ok" data-up="ok">${ic('check')}Ще дойда</button>
         ${checkinHour() && checkinHour().id === h.id ? `<button class="btn sec" data-up="here">${ic('steps')}Пристигнах</button>` : ''}
@@ -2830,7 +2848,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     });
     const close = () => { clearInterval(upTimer); el.classList.add('out'); setTimeout(() => el.remove(), 240); };
     clearInterval(upTimer);
-    upTimer = setInterval(() => { const t = el.querySelector('#up-left'); if (t) t.textContent = 'Очакваме те ' + untilText(h.start - Date.now()); }, 30e3);
+    upTimer = setInterval(() => { const t = el.querySelector('#up-left'); if (t) t.textContent = 'Очакваме Ви ' + untilText(h.start - Date.now()); }, 30e3);
     document.body.appendChild(el);
     haptic();
   }

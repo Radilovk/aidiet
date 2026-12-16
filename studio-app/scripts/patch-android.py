@@ -2,8 +2,10 @@
 """Android project of the studio app (run in studio-app/ after `npx cap add android`; idempotent).
 
   - a small white calendar glyph for the notification (ic_stat_studio — Android masks the icon to one color)
-  - no SCHEDULE_EXACT_ALARM: the local-notifications plugin brings it, but Google Play treats it as a restricted
-    permission; without it the reminder is "about on time" (a minute or two), which is fine for a 4-hour reminder
+  - SCHEDULE_EXACT_ALARM (1.6+, the plugin brings it): the user's own switch "Аларми и напомняния" — without it Android
+    held the reminder 10 minutes before the hour (and the background read) back by several minutes, and the switch stayed
+    grey. Android 14+ gives it off: the app offers the switch once (studio.html renderFullScreenRow). Not USE_EXACT_ALARM
+    (Google Play keeps that for alarm-clock and calendar apps).
   - version from the CI run: STUDIO_V_CODE / STUDIO_V_NAME
   - the soft studio chime (res/raw/studio.wav) for the reminders' notification channel (the same sound as on iOS)
   - reminders full screen (like an alarm): MainActivity + FullScreenPlugin from android-extra/, the
@@ -134,8 +136,7 @@ remove = '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM
 fsi = '<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />'
 if 'USE_FULL_SCREEN_INTENT' not in text:
     text = text.replace('</manifest>', f'    {fsi}\n</manifest>', 1)
-if 'SCHEDULE_EXACT_ALARM' not in text:
-    text = text.replace('</manifest>', f'    {remove}\n</manifest>', 1)
+text = text.replace(f'    {remove}\n', '').replace(remove, '')   # 1.5 and before removed it; it stays now
 manifest.write_text(text, encoding="utf-8")
 
 # Apple Health's twin on Android — Health Connect (@capgo/capacitor-health), read only, for „Активност за треньора":
