@@ -14,6 +14,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(FullScreenPlugin.class);
+        registerPlugin(ArrivePlugin.class);
         super.onCreate(savedInstanceState);
         overLock(getIntent());
     }
