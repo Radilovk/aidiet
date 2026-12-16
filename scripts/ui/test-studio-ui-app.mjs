@@ -300,18 +300,19 @@ await step('profile button bottom right: menu → studio (map link, hours) → b
   if (fab.y + fab.height > bar.y) throw new Error('the profile button hides behind the booking bar: fab ' + fab.y + '+' + fab.height + ' bar ' + bar.y + '+' + bar.height);
   await page.screenshot({ path: `${OUT}/app-8-fab-bar.png` });
 });
-await step('XEMS module: off by default; with the studio code — Моят прогрес (week, advice, food, report) and За тренировките in Профил (health only with its own consent)', async () => {
+await step('XEMS module: off by default; with the studio code — Моите цели и план (week, food advice, body analysis, trainings) and За тренировките in Профил (health only with its own consent)', async () => {
   await page.click('#fab');
   if (await page.locator('[data-p=xems-data]').count() && (await page.locator('[data-p=xems-data]').textContent()).includes('Профил за тренировките')) throw new Error('the trainer profile without an XEMS code');
   await page.click('.sheet [data-close]');
   const sent = [];
+  const BODY_AT = Date.now() - 2 * 864e5;
   await page.route('https://license.biocode-bg.com/**', async (route) => {
     const u = route.request().url();
     if (u.endsWith('/v1/card/find')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true, url: 'https://license.biocode-bg.com/c/abc123', at: Math.floor(Date.now() / 1000), n: 3 }) });
     if (u.includes('/v1/history/abc123')) return route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ ok: true,
-      body: [{ t: Date.now() - 20 * 864e5, w: 72 }, { t: Date.now() - 2 * 864e5, w: 71, fat: 24, water: 52 }], sessions: [{ start: Date.now() - 12 * 864e5, programId: 'drain', program: 'Дренаж', modes: 8, scores: { kcal: 180 } },
+      bodyReport: BODY_AT, body: [{ t: Date.now() - 20 * 864e5, w: 72 }, { t: BODY_AT, w: 71, fat: 24, water: 52, muscle: 44.5 }], sessions: [{ start: Date.now() - 12 * 864e5, programId: 'drain', program: 'Дренаж', modes: 8, scores: { kcal: 180 } },
         { start: Date.now() - 2 * 864e5, programId: 'drain', program: 'Дренаж', modes: 8, scores: { kcal: 190 } }] }) });
-    if (/\/(c|r)\/abc123/.test(u)) return route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Моят прогрес</h1>' });
+    if (/\/(b|c|r)\/abc123/.test(u)) return route.fulfill({ status: 200, contentType: 'text/html', body: '<h1>Отчет</h1>' });
     if (u.endsWith('/v1/profile/find')) return route.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ ok: true, profile: { sex: 'F', by: 1988, h: 166, w: 63, goal: 'tone', fit: 'mid', focus: ['glutes'] } }) });
     if (u.endsWith('/v1/profile')) { sent.push(JSON.parse(route.request().postData())); return route.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' }); }
@@ -337,10 +338,18 @@ await step('XEMS module: off by default; with the studio code — Моят пр�
   await page.waitForSelector('.sheet .xadv summary:has-text("1,5–2 л вода")');   // the drain's "until the next one"
   await page.click('.sheet .xadvs .xadv summary');
   await page.waitForSelector('.sheet .xadvs .xadv[open] p');
-  await page.waitForSelector('.sheet .xfood');   // the food is one card (on for every studio)
+  await page.waitForSelector('.sheet .xfood[data-go=nutri]:has-text("Съвети за хранене")');   // the food is one card (on for every studio)
+  eq(await page.locator('.sheet h3').first().textContent(), 'Моите цели и план', 'the sheet\'s name');
+  eq(await page.locator('.sheet .xfood').evaluateAll((a) => a.map((b) => b.dataset.go).join(' ')), 'nutri body report', 'food, body, trainings');
+  await page.waitForSelector('.sheet [data-go=body]:has-text("мазнини 24\u00a0% · мускули 44,5\u00a0кг")');
+  await page.waitForSelector('.sheet [data-go=report]:has-text("Дренаж · 190 kcal")');
   await page.screenshot({ path: `${OUT}/app-x2-progress.png`, fullPage: true });
-  await page.click('[data-go=report]');   // the report opens inside the app, not in another screen
-  await page.waitForSelector('.viewer iframe[src*="license.biocode-bg.com/"]');
+  await page.click('[data-go=body]');   // the tablet's detailed body analysis, inside the app
+  await page.waitForSelector('.viewer iframe[src*="license.biocode-bg.com/b/abc123"]');
+  await page.click('.viewer [data-vx]');
+  await page.waitForSelector('.viewer', { state: 'detached' });
+  await page.click('[data-go=report]');   // the trainings' analyses open inside the app, not in another screen
+  await page.waitForSelector('.viewer iframe[src*="license.biocode-bg.com/r/abc123"]');
   await page.click('.viewer [data-vx]');
   await page.waitForSelector('.viewer', { state: 'detached' });
   await page.waitForSelector('.sheet .xweek');   // the hub is still there under the page
@@ -381,7 +390,7 @@ await step('XEMS module: off by default; with the studio code — Моят пр�
   await page.click('.sheet [data-close]');
   // the scale (from the trainer's tablet, found by the phone) shapes the food advice: bands and targets go, no exact numbers
   await page.click('#fab'); await page.click('[data-p=xems-card]'); await page.waitForSelector('.sheet .xfood');
-  const [req] = await Promise.all([page.waitForRequest((r) => r.url().includes('/api/s/nutrition')), page.click('.sheet .xfood')]);
+  const [req] = await Promise.all([page.waitForRequest((r) => r.url().includes('/api/s/nutrition')), page.click('.sheet .xfood[data-go=nutri]')]);
   const body = JSON.parse(req.postData()).body;
   eq(body && body.src, 'scale', 'the scale in the advice'); eq(body.fat, 'ok', 'fat band (24% for a woman)');
   if (!body.kcal || body.kcal % 100 || JSON.stringify(body).includes('71')) throw new Error('exact numbers to the server: ' + JSON.stringify(body));
@@ -535,9 +544,9 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await page.click('[data-p=xems-card]');   // the week and the advice work from the bookings; no tablet report without XEMS
   await page.waitForSelector('.sheet .xweek');
   eq(await page.locator('.sheet [data-go=report]').count(), 0, 'the tablet report without XEMS');
-  await page.locator('.sheet .xfood').scrollIntoViewIfNeeded();
+  await page.locator('.sheet .xfood[data-go=nutri]').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/app-n-hub.png` });
-  await page.click('.sheet .xfood');   // no goals yet: the profile first, then straight to the advice
+  await page.click('.sheet .xfood[data-go=nutri]');   // no goals yet: the profile first, then straight to the advice
   // the sex first: until it is known, nothing that depends on it is offered
   await page.waitForSelector('.sheet .xwait');
   await page.waitForSelector('.sheet .xtip:has-text("Изберете целите си")');

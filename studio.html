@@ -676,6 +676,11 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .xf-ic { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; flex: none; color: #fff; background: linear-gradient(145deg, #2fbf71, #118a4e); }
 .xf-dots { display: flex; gap: 4px; margin-top: 7px; } .xf-dots em { width: 18px; height: 5px; border-radius: 3px; background: var(--dot); }
 .xfood > .i { color: var(--muted); }
+.xfood + .xfood { margin-top: 10px; } .xgap { height: 6px; }
+.xfood[disabled] { cursor: default; } .xfood[disabled] .xf-ic { filter: saturate(.35); opacity: .7; }
+.xf-ic.xf-body { background: linear-gradient(145deg, #38BDF8, #4F46E5); } .xf-ic.xf-train { background: linear-gradient(145deg, color-mix(in srgb, var(--brand) 78%, #fff), var(--brand)); }
+.xfood small.xf-when { font-size: 12px; margin-top: 3px; opacity: .85; }
+.xf-new { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--brand); border-radius: 999px; padding: 1px 7px; margin-left: 6px; vertical-align: 2px; }
 /* Nutriin: its own world — deep teal glass, light in the corners, the apple in one line */
 .nb, .ni-hero { position: relative; overflow: hidden; isolation: isolate; color: #EAF6F2; border-radius: 26px;
   background: radial-gradient(120% 90% at 100% 0%, rgba(0,224,220,.34), transparent 55%), radial-gradient(90% 90% at 0% 100%, rgba(16,204,80,.30), transparent 60%),
@@ -3822,7 +3827,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         <label class="f">Текст на началната страница<textarea id="t-hero">${esc(s.texts.hero)}</textarea></label>
         <label class="f">Послание / съобщение (подчертано)<textarea id="t-msg">${esc(s.texts.message)}</textarea></label>
         <label class="f">Условия и правила на студиото<textarea id="t-terms">${esc(s.texts.terms)}</textarea></label>
-        <label class="f">XEMS код на студиото (Моят прогрес, Хранене, Профил за тренировките) — празно = изключено<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
+        <label class="f">XEMS код на студиото (Моите цели и план, Хранене, Профил за тренировките) — празно = изключено<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
         <label class="f">За нас (долу на страницата, до 600 знака)<textarea id="t-about" maxlength="600" style="min-height:70px">${esc(s.texts.about || '')}</textarea></label>
         ${f('so-web', 'Уебсайт', (s.social || {}).web, 'url', 'placeholder="https://…"')}${f('so-fb', 'Facebook', (s.social || {}).facebook, 'url', 'placeholder="https://facebook.com/…"')}${f('so-ig', 'Instagram', (s.social || {}).instagram, 'url', 'placeholder="https://instagram.com/…"')}
         <label class="f">Страници в „Информация“ (до 3, по една на ред: заглавие | https://адрес), напр. „Чести въпроси | https://…“<textarea id="t-links" style="min-height:70px">${esc((s.links || []).map((l) => `${l.title} | ${l.url}`).join('\n'))}</textarea></label>
@@ -4204,11 +4209,12 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       }
       const all = (Array.isArray(d.sessions) ? d.sessions : []).filter((x) => x && (x.start || x.id) > 0);
       save('hist', all.filter((x) => (x.start || x.id) > Date.now() - 200 * 864e5).slice(-120).map((x) => ({ t: x.start || x.id, pid: x.programId || '',
-        p: x.program || '', md: x.modes | 0 })));
+        p: x.program || '', md: x.modes | 0, k: x.scores && x.scores.kcal > 0 ? Math.round(x.scores.kcal) : 0 })));
       const recent = all.filter((x) => (x.start || x.id) > Date.now() - 28 * 864e5);
       const kc = recent.map((x) => (x.scores && x.scores.kcal > 0 ? x.scores.kcal : 0)).filter(Boolean);
       save('food', { id, at: Date.now(), t: last ? last.t : 0, w: last ? last.w : 0, fat: last && last.fat > 0 ? last.fat : 0,
         water: last && last.water > 0 ? last.water : 0, visc: last && last.visc > 0 ? last.visc : 0, trend: span >= 14 ? trend : null, span: Math.round(span),
+        mus: last && last.muscle > 0 ? last.muscle : 0, n: body.length, rep: d.bodyReport > 0 ? d.bodyReport : 0, all: all.length,
         wk: recent.length / 4, kcal: kc.length ? Math.round(kc.reduce((a, b) => a + b, 0) / kc.length) : 0 });
       return true;
     } catch (_) { return false; }
@@ -4258,8 +4264,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   function menuItems() {
     const w = facts();
     const prog = news() ? (card.n === 0 ? 'Ново измерване' : 'Нов анализ от тренировката') : w && w.known
-      ? `Тази седмица ${w.now} от ${w.target}${w.rhythm >= 2 ? ` · ритъм ${w.rhythm} седм.` : ''}` : 'Седмицата, съветите и храненето';
-    return `<li><button data-p="xems-card">${ic('chart')}<span>Моят прогрес${news() ? ' <b style="color:var(--brand)">•</b>' : ''}<small>${esc(prog)}</small></span><span class="go">${ic('chev')}</span></button></li>`;   // the food: one card inside
+      ? `Тази седмица ${w.now} от ${w.target}${w.rhythm >= 2 ? ` · ритъм ${w.rhythm} седм.` : ''}` : xems() ? 'Седмицата, храненето, тялото, тренировките' : 'Седмицата и храненето';
+    return `<li><button data-p="xems-card">${ic('chart')}<span>Моите цели и план${news() ? ' <b style="color:var(--brand)">•</b>' : ''}<small>${esc(prog)}</small></span><span class="go">${ic('chev')}</span></button></li>`;   // the food: one card inside
   }
   /* the training profile, as one row inside Профил */
   function dataItem() {
@@ -4270,10 +4276,10 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const back = '<button class="btn sec" data-xb>Назад</button>';
   function openReport() {
     if (!card || !card.url) return;
-    const target = news() && card.n !== 0 ? card.url.replace('/c/', '/r/') : card.url;
+    const target = card.n !== 0 ? card.url.replace('/c/', '/r/') : card.url;
     save('seen', card.upd || Date.now());
     const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-    A.openPage(target + (target.includes('?') ? '&' : '?') + 'theme=' + (dark ? 'dark' : 'light'), 'Моят прогрес');
+    A.openPage(target + (target.includes('?') ? '&' : '?') + 'theme=' + (dark ? 'dark' : 'light'), 'Тренировки');
   }
   function open(k) {
     if (k === 'xems-food') { openNutri(); return; }
@@ -4420,29 +4426,16 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const status = f.now >= f.target ? 'Целта за седмицата е изпълнена.'
       : inWeek ? `Записан${inWeek > 1 ? 'и' : ''}: ${booked.filter((x) => x.t < mon + 7 * 864e5).map((x) => dayName(x.t) + ' · ' + x.h.time.slice(11)).join(', ')}`
       : `Още ${f.target - f.now} за целта.`;
-    let html = `<h3>Моят прогрес</h3>
+    let html = `<h3>Моите цели и план</h3>
       <div class="xweek">${ring(f.now, f.target)}<div><b>Тази седмица</b><small>${esc(status)}</small>
         <div class="xbadges">${f.rhythm >= 2 ? `<span class="xbadge">Ритъм · ${f.rhythm} седмици</span>` : ''}${f.course
           ? `<span class="xbadge">${esc(f.course.name)} · ${f.course.n >= f.course.of ? 'курсът е завършен' : f.course.n + ' от ' + f.course.of}</span>` : ''}</div></div></div>`;
-    const since = f.lastT ? Date.now() - f.lastT : Infinity;
-    if (since < 10 * 864e5) {
-      const today = new Date(f.lastT).toDateString() === new Date().toDateString();
-      html += `<p class="sec-title">${adv.active ? 'След тренировката' : 'След процедурата'} · ${esc(dayName(f.lastT))}</p>
-        <div class="xadvs">${(today ? adv.today : adv.between).map(advRow).join('')}</div>`;
-      const nx = booked[0];
-      if (nx) html += `<div class="xnext">${ic('cal')}<span>Следващият час<b>${esc(A.timeLabel(nx.h.time))}</b></span><span class="ok">${ic('check')}</span></div>`;
-      else {
-        const d = new Date(f.lastT + adv.gap[0] * 864e5);
-        const due = d.getTime() <= Date.now();
-        html += `<button class="xnext go" data-go="book">${ic('cal')}<span>${due ? 'Време е за следващата' : `Следващата — след ${adv.gap[0]}–${adv.gap[1]} дни`}<b>${due ? 'Свободните часове' : 'около ' + esc(dayName(d.getTime()))}</b></span>${ic('chev')}</button>`;
-      }
-      if (adv.active && since < 4 * 864e5) html += '<p class="small muted xwarn">Силна болка в мускулите повече от 3 дни или тъмна урина — свържете се с лекар.</p>';
-    }
     const fp = foodPlan();
-    html += '<p class="sec-title">Хранене</p>';
+    if (!(nutri() && !fp.stop)) html += '<p class="sec-title">Съвети за хранене</p>';
+    else html += '<div class="xgap"></div>';
     if (nutri() && !fp.stop) {   // one card: everything about the food is behind it
       const has = goalsOf(prof()).length;
-      html += `<button class="xfood" data-go="nutri"><span class="xf-ic">${ic('apple')}</span><span><b>Хранене за моите цели</b><small>${has && fp.kcal
+      html += `<button class="xfood" data-go="nutri"><span class="xf-ic">${ic('apple')}</span><span><b>Съвети за хранене</b><small>${has && fp.kcal
         ? `${thousands(fp.kcal)} kcal · ${fp.protein} г протеин · ${String(fp.water).replace('.', ',')} л вода` : has ? 'Храни, денят, добавки' : 'Изберете целите си'}</small>
         <i class="xf-dots"><em class="nf-green"></em><em class="nf-yellow"></em><em class="nf-red"></em></i></span>${ic('chev')}</button>`;
     } else if (fp.stop) html += `<div class="policy">${ic('info')}<div>При ${fp.stop} храненето се определя заедно със специалист. Попитайте треньора си при следващата тренировка.</div></div>`;
@@ -4461,16 +4454,60 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       tip('egg', 'До час след нея — протеин' + (fp.meal ? ', около ' + fp.meal + ' г' : '') + '.', 'Кисело мляко, яйца, извара, риба или пилешко.') +
       tip('check', GOAL_TIP[fp.goal] || GOAL_TIP.tone) +
       (fp.lowWater ? tip('drop', 'Кантарът показва малко вода в тялото — пийте по малко през целия ден.') : '') + '</div></details>';
-    html += card && card.url
-      ? `<button class="btn" data-go="report" style="margin-top:16px">${ic('chart')}${card.n === 0 ? 'Измерванията на кантара' : 'Отчетите от тренировките'}${news() ? ' · ново' : ''}</button>`
-      : xems() ? '<p class="small muted" style="text-align:center;margin:14px 0 0">Отчетите се появяват тук след първата тренировка или измерване.</p>' : '';
+    if (xems()) html += bodyCard() + trainCard();
+    const since = f.lastT ? Date.now() - f.lastT : Infinity;
+    if (since < 10 * 864e5) {
+      const today = new Date(f.lastT).toDateString() === new Date().toDateString();
+      html += `<p class="sec-title">${adv.active ? 'След тренировката' : 'След процедурата'} · ${esc(dayName(f.lastT))}</p>
+        <div class="xadvs">${(today ? adv.today : adv.between).map(advRow).join('')}</div>`;
+      const nx = booked[0];
+      if (nx) html += `<div class="xnext">${ic('cal')}<span>Следващият час<b>${esc(A.timeLabel(nx.h.time))}</b></span><span class="ok">${ic('check')}</span></div>`;
+      else {
+        const d = new Date(f.lastT + adv.gap[0] * 864e5);
+        const due = d.getTime() <= Date.now();
+        html += `<button class="xnext go" data-go="book">${ic('cal')}<span>${due ? 'Време е за следващата' : `Следващата — след ${adv.gap[0]}–${adv.gap[1]} дни`}<b>${due ? 'Свободните часове' : 'около ' + esc(dayName(d.getTime()))}</b></span>${ic('chev')}</button>`;
+      }
+      if (adv.active && since < 4 * 864e5) html += '<p class="small muted xwarn">Силна болка в мускулите повече от 3 дни или тъмна урина — свържете се с лекар.</p>';
+    }
+
     A.sheet(html + back, (e) => {
       if (e.target.closest('[data-go=nutri]')) { openNutri(); return; }
       if (e.target.closest('[data-xb]')) A.openProfile();
       else if (e.target.closest('[data-go=report]')) openReport();
+      else if (e.target.closest('[data-go=body]')) openBody();
       else if (e.target.closest('[data-go=book]')) A.book();
       else if (e.target.closest('[data-go=fill]')) openData(true);
     });
+  }
+
+  /* ── Телесен анализ: the newest weigh-in; tap = the tablet's detailed page (/b/<card>), else the card's body block ── */
+  const dShort = (t) => new Date(t).toLocaleDateString('bg-BG', { day: 'numeric', month: 'short' }).replace(' г.', '');
+  const kg = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+  function bodyCard() {
+    const f = load('food', null);
+    const own = f && f.id === cardId() && f.w > 0 ? f : null;
+    const line = own ? [kg(own.w) + '\u00a0кг', own.fat > 0 ? 'мазнини ' + kg(own.fat) + '\u00a0%' : '', own.mus > 0 ? 'мускули ' + kg(own.mus) + '\u00a0кг' : ''].filter(Boolean).join(' · ') : '';
+    return `<button class="xfood" data-go="body"${own ? '' : ' disabled'}><span class="xf-ic xf-body">${ic('scale')}</span><span><b>Телесен анализ</b><small>${own
+      ? esc(line) : 'Ще се появи след първото измерване на кантара в студиото'}</small>${own ? `<small class="xf-when">${esc(dShort(own.t))}${own.n > 1 ? ' · ' + own.n + ' измервания' : ''}</small>` : ''}</span>${own ? ic('chev') : ''}</button>`;
+  }
+  function openBody() {
+    const f = load('food', null);
+    const id = cardId();
+    if (!id) return;
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    if (f && f.id === id && f.rep >= f.t) A.openPage(API + '/b/' + id, 'Телесен анализ');
+    else if (card && card.url) A.openPage(card.url + (card.url.includes('?') ? '&' : '?') + 'theme=' + (dark ? 'dark' : 'light'), 'Телесен анализ');
+  }
+  /* ── Тренировки: the last one from the tablet; tap = the analyses of every training ── */
+  function trainCard() {
+    const h = load('hist', []);
+    const last = h.length ? h.slice().sort((a, b) => a.t - b.t)[h.length - 1] : null;
+    const f = load('food', null);
+    const total = f && f.id === cardId() && f.all > 0 ? f.all : h.length;
+    const has = Boolean(last && card && card.url && card.n !== 0);
+    const line = last ? [last.p, last.k > 0 ? thousands(last.k) + ' kcal' : ''].filter(Boolean).join(' · ') : '';
+    return `<button class="xfood" data-go="report"${has ? '' : ' disabled'}><span class="xf-ic xf-train">${ic('bolt')}</span><span><b>Тренировки${has && news() && card.n !== 0 ? ' <i class="xf-new">ново</i>' : ''}</b><small>${has
+      ? esc(line || 'Анализ на тренировката') : 'Анализът ще се появи след първата тренировка'}</small>${has ? `<small class="xf-when">${esc(dShort(last.t))}${total > 1 ? ' · ' + total + ' тренировки' : ''}</small>` : ''}</span>${has ? ic('chev') : ''}</button>`;
   }
 
   function tip(i, text, sub) { return `<div class="xtip">${ic(i)}<span>${text}${sub ? `<small>${sub}</small>` : ''}</span></div>`; }
@@ -4744,7 +4781,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   let thinkWait = false;
   function nutriHtml(d) {
     const p = prof();
-    let html = `<h3 class="nf-h">Хранене за моите цели${infoBtn('food')}</h3>
+    let html = `<h3 class="nf-h">Съвети за хранене${infoBtn('food')}</h3>
       <div class="nf-goals">${labels(GOALS, goalsOf(p)).map((g) => `<span>${esc(g)}</span>`).join('')}<button type="button" class="nf-edit" data-go="goals" aria-label="Промени целите">${ic('pen')}</button></div>`;
     const fp = foodPlan();
     if (fp.kcal) {
@@ -4768,7 +4805,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (!goalsOf(p).length) { thenFood = true; st = null; openData(true); return; }
     const stop = stopOf(p);
     if (stop) {
-      A.sheet(`<h3>Хранене за моите цели</h3><div class="policy">${ic('info')}<div>При ${stop} храненето се определя с лекар или диетолог.</div></div>${back}`, (e) => { if (e.target.closest('[data-xb]')) A.openProfile(); });
+      A.sheet(`<h3>Съвети за хранене</h3><div class="policy">${ic('info')}<div>При ${stop} храненето се определя с лекар или диетолог.</div></div>${back}`, (e) => { if (e.target.closest('[data-xb]')) A.openProfile(); });
       return;
     }
     // the sheet opens at once and shows that the work goes on; the latest from the scale is read meanwhile

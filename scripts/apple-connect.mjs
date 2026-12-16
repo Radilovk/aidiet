@@ -208,7 +208,7 @@ try {
         '   "is there a medical reason not to train with EMS" is optional; if answered, a SEPARATE consent tick is required before',
         '   anything is sent, and it goes only to that studio for a safe session (no diagnosis, no medical claims).',
         '8. "Хранене": daily calories, protein and water as general guidance from the profile and the studio scale (not a diet or',
-        '   treatment). "Моят прогрес" opens the client\'s results page from the studio after a training or a weigh-in.',
+        '   treatment). "Моите цели и план" opens the client\'s results (body analysis, trainings) from the studio after a training or a weigh-in.',
         'This data is used only for the user\'s own trainings: no ads, no tracking, no analytics, not shared with third parties',
         'other than the studio\'s own training system. It is described in the privacy policy and in the App Privacy answers.',
         '',
