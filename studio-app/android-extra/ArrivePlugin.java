@@ -97,7 +97,12 @@ public class ArrivePlugin extends Plugin {
                 long t = at.getLong(k);
                 if (t < now + 30000L) continue;
                 int code = 4200 + n;
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pending(c, code));
+                // on time when the user allowed "Аларми и напомняния" (1.6+), else Android may hold it back a few minutes
+                if (android.os.Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms()) {
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pending(c, code));
+                } else {
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, t, pending(c, code));
+                }
                 ids.append(ids.length() > 0 ? "," : "").append(code);
                 n++;
             }
