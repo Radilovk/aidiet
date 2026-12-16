@@ -130,7 +130,7 @@ public class ArriveReceiver extends BroadcastReceiver {
         }
         try {
             Energy e = one(hc, ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL, t0, now);
-            if (e != null && e.getInKilocalories() > 0) out.put("kcal", Math.round(e.getInKilocalories()));
+            if (e != null && e.getKilocalories() > 0) out.put("kcal", Math.round(e.getKilocalories()));
         } catch (Throwable ignored) {
         }
         try {   // last night: what ended in the last 20 hours, without awake / out of bed
@@ -170,7 +170,7 @@ public class ArriveReceiver extends BroadcastReceiver {
             WeightRecord last = null;
             for (WeightRecord w : records(hc, WeightRecord.class, now.minusSeconds(30 * 86400L), now)) last = w;
             if (last != null) {
-                out.put("weight", Math.round(last.getWeight().getInKilograms() * 10) / 10.0);
+                out.put("weight", Math.round(last.getWeight().getKilograms() * 10) / 10.0);
                 out.put("weightAt", last.getTime().toEpochMilli());
             }
         } catch (Throwable ignored) {
