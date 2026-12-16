@@ -187,7 +187,7 @@ await step('reminders: one the evening before (both hours), 4 h before each (08:
   const at = (hm) => zonedMs(day, hm, 'Europe/Sofia');
   const prev = zonedParts(at('12:00') - 864e5, 'Europe/Sofia').ymd;
   const times = s.pending.map((n) => n.at).sort((a, b) => a - b);
-  eq(JSON.stringify(times), JSON.stringify([zonedMs(prev, '19:00', 'Europe/Sofia'), at('07:00'), at('11:00')]), 'the three reminders');
+  eq(JSON.stringify(times), JSON.stringify([zonedMs(prev, '19:00', 'Europe/Sofia'), at('07:00'), at('07:50'), at('11:00'), at('14:50')]), 'the reminders (+ „Пристигнах“ 10 min before each)');
   if (!s.pending.every((n) => n.sound === 'default' && n.level === 'active')) throw new Error('no sound / level');
   if (!/Утре в 08:00 и 15:00/.test(s.pending.find((n) => n.at === zonedMs(prev, '19:00', 'Europe/Sofia')).body)) throw new Error('evening text');
   if (!/Днес в 08:00/.test(s.pending.find((n) => n.at === at('07:00')).body)) throw new Error('text: ' + JSON.stringify(s.pending.map((n) => n.body)));
@@ -206,12 +206,12 @@ await step('move one hour → the reminder follows; cancel → it goes', async (
   await page.waitForSelector('text=Часът е преместен');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('__ln')).pending.some((n) => /16:00/.test(n.body)));
   let s = await ln();
-  eq(s.pending.length, 3, 'still 3');
+  eq(s.pending.length, 5, 'still 5');
   if (!/08:00 и 16:00/.test(s.pending.map((n) => n.body).join('|'))) throw new Error('the evening text did not follow the move');
   await page.click('#fab'); await page.click('[data-p=mine]'); await page.locator('.sheet [data-own]').last().click();
   await page.click('[data-go=cancel]'); await page.click('[data-go=cancel]');
   await page.waitForSelector('text=Часът е отказан');
-  await page.waitForFunction(() => JSON.parse(localStorage.getItem('__ln')).pending.length === 2);
+  await page.waitForFunction(() => JSON.parse(localStorage.getItem('__ln')).pending.length === 3);
 });
 await step('the Sunday overview: off by default, on from Профил → Известия (the week\'s hours or the goal), off again', async () => {
   await page.click('#fab'); await page.click('[data-p=me]');
