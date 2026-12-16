@@ -2052,6 +2052,19 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     });
     return out;
   }
+  /* the food advice uses the phone too (owner, 2026-12): read here, kept on the phone — the server gets only bands */
+  async function activityForFood() {
+    if (!actOn()) return null;
+    const have = actSt.local && Date.now() - (actSt.localAt || 0) < 12 * 3600e3 ? actSt.local : null;
+    if (!have && healthPlugin()) { try { const d = await readActivity(); if (Object.keys(d).length) actSave({ local: d, localAt: Date.now() }); } catch (_) { /* the last known stays */ } }
+    const pick = [[actSt.local, actSt.localAt], [actSt.last, actSt.at]].filter((x) => x[0] && Date.now() - (x[1] || 0) < 14 * 864e5).sort((a, b) => b[1] - a[1])[0];
+    return pick ? { ...pick[0], at: pick[1] } : null;
+  }
+  const activityKnown = () => {
+    if (!actOn()) return null;
+    const pick = [[actSt.local, actSt.localAt], [actSt.last, actSt.at]].filter((x) => x[0] && Date.now() - (x[1] || 0) < 14 * 864e5).sort((a, b) => b[1] - a[1])[0];
+    return pick ? { ...pick[0], at: pick[1] } : null;
+  };
   let actBusy = false;
   async function sendActivity(checkin) {
     if (!actOn() || actBusy) return null;
@@ -2115,7 +2128,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (!actOffered()) return;
     const on = actSt.on;
     sheet(`<h3>Активност за треньора</h3>
-      <p>Треньорът ще вижда крачките, съня и пулса Ви. <button type="button" class="ibtn" data-info="act" aria-label="Какво точно">${ic('info')}</button></p>
+      <p>Треньорът ще вижда крачките, съня и пулса Ви. Ползват се и за съветите за хранене. <button type="button" class="ibtn" data-info="act" aria-label="Какво точно">${ic('info')}</button></p>
       ${on && actSt.at && !scMode() ? `<p class="small muted">Последно: ${esc(new Date(actSt.at).toLocaleString('bg-BG', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}${actSt.last && actSummary(actSt.last) ? ' — ' + esc(actSummary(actSt.last)) : ''}</p>` : on ? '<p class="small muted">Свързано ✓</p>' : ''}
       <p class="err" id="act-err" role="alert"></p>
       <div class="acts">${on ? `<button class="btn sec" data-a="off">${ic('trash')}Спри и изтрий</button>` : `<button class="btn" data-a="on">${ic('check')}Свържи ${esc(healthName())}</button>`}
@@ -2126,7 +2139,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       busy(a, '…');
       if (a.dataset.a === 'off') {
         await api('POST', 'activity-off', { phone: me.phone, token: me.token }).catch(() => null);
-        actSave({ on: false, at: 0, last: null, checked: null });
+        actSave({ on: false, at: 0, last: null, checked: null, local: null, localAt: 0 });
         arrivePlan();
         toast('Спряно. Изпратеното е изтрито.');
         openActivity(back); return;
@@ -4049,7 +4062,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   } catch (_) {}
   window.StudioApp = {
     cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
-    openProfile, openMe, showTerms, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
+    openProfile, openMe, showTerms, activityForFood, activityKnown, healthName, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {
       const since = Date.now() - 28 * 864e5;
       return mine.filter((h) => (h.status === 'done' || h.status === 'booked') && zonedMs(h.time.slice(0, 10), h.time.slice(11), tz()) > since).length / 4;
@@ -4235,14 +4248,18 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const f = load('food', null);
     const own = f && f.id === cardId() ? f : null;
     const fresh = own && own.w > 0 && Date.now() - own.t < 120 * 864e5;
-    const w = fresh ? own.w : (p.w || (own && own.w) || 0);
+    const ph = A.activityKnown ? A.activityKnown() : null;
+    const phW = !fresh && ph && ph.weight > 0 && ph.weightAt && Date.now() - ph.weightAt < 30 * 864e5 ? ph.weight : 0;   // a smart scale at home (Apple Health / Health Connect)
+    const w = fresh ? own.w : (phW || p.w || (own && own.w) || 0);
     const fat = fresh && own.fat > 0 ? own.fat : 0;
     const age = p.by ? new Date().getFullYear() - p.by : 0;
     let bmr = 0;
     if (w && fat) bmr = 370 + 21.6 * w * (1 - fat / 100);
     else if (w && p.sex && age && p.h) bmr = 10 * w + 6.25 * p.h - 5 * age + (p.sex === 'M' ? 5 : -161);
     if (!bmr) return { miss: [['sex', 'пол'], ['by', 'година на раждане'], ['h', 'ръст'], ['w', 'тегло']].filter((x) => !p[x[0]] && !(x[0] === 'w' && w)).map((x) => x[1]) };
-    const factor = { low: 1.3, mid: 1.4, high: 1.55 }[p.fit] || 1.35;
+    // the day's movement: the phone's 7-day steps when it has them (measured), else the answer "how often"
+    const steps7 = ph && ph.steps7 > 0 ? ph.steps7 : 0;
+    const factor = steps7 ? (steps7 < 4000 ? 1.25 : steps7 < 7000 ? 1.35 : steps7 < 10000 ? 1.45 : 1.55) : ({ low: 1.3, mid: 1.4, high: 1.55 }[p.fit] || 1.35);
     const wk = own && own.wk > 0 ? own.wk : A.perWeek();
     const tdee = bmr * factor + wk * (own && own.kcal > 0 ? own.kcal : 200) * 0.8 / 7;
     const postpartum = (p.cond || []).includes('postpartum');
@@ -4264,7 +4281,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const protein = round(Math.min(ref * perKg, kcal * 0.35 / 4), 5);
     const lowWater = fresh && own.water > 0 && own.water < (p.sex === 'M' ? 50 : 45);
     return { kcal, protein, water: Math.min(3.5, Math.max(1.5, Math.round((w * 0.033 + (lowWater ? 0.3 : 0)) * 10) / 10)), cut, wk,
-      meal: Math.min(40, Math.max(20, round(protein / 4, 5))), scaleAt: fresh ? own.t : 0, fat, goal: pg, trend, adj, lowWater, highVisc: fresh && own.visc >= 10 };
+      meal: Math.min(40, Math.max(20, round(protein / 4, 5))), scaleAt: fresh ? own.t : 0, fat, goal: pg, trend, adj, lowWater, highVisc: fresh && own.visc >= 10,
+      steps7, phW, sleep: ph && ph.sleep > 0 && ph.at && Date.now() - ph.at < 36 * 3600e3 ? ph.sleep : 0 };
   }
 
   /* ── the menu lines (inside Моят профил) ── */
@@ -4537,7 +4555,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     muscle: 'Протеин във всяко хранене и без пропуснати хранения — мускулите растат от достатъчно храна.' };
   /* ── "i": a short explanation in its own window, over whatever is open ── */
   const INFO = {
-    act: ['Активност за треньора', 'Крачки и активни калории днес, сънят снощи, пулсът в покой и HRV спрямо Вашата норма, тренировките за 48 часа, теглото.\n\nИзпраща се само преди Ваш час: при отваряне на приложението до 3 часа преди него и с „Пристигнах“ 10 минути преди началото.\n\nВижда го само студиото. „Спри и изтрий“ го маха.'],
+    act: ['Активност за треньора', 'Крачки и активни калории днес, сънят снощи, пулсът в покой и HRV спрямо Вашата норма, тренировките за 48 часа, теглото.\n\nИзпраща се само преди Ваш час: при отваряне на приложението до 3 часа преди него и с „Пристигнах“ 10 минути преди началото.\n\nСъветите за хранене ги ползват на телефона: калориите — по крачките Ви, теглото — от приложението за здраве. Към сървъра за съветите отиват само групи, напр. „много движение“.\n\nВижда го само студиото. „Спри и изтрий“ го маха.'],
     intol: ['Непоносимост или алергия', 'Храни, които тялото Ви не понася добре или на които сте алергични. Махаме ги от съветите.\nПри алергия с тежка реакция — винаги по указанията на лекаря.'],
     goals: ['Цели', 'Първата е основната — по нея се смятат калориите.\nНякои цели искат обратното: мускулната маса — повече храна, отслабването — по-малко. Затова не вървят заедно.'],
     phone: ['Къде са данните', 'Профилът е на телефона Ви. За съветите към сървъра отиват само категории — цели, възраст, режим, непоносимости. Без име и телефон.\nКъм Nutriin — само ако го изберете Вие.'],
@@ -4770,6 +4788,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       trend: own && typeof fp.trend === 'number' ? (fp.trend <= -0.2 ? 'down' : fp.trend >= 0.2 ? 'up' : 'flat') : '',
       kcal: Math.round(fp.kcal / 100) * 100,
       protein: Math.round(fp.protein / 10) * 10,
+      move: fp.steps7 ? (fp.steps7 < 5000 ? 'low' : fp.steps7 < 10000 ? 'mid' : 'high') : '',   // the phone: 7-day steps
+      sleep: !fullTier() && fp.sleep && fp.sleep < 6 ? 'short' : '',   // a night's sleep: the basic advice only (the plan is not made again each day)
     };
   }
   /* the foods as a traffic light: a tap on a food tells why */
@@ -4810,7 +4830,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <div class="nf-goals">${labels(GOALS, goalsOf(p)).map((g) => `<span>${esc(g)}</span>`).join('')}<button type="button" class="nf-edit" data-go="goals" aria-label="Промени целите">${ic('pen')}</button></div>`;
     const fp = foodPlan();
     if (fp.kcal) {
-      const src = fp.scaleAt ? 'По измерването на кантара от ' + new Date(fp.scaleAt).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' }) + '.' : 'По ръста, теглото, възрастта, движението и основната Ви цел.';
+      const src = (fp.scaleAt ? 'По измерването на кантара от ' + new Date(fp.scaleAt).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' }) + '.' : 'По ръста, теглото, възрастта, движението и основната Ви цел.')
+        + (fp.steps7 ? ` Движението — по крачките от телефона: средно ${thousands(fp.steps7)} на ден.` : '') + (fp.phW ? ` Теглото — от ${A.healthName ? A.healthName() : 'приложението за здраве'}.` : '');
       tilesInfo = ['За деня', `${src}\nПротеинът е около ${fp.goal === 'muscle' ? '1,8' : '1,6'} г на кг. Водата — около 33 мл на кг, повече в деня на тренировка.\nОриентир, не диета.`];
       html += `<p class="sec-title">За деня${infoBtn('tiles', 'Как са сметнати')}</p><div class="xtiles"><div class="xtile">${ic('fire')}<b>${thousands(fp.kcal)}</b><small>kcal на ден</small></div>
       <div class="xtile">${ic('egg')}<b>${fp.protein}<em>г</em></b><small>протеин</small></div><div class="xtile">${ic('drop')}<b>${String(fp.water).replace('.', ',')}<em>л</em></b><small>вода</small></div></div>`;
@@ -4844,6 +4865,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       const iv = setInterval(() => { if (!thinkTick()) clearInterval(iv); }, 300);
     }
     if (cardId()) { await loadFood().catch(() => false); thinkWait = false; thinkTick(); }
+    if (A.activityForFood) await A.activityForFood().catch(() => null);
     const input = nutriInput();
     if (input.tier === 'full' && xems()) save('fullSeen', Date.now());
     const k = JSON.stringify(input);
