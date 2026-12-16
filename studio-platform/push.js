@@ -74,12 +74,12 @@ export async function forgetPushTokens(env, studioId, phone) {
   await env.STUDIO_DB.prepare('DELETE FROM push_tokens WHERE studio_id = ? AND phone = ?').bind(studioId, phone).run();
 }
 
-async function sendApns(env, token, payload) {
+async function sendApns(env, token, payload, silent = false) {
   const r = await fetch(`${HOST}/3/device/${token}`, {
     method: 'POST',
-    headers: {
-      authorization: `bearer ${await providerToken(env)}`, 'apns-topic': TOPIC, 'apns-push-type': 'alert', 'apns-priority': '10',
-      'apns-expiration': String(Math.floor(Date.now() / 1000) + 2 * 86400), 'content-type': 'application/json',
+    headers: {   // silent: a background push (no alert, no sound) — Apple wants priority 5 and a short life for it
+      authorization: `bearer ${await providerToken(env)}`, 'apns-topic': TOPIC, 'apns-push-type': silent ? 'background' : 'alert', 'apns-priority': silent ? '5' : '10',
+      'apns-expiration': String(Math.floor(Date.now() / 1000) + (silent ? 600 : 2 * 86400)), 'content-type': 'application/json',
     },
     body: JSON.stringify(payload),
   });
@@ -205,4 +205,25 @@ export async function fcmSetup(request, env) {
   } catch (e) {
     return out({ error: e.message }, 502);
   }
+}
+
+/**
+ * the silent push before a booked hour (iPhone 1.4+, studio-app/ios-extra/XbArrive.swift): no alert, no sound — it only
+ * wakes the app, which reads Apple Health and sends the day (its own window and consent rules). iPhones only: Android has
+ * its own alarm. → how many devices it went to
+ */
+export async function wakeIos(env, studio, phone) {
+  if (!apnsReady(env)) return 0;
+  const rows = ((await env.STUDIO_DB.prepare("SELECT token FROM push_tokens WHERE studio_id = ? AND phone = ? AND token NOT LIKE 'fcm:%'")
+    .bind(studio.id, phone).all()).results) || [];
+  let sent = 0;
+  for (const { token } of rows.slice(0, 5)) {
+    try {
+      const r = await sendApns(env, token, { aps: { 'content-available': 1 }, xb: 'arrive', studio: studio.id }, true);
+      if (r === 'ok') sent++;
+      else if (r === 'gone') await env.STUDIO_DB.prepare('DELETE FROM push_tokens WHERE studio_id = ? AND token = ?').bind(studio.id, token).run();
+      else console.warn('[studio] wake:', r);
+    } catch (e) { console.warn('[studio] wake failed:', e.message); }
+  }
+  return sent;
 }

@@ -2126,7 +2126,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (!actOffered()) return;
     const on = actSt.on;
     sheet(`<h3>Активност за треньора</h3>
-      <p>Треньорът ще вижда крачките, съня и пулса Ви. Ползват се и за съветите за хранене. <button type="button" class="ibtn" data-info="act" aria-label="Какво точно">${ic('info')}</button></p>
+      <p>Преди Ваш час треньорът ще вижда крачките, съня и пулса Ви — и при затворено приложение. Ползват се и за съветите за хранене. <button type="button" class="ibtn" data-info="act" aria-label="Какво точно">${ic('info')}</button></p>
       ${on && actSt.at ? `<p class="small muted">Последно: ${esc(new Date(actSt.at).toLocaleString('bg-BG', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}${actSt.last && actSummary(actSt.last) ? ' — ' + esc(actSummary(actSt.last)) : ''}</p>` : on ? '<p class="small muted">Свързано ✓</p>' : ''}
       <p class="err" id="act-err" role="alert"></p>
       <div class="acts">${on ? `<button class="btn sec" data-a="off">${ic('trash')}Спри и изтрий</button>` : `<button class="btn" data-a="on">${ic('check')}Свържи ${esc(healthName())}</button>`}

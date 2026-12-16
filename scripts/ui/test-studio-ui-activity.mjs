@@ -134,7 +134,7 @@ await step('the consent sheet: what, when, who; connect → asked once, sent rig
   await page.waitForSelector(`.sheet [data-a=on]:has-text("${HNAME}")`);
   const t = await page.innerText('.sheet');
   for (const w of ['крачките', 'съня', 'пулса']) if (!t.includes(w)) throw new Error('the sheet lacks: ' + w);
-  if (t.length > 160) throw new Error('the sheet says too much: ' + t.length);
+  if (t.length > 185) throw new Error('the sheet says too much: ' + t.length);   // 185: Apple wants "also with the app closed" in sight, not only behind (i)
   await page.click('.sheet [data-info=act]');   // the details only behind (i)
   const it = await page.innerText('.imodal');
   for (const w of ['Крачки', 'сънят', 'пулсът в покой', 'преди Ваш час', '10 минути', 'Спри']) if (!it.includes(w)) throw new Error('the (i) lacks: ' + w);
