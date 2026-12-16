@@ -1988,6 +1988,20 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const SC_NAME = 'XB-Studio Health';
   const SC_LINK = '';   // the shortcut's iCloud link (empty → not offered)
   const scMode = () => Boolean(APP && platform() === 'ios' && SC_LINK && !healthPlugin());
+  /* iPhone 1.3 (Apple Health, but no background part yet — that is 1.4, XbArrive.swift): the same shortcut, once, run by
+     the client's own automation in "Shortcuts" (Apple lets only the person make one) — the day goes with the app closed.
+     The shortcut keeps what the app gave it (a file in Shortcuts) and sends with auto: the server keeps it only in the
+     3 hours before a booked hour. Gone by itself once the app can do it (1.4: XbArrive answers). */
+  let nativeBg = null;   // null: not asked yet; true: the app reads in the background itself; false: it cannot
+  function probeNativeBg() {
+    if (nativeBg !== null || !APP) return;
+    if (isAndroid()) { nativeBg = Boolean(arrivePlug()); return; }
+    const X = arrivePlug();
+    if (!X) { nativeBg = false; return; }
+    X.status().then(() => { nativeBg = true; }, () => { nativeBg = false; });
+  }
+  const scAuto = () => Boolean(APP && platform() === 'ios' && SC_LINK && healthPlugin() && nativeBg === false && actOn());
+  const scInput = () => JSON.stringify({ u: `${API}/api/s/activity?studio=${encodeURIComponent(STUDIO)}`, s: STUDIO, p: me.phone, t: me.token });
   const healthName = () => (platform() === 'ios' ? 'Apple Health' : 'Health Connect');
   let actSt = load('act', {});   // { on, at (last send), last (what was sent), checked (booking id), asked }
   const actSave = (p) => { actSt = { ...actSt, ...p }; save('act', actSt); };
@@ -2116,6 +2130,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     return arriveIos;
   };
   function arrivePlan() {
+    probeNativeBg();
     const X = arrivePlug();
     if (!X) return;
     if (!actOn()) { X.cancel().catch(() => {}); return; }
@@ -2140,16 +2155,35 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     sheet(`<h3>Активност за треньора</h3>
       <p>Треньорът ще вижда крачките, съня и пулса Ви. Ползват се и за съветите за хранене. <button type="button" class="ibtn" data-info="act" aria-label="Какво точно">${ic('info')}</button></p>
       ${on && actSt.at && !scMode() ? `<p class="small muted">Последно: ${esc(new Date(actSt.at).toLocaleString('bg-BG', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }))}${actSt.last && actSummary(actSt.last) ? ' — ' + esc(actSummary(actSt.last)) : ''}</p>` : on ? '<p class="small muted">Свързано ✓</p>' : ''}
+      ${on && scAuto() ? (actSt.sc === 2 ? '<p class="small muted">Изпраща се и при затворено приложение ✓</p>'
+        : actSt.sc === 1 ? `<div class="policy act-sc">${ic('steps')}<div><b>Последна стъпка в „Бързи команди“</b><br>Автоматизация → + → Пристигане → студиото → Веднага → ${esc(SC_NAME)}
+          <br><button class="link" data-a="sc-open">Отвори „Бързи команди“</button> · <button class="link" data-a="sc-done">Готово</button></div></div>`
+        : `<button class="btn sec" data-a="sc">${ic('steps')}Изпращай и без да отваряте приложението</button>`) : ''}
       <p class="err" id="act-err" role="alert"></p>
       <div class="acts">${on ? `<button class="btn sec" data-a="off">${ic('trash')}Спри и изтрий</button>` : `<button class="btn" data-a="on">${ic('check')}Свържи ${esc(healthName())}</button>`}
       <button class="btn quiet" data-a="back">${back ? 'Назад' : on ? 'Затвори' : 'Не сега'}</button></div>`, async (e) => {
       const a = e.target.closest('[data-a]');
       if (!a) return;
       if (a.dataset.a === 'back') { if (back) back(); else closeSheet(); return; }
+      if (a.dataset.a === 'sc-open') { location.href = 'shortcuts://'; return; }
+      if (a.dataset.a === 'sc-done') { actSave({ sc: 2 }); openActivity(back); return; }
+      if (a.dataset.a === 'sc') {   // Apple's "Add Shortcut", then one run that leaves the shortcut what it needs (and sends the day)
+        actSave({ sc: 1 });
+        location.href = SC_LINK;
+        let step = 0;
+        const again = () => {
+          if (document.visibilityState !== 'visible') return;
+          if (step++ === 0) { setTimeout(() => { location.href = `shortcuts://run-shortcut?name=${encodeURIComponent(SC_NAME)}&input=text&text=${encodeURIComponent(scInput())}`; }, 500); return; }
+          document.removeEventListener('visibilitychange', again);
+          openActivity(back);
+        };
+        setTimeout(() => document.addEventListener('visibilitychange', again), 800);
+        openActivity(back); return;
+      }
       busy(a, '…');
       if (a.dataset.a === 'off') {
         await api('POST', 'activity-off', { phone: me.phone, token: me.token }).catch(() => null);
-        actSave({ on: false, at: 0, last: null, checked: null, local: null, localAt: 0 });
+        actSave({ on: false, at: 0, last: null, checked: null, local: null, localAt: 0, sc: 0 });
         arrivePlan();
         toast('Спряно. Изпратеното е изтрито.');
         openActivity(back); return;
