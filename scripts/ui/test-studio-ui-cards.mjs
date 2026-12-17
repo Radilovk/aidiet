@@ -111,7 +111,9 @@ await step('EMS again: not asked a second time', async () => {
   await page.click('.sheet [data-close]');
 });
 await step('Процедури: the EMS hour is not offered (one person, one time); own hour labelled', async () => {
-  await page.click('#svc-main'); await page.click('.sheet [data-svc-pick=sol]');
+  await page.waitForSelector('.sheet', { state: 'detached' });
+  await page.click('#svc-main'); await page.waitForSelector('.sheet h3:has-text("Изберете услуга")');
+  await page.click('.sheet [data-svc-pick=sol]'); await page.waitForSelector('.sheet', { state: 'detached' });
   await pickDay();
   const free = await page.locator('[data-slot]').evaluateAll((l) => l.map((x) => x.dataset.slot));
   if (free.includes(emsTime)) throw new Error('the client could book ' + emsTime + ' twice');
