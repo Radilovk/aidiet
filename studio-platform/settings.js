@@ -29,11 +29,12 @@ export const DEFAULT_SETTINGS = {
   acuityType: '',                               // its Acuity appointment type id ('' = the calendar's own, see the worker)
   xems: '',                                     // the studio's XEMS code (Моят прогрес, Хранене, Профил за тренировките); '' = off
   links: [],                                    // up to 3 pages under „Информация“ at the foot of the page (e.g. Чести въпроси, Ефекти): { title, url }
-  social: { web: '', facebook: '', instagram: '' }, // the round buttons of the studio card at the foot of the page ('' = none)
+  social: { web: '', facebook: '', instagram: '', viber: '', whatsapp: '', telegram: '' }, // the icons under the studio's name ('' = none)
+  banners: [],                                  // up to 3 pictures at the top of the page (2:1), they slide: { id, v, link } — link '' | 'svc:<id>' | 'offers'
   // — per studio, all OFF by default (the studios before them work exactly as they did) —
   pinLogin: false,                              // the client signs in with phone + their own 4-digit PIN (no code by Viber / e-mail)
   locked: false,                                // the app stays on this studio: no "Смени студио", no other studio's link moves it
-  services: [],                                 // { id, name, minutes, price, calendar } chosen before the hour; [] = one kind (slot.minutes, price)
+  services: [],                                 // { id, name, minutes, price, calendar, about, text, effects, faq: [{ q, a }], photos: [v…] } chosen before the hour; [] = one kind (slot.minutes, price)
   // the studio's own calendars (e.g. Тренировки, Процедури): one person at a time in each, and an hour taken in one does
   // not take the others; each service lives in one. [] or one = the one line of hours, as before. The first is the main.
   calendars: [],                                // { id, name, calendarId } (calendarId: its own Google Calendar, optional)
@@ -57,7 +58,10 @@ function socialOf(v) {
       return p.href.slice(0, 300);
     } catch (_) { return ''; }
   };
-  return { web: url(o.web), facebook: url(o.facebook, /(^|\.)(facebook\.com|fb\.com)$/i), instagram: url(o.instagram, /(^|\.)instagram\.com$/i) };
+  const phone = (x) => { const d = String(x || '').replace(/[^\d+]/g, '').replace(/^00/, '+'); return /^\+?\d{8,15}$/.test(d) ? d : ''; };
+  const tg = (x) => { const m = /^(?:https?:\/\/)?(?:t\.me\/|@)?([A-Za-z0-9_]{5,32})\/?$/.exec(String(x || '').trim()); return m ? m[1] : ''; };
+  return { web: url(o.web), facebook: url(o.facebook, /(^|\.)(facebook\.com|fb\.com)$/i), instagram: url(o.instagram, /(^|\.)instagram\.com$/i),
+    viber: phone(o.viber), whatsapp: phone(o.whatsapp), telegram: tg(o.telegram) };   // Viber / WhatsApp: the number; Telegram: the user name
 }
 
 /** the studio's services, checked: up to 12, unique ids, a length the schedule can hold, a calendar of the studio's */
@@ -71,7 +75,12 @@ function normalizeServices(list, slotMinutes, calendars = []) {
     let id = /^[a-z0-9-]{1,24}$/.test(String(x.id || '')) ? String(x.id) : '';
     if (!id || seen.has(id)) { let i = out.length + 1; while (seen.has(`s${i}`)) i++; id = `s${i}`; }
     seen.add(id);
-    const svc = { id, name, minutes: int(x.minutes, 10, 240, slotMinutes), price: money(x.price) };
+    const svc = { id, name, minutes: int(x.minutes, 10, 240, slotMinutes), price: money(x.price),
+      // its own page in the app: a line under the name, the full text, the effects, questions and answers, up to 3 photos
+      about: str(x.about, 160), text: str(x.text, 4000), effects: str(x.effects, 2000),
+      faq: (Array.isArray(x.faq) ? x.faq : []).map((f) => ({ q: str(f && f.q, 160), a: str(f && f.a, 1200) })).filter((f) => f.q && f.a).slice(0, 10),
+      photos: (Array.isArray(x.photos) ? x.photos : []).slice(0, 3).map((v) => int(v, 0, 1e9, 0)) };
+    while (svc.photos.length && !svc.photos[svc.photos.length - 1]) svc.photos.pop();
     if (cals.length > 1) svc.calendar = cals.includes(String(x.calendar || '')) ? String(x.calendar) : cals[0];
     out.push(svc);
     if (out.length >= 12) break;
@@ -192,6 +201,11 @@ export function normalizeSettings(raw) {
     links: (Array.isArray(s.links) ? s.links : []).map((l) => ({ title: str(l && l.title, 30), url: str(l && l.url, 500) }))
       .filter((l) => l.title && /^https:\/\//.test(l.url)).slice(0, 3),
     social: socialOf(s.social),
+    banners: (Array.isArray(s.banners) ? s.banners : []).map((x, i) => ({
+      id: /^[a-z0-9-]{1,24}$/.test(String(x && x.id || '')) ? String(x.id) : `b${i + 1}`,
+      v: int(x && x.v, 0, 1e9, 0),
+      link: /^(svc:[a-z0-9-]{1,24}|offers)$/.test(String(x && x.link || '')) ? String(x.link) : '',
+    })).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, 3),
     pinLogin: s.pinLogin === true,
     locked: s.locked === true,
     nutrition: s.nutrition !== false,   // on unless the studio turned it off
@@ -213,5 +227,6 @@ export function publicSettings(st, version, hasStripe, now = Date.now()) {
   const live = notice.text && (!notice.until || notice.until > now);   // an ended message is not sent
   rest.calendars = st.calendars.map(({ id, name }) => ({ id, name }));   // their Google ids stay with the studio
   rest.cards = st.cards.filter((c) => c.active);
+  rest.banners = st.banners.filter((x) => x.v);   // only the ones with a picture
   return { ...rest, version, cardPay: Boolean(hasStripe), card: hasStripe && st.guarantee !== 'none', calendar: Boolean(google.calendarId), notice: live ? notice : null };
 }

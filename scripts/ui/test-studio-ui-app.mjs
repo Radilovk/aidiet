@@ -199,7 +199,7 @@ await step('reminders: one the evening before (both hours), 4 h before each (08:
   }
 });
 await step('move one hour → the reminder follows; cancel → it goes', async () => {
-  await page.click('#fab'); await page.click('[data-p=mine]'); await page.locator('.sheet [data-own]').last().click();
+  await page.click('[data-tab=hours]'); await page.locator('.sheet [data-own]').last().click();
   await page.click('[data-go=move]');
   await page.click(`[data-slot="${day} 16:00"]`);
   await page.click('.sheet [data-go=ok]');
@@ -208,13 +208,13 @@ await step('move one hour → the reminder follows; cancel → it goes', async (
   let s = await ln();
   eq(s.pending.length, 5, 'still 5');
   if (!/08:00 и 16:00/.test(s.pending.map((n) => n.body).join('|'))) throw new Error('the evening text did not follow the move');
-  await page.click('#fab'); await page.click('[data-p=mine]'); await page.locator('.sheet [data-own]').last().click();
+  await page.click('[data-tab=hours]'); await page.locator('.sheet [data-own]').last().click();
   await page.click('[data-go=cancel]'); await page.click('[data-go=cancel]');
   await page.waitForSelector('text=Часът е отказан');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('__ln')).pending.length === 3);
 });
 await step('the Sunday overview: off by default, on from Профил → Известия (the week\'s hours or the goal), off again', async () => {
-  await page.click('#fab'); await page.click('[data-p=me]');
+  await page.click('[data-tab=profile]');
   await page.waitForSelector('#rp-week');
   if (await page.locator('#rp-week').isChecked()) throw new Error('weekly on by default');
   await page.screenshot({ path: `${OUT}/app-10-reminders.png` });
@@ -232,7 +232,7 @@ await step('the Sunday overview: off by default, on from Профил → Изв
   if (wk.some((n) => /Нова седмица|нова енергия|прави разлика/.test(n.body))) throw new Error('a stock phrase: ' + JSON.stringify(wk.map((n) => n.body)));
   await page.uncheck('#rp-week');
   await page.waitForFunction(() => !JSON.parse(localStorage.getItem('__ln')).pending.some((n) => n.id >= 1950000000));
-  await page.click('.sheet [data-back]'); await page.click('.sheet [data-close]');
+  await page.click('.sheet [data-close]');
 });
 await step('held hours (as in XBody): a grey dot, a dashed "проведен" hour; pull down refreshes', async () => {
   const phone = db.prepare("SELECT phone FROM clients WHERE studio_id='burgas'").get().phone;
@@ -267,46 +267,47 @@ await step('no hidden admin in the app: 7 taps on the logo do nothing', async ()
   await page.waitForTimeout(400);
   if (await page.locator('.pin input').count()) throw new Error('the admin code form opened in the app');
 });
-await step('profile button bottom right: menu (no studio row — the main screen foot) → my data → back; sits above the booking bar', async () => {
+await step('the tab bar (Часове · План · Анализ · Профил); „Информация“ holds the studio (hours, rules, help, privacy, another studio); the bar sits above the booking bar', async () => {
   await page.reload();
   await slots();
-  await page.waitForSelector('#fab:not(.hidden)');
-  await page.screenshot({ path: `${OUT}/app-4-fab.png` });
-  await page.click('#fab');
-  await page.waitForSelector('.sheet .menu');
-  await page.screenshot({ path: `${OUT}/app-5-menu.png` });
-  eq(await page.locator('.sheet .menu > li').count(), 3, 'menu rows (no XEMS, the food on): часове · цели и план · лични данни');
-  eq(await page.locator('.sheet [data-p=studio]').count(), 0, 'no studio row in the menu');
-  // the studio lives in the main screen's foot: hours, map, rules, help, privacy, another studio
-  await page.click('.sheet [data-close]');
-  for (const sel of ['#sf-card a[href*="maps"]', '#sf-list [data-sf=terms]', '#sf-list a[href*="studio-support"]', '#sf-list a[href*="studio-privacy"]', '#sfoot #switch']) {
-    if (!(await page.locator(sel).count())) throw new Error('the foot lacks ' + sel);
+  await page.waitForSelector('#tbar:not(.hidden)');
+  eq(await page.locator('#tbar [data-tab]').evaluateAll((a) => a.map((b) => b.textContent.trim()).join(' · ')), 'Часове · План · Анализ · Профил', 'tabs');
+  await page.screenshot({ path: `${OUT}/app-4-tabs.png` });
+  await page.click('[data-tab=hours]');
+  await page.waitForSelector('.sheet h3:has-text("Моите часове")');
+  eq(await page.locator('#tbar [data-tab=hours]').getAttribute('aria-current'), 'page', 'the open tab lit');
+  await page.screenshot({ path: `${OUT}/app-5-hours.png` });
+  await page.click('[data-tab=hours]');   // the same tab again closes it
+  await page.waitForSelector('.sheet', { state: 'detached' });
+  // the studio: one „Информация“ sheet — the icons, open now, the week, the pages
+  await page.locator('#sf-info').scrollIntoViewIfNeeded();
+  await page.click('#sf-info');
+  await page.waitForSelector('.sheet .inf-head');
+  for (const sel of ['.inf-links a[href*="maps"]', '[data-i=terms]', 'a[href*="studio-support"]', 'a[href*="studio-privacy"]', '[data-i=switch]']) {
+    if (!(await page.locator('.sheet ' + sel).count())) throw new Error('„Информация“ lacks ' + sel);
   }
-  await page.click('#sf-card [data-sf=hours]');
-  await page.waitForSelector('.sheet .hrs');
-  eq(await page.locator('.hrs tr').count(), 7, 'hours rows');
+  await page.click('.sheet .inf-hours summary');
+  eq(await page.locator('.sheet .hrs tr').count(), 7, 'hours rows');
   await page.screenshot({ path: `${OUT}/app-6-studio.png` });
-  await page.click('.sheet [data-close]');
-  await page.click('#fab');
-  await page.waitForSelector('.sheet .menu');
-  await page.click('[data-p=me]');
+  await page.click('.sheet .sheet-x');
+  await page.waitForSelector('.sheet', { state: 'detached' });
+  await page.click('[data-tab=profile]');
   await page.waitForSelector('.sheet h3:has-text("Лични данни и известия")');
   eq(await page.locator('.sheet [data-p=xems-data]').count(), 0, 'the goals are not in the personal data');
-  await page.waitForSelector('#rp-hours');   // the notifications live in Профил now
+  await page.waitForSelector('#rp-hours');   // the notifications live in Профил
   await page.screenshot({ path: `${OUT}/app-7-mydata.png` });
-  await page.click('[data-back]');
-  await page.waitForSelector('.sheet .menu');
   await page.click('.sheet [data-close]');
   await page.click('[data-slot]');
   await page.waitForSelector('#bar:not(.hidden)');
   await page.waitForTimeout(400);
-  const fab = await page.locator('#fab').boundingBox(), bar = await page.locator('#bar').boundingBox();
-  if (fab.y + fab.height > bar.y) throw new Error('the profile button hides behind the booking bar: fab ' + fab.y + '+' + fab.height + ' bar ' + bar.y + '+' + bar.height);
-  await page.screenshot({ path: `${OUT}/app-8-fab-bar.png` });
+  const tb = await page.locator('#tbar').boundingBox(), bar = await page.locator('#bar').boundingBox();
+  if (bar.y + bar.height > tb.y + 1) throw new Error('the booking bar hides behind the tab bar: bar ' + bar.y + '+' + bar.height + ' tabs ' + tb.y);
+  await page.screenshot({ path: `${OUT}/app-8-bar-tabs.png` });
 });
 await step('XEMS module: off by default; with the studio code — Моите цели и план (week, food advice, body analysis, trainings) with Моите цели as its first card (health only with its own consent)', async () => {
-  await page.click('#fab');
-  if (await page.locator('[data-p=xems-data]').count() && (await page.locator('[data-p=xems-data]').textContent()).includes('Профил за тренировките')) throw new Error('the trainer profile without an XEMS code');
+  await page.click('[data-tab=analysis]');   // without the studio code: the note, no analyses
+  await page.waitForSelector('.sheet .an-root');
+  await page.waitForSelector('.sheet p:has-text("Анализите идват от кантара")');
   await page.click('.sheet [data-close]');
   const sent = [];
   const BODY_AT = Date.now() - 2 * 864e5;
@@ -329,25 +330,23 @@ await step('XEMS module: off by default; with the studio code — Моите ц�
   eq(await page.locator('#grid').isVisible(), false, 'folded again');
   await page.evaluate(() => scrollTo(0, 0)); await page.screenshot({ path: `${OUT}/app-1b-folded.png` });
   await page.click('#cal-open'); await page.waitForSelector('.slot');   // (a chosen hour waits in the bar: the calendar opens by itself after a reload)
-  await page.click('#fab');
-  await page.waitForSelector('[data-p=xems-card]:not([disabled])');
-  await page.screenshot({ path: `${OUT}/app-x1-menu.png` });
-  eq(await page.locator('.sheet .menu > li').count(), 3, 'menu rows with XEMS: часове · цели и план · лични данни');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('__ln')).pending.some((n) => n.id === 1919999000));   // the profile is empty
   const pn = (await ln()).pending.find((n) => n.id === 1919999000);
   if (zonedParts(pn.at, 'Europe/Sofia').hm !== '19:00' || !/профил.* за тренировките/i.test(pn.body)) throw new Error('profile reminder: ' + JSON.stringify(pn));
-  await page.click('[data-p=xems-card]');   // the hub: the week, after the procedure, food, the report
+  await page.click('[data-tab=plan]');   // the hub: the week, after the procedure, food, the report
   await page.waitForSelector('.sheet .xweek');
   await page.waitForSelector('.sheet .xbadge:has-text("Дренаж · 2 от 10")');
   await page.waitForSelector('.sheet .xadv summary:has-text("1,5–2 л вода")');   // the drain's "until the next one"
   await page.click('.sheet .xadvs .xadv summary');
   await page.waitForSelector('.sheet .xadvs .xadv[open] p');
   await page.waitForSelector('.sheet .xfood[data-go=nutri]:has-text("Съвети за хранене")');   // the food is one card (on for every studio)
-  eq(await page.locator('.sheet h3').first().textContent(), 'Моите цели и план', 'the sheet\'s name');
-  eq(await page.locator('.sheet .xfood').evaluateAll((a) => a.map((b) => b.dataset.go).join(' ')), 'mygoals nutri body report', 'goals, food, body, trainings');
+  eq(await page.locator('.sheet h3').first().textContent(), 'План', 'the sheet\'s name');
+  eq(await page.locator('.sheet .xfood').evaluateAll((a) => a.map((b) => b.dataset.go).join(' ')), 'mygoals nutri', 'goals, food');
+  await page.screenshot({ path: `${OUT}/app-x2-progress.png`, fullPage: true });
+  await page.click('[data-tab=analysis]');   // the body and the trainings: their own tab
   await page.waitForSelector('.sheet [data-go=body]:has-text("мазнини 24\u00a0% · мускули 44,5\u00a0кг")');
   await page.waitForSelector('.sheet [data-go=report]:has-text("Дренаж · 190 kcal")');
-  await page.screenshot({ path: `${OUT}/app-x2-progress.png`, fullPage: true });
+  await page.screenshot({ path: `${OUT}/app-x2-analysis.png` });
   await page.click('[data-go=body]');   // the tablet's detailed body analysis, inside the app
   await page.waitForSelector('.viewer iframe[src*="license.biocode-bg.com/b/abc123"]');
   await page.click('.viewer [data-vx]');
@@ -356,7 +355,8 @@ await step('XEMS module: off by default; with the studio code — Моите ц�
   await page.waitForSelector('.viewer iframe[src*="license.biocode-bg.com/r/abc123"]');
   await page.click('.viewer [data-vx]');
   await page.waitForSelector('.viewer', { state: 'detached' });
-  await page.waitForSelector('.sheet .xweek');   // the hub is still there under the page
+  await page.waitForSelector('.sheet .an-root');   // the tab is still there under the page
+  await page.click('[data-tab=plan]');
   await page.waitForSelector('.sheet .xfood[data-go=mygoals]:has-text("Моите цели")');   // the goals' profile is the plan's first card
   await page.click('.sheet [data-go=mygoals]');
   await page.waitForFunction(() => document.getElementById('x-by') && document.getElementById('x-by').value === '1988');   // from the web profile
@@ -379,7 +379,7 @@ await step('XEMS module: off by default; with the studio code — Моите ц�
   await page.waitForFunction(() => !JSON.parse(localStorage.getItem('__ln')).pending.some((n) => n.id === 1919999000));   // sent: no reminder
   await page.click('.sheet [data-xb]');   // back to the plan, then the menu → Лични данни и известия: "Седмицата и съвети" adds the advice to the reminders
   await page.waitForSelector('.sheet .xweek');
-  await page.click('.sheet [data-xb]'); await page.click('[data-p=me]');
+  await page.click('.sheet [data-close]'); await page.click('[data-tab=profile]');
   await page.check('#rp-week');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('__ln')).pending.some((n) => n.id >= 1920000000 && n.id < 1950000000));
   const all = (await ln()).pending;
@@ -391,10 +391,9 @@ await step('XEMS module: off by default; with the studio code — Моите ц�
   if (!first || /нова енергия|прави разлика/.test(first.body)) throw new Error('the Sunday line is not from the data: ' + (first && first.body));
   await page.uncheck('#rp-week');
   await page.waitForFunction(() => !JSON.parse(localStorage.getItem('__ln')).pending.some((n) => n.id >= 1920000000));
-  await page.click('.sheet [data-back]');
   await page.click('.sheet [data-close]');
   // the scale (from the trainer's tablet, found by the phone) shapes the food advice: bands and targets go, no exact numbers
-  await page.click('#fab'); await page.click('[data-p=xems-card]'); await page.waitForSelector('.sheet .xfood');
+  await page.click('[data-tab=plan]'); await page.waitForSelector('.sheet .xfood');
   const [req] = await Promise.all([page.waitForRequest((r) => r.url().includes('/api/s/nutrition')), page.click('.sheet .xfood[data-go=nutri]')]);
   const body = JSON.parse(req.postData()).body;
   eq(body && body.src, 'scale', 'the scale in the advice'); eq(body.fat, 'ok', 'fat band (24% for a woman)');
@@ -406,7 +405,7 @@ await step('XEMS module: off by default; with the studio code — Моите ц�
   await page.evaluate(() => window.StudioApp.closeSheet());
   // before a weigh-in (the last one older than 120 days): the basic advice at once, a note for the scale, no Nutriin yet
   await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (/food$/.test(k)) { const f = JSON.parse(localStorage.getItem(k)); f.t = Date.now() - 200 * 864e5; localStorage.setItem(k, JSON.stringify(f)); } });
-  await page.click('#fab'); await page.click('[data-p=xems-card]');
+  await page.click('[data-tab=plan]');
   await page.waitForSelector('.sheet .xfood[data-go=nutri] .xf-tag:has-text("Основни")');
   await page.waitForSelector('.sheet .xfood[data-go=nutri] .xf-up:has-text("Подробен план — след измерване на кантара")');
   await page.screenshot({ path: `${OUT}/app-n-basic-hub.png` });
@@ -425,17 +424,17 @@ await step('every link stays in the app: rules, studio buttons, help — a full-
   await call('POST', 'admin/settings', { studio: 'burgas', settings: { ...cur, links: [{ title: 'Чести въпроси', url: 'https://biocode.website/faq.html' }] } }, A);
   await page.reload(); await slots();
   const pages = ctx.pages().length;
-  await page.locator('#sf-more summary').scrollIntoViewIfNeeded();
-  await page.click('#sf-more summary');   // „Информация“ at the foot, folded
-  await page.click('#sf-list a[data-title="Чести въпроси"]');
+  await page.locator('#sf-info').scrollIntoViewIfNeeded();
+  await page.click('#sf-info');   // „Информация“ at the foot: one sheet
+  await page.click('.sheet a[data-title="Чести въпроси"]');
   await page.waitForSelector('.viewer iframe[src="https://biocode.website/faq.html"]');
   eq(await page.locator('.viewer-top b').textContent(), 'Чести въпроси', 'title');
   await page.click('.viewer [data-vx]'); await page.waitForSelector('.viewer', { state: 'detached' });
-  await page.click('#sf-list [data-sf=terms]');
+  await page.click('.sheet [data-i=terms]');
   await page.waitForSelector('.viewer-body h4');
   await page.screenshot({ path: `${OUT}/app-rules.png` });
   await page.click('.viewer [data-vx]'); await page.waitForSelector('.viewer', { state: 'detached' });
-  await page.click('#sf-list a[href*="studio-support"]');
+  await page.click('.sheet a[href*="studio-support"]');
   await page.waitForSelector('.viewer iframe');
   await page.click('.viewer [data-vx]'); await page.waitForSelector('.viewer', { state: 'detached' });
   eq(ctx.pages().length, pages, 'a new browser tab/screen was opened');
@@ -464,7 +463,7 @@ await step('upcoming hour: a full screen on opening the app before the training;
   db.prepare("DELETE FROM bookings WHERE id = 'soon1'").run();
 });
 await step('delete my data: server clean, reminders gone, the phone forgets', async () => {
-  await page.click('#fab'); await page.click('[data-p=me]'); await page.click('[data-go=forget]');
+  await page.click('[data-tab=profile]'); await page.click('[data-go=forget]');
   await page.click('.sheet [data-go=yes]');
   await page.waitForSelector('text=Данните са изтрити');
   await page.waitForFunction(() => JSON.parse(localStorage.getItem('__ln')).pending.filter((n) => n.id < 2e9 && n.id >= 1e9).length === 0);
@@ -500,27 +499,32 @@ await step('ПИН студио: регистрация с ПИН, после п
   eq(await page.locator('#onb:not(.hidden)').count(), 0, 'the first screen again after the PIN');
   eq(await page.locator('#switch-wrap:not(.hidden)').count(), 0, '"Смени студио" shown');
   eq(await page.evaluate(() => localStorage.getItem('studio:lock')), 'ergoline', 'locked');
-  eq(await page.locator('#svc-pick:not(.hidden) #svc option').count(), 2, 'services in the drop-down');
+  await page.waitForSelector('#svc-pick:not(.hidden) #svc-main');
   await page.screenshot({ path: `${OUT}/app-pin-studio.png` });
-  // the foot: the studio card (open now, call / map / Facebook / Instagram), „Информация“ folded
-  await page.locator('#sf-card').scrollIntoViewIfNeeded();
-  await page.waitForSelector('#sf-card .sf-open');
-  eq(await page.locator('#sf-card .sf-act').count(), 4, 'round buttons: call · map · Facebook · Instagram');
-  eq(await page.locator('#sf-card .sf-act[href*="facebook.com"][data-out]').count(), 1, 'Facebook leaves the app');
-  if (await page.locator('#sf-more[open]').count()) throw new Error('„Информация“ open by default');
+  // the top: the name, the icons (map · call · Facebook · Instagram), no tagline; no (i) there — the «Информация» card opens it
+  eq(await page.locator('#s-tag:not(.hidden)').count(), 0, 'a tagline under the name');
+  eq(await page.locator('#s-links a.s-link').count(), 4, 'icons: map · call · Facebook · Instagram');
+  eq(await page.locator('#s-links a[href*="facebook.com"][data-out]').count(), 1, 'Facebook leaves the app');
+  await page.locator('#sf-info').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/app-foot.png` });
-  await page.click('#sf-more summary');
-  await page.locator('#sf-list li >> nth=-1').scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${OUT}/app-foot-open.png` });
-  await page.click('#sf-more summary');
-  await page.click('#sf-card .sf-open');   // the hours
+  eq(await page.locator('#s-links [data-info-open]').count(), 0, 'an (i) in the top row (the «Информация» card is below)');
+  await page.click('#sf-info');
+  await page.waitForSelector('.sheet .inf-head');
+  eq(await page.locator('.sheet [data-i=switch]').count(), 0, '"Смени студио" in a locked app');
+  await page.click('.sheet [data-i=svc]');   // Услуги → the list → a service's page
+  await page.waitForSelector('.sheet .svl-row[data-svc]');
+  eq(await page.locator('.sheet .svl-row').count(), 2, 'services');
+  await page.click('.sheet [data-back]');
+  await page.click('.sheet .inf-hours summary');   // the hours
   await page.waitForSelector('.sheet .hrs');
+  await page.screenshot({ path: `${OUT}/app-foot-open.png` });
   await page.evaluate(() => window.StudioApp.closeSheet());
   // another studio's link does not move a locked app
   await page.goto(PAGE + '?s=burgas');
   await page.waitForSelector('#s-name:has-text("Xbody Studio Ergoline")');
   // a service: its own hours; booked → the service stays with the hour
-  await page.selectOption('#svc', 'drain');
+  await page.click('#svc-main');   // the picker: a tap chooses
+  await page.click('.sheet [data-svc-pick=drain]');
   await page.waitForSelector('#svc-name:has-text("Лимфодренаж")');
   await slots('.slot[data-slot]');
   await page.locator('.slot[data-slot]').first().click();
@@ -532,9 +536,7 @@ await step('ПИН студио: регистрация с ПИН, после п
   eq(m.len, 30 * 60000, 'length'); eq(m.service_name, 'Лимфодренаж', 'service');
   await page.click('.sheet [data-close]');
   // the profile: no "Смени студио", a PIN to change
-  await page.click('#fab');
-  eq(await page.locator('[data-p=switch]').count(), 0, 'switch in the profile menu');
-  await page.click('[data-p=me]');
+  await page.click('[data-tab=profile]');
   await page.waitForSelector('[data-go=pin-change]');
   await page.evaluate(() => window.StudioApp.closeSheet());
 });
@@ -558,9 +560,7 @@ await step('Хранене за целите (ergoline): до 3 съвмести
   await call('POST', 'admin/settings', { studio: 'ergoline', settings: { ...cur, nutrition: true } }, { Authorization: 'Bearer ' + et });
   store.set('studio:nutriin:ios', 'https://apps.apple.com/bg/app/nutriin/id1');
   await page.reload(); await slots();
-  await page.click('#fab');
-  eq(await page.locator('[data-p=xems-food]').count(), 0, 'a second menu row for the food');
-  await page.click('[data-p=xems-card]');   // the week and the advice work from the bookings; no tablet report without XEMS
+  await page.click('[data-tab=plan]');   // the week and the advice work from the bookings; no tablet report without XEMS
   await page.waitForSelector('.sheet .xweek');
   eq(await page.locator('.sheet [data-go=report]').count(), 0, 'the tablet report without XEMS');
   await page.locator('.sheet .xfood[data-go=nutri]').scrollIntoViewIfNeeded();
@@ -694,7 +694,7 @@ await step('Оферта от студиото: прозорец при отва
   await page.waitForSelector('#cal-card:not(.folded)');
   await page.reload(); await page.waitForTimeout(1500);
   eq(await page.locator('.pmodal').count(), 0, 'the same offer again');
-  await page.click('#fab'); await page.click('.sheet [data-p=promos]');
+  await page.click('[data-tab=hours]'); await page.click('.sheet [data-p=promos]');
   await page.waitForSelector('.sheet .pm-row.pm-offer');
   if (!OLD_APK && !(await page.locator('#pm-optin').isChecked())) throw new Error('the yes not shown in the list');
   if (OLD_APK && (await page.locator('#pm-optin').count())) throw new Error('the push toggle on an APK without Firebase');

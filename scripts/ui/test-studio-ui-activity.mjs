@@ -202,10 +202,10 @@ await step('a browser without the plugin: no offer, no menu row', async () => {
   await page.waitForSelector('#onb:not(.hidden)');
   await page.fill('#onb-name', 'Мария Колева'); await page.fill('#onb-phone', '0888 333 444'); await page.fill('#onb-email', 'maria@example.com'); await page.check('#onb-terms'); await page.click('#onb-go');
   await page.waitForSelector('#onb', { state: 'hidden' });
-  await page.click('#fab'); await page.click('[data-p=me]');
+  await page.click('[data-tab=profile]');
   await page.waitForSelector('.sheet h3:has-text("Лични данни и известия")');
   if (await page.locator('.sheet [data-go=act]').count()) throw new Error('offered without the plugin');
-  await page.click('.sheet [data-back]'); await page.click('.sheet [data-close]').catch(() => {});
+  await page.click('.sheet [data-close]').catch(() => {});
 });
 await step('admin: the line under the hour (steps / the week, sleep, the pulse against the norm, the warning, arrived)', async () => {
   for (let i = 0; i < 7; i++) await page.click('#logo');
@@ -239,7 +239,7 @@ function apple() { return PLATFORM === 'ios' ? 'Apple Health' : 'Health Connect'
 
 await step('the client: „Спри и изтрий“ → the server forgets it, nothing more is sent', async () => {
   page = app;
-  await page.click('#fab'); await page.click('[data-p=me]');
+  await page.click('[data-tab=profile]');
   await page.waitForSelector(`.sheet [data-go=act]:has-text("свързано")`);
   await page.click('.sheet [data-go=act]');
   await page.click('.sheet [data-a=off]');
@@ -266,7 +266,7 @@ await step('the studio switches it off (Настройки → Вход и пр�
   page = app;
   await page.reload();
   await page.waitForSelector('#s-name:has-text("XBODY Фит")');
-  await page.click('#fab'); await page.click('[data-p=me]');
+  await page.click('[data-tab=profile]');
   await page.waitForSelector('.sheet h3:has-text("Лични данни и известия")');
   if (await page.locator('.sheet [data-go=act]').count()) throw new Error('offered while the studio has it off');
 });
@@ -294,7 +294,7 @@ await step('iPhone without the Health plugin: no offer after booking, no menu ro
   await page.evaluate(() => { try { window.StudioApp.closeSheet(); } catch (_) {} document.querySelectorAll('.upcoming').forEach((x) => x.remove()); });
   for (let i = 0; i < 3 && !(await page.locator('.sheet h3:has-text("Лични данни и известия")').count()); i++) {   // a closing sheet can eat the first tap (slow CI)
     await page.waitForTimeout(400);
-    await page.click('#fab'); await page.click('[data-p=me]').catch(() => {});
+    await page.click('[data-tab=profile]').catch(() => {});
     await page.waitForSelector('.sheet h3:has-text("Лични данни и известия")', { timeout: 4000 }).catch(() => {});
   }
   await page.waitForSelector('.sheet h3:has-text("Лични данни и известия")');

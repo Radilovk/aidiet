@@ -111,7 +111,9 @@ await step('EMS again: not asked a second time', async () => {
   await page.click('.sheet [data-close]');
 });
 await step('Процедури: the EMS hour is not offered (one person, one time); own hour labelled', async () => {
-  await page.selectOption('#svc', 'sol');
+  await page.waitForSelector('.sheet', { state: 'detached' });
+  await page.click('#svc-main'); await page.waitForSelector('.sheet h3:has-text("Изберете услуга")');
+  await page.click('.sheet [data-svc-pick=sol]'); await page.waitForSelector('.sheet', { state: 'detached' });
   await pickDay();
   const free = await page.locator('[data-slot]').evaluateAll((l) => l.map((x) => x.dataset.slot));
   if (free.includes(emsTime)) throw new Error('the client could book ' + emsTime + ' twice');
@@ -156,8 +158,8 @@ await step('beyond the card: a warning and the single price', async () => {
   await page.click('.sheet [data-close]');
 });
 await step('Моят профил → Карти и пакети: what is left', async () => {
-  await page.click('#fab');
-  await page.click('[data-p=cards]');
+  await page.click('[data-tab=hours]');
+  await page.click('.sheet [data-p=cards]');
   await page.waitForSelector('.kc-mine');
   const t = await page.innerText('.kc-mine');
   if (!/3 от 4/.test(t) || !/2 от 2/.test(t)) throw new Error('the balance: ' + t);

@@ -134,6 +134,12 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .sheet { width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; background: var(--card); border-radius: 22px 22px 0 0;
   padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); }
 .sheet::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 10px; }
+/* the close button: top right of every sheet, stays in view while it scrolls; the title wraps beside it */
+.sheet-x { position: sticky; top: 0; float: right; z-index: 4; width: 34px; height: 34px; margin: 0 -6px 6px 12px; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; color: var(--muted); background: color-mix(in srgb, var(--card) 70%, var(--soft)); cursor: pointer;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent); -webkit-tap-highlight-color: transparent; }
+.sheet-x .i { width: 16px; height: 16px; }
+.sheet-x:active { transform: scale(.92); }
 .sheet h3 { margin: 4px 0 8px; font-size: 19px; }
 .list { list-style: none; padding: 0; margin: 6px 0; }
 .list li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -179,12 +185,20 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .adm.dirty ~ .toast { bottom: calc(146px + env(safe-area-inset-bottom)); }   /* a word over the Save bar, not on it */
 .savebar > span { white-space: nowrap; }
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; display: flex; background: var(--card); border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom); }
-.tabs button { flex: 1; border: 0; background: none; padding: 10px 0 12px; font-size: 12px; color: var(--muted); cursor: pointer; }
-.tabs button b { display: grid; place-items: center; height: 26px; margin-bottom: 2px; }
-.tabs button b .i { width: 23px; height: 23px; }
+  padding: 0 max(0px, calc((100% - 640px) / 2)) env(safe-area-inset-bottom); }
+.tabs button { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 0 10px; font: inherit; font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; white-space: nowrap; }
+.tabs button b { position: relative; display: grid; place-items: center; width: 52px; height: 30px; margin: 0 auto 3px; border-radius: 15px; }
+.tabs button b::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--brand) 14%, transparent); transform: scaleX(.35); opacity: 0;
+  transition: transform .38s cubic-bezier(.2, .9, .25, 1.15), opacity .2s ease; }
+.tabs button b .i { position: relative; width: 23px; height: 23px; transition: transform .38s cubic-bezier(.2, .9, .25, 1.3); }
+.tabs button:active b .i { transform: scale(.88); transition-duration: .1s; }
+.tabs button.on b::before { transform: none; opacity: 1; } .tabs button.on b .i { animation: tb-pop .42s cubic-bezier(.2, .9, .25, 1.3); }
 .tabs { -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); background: var(--card-solid, #fff) !important; }
-.tabs button.on { color: var(--brand); font-weight: 700; }
+.tabs button.on { color: var(--brand); font-weight: 700; } .tabs button.on { color: var(--text); } .tabs button.on b { color: var(--brand); }
+@media (prefers-reduced-motion: reduce) { .tabs button b::before, .tabs button b .i { transition: none; } .tabs button.on b .i { animation: none; } }
+label.f input[type=color] { height: 52px; padding: 6px; cursor: pointer; } label.f input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+label.f input[type=color]::-webkit-color-swatch { border: 0; border-radius: 10px; } label.f input[type=color]::-moz-color-swatch { border: 0; border-radius: 10px; }
 /* the service, chosen before the hour: a card over the phone's own picker */
 .svc-pick { position: relative; display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 11px 14px; border-radius: 16px;
   background: var(--soft, rgba(127,127,127,.08)); border: 1px solid transparent; cursor: pointer; }
@@ -226,7 +240,7 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .kc-extra svg { width: 16px; height: 16px; color: var(--brand); }
 .kc-mine p { margin: 6px 0 0; }
 .kc-mine .link { margin-top: 6px; }
-.kc-photo { width: 100%; max-height: 200px; object-fit: cover; border-radius: 16px; margin-bottom: 10px; }
+.kc-photo { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; margin-bottom: 10px; }
 .kc-text { white-space: pre-line; }
 .kc-holds { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; gap: 8px; }
 .kc-holds li { display: flex; align-items: center; gap: 10px; }
@@ -269,9 +283,21 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .svc-line { display: flex; align-items: center; gap: 8px; margin: -2px 0 10px; font-size: 14px; color: var(--muted); }
 .svc-line b { color: var(--text); }
 .svc-line svg { flex: none; width: 16px; height: 16px; color: var(--brand); }
-.svc-ed { display: grid; grid-template-columns: 1fr 72px 80px 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.svc-ed { display: grid; grid-template-columns: 1fr 62px 72px 28px 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .svc-ed input { min-width: 0; }
 .svc-ed select[data-f=cal] { grid-column: 1 / -1; margin: -2px 0 8px; font-size: 14px; }
+.svc-pg { grid-column: 1 / -1; margin: 0 0 10px; } .svc-pg summary { font-size: 14px; cursor: pointer; padding: 4px 0; }
+.svc-ph { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.svc-ph-it { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; background: var(--soft); display: grid; place-items: center; overflow: hidden; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: center; }
+.svc-ph-it > span { display: grid; justify-items: center; gap: 2px; } .svc-ph-it > span .i { width: 20px; height: 20px; }
+.svc-ph-img, .bn-th { position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; display: block; border-radius: inherit; overflow: hidden; }
+.svc-ph-it img, .bn-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph-ed { position: absolute; left: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; }
+.ph-ed .i { width: 15px; height: 15px; }
+.svc-ph-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
+.bn-ed { display: grid; grid-template-columns: 96px 1fr 28px 28px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.bn-ed select { min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid transparent; background: var(--soft); color: var(--text); font: inherit; font-size: 15px; }
+.bn-th { width: 96px; height: auto; aspect-ratio: 2 / 1; border-radius: 10px; }
 .cal-ed { display: grid; grid-template-columns: 1fr 1.4fr 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .cal-ed input { min-width: 0; }
 .cal-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; }
@@ -673,7 +699,7 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .imodal-card p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; color: var(--text); }
 .imodal-card .btn { margin-top: 8px; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-.nf-h { display: flex; align-items: center; justify-content: space-between; }
+.nf-h { display: block; }   /* the (i) sits by the title, the corner is the close button's */
 .nf-edit { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; background: var(--soft); color: var(--muted); cursor: pointer; }
 .nf-edit .i { width: 16px; height: 16px; }
 .xphone { display: flex; align-items: center; gap: 2px; }
@@ -842,6 +868,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
 .card { background: var(--card); box-shadow: var(--shadow), inset 0 0 0 1px var(--glass-edge); border-radius: 24px; }
 .sheet { background: color-mix(in srgb, var(--card-solid) 86%, transparent); box-shadow: 0 -8px 40px rgba(0,0,0,.14), inset 0 1px 0 var(--glass-edge); border-radius: 30px 30px 0 0; }
 .sheet::before { background: rgba(120,120,128,.35); width: 36px; height: 5px; }
+.sheet { overscroll-behavior: contain; }
+body.has-tbar .sheet .btn.sec.x-dup { display: none; }   /* × at the top, the tab bar and a pull down close it: no third «Затвори» */
 .acts { background: linear-gradient(to top, color-mix(in srgb, var(--card-solid) 96%, transparent) 70%, transparent); box-shadow: none; }
 .onb-card { background: var(--card); box-shadow: var(--shadow), inset 0 0 0 1px var(--glass-edge); border-radius: 30px; }
 .onb { background: rgba(242,242,247,.72); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
@@ -919,14 +947,151 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
 @keyframes breathe { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.06); opacity: .45; } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ════ the main screen (owner, 2026-12): the name and its icons · the next hour · the banners · „Изберете услуга и запазете час“ · Информация;
+   the tab bar Часове · План · Анализ · Профил at the bottom; sheets open above it ════ */
+.top-t { min-width: 0; flex: 1; }
+.s-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.s-link { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 0; cursor: pointer; text-decoration: none;
+  color: var(--text); background: color-mix(in srgb, var(--card) 70%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+  -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
+.s-link .i { width: 18px; height: 18px; } .s-link:active { transform: scale(.92); }
+.wrap > .next-btn { margin: 4px 0 12px; border-radius: 16px; padding: 11px 14px; }
+.bnr { position: relative; margin: 4px 0 14px; border-radius: 22px; overflow: hidden; aspect-ratio: 2 / 1; background: var(--soft);
+  box-shadow: 0 10px 30px -14px rgba(0,0,0,.35); }
+.bnr-track { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.bnr-track::-webkit-scrollbar { display: none; }
+.bnr-it { flex: 0 0 100%; height: 100%; scroll-snap-align: start; padding: 0; border: 0; background: none; cursor: default; }
+button.bnr-it { cursor: pointer; }
+.bnr-it img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bnr-dots { position: absolute; left: 0; right: 0; bottom: 9px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+.bnr-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.55); box-shadow: 0 0 4px rgba(0,0,0,.3); transition: width .25s ease; }
+.bnr-dots i.on { width: 18px; background: #fff; }
+.cal-h { margin: 2px 2px 12px; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+.cal-sub { margin: -8px 2px 12px; font-size: 14px; color: var(--muted); }
+#svc-pick { padding: 0; }
+.svc-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 11px 6px 11px 14px; border: 0; background: none; color: inherit;
+  font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.svc-pick .svc-ic.ph { background: none; overflow: hidden; } .svc-ic img { width: 100%; height: 100%; object-fit: cover; }
+.svc-more { flex: none; display: grid; place-items: center; width: 40px; height: 40px; margin-right: 10px; padding: 0; border: 0; border-radius: 50%; cursor: pointer;
+  color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.svc-more .i, .svc-more svg { width: 20px; height: 20px; }
+.svl { display: grid; gap: 8px; margin-bottom: 8px; }
+.svl-row { display: grid; grid-template-columns: 56px 1fr 18px; gap: 12px; align-items: center; width: 100%; padding: 10px; border: 0; border-radius: 18px;
+  background: var(--soft); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.svl-row.on { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 45%, transparent); }
+.svl-row > .i { color: var(--muted); width: 18px; height: 18px; }
+.svl-it { position: relative; } .svl-row.pick { grid-template-columns: 56px 1fr 34px; }
+.svl-i { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
+.svl-i .i { width: 20px; height: 20px; }
+.svl-ph { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; overflow: hidden; color: #fff; background: var(--brand); }
+.svl-ph.ph { background: none; } .svl-ph img { width: 100%; height: 100%; object-fit: cover; } .svl-ph .i { width: 24px; height: 24px; }
+.svl-t b { display: block; font-size: 16px; } .svl-t small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); line-height: 1.35; }
+.svl-t em { display: block; margin-top: 4px; font-style: normal; font-size: 13px; font-weight: 600; }
+.svp-ph { clear: both; display: flex; align-items: flex-start; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -2px 6px; border-radius: 20px; scrollbar-width: none; }
+.svp-ph img { flex: 0 0 100%; width: 100%; height: auto; min-width: 0; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 20px; scroll-snap-align: start; }
+.svp-n { margin: 0 0 6px; font-size: 12px; color: var(--muted); text-align: center; }
+.svp-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 12px; }
+.svp-meta span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; font-size: 14px; font-weight: 600; background: var(--soft); }
+.svp-meta .i { width: 15px; height: 15px; color: var(--muted); }
+.svp-lead { margin: 0 0 10px; font-size: 16px; font-weight: 600; line-height: 1.45; }
+.svp-text p { margin: 0 0 10px; font-size: 15px; line-height: 1.55; color: color-mix(in srgb, var(--text) 85%, var(--muted)); }
+.svp-more { display: grid; gap: 8px; margin: 6px 0 4px; }
+.svp-list { list-style: none; margin: 0; padding: 4px 14px 12px; display: grid; gap: 8px; }
+.svp-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.4; } .svp-list .i { flex: none; width: 17px; height: 17px; margin-top: 2px; color: var(--ok); }
+.svp-faq { padding: 2px 14px 6px; } .svp-faq p { margin: 0 0 12px; font-size: 15px; line-height: 1.45; }
+.inf-head { display: flex; align-items: center; gap: 14px; }
+.inf-head .logo { width: 56px; height: 56px; border-radius: 17px; } .inf-head h3 { margin: 0 !important; } .inf-head small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.inf-links { margin: 14px 0 6px; gap: 10px; } .inf-links .s-link { width: 46px; height: 46px; background: var(--soft); box-shadow: none; } .inf-links .s-link .i { width: 21px; height: 21px; }
+.inf-hours { margin: 10px 0 4px; } .inf-hours summary { list-style: none; } .inf-hours summary::-webkit-details-marker { display: none; }
+.inf-hours summary .i { margin-left: auto; transition: transform .2s; } .inf-hours[open] summary .i { transform: rotate(90deg); }
+.sf-info { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 18px; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.sf-info > .i { color: var(--muted); width: 20px; height: 20px; flex: none; } .sf-info span small { display: block; font-size: 13px; color: var(--muted); font-weight: 400; }
+.sf-info span { flex: 1; font-weight: 600; } .sf-info .go { flex: none; color: var(--muted); }
+/* the admin: groups, the logo row, the Информация pages, explanations behind (i) */
+.adm-grp { margin: 22px 4px 6px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.adm-grp:first-child { margin-top: 8px; }
+.logo-ed { display: flex; align-items: center; gap: 14px; margin: 4px 0 6px; } .logo-ed .logo { width: 64px; height: 64px; flex: none; }
+.faq-ed { display: grid; grid-template-columns: 1fr 28px; gap: 6px; margin-bottom: 10px; } .faq-ed textarea { grid-column: 1 / -1; resize: vertical; }
+.f-lab { margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
+.link.mv { display: grid; place-items: center; color: var(--muted); } .link.mv .i { width: 18px; height: 18px; }
+#svc-list > .svc-ed:first-child .mv, #bn-list > .bn-ed:first-child .mv { visibility: hidden; }
+.moved { animation: moved .5s ease; } @keyframes moved { from { background: color-mix(in srgb, var(--brand) 14%, transparent); } }
+.lk-ed { display: grid; grid-template-columns: 1fr 1.3fr 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.lk-ed input, .faq-ed input, .faq-ed textarea { min-width: 0; padding: 11px 12px; border-radius: 12px; border: 1px solid transparent; background: var(--soft); color: var(--text); font: inherit; font-size: 15px; }
+details.hint { margin: 6px 0 2px; } details.hint summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); padding: 4px 0; }
+details.hint summary::-webkit-details-marker { display: none; } details.hint summary .i { width: 16px; height: 16px; } details.hint p { margin: 4px 0 6px; }
+.tick.has-i { padding-right: 40px; } .tick.has-i .tick-t { display: none !important; } .tick.has-i.show .tick-t { display: block !important; }
+.tick-i { float: right; margin: -34px 0 0; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; position: relative; }
+.tick-i .i { width: 18px; height: 18px; } .tick-i[aria-expanded=true] { color: var(--brand); }
+/* the photo editor: full screen, the frame in the middle; works with fingers, a mouse and the keyboard */
+.ied { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: #0c0b0e; color: #f3f1f4; animation: ied-in .22s ease; }
+.ied.out { opacity: 0; transition: opacity .2s ease; }
+@keyframes ied-in { from { opacity: 0; } }
+body.ied-on { overflow: hidden; }
+.ied-box { width: min(100%, 720px); padding: 0 16px 16px; display: grid; gap: 14px; }
+.ied-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 52px; }
+.ied-top b { font-size: 16px; } .ied-top .ok { justify-self: end; color: #fff; background: var(--brand); }
+.ied-tx { justify-self: start; padding: 9px 14px; border: 0; border-radius: 999px; background: rgba(255,255,255,.1); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.ied-frame { position: relative; width: 100%; border-radius: 16px; overflow: hidden; touch-action: none; cursor: grab; background: #222;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 20px 60px rgba(0,0,0,.5); user-select: none; -webkit-user-select: none; }
+.ied-frame:active { cursor: grabbing; }
+.ied-frame.chk { background: repeating-conic-gradient(#2a2a2e 0 25%, #1f1f23 0 50%) 0 0 / 20px 20px; }
+.ied-frame canvas { display: block; width: 100%; height: 100%; }
+.ied-grid { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s ease;
+  background: linear-gradient(90deg, transparent calc(33.33% - .5px), rgba(255,255,255,.45) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.45) 0 calc(66.66% + .5px), transparent 0),
+    linear-gradient(transparent calc(33.33% - .5px), rgba(255,255,255,.45) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.45) 0 calc(66.66% + .5px), transparent 0); }
+.ied-frame:active .ied-grid { opacity: 1; }
+.ied-hint { margin: -4px 0 0; text-align: center; font-size: 12.5px; color: rgba(255,255,255,.6); }
+.ied-zoom { display: grid; grid-template-columns: 44px 1fr 44px; gap: 10px; align-items: center; }
+.ied-zoom button, .ied-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 0; border-radius: 999px;
+  background: rgba(255,255,255,.1); color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ied-zoom .i, .ied-tools .i { width: 20px; height: 20px; }
+.ied-zoom input { width: 100%; accent-color: var(--brand); }
+.ied-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .ied-tools button { padding: 0 10px; }
+.ied-tools button[aria-pressed=true] { background: color-mix(in srgb, var(--brand) 70%, transparent); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .ied { animation: none; } }
+/* the tab bar (owner, 2026-12): Material-3-like — 24 px icons, the active one in the brand colour on a soft pill that
+   grows from the middle, its icon filled and lifted; 12 px labels; one tap = a light haptic on the phone */
+:root { --tabh: calc(66px + env(safe-area-inset-bottom)); }
+.tbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: var(--tabh); display: grid; grid-template-columns: repeat(4, 1fr);
+  padding: 6px max(8px, calc((100% - 560px) / 2)) env(safe-area-inset-bottom);
+  background: color-mix(in srgb, var(--bg) 97%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 -1px 0 color-mix(in srgb, var(--text) 8%, transparent); }   /* --bg, not --card: --card is see-through in the glass look */
+.tbar button { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 54px; padding: 0; border: 0; background: none;
+  color: var(--muted); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.tbar small { font-size: 12px; font-weight: 600; letter-spacing: .005em; line-height: 1; transition: color .25s ease, font-weight .25s ease; }
+.tb-ic { position: relative; display: grid; place-items: center; width: 60px; height: 32px; border-radius: 16px; }
+.tb-ic::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--brand) 14%, transparent);
+  transform: scaleX(.35); opacity: 0; transition: transform .38s cubic-bezier(.2, .9, .25, 1.15), opacity .2s ease; }
+.tb-ic .i { position: relative; width: 24px; height: 24px; transition: transform .38s cubic-bezier(.2, .9, .25, 1.3); }
+.tb-ic .tb-f { opacity: 0; fill: currentColor; stroke: none; transition: opacity .25s ease; }
+.tbar button:active .tb-ic .i { transform: scale(.88); transition-duration: .1s; }
+.tbar button.on { color: var(--brand); }
+.tbar button.on small { color: var(--text); font-weight: 700; }
+.tbar button.on .tb-ic::before { transform: scaleX(1); opacity: 1; }
+.tbar button.on .tb-ic .tb-f { opacity: .22; }
+.tbar button.on .tb-ic .i { animation: tb-pop .42s cubic-bezier(.2, .9, .25, 1.3); }
+@keyframes tb-pop { 0% { transform: scale(.82) translateY(2px); } 60% { transform: scale(1.1) translateY(-1px); } 100% { transform: none; } }
+.tbar button:focus-visible { outline: none; } .tbar button:focus-visible .tb-ic { box-shadow: 0 0 0 2px var(--brand); }
+.tb-dot { position: absolute; top: 3px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 2px var(--bg); }
+@media (prefers-reduced-motion: reduce) { .tb-ic::before, .tb-ic .i, .tbar small { transition: none; } .tbar button.on .tb-ic .i { animation: none; } }
+body.has-tbar { padding-bottom: calc(var(--tabh) + 24px); }
+body.has-tbar .back { bottom: var(--tabh); }
+body.has-tbar .sheet { max-height: calc(100vh - var(--tabh) - 24px); }
+body.has-tbar .bar { bottom: calc(var(--tabh) + 10px); }
+body:has(#onb:not(.hidden)) .tbar, body:has(.adm:not(.hidden)) .tbar, body:has(.upcoming) .tbar { display: none; }
+body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <div class="logo" id="logo" aria-label="Лого"></div>
-    <div><h1 id="s-name">Зареждане…</h1><p id="s-tag"></p></div>
+    <div class="top-t"><h1 id="s-name">Зареждане…</h1><p id="s-tag" class="hidden"></p><div class="s-links hidden" id="s-links"></div></div>
   </header>
+  <button type="button" class="next-btn hidden" id="next-btn"></button>
 
   <div id="offline" class="alert hidden">Няма връзка. Показаните часове може да не са актуални.</div>
 
@@ -949,13 +1114,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   <section class="card note hidden" id="notice"><div class="row" style="align-items:flex-start"><div id="notice-text" style="flex:1"></div>
     <button class="icon-btn" id="notice-x" aria-label="Затвори" style="flex:none;width:32px;height:32px">×</button></div></section>
 
-  <section class="card hidden" id="studio-card">
-    <h2 class="info-h">Запазване на часове</h2>
-    <p class="hero" id="s-hero"></p>
-    <div class="facts" id="s-facts"></div>
-    <button type="button" class="next-btn hidden" id="next-btn"></button>
-  </section>
-  <section class="card note hidden" id="s-msg"></section>
+  <div class="bnr hidden" id="bnr"><div class="bnr-track" id="bnr-track"></div><div class="bnr-dots" id="bnr-dots"></div></div>
 
   <section class="card hidden" id="mine-card" hidden>
     <div class="row" style="justify-content:space-between"><p class="sec-title" style="margin:0">Моите часове</p><span class="small muted" id="mine-extra" style="text-align:right"></span></div>
@@ -967,7 +1126,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   <div id="move-banner" class="alert hidden"></div>
 
   <section class="card" id="cal-card">
-    <label class="svc-pick hidden" id="svc-pick"><span class="svc-ic" id="svc-ic"></span><span class="svc-txt"><b id="svc-name"></b><small id="svc-meta"></small></span><span class="svc-dd" id="svc-dd"></span><select id="svc" aria-label="Услуга"></select></label>
+    <h2 class="cal-h" id="cal-h">Изберете услуга и запазете час</h2><p class="cal-sub hidden" id="cal-sub"></p>
+    <div class="svc-pick hidden" id="svc-pick"><button type="button" class="svc-main" id="svc-main" aria-label="Смени услугата"><span class="svc-ic" id="svc-ic"></span><span class="svc-txt"><b id="svc-name"></b><small id="svc-meta"></small></span><span class="svc-dd" id="svc-dd"></span></button><button type="button" class="svc-more hidden" id="svc-more"></button></div>
     <button class="svc-pick kc-pick hidden" id="cards-pick" type="button"></button>
     <button class="btn" id="cal-open" type="button" aria-expanded="false"></button>
     <div class="cal-body" id="cal-body">
@@ -988,8 +1148,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     <button class="link" id="old-client">Вече съм клиент — влез с код</button>
   </p>
   <footer class="sfoot hidden" id="sfoot">
-    <section class="card sf-card" id="sf-card"></section>
-    <details class="card sf-more" id="sf-more"><summary id="sf-sum">Информация</summary><ul class="menu" id="sf-list"></ul></details>
+    <button type="button" class="card sf-info" id="sf-info"></button>
     <p class="sf-fine"><span id="sf-copy"></span><span id="switch-wrap"> · <button class="link" id="switch">Смени студио</button></span></p>
   </footer>
 </div>
@@ -1007,7 +1166,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="onb-login" type="button">Вече имам профил — влез с код</button></p>
 </div></section>
 <div class="ptr" id="ptr" aria-hidden="true"></div>
-<button class="fab hidden" id="fab" type="button" aria-label="Моят профил"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Моят профил</button>
+<nav class="tbar hidden" id="tbar" aria-label="Меню"><button type="button" data-tab="hours"></button><button type="button" data-tab="plan"></button><button type="button" data-tab="analysis"></button><button type="button" data-tab="profile"></button></nav>
+<button class="fab hidden" id="fab" type="button" aria-label="Моят профил" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Моят профил</button>
 <div class="bar hidden" id="bar"><div class="wrap"><div class="txt" id="bar-txt"></div><button class="btn" id="bar-go">Запази</button></div></div>
 
 <script>
@@ -1056,12 +1216,19 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     megaphone: '<path d="M3.5 10v4h3l7.5 4.5V5.5L6.5 10z"/><path d="M17.5 9a4.2 4.2 0 0 1 0 6M8 14.2l1.2 5.3h2.3l-.9-4.3"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
+    crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
+    rotate: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+    expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    wand: '<path d="M4 20L15 9"/><path d="M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.7 1.3L21 13l-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z"/>',
     nav: '<path d="M4 11l16-7-7 16-2-7z"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     chart: '<path d="M4 19h16"/><path d="M6 15l4-4 3 3 5-6"/><path d="M15 8h3v3"/>',
     fire: '<path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.3 3.6-8.3.6 1.8 1.6 2.9 2.8 3.4.3-2.5 1.4-4.6 3.1-6.4.2 3 3.5 5.4 3.5 10.3C18.5 18.4 16 21 12 21z"/>',
     egg: '<path d="M12 3c3.3 0 6 5.2 6 9.5S15.3 21 12 21s-6-4.2-6-8.5S8.7 3 12 3z"/>',
     drop: '<path d="M12 3.5s6 6.4 6 10.6A6 6 0 0 1 6 14.1C6 9.9 12 3.5 12 3.5z"/>',
+    bars: '<path d="M4 20h16"/><rect x="5.5" y="12" width="3.2" height="5" rx="1"/><rect x="10.4" y="6" width="3.2" height="11" rx="1"/><rect x="15.3" y="9" width="3.2" height="8" rx="1"/>',
     scale: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9.5a4 4 0 0 1 6 0M12 9.5l1.2-1.5"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
@@ -1171,20 +1338,16 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     document.querySelector('meta[name=theme-color]').setAttribute('content', b.color);
     document.title = `${b.name} — записване`;
     $('s-name').textContent = b.name;
-    $('s-tag').textContent = b.tagline || '';
     brandLogo($('logo'));
-    $('s-hero').textContent = cfg.texts.hero || '';
-    $('s-hero').classList.toggle('hidden', !cfg.texts.hero);
-    const facts = [];
-    if (cfg.price && !(cfg.services || []).length) facts.push(`<span><b>${esc(money(cfg.price))}</b>&nbsp;на час</span>`);
-    if (cfg.address) facts.push(`<a href="${esc(mapLink())}" target="_blank" rel="noopener">${ic('pin')}${esc(cfg.address)}</a>`);
-    $('s-facts').innerHTML = facts.join('');
-    $('studio-card').classList.remove('hidden');
+    // under the name: only icons — where, call, the studio's pages and messengers, then „Информация“ (owner, 2026-12)
+    $('s-links').innerHTML = linksHtml();   // no (i) here: the «Информация» card below opens it
+    $('s-links').classList.remove('hidden');
+    renderBanners();
     renderFoot();
-    $('fab').classList.remove('hidden');
+    $('tbar').classList.remove('hidden');
+    document.body.classList.add('has-tbar');
+    renderTabs();
     setTimeout(maybeOnboard, 0);
-    $('s-msg').textContent = cfg.texts.message || '';
-    $('s-msg').classList.toggle('hidden', !cfg.texts.message);
     renderNotice();
     $('switch-wrap').classList.toggle('hidden', Boolean(SUB || cfg.locked));
     renderServices();
@@ -1213,28 +1376,87 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     ig: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/>',
   };
   const sfIc = (k) => (SF_IC[k] ? `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SF_IC[k]}</svg>` : ic(k));
-  function renderFoot() {
-    const b = cfg.brand, so = cfg.social || {}, now = openNow();
-    const out = (href) => (APP ? '' : ' target="_blank" rel="noopener"') + ' data-out';
-    const acts = [
-      cfg.phone && [`tel:${cfg.phone.replace(/[^\d+]/g, '')}`, 'phone', 'Обади се', ''],
-      mapLink() && [mapLink(), 'nav', 'Навигация', ''],
-      so.facebook && [so.facebook, 'fb', 'Facebook', 'out'],
-      so.instagram && [so.instagram, 'ig', 'Instagram', 'out'],
-      so.web && [so.web, 'globe', 'Сайт', 'out'],
+  SF_IC.viber = '<path d="M12 3c5 0 8 2.6 8 7.5S17 18 12 18c-.8 0-1.6-.1-2.3-.2L6 20.5v-3.3C4.7 15.9 4 13.9 4 10.5 4 5.6 7 3 12 3z"/><path d="M9.6 7.8c.3-.3.8-.3 1 .1l.6 1c.2.3.1.7-.1 1l-.3.3c.4.8 1 1.4 1.8 1.8l.3-.3c.3-.2.7-.3 1-.1l1 .6c.4.2.4.7.1 1-.6.6-1.5.8-2.3.4-1.6-.8-2.8-2-3.6-3.6-.3-.7-.1-1.6.5-2.2z"/>';
+  SF_IC.wa = '<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9.6 8.3c.3-.3.8-.3 1 .1l.6 1c.2.3.1.7-.1 1l-.3.3c.4.8 1 1.4 1.8 1.8l.3-.3c.3-.2.7-.3 1-.1l1 .6c.4.2.4.7.1 1-.6.6-1.5.8-2.3.4-1.6-.8-2.8-2-3.6-3.6-.3-.7-.1-1.6.5-2.2z"/>';
+  SF_IC.tg = '<path d="M21 4L3 11.2l5.8 2.1L18 7.5l-7.2 7.3V20l3.3-3.5L18.6 20z"/>';
+  /* the studio's ways to reach it, as round icons: the map, a call, its pages, its messengers; „Информация“ last (on the main screen) */
+  const intl = (p) => { const d = String(p || '').replace(/[^\d+]/g, ''); return d.startsWith('+') ? d : d.startsWith('0') ? '+359' + d.slice(1) : '+' + d; };
+  function linksHtml() {
+    const so = cfg.social || {};
+    const out = APP ? ' data-out' : ' target="_blank" rel="noopener" data-out';
+    const L = [
+      mapLink() && [mapLink(), 'nav', 'Навигация до студиото', ' target="_blank" rel="noopener"'],
+      cfg.phone && [`tel:${cfg.phone.replace(/[^\d+]/g, '')}`, 'phone', 'Обадете се', ''],
+      so.facebook && [so.facebook, 'fb', 'Facebook', out],
+      so.instagram && [so.instagram, 'ig', 'Instagram', out],
+      so.viber && [`viber://chat?number=${encodeURIComponent(intl(so.viber))}`, 'viber', 'Viber', ' data-out'],
+      so.whatsapp && [`https://wa.me/${intl(so.whatsapp).slice(1)}`, 'wa', 'WhatsApp', out],
+      so.telegram && [`https://t.me/${so.telegram}`, 'tg', 'Telegram', out],
+      so.web && [so.web, 'globe', 'Сайтът на студиото', out],
     ].filter(Boolean);
-    $('sf-card').innerHTML = `<div class="sf-head"><div class="logo sf-logo" id="sf-logo"></div><div><b>${esc(b.name)}</b>${b.tagline ? `<small>${esc(b.tagline)}</small>` : ''}</div></div>
-      ${cfg.texts.about ? `<p class="sf-about">${esc(cfg.texts.about)}</p>` : ''}
-      ${now ? `<button type="button" class="sf-open${now.on ? ' on' : ''}" data-sf="hours"><i></i><span>${esc(now.text)}</span>${ic('chev')}</button>` : ''}
-      ${acts.length ? `<div class="sf-acts">${acts.map(([href, i, label, ext]) => `<a class="sf-act" href="${esc(href)}"${ext || /^https?:/.test(href) ? out(href) : ''} aria-label="${label}"><span>${sfIc(i)}</span><small>${label}</small></a>`).join('')}</div>` : ''}`;
-    brandLogo($('sf-logo'));
-    $('sf-sum').innerHTML = `${ic('info')}<span>Информация</span><span class="go">${ic('chev')}</span>`;
-    $('sf-list').innerHTML = (cfg.links || []).map((l) => `<li><a href="${esc(l.url)}" data-title="${esc(l.title)}">${ic(/въпрос/i.test(l.title) ? 'help' : 'doc')}<span>${esc(l.title)}</span><span class="go">${ic('chev')}</span></a></li>`).join('') +
-      `<li><button type="button" data-sf="terms">${ic('doc')}<span>Правила и условия</span><span class="go">${ic('chev')}</span></button></li>
-      <li><a href="https://biocode.website/studio-support.html" data-title="Помощ и контакт">${ic('help')}<span>Помощ и контакт</span><span class="go">${ic('chev')}</span></a></li>
-      <li><a href="https://biocode.website/studio-privacy.html" data-title="Поверителност">${ic('shield')}<span>Поверителност</span><span class="go">${ic('chev')}</span></a></li>`;
+    return L.map(([href, i, label, extra]) => `<a class="s-link" href="${esc(href)}"${extra} aria-label="${esc(label)}" title="${esc(label)}">${sfIc(i)}</a>`).join('')
+;
+  }
+  function renderFoot() {
+    const b = cfg.brand;
+    $('sf-info').innerHTML = `${ic('info')}<span>Информация<small>${esc((cfg.services || []).length ? 'Услуги, за нас, работно време, правила' : 'За нас, работно време, правила')}</small></span><span class="go">${ic('chev')}</span>`;
     $('sf-copy').textContent = `© ${new Date().getFullYear()} ${b.name}`;
     $('sfoot').classList.remove('hidden');
+  }
+  /* „Информация“: the studio on one sheet — the icons, open now (the week under it), the services, about us, its pages, the rules */
+  function openInfo() {
+    const now = openNow(), b = cfg.brand, list = cfg.services || [];
+    const about = cfg.texts.about || cfg.texts.hero || '';
+    const row = (attr, i, t, sub) => `<li><button type="button" ${attr}>${ic(i)}<span>${t}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="go">${ic('chev')}</span></button></li>`;
+    sheet(`<div class="inf-head"><div class="logo" id="inf-logo"></div><div><h3>${esc(b.name)}</h3>${cfg.address ? `<small>${esc(cfg.address)}</small>` : ''}</div></div>
+      <div class="s-links inf-links">${linksHtml()}</div>
+      ${now ? `<details class="inf-hours"><summary class="sf-open${now.on ? ' on' : ''}"><i></i><span>${esc(now.text)}</span>${ic('chev')}</summary>${hoursTable()}</details>` : ''}
+      <ul class="menu">
+        ${list.length ? row('data-i="svc"', 'spark', 'Услуги', list.map((x) => x.name).slice(0, 3).join(' · ') + (list.length > 3 ? '…' : '')) : ''}
+        ${about ? row('data-i="about"', 'user', 'За нас') : ''}
+        ${(cfg.links || []).map((l) => `<li><a href="${esc(l.url)}" data-title="${esc(l.title)}">${ic(/въпрос/i.test(l.title) ? 'help' : 'doc')}<span>${esc(l.title)}</span><span class="go">${ic('chev')}</span></a></li>`).join('')}
+        ${row('data-i="terms"', 'doc', 'Правила и условия')}
+        <li><a href="https://biocode.website/studio-support.html" data-title="Помощ и контакт">${ic('help')}<span>Помощ и контакт</span><span class="go">${ic('chev')}</span></a></li>
+        <li><a href="https://biocode.website/studio-privacy.html" data-title="Поверителност">${ic('shield')}<span>Поверителност</span><span class="go">${ic('chev')}</span></a></li>
+        ${APP && !cfg.locked ? row('data-i="switch"', 'swap', 'Смени студио') : ''}
+      </ul>
+      <button class="btn sec" data-close>Затвори</button>`, (e) => {
+      const k = e.target.closest('[data-i]');
+      if (!k) return;
+      if (k.dataset.i === 'svc') openServices(openInfo);
+      else if (k.dataset.i === 'about') openPage(null, 'За нас', about.split(/\n\s*\n/).map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join(''));
+      else if (k.dataset.i === 'terms') showTerms();
+      else if (k.dataset.i === 'switch') { closeSheet(); $('switch').click(); }
+    });
+    brandLogo($('inf-logo'));
+  }
+  const openStudioInfo = () => openInfo();
+
+  /* ── the banners at the top (admin → Студио → Банери): up to 3 pictures that slide; a tap opens a service or the offers ── */
+  let bnrTimer = 0;
+  function renderBanners() {
+    const list = (cfg.banners || []).filter((x) => x.v);
+    clearInterval(bnrTimer);
+    $('bnr').classList.toggle('hidden', !list.length);
+    if (!list.length) return;
+    const src = (x) => `${API}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=banner&id=${encodeURIComponent(x.id)}&n=0&v=${x.v}`;
+    $('bnr-track').innerHTML = list.map((x, i) => `<${x.link ? 'button type="button"' : 'div'} class="bnr-it" data-link="${esc(x.link)}"><img alt="" src="${esc(src(x))}"${i ? ' loading="lazy"' : ''}></${x.link ? 'button' : 'div'}>`).join('');
+    $('bnr-dots').innerHTML = list.length > 1 ? list.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('') : '';
+    const tr = $('bnr-track');
+    const at = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+    tr.onscroll = () => { const k = at(); $('bnr-dots').querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === k)); };
+    let held = false;
+    tr.ontouchstart = tr.onpointerdown = () => { held = true; };
+    if (list.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) bnrTimer = setInterval(() => {
+      if (held || document.hidden || !tr.isConnected) return;
+      tr.scrollTo({ left: ((at() + 1) % list.length) * tr.clientWidth, behavior: 'smooth' });
+    }, 5000);
+    tr.onclick = (e) => {
+      const it = e.target.closest('[data-link]'); const l = it && it.dataset.link;
+      if (!l) return;
+      if (l === 'offers') { if (me.token && promos.length) openPromos(); else openHours(); }
+      else if (l.startsWith('svc:')) openService(l.slice(4));
+    };
   }
 
   /* a message from the studio (admin → Известие): a banner in the page until it is closed — never a phone notification
@@ -1326,27 +1548,80 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const unitPrice = () => (svcOf() ? svcOf().price : (cfg && cfg.price) || 0);
   const unitMin = () => (svcOf() ? svcOf().minutes : (cfg && cfg.slot.minutes) || 30);
   const svcMeta = (x) => `${x.minutes} мин${x.price ? ' · ' + money(x.price) : ''}`;
-  function renderServices() {   // a drop-down before the hour, shown as soon as the studio lists a service
+  const svcPhoto = (x, n = 0) => (x && x.photos && x.photos[n] ? `${API}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(x.id)}&n=${n}&v=${x.photos[n]}` : '');
+  const svcHasPage = (x) => Boolean(x && (x.about || x.text || x.effects || (x.faq || []).length || (x.photos || []).some(Boolean)));
+  const svcThumb = (x) => (svcPhoto(x) ? `<img alt="" src="${esc(svcPhoto(x))}">` : ic('spark'));
+  /* the booking card: „Изберете услуга и запазете час“, the service (a tap: the list, each with its own page), „Повече“ = its page */
+  function renderServices() {
     const list = (cfg && cfg.services) || [];
     renderCardsPick();
     $('svc-pick').classList.toggle('hidden', !list.length);
+    $('cal-h').textContent = list.length ? 'Изберете услуга и запазете час' : 'Запазете час';
+    const sub = !list.length && cfg ? `${cfg.slot.minutes} мин${cfg.price ? ' · ' + money(cfg.price) : ''}` : '';
+    $('cal-sub').textContent = sub; $('cal-sub').classList.toggle('hidden', !sub);
     if (!list.length) return;
     const cur = svcOf();
-    $('svc-ic').innerHTML = ic('bolt'); $('svc-dd').innerHTML = ic('chev');
+    $('svc-ic').innerHTML = svcThumb(cur);
+    $('svc-ic').classList.toggle('ph', Boolean(svcPhoto(cur)));
+    $('svc-dd').innerHTML = list.length > 1 ? ic('chev') : '';
+    $('svc-main').setAttribute('aria-label', list.length > 1 ? 'Смени услугата' : 'За услугата');
     $('svc-name').textContent = cur.name;
     $('svc-meta').textContent = svcMeta(cur);
-    $('svc').innerHTML = list.map((x) => `<option value="${esc(x.id)}"${x.id === cur.id ? ' selected' : ''}>${esc(x.name)} · ${esc(svcMeta(x))}</option>`).join('');
+    $('svc-more').innerHTML = ic('info'); $('svc-more').setAttribute('aria-label', `Повече за ${cur.name}`);   // (i): the name keeps the row's width
+    $('svc-more').classList.toggle('hidden', !svcHasPage(cur));
   }
-  $('svc').onchange = () => {
-    const v = $('svc').value;
-    if (!v || (svcOf() && svcOf().id === v)) return;
-    svcId = v; calOpen(true);
+  function pickService(id) {
+    if (!id || (svcOf() && svcOf().id === id)) return;
+    svcId = id;
     save('svc', svcId);
     picked = []; save('picked', picked);   // the free hours differ by the length of the service
     Object.keys(months).forEach((k) => delete months[k]);
     renderServices(); renderBar();
     if (view) showMonth(view.y, view.m);
-  };
+  }
+  $('svc-main').onclick = () => { const list = cfg.services || []; if (list.length > 1) openServices(); else openService(list[0].id); };
+  $('svc-more').onclick = () => openService(svcOf().id);
+  /* every service: a photo, its name, a line about it, minutes and price.
+     From the booking card (no back): a tap chooses it, the (i) opens its page; from „Информация“: a tap = its page */
+  function openServices(back) {
+    const list = cfg.services || [], cur = svcOf();
+    const row = (x) => `<span class="svl-ph${svcPhoto(x) ? ' ph' : ''}">${svcThumb(x)}</span><span class="svl-t"><b>${esc(x.name)}</b>${x.about ? `<small>${esc(x.about)}</small>` : ''}<em>${esc(svcMeta(x))}</em></span>`;
+    sheet(`<h3>${back ? 'Услуги' : 'Изберете услуга'}</h3><div class="svl">${list.map((x) => back
+      ? `<button type="button" class="svl-row" data-svc="${esc(x.id)}">${row(x)}${ic('chev')}</button>`
+      : `<div class="svl-it"><button type="button" class="svl-row pick${x.id === cur.id ? ' on' : ''}" data-svc-pick="${esc(x.id)}" aria-pressed="${x.id === cur.id}">${row(x)}<span></span></button>${svcHasPage(x)
+        ? `<button type="button" class="svl-i" data-svc-info="${esc(x.id)}" aria-label="Повече за ${esc(x.name)}">${ic('info')}</button>` : ''}</div>`).join('')}</div>
+      <button class="btn sec" ${back ? 'data-back>Назад' : 'data-close>Затвори'}</button>`, (e) => {
+      if (e.target.closest('[data-back]')) { back(); return; }
+      const i = e.target.closest('[data-svc-info]');
+      if (i) { openService(i.dataset.svcInfo, () => openServices(back)); return; }
+      const k = e.target.closest('[data-svc-pick]');
+      if (k) { closeSheet(); pickService(k.dataset.svcPick); return; }
+      const r = e.target.closest('[data-svc]');
+      if (r) openService(r.dataset.svc, () => openServices(back));
+    });
+  }
+  /* a service's own page: the photos, what it is, minutes and price, the full text; effects and questions fold open; book it */
+  function openService(id, back) {
+    const x = (cfg.services || []).find((v) => v.id === id);
+    if (!x) return;
+    const ph = (x.photos || []).map((v, n) => (v ? svcPhoto(x, n) : '')).filter(Boolean);
+    const paras = (t) => t.split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+    const bullets = (t) => `<ul class="svp-list">${t.split('\n').map((l) => l.replace(/^[-•*]\s*/, '').trim()).filter(Boolean).map((l) => `<li>${ic('check')}<span>${esc(l)}</span></li>`).join('')}</ul>`;
+    sheet(`${ph.length ? `<div class="svp-ph">${ph.map((u, i) => `<img alt=""${i ? ' loading="lazy"' : ''} src="${esc(u)}">`).join('')}</div>${ph.length > 1 ? `<p class="svp-n">${ph.length} снимки · плъзнете</p>` : ''}` : ''}
+      <h3>${esc(x.name)}</h3>
+      <div class="svp-meta"><span>${ic('clock')}${x.minutes} мин</span>${x.price ? `<span>${esc(money(x.price))}</span>` : ''}</div>
+      ${x.about ? `<p class="svp-lead">${esc(x.about)}</p>` : ''}
+      ${x.text ? `<div class="svp-text">${paras(x.text)}</div>` : ''}
+      ${x.effects || (x.faq || []).length ? `<div class="svp-more">
+        ${x.effects ? `<details class="xadv"><summary>${ic('spark')}<span>Ефекти</span>${ic('chev')}</summary>${bullets(x.effects)}</details>` : ''}
+        ${(x.faq || []).length ? `<details class="xadv"><summary>${ic('help')}<span>Чести въпроси</span>${ic('chev')}</summary><div class="svp-faq">${x.faq.map((f) => `<p><b>${esc(f.q)}</b><br>${esc(f.a).replace(/\n/g, '<br>')}</p>`).join('')}</div></details>` : ''}
+      </div>` : ''}
+      <button class="btn" data-go="svc-book">${ic('cal')}${svcOf() && svcOf().id === x.id && !back ? 'Избери ден и час' : 'Запази час за тази услуга'}</button>
+      <button class="btn sec" ${back ? 'data-back>Назад' : 'data-close>Затвори'}</button>`, (e) => {
+      if (e.target.closest('[data-back]')) { back(); return; }
+      if (e.target.closest('[data-go=svc-book]')) { closeSheet(); pickService(x.id); goCal(); }
+    });
+  }
 
   /* ── the calendar: folded at first (the service + „Избери ден и час“); once opened, it stays open ── */
   function calOpen(open, keep) {
@@ -1502,13 +1777,16 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   /* ── sheets ── */
   let back = null, sheetClick = null;
   /* a sheet that is already open stays open: only its content changes (no dark flash of a new backdrop, no second rise) */
+  const markDup = (sh) => sh.querySelectorAll('.btn.sec[data-close]').forEach((b) => { if (b.textContent.trim() === 'Затвори') b.classList.add('x-dup'); });
+  const sheetX = () => `<button type="button" class="sheet-x" data-close aria-label="Затвори">${ic('x')}</button>`;
   function sheet(html, onClick) {
     sheetClick = onClick || null;
     if (back && back.isConnected) {
       const sh = back.firstChild;
       const h0 = sh.offsetHeight;
       sh.style.transition = ''; sh.style.height = '';
-      sh.innerHTML = html;
+      sh.innerHTML = sheetX() + html;
+      markDup(sh);
       sh.scrollTop = 0;
       sh.classList.remove('swap'); void sh.offsetWidth; sh.classList.add('swap');   // the new content fades in, the glass stays
       const h1 = sh.offsetHeight;
@@ -1523,16 +1801,48 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       }
       return sh;
     }
-    closeSheet();
+    if (back) { back.remove(); back = null; }   // (not closeSheet: the tab that opens it stays lit)
     back = document.createElement('div');
     back.className = 'back';
-    back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+    back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${sheetX()}${html}</div>`;
+    markDup(back.firstChild);
     back.addEventListener('click', (e) => {
       if (e.target === back || e.target.closest('[data-close]')) { closeSheet(); return; }
       if (sheetClick) sheetClick(e);
     });
     document.body.appendChild(back);
+    sheetDrag(back.firstChild);
     return back.firstChild;
+  }
+  /* the handle at the top means it: a sheet is pulled down to close (from its top, or anywhere while it is scrolled to the top) */
+  function sheetDrag(sh) {   // touch events: the page's own scrolling must give way once the sheet is at its top
+    let y0 = 0, t0 = 0, dy = 0, on = false, go = false;
+    sh.addEventListener('touchstart', (e) => {
+      go = e.touches.length === 1 && !e.target.closest('input, textarea, select, [data-nodrag]') && sh.scrollTop <= 0;
+      if (!go) return;
+      y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; on = false;
+    }, { passive: true });
+    sh.addEventListener('touchmove', (e) => {
+      if (!go) return;
+      const d = e.touches[0].clientY - y0;
+      if (!on) { if (d < -4 || sh.scrollTop > 0) { go = false; return; } if (d > 8) { on = true; sh.style.transition = 'none'; } else return; }
+      e.preventDefault();
+      dy = Math.max(0, d - 8); sh.style.transform = `translateY(${dy}px)`;
+      if (back) back.style.backgroundColor = `rgba(0,0,0,${Math.max(0, 0.38 - dy / 800)})`;
+    }, { passive: false });
+    const end = () => {
+      if (!go) return;
+      go = false;
+      if (!on) return;
+      on = false;
+      const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
+      sh.style.transition = 'transform .24s cubic-bezier(.2, .8, .2, 1)';
+      if (dy > Math.min(140, sh.offsetHeight * 0.3) || (fast && dy > 30)) {
+        sh.style.transform = 'translateY(110%)'; haptic();
+        setTimeout(() => { if (back && back.firstChild === sh) closeSheet(); }, 200);
+      } else { sh.style.transform = ''; if (back) back.style.backgroundColor = ''; }
+    };
+    sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', end);
   }
   /* the same part of a form, rebuilt without a flash: the nodes that stay are only updated (a chip keeps its place and
      colours over its transition), new ones fade in, gone ones leave — the page does not blink or jump */
@@ -1561,7 +1871,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     };
     walk(live, tpl.content);
   }
-  function closeSheet() { if (back) { back.remove(); back = null; sheetClick = null; } }
+  function closeSheet() { if (back) { back.remove(); back = null; sheetClick = null; } if (tabOn) { tabOn = ''; if (cfg) renderTabs(); } }
   function busy(btn, text) { if (btn) { btn.disabled = true; btn.dataset.label = btn.innerHTML; btn.textContent = text; } }
   function unbusy(btn) { if (btn && btn.dataset.label) { btn.disabled = false; btn.innerHTML = btn.dataset.label; } }
 
@@ -2399,7 +2709,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const promoTake = (r) => {
     if (!r || r.status !== 200) return;
     promos = r.d.promos || []; promoOptin = r.d.optin; save('promos', promos);
-    $('fab').classList.toggle('dot', promoNew() > 0);
+    if ($('tbar')) renderTabs();
   };
   async function loadPromos(force) {
     if (!me.token || !me.phone) { promos = []; return promos; }
@@ -2464,7 +2774,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         : '<p class="empty">В момента няма активни оферти.</p>'}
       ${ask ? `<label class="tick"><input type="checkbox" id="pm-optin" ${promoOptin ? 'checked' : ''}><span>Известие на телефона за нов подарък или оферта<small class="muted" style="display:block">Без него ги виждате тук, когато отворите приложението.</small></span></label>` : ''}
       <button class="btn sec" data-back>Назад</button>`, (e) => {
-      if (e.target.closest('[data-back]')) { openProfile(); return; }
+      if (e.target.closest('[data-back]')) { openHours(); return; }
       const r = e.target.closest('[data-pid]');
       if (r) { const p = promos.find((x) => x.id === r.dataset.pid); if (p) showPromo(p); }
     });
@@ -2676,59 +2986,65 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     return `<table class="hrs">${order.map((d) => { const l = (cfg.hours && cfg.hours[d]) || []; return `<tr><td>${names[d]}</td><td>${l.length ? l.map((r) => `${r[0]}–${r[1]}`).join(', ') : 'почивен ден'}</td></tr>`; }).join('')}</table>`;
   };
   const mapLink = () => (cfg.mapUrl || (cfg.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(cfg.address) : ''));
-  function openProfile() {
+  /* ── the tab bar at the bottom (owner, 2026-12): Часове · План · Анализ · Профил — one word each, always the four ── */
+  const TABS = [['hours', 'cal', 'Часове'], ['plan', 'chart', 'План'], ['analysis', 'bars', 'Анализ'], ['profile', 'user', 'Профил']];
+  const TAB_FILL = {   // the filled part of the active icon
+    hours: '<rect x="3" y="5" width="18" height="16" rx="3"/>',
+    plan: '<path d="M6 15l4-4 3 3 5-6V19H6z"/>',
+    analysis: '<rect x="5.5" y="12" width="3.2" height="5" rx="1"/><rect x="10.4" y="6" width="3.2" height="11" rx="1"/><rect x="15.3" y="9" width="3.2" height="8" rx="1"/>',
+    profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6z"/>',
+  };
+  let tabOn = '';
+  function renderTabs() {
+    const X = window.Xems;
+    const dot = { hours: promoNew() > 0, plan: Boolean(X && X.on() && X.badges && X.badges().plan), analysis: Boolean(X && X.badges && X.badges().analysis), profile: false };
+    $('tbar').querySelectorAll('[data-tab]').forEach((b) => {
+      const t = TABS.find((x) => x[0] === b.dataset.tab);
+      const on = tabOn === t[0] && Boolean(back);
+      const html = `<span class="tb-ic">${ic(t[1]).replace('aria-hidden="true">', `aria-hidden="true"><g class="tb-f">${TAB_FILL[t[0]]}</g>`)}${dot[t[0]] ? '<i class="tb-dot"></i>' : ''}</span><small>${t[2]}</small>`;
+      if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; }   // not rebuilt when nothing changed: the pill animates instead of jumping
+      b.classList.toggle('on', on);
+      if (tabOn === t[0] && back) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+  }
+  function openTab(k) {
     if (!cfg) return;
-    const ahead = mine.filter((h) => h.status === 'booked' && zonedMs(h.time.slice(0, 10), h.time.slice(11), tz()) > Date.now()).length;
-    // one theme per row (owner, 2026-12): what is booked · my goals and the plan (the goals' profile inside) · cards / offers ·
-    // me and my settings. The studio (address, hours, rules, help, privacy, another studio) is the main screen's foot.
-    const el = sheet(`<h3>Моят профил</h3>
-      <ul class="menu">
-        <li><button data-p="mine">${ic('cal')}<span>Моите часове<small>${ahead === 1 ? '1 предстоящ час' : ahead ? ahead + ' предстоящи часа' : 'Няма предстоящи'}</small></span><span class="go">${ic('chev')}</span></button></li>
-        ${window.Xems && Xems.on() ? Xems.menuItems() : ''}
-        ${shopCards().length || myCards.some((c) => c.status !== 'canceled') ? `<li><button data-p="cards">${ic('ticket')}<span>Карти и пакети<small>${esc(cardsSummary())}</small></span><span class="go">${ic('chev')}</span></button></li>` : ''}
+    if (tabOn === k && back) { closeSheet(); return; }   // the same tab again: back to the main screen
+    tabOn = k;
+    if (k === 'hours') openHours();
+    else if (k === 'plan') { if (window.Xems && Xems.on()) Xems.open('xems-card'); else sheet(`<h3>План</h3><div class="pr-empty">${ic('chart')}<p>Целите и съветите за хранене ще се появят тук, когато студиото ги включи.</p></div><button class="btn sec" data-close>Затвори</button>`); }
+    else if (k === 'analysis') { if (window.Xems && Xems.openAnalysis) Xems.openAnalysis(); }
+    else openMe();
+    tabOn = k; renderTabs();
+  }
+  $('tbar').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { haptic(); openTab(b.dataset.tab); } };
+  /* Часове: the hours (next first), then the cards and packages, the gifts and offers */
+  function openHours() {
+    tabOn = 'hours';
+    const showCards = shopCards().length || myCards.some((c) => c.status !== 'canceled');
+    const extra = $('mine-extra').textContent;
+    sheet(`<h3>Моите часове</h3><ul class="mine">${$('mine').innerHTML}</ul>${extra ? `<p class="small muted">${esc(extra)}</p>` : ''}
+      <button class="btn" data-go="book">${ic('plus')}Запази час</button>
+      ${showCards || (me.token && promos.length) ? `<ul class="menu">
+        ${showCards ? `<li><button data-p="cards">${ic('ticket')}<span>Карти и пакети<small>${esc(cardsSummary())}</small></span><span class="go">${ic('chev')}</span></button></li>` : ''}
         ${me.token && promos.length ? `<li><button data-p="promos">${ic('gift')}<span>Подаръци и оферти<small>${promoNew() ? (promoNew() === 1 ? '1 ново' : promoNew() + ' нови') : promos.length === 1 ? '1 активно' : promos.length + ' активни'}</small></span><span class="go">${ic('chev')}</span></button></li>` : ''}
-        <li><button data-p="me">${ic('user')}<span>Лични данни и известия<small>${esc([me.name || 'Още не сте записвали час', APP && nativeLN() ? (remPrefs().hours ? 'напомняния вкл.' : 'без напомняния') : ''].filter(Boolean).join(' · '))}</small></span><span class="go">${ic('chev')}</span></button></li>
-      </ul><button class="btn sec" data-close>Затвори</button>`, (e) => {
-      const b = e.target.closest('[data-p]');
-      if (!b) return;
-      const k = b.dataset.p;
-      if (k.startsWith('xems-') && window.Xems) { Xems.open(k); return; }
-      if (k === 'mine') openMine();
-      else if (k === 'studio') openStudioInfo();
-      else if (k === 'me') openMe();
-      else if (k === 'promos') openPromos();
-      else if (k === 'cards') openCards({ back: openProfile });
-    });
-    if (window.Xems && Xems.on()) {   // the card may have news: the menu updates itself once it is known
-      const before = Xems.menuItems();
-      Xems.refresh().then(() => { if (document.querySelector('.sheet .menu') && Xems.menuItems() !== before) openProfile(); });
-    }
-    return el;
-  }
-  function openStudioInfo(alone) {
-    const map = mapLink();
-    sheet(`<h3>${esc(cfg.brand.name)}</h3>
-      ${cfg.address ? `<p style="margin:4px 0">${esc(cfg.address)}</p>` : ''}
-      ${map ? `<a class="btn" href="${esc(map)}" target="_blank" rel="noopener">${ic('nav')}Навигация</a>` : ''}
-      ${cfg.phone ? `<a class="btn sec" href="tel:${esc(cfg.phone.replace(/[^\d+]/g, ''))}">${ic('phone')}Обади се</a>` : ''}
-      <b style="display:flex;align-items:center;gap:6px;margin-top:16px">${ic('clock')}Работно време</b>${hoursTable()}
-      <p class="small muted">Час: ${cfg.slot.minutes} мин${cfg.price ? ' · ' + esc(money(cfg.price)) : ''}. Записване до ${cfg.rules.daysAhead} дни напред.</p>
-      ${alone ? '' : `<ul class="menu menu-quiet">
-        <li><button data-p="terms">${ic('doc')}<span>Правила и условия</span><span class="go">${ic('chev')}</span></button></li>
-        <li><a href="https://biocode.website/studio-support.html">${ic('help')}<span>Помощ и контакт</span><span class="go">${ic('chev')}</span></a></li>
-        <li><a href="https://biocode.website/studio-privacy.html">${ic('shield')}<span>Поверителност</span><span class="go">${ic('chev')}</span></a></li>
-        ${APP && !cfg.locked ? `<li><button data-p="switch">${ic('swap')}<span>Смени студио</span><span class="go">${ic('chev')}</span></button></li>` : ''}
-      </ul>`}
-      <button class="btn sec" ${alone ? 'data-close>Затвори' : 'data-back>Назад'}</button>`, (e) => {
-      if (e.target.closest('[data-back]')) { openProfile(); return; }
+      </ul>` : ''}
+      <button class="btn sec" data-close>Затвори</button>`, (e) => {
+      const o = e.target.closest('[data-own]'); if (o) { openOwn(mine.find((h) => h.id === o.dataset.own)); return; }
+      if (e.target.closest('[data-go=book]')) { closeSheet(); goCal(); return; }
       const p = e.target.closest('[data-p]');
-      if (p && p.dataset.p === 'terms') { closeSheet(); showTerms(); }
-      else if (p && p.dataset.p === 'switch') $('switch').click();
+      if (p && p.dataset.p === 'promos') openPromos();
+      else if (p && p.dataset.p === 'cards') openCards({ back: openHours });
     });
+    renderTabs();
   }
+  const openMine = () => openHours();
+  const openProfile = () => openMe();   // the old menu's callers land on Профил
+
   /* Профил: who I am for the studio (name, e-mail, phone), the training profile (XEMS studios), the notifications, delete */
   function openMe() {
     const p = remPrefs(), h = cfg.rules.reminderHours, ln = APP && nativeLN();
+    tabOn = 'profile';
     sheet(`<h3>Лични данни и известия</h3>
       ${me.token ? `<label class="f">Име и фамилия<input id="md-name" value="${esc(me.name || '')}" autocomplete="name"></label>
       <label class="f">Имейл<input id="md-email" type="email" value="${esc(me.email || '')}" autocomplete="email"></label>
@@ -2743,7 +3059,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <label class="tick"><input type="checkbox" id="rp-week" ${p.weekly ? 'checked' : ''}><span>Седмицата и съвети<small class="muted" style="display:block">В неделя в 18:00 — седмицата спрямо целта; след тренировка — едно кратко напомняне</small></span></label>
       <div id="rp-fs"></div>` : ''}
       <p class="small muted">Данните се пазят на устройството и в студиото ${esc(cfg.brand.name)} — само за часовете Ви. Можете да ги изтриете по всяко време.</p>
-      <button class="btn sec" data-back>Назад</button>
+      <button class="btn sec" data-close>Затвори</button>
       ${me.token ? `<button class="btn quiet xdel" data-go="forget">${ic('trash')}Изтрий данните ми</button>` : ''}`, (e) => {
       if (e.target.closest('[data-back]')) { openProfile(); return; }
       if (e.target.closest('[data-go=forget]')) { closeSheet(); $('forget').click(); return; }
@@ -2773,7 +3089,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       setRemPref('weekly', e.target.checked);
     };
   }
-  $('fab').onclick = openProfile;
   $('mine-mail-go').onclick = openMe;
 
 
@@ -2898,7 +3213,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     $('next-btn').classList.toggle('hidden', !n);
     if (n) {
       $('next-btn').innerHTML = `${ic('cal')}<span><small>Следващ час</small><strong>${esc(timeLabel(n.time))}</strong></span><span class="go">${ic('chev')}</span>`;
-      $('next-btn').dataset.day = n.time.slice(0, 10);
     }
     const rel = (t) => { const d = Math.round((zonedMs(t.slice(0, 10), '12:00', tz()) - zonedMs(todayYmd(), '12:00', tz())) / 864e5); return d === 0 ? 'днес' : d === 1 ? 'утре' : `след ${d} дни`; };
     const MON = ['яну', 'фев', 'мар', 'апр', 'май', 'юни', 'юли', 'авг', 'сеп', 'окт', 'ное', 'дек'];
@@ -2908,16 +3222,10 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       sorted.slice(1).map((h) => `<li><div class="when"><b>${esc(timeLabel(h.time))}</b>${h.late ? '<small>под ' + cfg.rules.freeCancelHours + ' ч до часа</small>' : ''}</div>
       <button class="btn mini sec" data-own="${esc(h.id)}">Промени</button></li>`).join('') : '<li class="muted small" style="border-top:0">Нямате предстоящи часове.</li>';
   }
-  $('next-btn').onclick = async () => {   // as in XBody: the calendar goes to that day
-    const k = $('next-btn').dataset.day;
-    if (!k) return;
-    const y = +k.slice(0, 4), m = +k.slice(5, 7) - 1;
-    selDay = k;
-    if (!view || view.y !== y || view.m !== m) await showMonth(y, m);
-    selDay = k; renderCal();
-    goCal();
-  };
-  $('sfoot').onclick = (e) => { const b = e.target.closest('[data-sf]'); if (!b) return; if (b.dataset.sf === 'terms') showTerms(); else openStudioInfo(true); };
+  $('next-btn').onclick = () => openHours();
+
+  $('sf-info').onclick = () => openInfo();
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-info-open]')) openInfo(); });
 
   /* pull down at the top = everything fresh (the hours, my hours) — as in XBody */
   (function pullToRefresh() {
@@ -2942,12 +3250,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     });
   })();
 
-  function openMine() {
-    sheet(`<h3>Моите часове</h3><ul class="mine">${$('mine').innerHTML}</ul>${$('mine-extra').textContent ? `<p class="small muted">${esc($('mine-extra').textContent)}</p>` : ''}
-      <button class="btn sec" data-close>Затвори</button>`, (e) => {
-      const b = e.target.closest('[data-own]'); if (b) openOwn(mine.find((h) => h.id === b.dataset.own));
-    });
-  }
   $('mine').onclick = (e) => {
     const b = e.target.closest('[data-own]'); if (b) openOwn(mine.find((h) => h.id === b.dataset.own));
   };
@@ -3208,6 +3510,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
 
   async function startAdmin(token) {
     adm = { token, tab: 'today', day: todayYmd(), bookings: [], clients: null, state: null };
+    $('onb').classList.add('hidden');   // entered from the first-open form (7 taps on its logo): the form must not cover the admin
     let root = $('adm');
     if (!root) {
       root = document.createElement('div');
@@ -3225,6 +3528,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     document.body.style.overflow = 'hidden';
     $('a-out').onclick = closeAdmin;
     root.querySelector('.tabs').onclick = (e) => {
+      if (e.target.closest('[data-tab]')) haptic();
       const b = e.target.closest('[data-tab]');
       if (!b || b.dataset.tab === adm.tab) return;
       if (adm.dirty && !confirm('Има незапазени промени в настройките. Да се откажа ли от тях?')) return;
@@ -3435,7 +3739,21 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       adm.clients = (r.d && r.d.clients) || [];
     }
     $('a-body').innerHTML = `<label class="f"><input id="c-q" placeholder="Търси по име или телефон" autocomplete="off"></label><div class="card" id="c-list"></div>
-      <p class="small muted">Общо: ${adm.clients.length}</p>`;
+      <div class="row" style="align-items:center;justify-content:space-between"><p class="small muted" style="margin:0">Общо: ${adm.clients.length}</p>${adm.clients.length ? '<button class="btn sec mini" id="c-csv" type="button" style="flex:none">Свали като таблица (CSV)</button>' : ''}</div>`;
+    if ($('c-csv')) $('c-csv').onclick = () => {   // the list for Excel / Google Sheets: UTF-8 with a BOM, «;» between columns
+      const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+      const rows = [['Име', 'Телефон', 'Проведени', 'Предстоящи', 'Неявявания'], ...adm.clients.map((c) => [c.name, c.phone, c.done, c.ahead, c.missed || 0])];
+      const blob = new Blob(['\ufeff' + rows.map((x) => x.map(cell).join(';')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
+      const name = `klienti-${STUDIO}-${todayYmd()}.csv`;
+      if (APP) {   // the store app's web view cannot download: share the file (iPhone), else copy the table to paste in Sheets/Excel
+        const file = new File([blob], name, { type: 'text/csv' });
+        if (navigator.canShare && navigator.canShare({ files: [file] })) { navigator.share({ files: [file], title: name }).catch(() => {}); return; }
+        try { navigator.clipboard.writeText(rows.map((x) => x.join('\t')).join('\n')); toast('Таблицата е копирана — поставете я в Google Sheets или Excel'); } catch (_) { toast('Не стана — свалете я от сайта на компютър'); }
+        return;
+      }
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    };
     const draw = () => {
       const q = $('c-q').value.trim().toLowerCase();
       const list = adm.clients.filter((c) => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, '') || '~'));
@@ -3640,23 +3958,17 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     async function upload(ev) {
       const file = ev.target.files && ev.target.files[0];
       if (!file) return;
+      ev.target.value = '';
       read();
-      const img = new Image();
-      img.onload = async () => {
-        const k2 = Math.min(1, 1200 / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width * k2); c.height = Math.round(img.height * k2);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(img.src);
-        let q = 0.85, url = c.toDataURL('image/jpeg', q);
-        while (url.length > 540000 && q > 0.4) { q -= 0.15; url = c.toDataURL('image/jpeg', q); }
-        const r = await aapi('POST', 'admin/card-photo', { card: d.id, dataUrl: url });
-        if (r.status !== 200) { toast('Снимката не се качи (JPG/PNG).'); return; }
-        d.photo = r.d.photo;
-        if (r.d.settings) { adm.state.settings = r.d.settings; cfg = { ...cfg, ...r.d.settings, google: undefined }; save('cfg', cfg); }
-        draw(); toast('Снимката е качена ✓');
-      };
-      img.src = URL.createObjectURL(file);
+      const ed = await editImage({ src: file, ratio: [16, 9], out: [1200, 675] });   // shown 16:9 on the card's page
+      if (!ed) return;
+      let url = ed.dataUrl;
+      if (url.length > 540000) { const im = await loadPic(url); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); url = c.toDataURL('image/jpeg', 0.6); }
+      const r = await aapi('POST', 'admin/card-photo', { card: d.id, dataUrl: url });
+      if (r.status !== 200) { toast('Снимката не се качи (JPG/PNG).'); return; }
+      d.photo = r.d.photo;
+      if (r.d.settings) { adm.state.settings = r.d.settings; cfg = { ...cfg, ...r.d.settings, google: undefined }; save('cfg', cfg); }
+      draw(); toast('Снимката е качена ✓');
     }
     draw();
   }
@@ -3797,10 +4109,53 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         <div class="dayrow ${b[0] ? '' : 'hidden'}" data-second="${k}"><span class="small muted">след</span><input type="time" data-h="${k}2" value="${b[0]}"><input type="time" data-h="${k}3" value="${b[1]}"></div>`;
     }).join('');
     $('a-body').innerHTML = `
-      <details class="sec" open><summary>Часове и график</summary><div>
+      <h4 class="adm-grp">Студио</h4>
+      <details class="sec"><summary>Профил на студиото</summary><div>
+        <div class="logo-ed"><div class="logo" id="b-logo-prev"></div><label class="btn sec mini">${cfg && cfg.brand.logo ? 'Смени логото' : '＋ Лого'}<input id="b-logo" type="file" accept="image/png,image/jpeg,image/webp" hidden></label></div>
+        ${f('b-name2', 'Име на студиото', s.brand.name)}
+        <div class="row">${f('b-color', 'Цвят на марката', s.brand.color, 'color')}${f('b-cur', 'Валута', s.currency, 'text', 'maxlength=3 autocapitalize=characters')}${(s.services || []).length ? `<input type="hidden" id="b-price" value="${esc(s.price)}">` : f('b-price', 'Цена на час', s.price, 'number', 'min=0 step=0.01')}</div>
+        <p class="small muted">Цветът се взема сам от логото при качване — може да го смените.</p>
+      </div></details>
+      <details class="sec"><summary>Контакти и мрежи</summary><div>
+        ${f('b-addr', 'Адрес', s.address)}${f('b-phone', 'Телефон', s.phone, 'tel')}
+        ${f('b-map', 'Връзка към карта — по желание', s.mapUrl, 'text', 'inputmode=url autocapitalize=none placeholder="без нея — картата по адреса"')}
+        ${f('so-web', 'Уебсайт', (s.social || {}).web, 'text', 'inputmode=url autocapitalize=none placeholder="example.com"')}${f('so-fb', 'Facebook', (s.social || {}).facebook, 'text', 'inputmode=url autocapitalize=none placeholder="страница или връзка"')}${f('so-ig', 'Instagram', (s.social || {}).instagram, 'text', 'inputmode=url autocapitalize=none placeholder="@профил или връзка"')}
+        ${f('so-vb', 'Viber (телефон)', (s.social || {}).viber, 'tel', 'placeholder="+359…"')}${f('so-wa', 'WhatsApp (телефон)', (s.social || {}).whatsapp, 'tel', 'placeholder="+359…"')}${f('so-tg', 'Telegram (потребител)', (s.social || {}).telegram, 'text', 'autocapitalize=none placeholder="@потребител"')}
+      </div></details>
+      <details class="sec"><summary>Начален екран</summary><div>
+        <p class="sec-title" style="margin:6px 0 4px">Банери</p>
+        <p class="small muted">До 3, сменят се сами над записването. Изрязват се сами; докоснете банер, за да го нагласите.</p>
+        <div id="bn-list">${(s.banners || []).map((b) => bnRow(b, s.services || [])).join('')}</div>
+        ${(s.banners || []).length < 3 ? '<label class="btn sec mini" style="display:inline-flex">＋ Банер<input type="file" accept="image/*" id="bn-add" hidden></label>' : ''}
+                <label class="f">За нас (в „Информация“, до 600 знака)<textarea id="t-about" maxlength="600" style="min-height:70px">${esc(s.texts.about || '')}</textarea></label>
+        <p class="sec-title" style="margin:14px 0 4px">Страници в „Информация“</p>
+        <div id="lk-list">${(s.links || []).map(lkRow).join('')}</div>
+        ${(s.links || []).length < 3 ? '<button class="btn sec mini" id="lk-add" type="button">＋ Страница</button>' : ''}
+      </div></details>
+      <details class="sec"><summary>Правила и условия</summary><div>
+        <label class="f">Текстът, който клиентът приема при регистрация<textarea id="t-terms" style="min-height:160px">${esc(s.texts.terms)}</textarea></label>
+      </div></details>
+      <h4 class="adm-grp">Записване</h4>
+      <details class="sec"><summary>Часове и график</summary><div>
         <div class="row">${f('s-min', 'Продължителност (мин)', s.slot.minutes, 'number', 'min=10 max=240')}${f('s-buf', 'Буфер след часа (мин)', s.slot.buffer, 'number', 'min=0 max=120')}</div>
         <p class="small muted">Нов час на всеки ${s.slot.step || s.slot.minutes + s.slot.buffer} мин. Отметни ден, за да е работен; „+ почивка“ дава втори интервал.</p>
         ${dayRows}<p class="small"><button class="link" id="s-break">+ почивка в средата на деня</button> · <button class="link" id="s-copy">часовете на Пн за всички отметнати дни</button></p>
+      </div></details>
+      <details class="sec" data-own><summary>Почивни дни</summary><div>
+        <div class="row">${f('c-day', 'Дата', '', 'date')}<button class="btn mini" id="c-add" style="flex:none;margin-top:28px">Добави</button></div>
+        <div id="c-days" class="small" style="margin-top:8px">${(s.closed || []).filter((d) => d >= todayYmd()).map((d) => `<span class="chip">${esc(d.split('-').reverse().join('.'))} <button class="link" data-rmday="${d}">×</button></span>`).join(' ') || '<span class="muted">Няма.</span>'}</div>
+      </div></details>
+      <details class="sec"><summary>Услуги ${(s.services || []).length ? '(' + s.services.length + ')' : ''}</summary><div>
+        <p class="small muted">Видовете часове, които клиентът избира (име, продължителност в минути, цена). Без услуги — един вид час с продължителността и цената от „Часове и график“ и „Студио и външен вид“. Началата на часовете са през ${s.slot.step || s.slot.minutes + s.slot.buffer} мин за всички услуги.</p>
+        <div class="svc-ed small muted"><span>Име</span><span>Мин</span><span>Цена</span><span></span><span></span></div>
+        <div id="svc-list">${(s.services || []).map((x) => svcEdRow(x, s.calendars || [])).join('')}</div>
+        <button class="btn sec mini" id="svc-add" type="button">＋ Услуга</button>
+      </div></details>
+      <details class="sec"><summary>Календари ${(s.calendars || []).length ? '(' + s.calendars.length + ')' : ''}</summary><div>
+        <p class="small muted">Отделни графици за различните услуги — напр. „Тренировки“ и „Процедури“. Час в единия не заема другия, а един клиент не може да запише два часа по едно и също време. С един календар нищо не се попълва.</p>
+        <div id="cal-list">${(s.calendars || []).map(calEdRow).join('')}</div>
+        <button class="btn sec mini" id="cal-add" type="button">＋ Календар</button>
+        <p class="small muted">Google Calendar ID е по желание: празно при първия — този от „Google Calendar“ по-долу. Всяка услуга избира своя календар в „Услуги“.</p>
       </div></details>
       <details class="sec"><summary>Правила за записване</summary><div>
         <div class="row">${f('r-notice', 'Най-късно преди часа (ч)', Math.round(s.rules.minNoticeMin / 60 * 10) / 10, 'number', 'min=0 step=0.5')}${f('r-ahead', 'До колко дни напред', s.rules.daysAhead, 'number', 'min=1 max=365')}</div>
@@ -3815,24 +4170,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         <label class="tick"><input type="checkbox" id="r-viber" ${s.viber ? 'checked' : ''}><span>Viber съобщения (само ако имаш компютър с viber-sender)</span></label>
         <label class="tick"><input type="checkbox" id="s-listed" ${s.listed ? 'checked' : ''}><span>Показвай студиото в списъка на приложението (изключено: клиентите го намират само с код или връзка)</span></label>
       </div></details>
-      <details class="sec"><summary>Календари ${(s.calendars || []).length ? '(' + s.calendars.length + ')' : ''}</summary><div>
-        <p class="small muted">Отделни графици за различните услуги — напр. „Тренировки“ и „Процедури“. Час в единия не заема другия, а един клиент не може да запише два часа по едно и също време. С един календар нищо не се попълва.</p>
-        <div id="cal-list">${(s.calendars || []).map(calEdRow).join('')}</div>
-        <button class="btn sec mini" id="cal-add" type="button">＋ Календар</button>
-        <p class="small muted">Google Calendar ID е по желание: празно при първия — този от „Google Calendar“ по-долу. Всяка услуга избира своя календар в „Услуги“.</p>
-      </div></details>
-      <details class="sec"><summary>Услуги ${(s.services || []).length ? '(' + s.services.length + ')' : ''}</summary><div>
-        <p class="small muted">Видовете часове, които клиентът избира (име, продължителност в минути, цена). Без услуги — един вид час с продължителността и цената от „Часове и график“ и „Студио и външен вид“. Началата на часовете са през ${s.slot.step || s.slot.minutes + s.slot.buffer} мин за всички услуги.</p>
-        <div class="svc-ed small muted"><span>Име</span><span>Мин</span><span>Цена</span><span></span></div>
-        <div id="svc-list">${(s.services || []).map((x) => svcEdRow(x, s.calendars || [])).join('')}</div>
-        <button class="btn sec mini" id="svc-add" type="button">＋ Услуга</button>
-      </div></details>
-      <details class="sec"><summary>Вход и приложение</summary><div>
-        <label class="tick"><input type="checkbox" id="s-pin" ${s.pinLogin ? 'checked' : ''}><span>Вход с телефон и ПИН<small class="muted" style="display:block">Клиентът си избира 4-цифрен ПИН при регистрацията и влиза с него от всеки телефон — без кодове по Viber или имейл. Забравен ПИН: Клиенти → „Нулирай ПИН“.</small></span></label>
-        <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
-        <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Активност за треньора<small class="muted" style="display:block">В приложението за Android клиентът може да свърже Health Connect: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
-        <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
-      </div></details>
+      <h4 class="adm-grp">Клиенти</h4>
       <details class="sec" data-own><summary>Покана на клиенти</summary><div>
         <p class="small muted">Приложението е едно за всички студиа. Клиентът го сваля, въвежда <b>кода на вашето студио</b> и после вижда <b>само вашето</b> студио (помни се). Кодът не е парола — това е адресът на студиото.</p>
         <div class="copy"><span style="flex:1"><b>Код:</b> ${esc(STUDIO)}</span></div>
@@ -3852,23 +4190,14 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         <button class="btn" id="nt-send">Изпрати известието</button>
         <button class="btn sec" id="nt-clear">Махни известието</button>
       </div></details>
-      <details class="sec"><summary>Студио и външен вид</summary><div>
-        ${f('b-name2', 'Име на студиото', s.brand.name)}${f('b-tag', 'Подзаглавие', s.brand.tagline)}
-        <div class="row">${f('b-color', 'Цвят', s.brand.color, 'color')}${f('b-price', 'Цена на час', s.price, 'number', 'min=0 step=0.01')}${f('b-cur', 'Валута', s.currency, 'text', 'maxlength=3')}</div>
-        <label class="f">Лого (PNG/JPG, квадратно)<input id="b-logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-        ${f('b-addr', 'Адрес', s.address)}${f('b-map', 'Линк към карта (Google Maps)', s.mapUrl, 'url')}${f('b-phone', 'Телефон на студиото', s.phone, 'tel')}
-        <label class="f">Текст на началната страница<textarea id="t-hero">${esc(s.texts.hero)}</textarea></label>
-        <label class="f">Послание / съобщение (подчертано)<textarea id="t-msg">${esc(s.texts.message)}</textarea></label>
-        <label class="f">Условия и правила на студиото<textarea id="t-terms">${esc(s.texts.terms)}</textarea></label>
-        <label class="f">XEMS код на студиото (Моите цели и план, Хранене, Профил за тренировките) — празно = изключено<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
-        <label class="f">За нас (долу на страницата, до 600 знака)<textarea id="t-about" maxlength="600" style="min-height:70px">${esc(s.texts.about || '')}</textarea></label>
-        ${f('so-web', 'Уебсайт', (s.social || {}).web, 'url', 'placeholder="https://…"')}${f('so-fb', 'Facebook', (s.social || {}).facebook, 'url', 'placeholder="https://facebook.com/…"')}${f('so-ig', 'Instagram', (s.social || {}).instagram, 'url', 'placeholder="https://instagram.com/…"')}
-        <label class="f">Страници в „Информация“ (до 3, по една на ред: заглавие | https://адрес), напр. „Чести въпроси | https://…“<textarea id="t-links" style="min-height:70px">${esc((s.links || []).map((l) => `${l.title} | ${l.url}`).join('\n'))}</textarea></label>
+      <details class="sec"><summary>Вход и приложение</summary><div>
+        <label class="tick"><input type="checkbox" id="s-pin" ${s.pinLogin ? 'checked' : ''}><span>Вход с телефон и ПИН<small class="muted" style="display:block">Клиентът си избира 4-цифрен ПИН при регистрацията и влиза с него от всеки телефон — без кодове по Viber или имейл. Забравен ПИН: Клиенти → „Нулирай ПИН“.</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Активност за треньора<small class="muted" style="display:block">В приложението за Android клиентът може да свърже Health Connect: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
+        <label class="f">XEMS код (цели, план и хранене от XEMS; празно — изключено)<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
       </div></details>
-      <details class="sec" data-own><summary>Почивни дни</summary><div>
-        <div class="row">${f('c-day', 'Дата', '', 'date')}<button class="btn mini" id="c-add" style="flex:none;margin-top:28px">Добави</button></div>
-        <div id="c-days" class="small" style="margin-top:8px">${(s.closed || []).filter((d) => d >= todayYmd()).map((d) => `<span class="chip">${esc(d.split('-').reverse().join('.'))} <button class="link" data-rmday="${d}">×</button></span>`).join(' ') || '<span class="muted">Няма.</span>'}</div>
-      </div></details>
+      <h4 class="adm-grp">Връзки и сигурност</h4>
       <details class="sec"><summary>Google Calendar ${g.calendarError ? (g.calendarError === 'none' ? '' : '!') : '✓'}</summary><div>
         <ol class="small"><li>Google Calendar (компютър) → настройки на календара → <b>Споделяне с конкретни хора</b>.</li>
         <li>Добави този имейл с право <b>„Промяна на събития“</b>:</li></ol>
@@ -3895,6 +4224,11 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     dirty(false);
     const touched = (e) => { if (!e.target.closest('[data-own], #s-bar')) dirty(true); };
     body.oninput = touched; body.onchange = touched;
+    admHints(body);
+    brandLogo($('b-logo-prev'));
+    if (!$('t-about').value && s.texts.hero) $('t-about').value = s.texts.hero;   // the old home-page text becomes «За нас» (it is shown there)
+    if ($('lk-add')) $('lk-add').onclick = (e) => { $('lk-list').insertAdjacentHTML('beforeend', lkRow({})); $('lk-list').lastElementChild.querySelector('input').focus(); if ($('lk-list').children.length >= 3) e.target.remove(); dirty(true); };
+    $('lk-list').onclick = (e) => { const x = e.target.closest('[data-lk-rm]'); if (x) { x.closest('.lk-ed').remove(); dirty(true); } };
     $('s-undo').onclick = () => { admSettings(); toast('Промените са отказани'); };
     $('s-break').onclick = () => { body.querySelectorAll('[data-second]').forEach((r) => r.classList.remove('hidden')); };
     $('s-copy').onclick = () => {
@@ -3919,7 +4253,63 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     $('cal-list').onclick = (e) => { const x = e.target.closest('[data-cal-rm]'); if (x) { x.closest('.cal-ed').remove(); syncCalSel(); dirty(true); } };
     $('cal-list').addEventListener('input', syncCalSel);
     $('svc-add').onclick = () => { $('svc-list').insertAdjacentHTML('beforeend', svcEdRow({ id: '', name: '', minutes: s.slot.minutes, price: s.price }, edCals())); $('svc-list').lastElementChild.querySelector('input').focus();  dirty(true); };
-    $('svc-list').onclick = (e) => { const x = e.target.closest('[data-svc-rm]'); if (x) { x.closest('.svc-ed').remove(); dirty(true); } };
+    const moveUp = (row) => { const pr = row.previousElementSibling; if (pr) { pr.before(row); row.classList.remove('moved'); void row.offsetWidth; row.classList.add('moved'); dirty(true); } };
+    $('svc-list').onclick = async (e) => {
+      const x = e.target.closest('[data-svc-rm]'); if (x) { x.closest('.svc-ed').remove(); dirty(true); return; }
+      if (e.target.closest('[data-up]')) { moveUp(e.target.closest('.svc-ed')); return; }
+      const fa = e.target.closest('[data-faq-add]'); if (fa) { const l = fa.previousElementSibling; l.insertAdjacentHTML('beforeend', faqRow({})); l.lastElementChild.querySelector('input').focus(); dirty(true); return; }
+      const fr = e.target.closest('[data-faq-rm]'); if (fr) { fr.closest('.faq-ed').remove(); dirty(true); return; }
+      const a = e.target.closest('[data-ph]'); if (!a) return;
+      const row = a.closest('.svc-ed'), n = Number(a.closest('.svc-ph-it').dataset.n);
+      if (a.dataset.ph === 'rm') { setSvcPhoto(row, n, 0); dirty(true); return; }
+      const d = await reframe({ kind: 'svc', id: row.dataset.id, n });
+      if (d) setSvcPhoto(row, n, d.v);
+    };
+    const upImg = async (src, body2, crop) => {   // the editor (banner 2:1, a service's photo 4:3 — as they are shown), then up at once
+      const ban = body2.kind === 'banner';
+      const ed = await editImage({ src, crop, ratio: ban ? [2, 1] : [4, 3], out: ban ? [1200, 600] : [1200, 900] });
+      if (!ed) return null;
+      const r = await aapi('POST', 'admin/image', { ...body2, dataUrl: ed.dataUrl, orig: ed.orig, crop: ed.crop });
+      if (r.status !== 200) { toast('Снимката не се качи.'); return null; }
+      toast('Снимката е запазена ✓'); return r.d;
+    };
+    const reframe = async (body2) => {   // frame an uploaded photo again, from its kept original
+      const q = `studio=${encodeURIComponent(STUDIO)}&kind=${body2.kind}&id=${encodeURIComponent(body2.id)}&n=${body2.n || 0}&o=1`;
+      const o = await fetch(`${API}/api/s/image?${q}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      if (!o) { toast('Оригиналът липсва — качете снимката отново.'); return null; }
+      return upImg(o.dataUrl, body2, o.crop);
+    };
+    const setSvcPhoto = (row, n, v) => {   // keep the row's photo list and its tile in step
+      const pg = row.querySelector('.svc-pg'), ph = JSON.parse(pg.dataset.photos || '[]');
+      while (ph.length < n) ph.push(0); ph[n] = v; pg.dataset.photos = JSON.stringify(ph);
+      row.querySelector(`.svc-ph-it[data-n="${n}"]`).outerHTML = svcPhTile(row.dataset.id, n, v);
+    };
+    $('svc-list').onchange = async (e) => {   // a service's photo: the editor, then up at once, kept in its row
+      const inp = e.target.closest('[data-svc-photo]'); if (!inp || !inp.files[0]) return;
+      e.stopPropagation();
+      const row = inp.closest('.svc-ed'), n = Number(inp.dataset.svcPhoto), f = inp.files[0]; inp.value = '';
+      const d = await upImg(f, { kind: 'svc', id: row.dataset.id, n });
+      if (d) setSvcPhoto(row, n, d.v);
+    };
+    $('bn-list').onclick = async (e) => {
+      const x = e.target.closest('[data-bn-rm]'); if (x) { x.closest('.bn-ed').remove(); dirty(true); return; }
+      if (e.target.closest('[data-up]')) { moveUp(e.target.closest('.bn-ed')); return; }
+      const t = e.target.closest('[data-bn-edit]'); if (!t) return;
+      const row = t.closest('.bn-ed'), d = await reframe({ kind: 'banner', id: row.dataset.id });
+      if (!d) return;
+      row.dataset.v = d.v; const im = row.querySelector('img'); im.src = im.src.replace(/&v=\d+/, '&v=' + d.v);
+    };
+    if ($('bn-add')) $('bn-add').onchange = async (e) => {
+      e.stopPropagation();
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+      const used = [...document.querySelectorAll('#bn-list .bn-ed')].map((r) => r.dataset.id);
+      const id = ['b1', 'b2', 'b3'].find((x) => !used.includes(x)) || 'b' + Date.now() % 1e6;
+      const d = await upImg(f, { kind: 'banner', id });
+      if (!d) return;
+      const b = (d.settings && d.settings.banners || []).find((x) => x.id === id) || { id, v: d.v, link: '' };
+      $('bn-list').insertAdjacentHTML('beforeend', bnRow(b, (adm.state.settings.services || [])));
+      if ($('bn-list').children.length >= 3) e.target.closest('label').remove();
+    };
     const copyText = (t) => { try { navigator.clipboard.writeText(t); toast('Копирано'); } catch (_) { toast('Копирай ръчно'); } };
     $('inv-copy-link').onclick = () => copyText($('inv-link').textContent);
     $('inv-copy-msg').onclick = () => copyText($('inv-msg').value);
@@ -3969,18 +4359,20 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         slot: { minutes: num('s-min'), buffer: num('s-buf'), step: 0 }, hours,
         rules: { minNoticeMin: Math.round(num('r-notice') * 60), daysAhead: num('r-ahead'), maxPerDay: num('r-day'), maxUpcoming: num('r-up'), freeCancelHours: num('r-free'), reminderHours: num('r-rem') },
         guarantee: $('r-g').value, viber: $('r-viber').checked, listed: $('s-listed').checked,
-        brand: { ...s.brand, name: $('b-name2').value, tagline: $('b-tag').value, color: $('b-color').value },
+        brand: { ...s.brand, name: $('b-name2').value, color: $('b-color').value },
         price: num('b-price'), currency: $('b-cur').value.toUpperCase(), address: $('b-addr').value, mapUrl: $('b-map').value, phone: $('b-phone').value,
-        texts: { hero: $('t-hero').value, message: $('t-msg').value, terms: $('t-terms').value, about: $('t-about').value },
-        social: { web: $('so-web').value.trim(), facebook: $('so-fb').value.trim(), instagram: $('so-ig').value.trim() },
+        texts: { hero: s.texts.hero || '', message: '', terms: $('t-terms').value, about: $('t-about').value },
+        social: { web: socUrl($('so-web').value, ''), facebook: socUrl($('so-fb').value, 'https://facebook.com/'), instagram: socUrl($('so-ig').value, 'https://instagram.com/'),
+          viber: $('so-vb').value.trim(), whatsapp: $('so-wa').value.trim(), telegram: $('so-tg').value.trim().replace(/^(https?:\/\/)?(t\.me\/|telegram\.me\/)?@?/i, '').replace(/[/?].*$/, '') },
+        banners: [...body.querySelectorAll('#bn-list .bn-ed')].map((r) => ({ id: r.dataset.id, v: Number(r.dataset.v), link: r.querySelector('select').value })),
         xems: $('t-xems').value.trim().toLowerCase(),
-        links: $('t-links').value.split('\n').map((l) => l.split('|')).filter((p) => p.length >= 2).map((p) => ({ title: p[0].trim(), url: p.slice(1).join('|').trim() })),
+        links: [...body.querySelectorAll('#lk-list .lk-ed')].map((r) => ({ title: r.querySelector('[data-f=t]').value.trim(), url: socUrl(r.querySelector('[data-f=u]').value, '') })).filter((l) => l.title && l.url),
         google: { calendarId: $('g-id').value.trim() },
         pinLogin: $('s-pin').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, activity: $('s-act').checked,
         calendars: edCals(),
         services: [...body.querySelectorAll('#svc-list .svc-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value,
           minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')),
-          calendar: r.querySelector('[data-f=cal]') ? r.querySelector('[data-f=cal]').value : '' })).filter((x) => x.name.trim()),
+          calendar: r.querySelector('[data-f=cal]') ? r.querySelector('[data-f=cal]').value : '', ...svcPage(r) })).filter((x) => x.name.trim()),
       });
       adm.state = (await aapi('GET', 'admin/state')).d;
       admSettings();
@@ -3990,9 +4382,247 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   function svcEdRow(x, cals) {
     return `<div class="svc-ed" data-id="${esc(x.id)}"><input data-f="name" value="${esc(x.name)}" placeholder="напр. EMS тренировка" maxlength="60">
       <input data-f="min" type="number" min="10" max="240" value="${esc(x.minutes)}"><input data-f="price" type="number" min="0" step="0.01" value="${esc(x.price)}">
-      <button class="link" type="button" data-svc-rm aria-label="Махни">×</button>
-      <select data-f="cal" aria-label="Календар" data-v="${esc(x.calendar || '')}" class="${cals && cals.length > 1 ? '' : 'hidden'}">${calOpts(cals || [], x.calendar)}</select></div>`;
+      <button class="link mv" type="button" data-up aria-label="По-нагоре">${ic('up')}</button><button class="link" type="button" data-svc-rm aria-label="Махни">×</button>
+      <select data-f="cal" aria-label="Календар" data-v="${esc(x.calendar || '')}" class="${cals && cals.length > 1 ? '' : 'hidden'}">${calOpts(cals || [], x.calendar)}</select>
+      <details class="svc-pg" data-photos="${esc(JSON.stringify(x.photos || []))}"><summary>Страница на услугата</summary>
+        <label class="f">Кратко (един ред под името)<input data-f="about" maxlength="160" value="${esc(x.about || '')}"></label>
+        <label class="f">Описание<textarea data-f="text" rows="5" maxlength="4000">${esc(x.text || '')}</textarea></label>
+        <label class="f">Ефекти (по един на ред)<textarea data-f="effects" rows="4" maxlength="2000">${esc(x.effects || '')}</textarea></label>
+        <p class="f-lab">Чести въпроси</p>
+        <div class="faq-list">${(x.faq || []).map(faqRow).join('')}</div>
+        <button class="btn sec mini" type="button" data-faq-add>＋ Въпрос</button>
+        ${x.id ? `<div class="svc-ph">${[0, 1, 2].map((n) => svcPhTile(x.id, n, x.photos && x.photos[n])).join('')}</div>
+        <p class="small muted">До 3 снимки, изрязват се до 4 : 3 (1200 × 900); първата се показва в списъка с услугите.</p>` : '<p class="small muted">Снимките — след като запазите услугата.</p>'}
+      </details></div>`;
   }
+  function faqRow(q) {   // a question and its answer
+    return `<div class="faq-ed"><input data-q value="${esc(q.q || '')}" placeholder="Въпрос" maxlength="200"><button class="link" type="button" data-faq-rm aria-label="Махни въпроса">×</button><textarea data-a rows="2" maxlength="1200" placeholder="Отговор">${esc(q.a || '')}</textarea></div>`;
+  }
+  /* one photo tile of a service: empty — tap to add; with a photo — tap it to frame it again, × to take it off */
+  function svcPhTile(id, n, v) {
+    return v
+      ? `<div class="svc-ph-it has" data-n="${n}"><button type="button" class="svc-ph-img" data-ph="edit" aria-label="Нагласи снимка ${n + 1}"><img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(id)}&n=${n}&v=${v}"><span class="ph-ed">${ic('crop')}</span></button>
+        <button type="button" class="svc-ph-x" data-ph="rm" aria-label="Махни снимка ${n + 1}">×</button></div>`
+      : `<label class="svc-ph-it" data-n="${n}"><span>${ic('plus')}${n ? 'Снимка' : 'Основна'}</span><input type="file" accept="image/*" data-svc-photo="${n}" hidden></label>`;
+  }
+  /* the service's page fields from its row (the photos stay as uploaded) */
+  function svcPage(r) {
+    const v = (k) => r.querySelector(`[data-f=${k}]`).value.trim();
+    const faq = [...r.querySelectorAll('.faq-ed')].map((e) => ({ q: e.querySelector('[data-q]').value.trim(), a: e.querySelector('[data-a]').value.trim() })).filter((q) => q.q && q.a);
+    return { about: v('about'), text: v('text'), effects: v('effects'), faq, photos: JSON.parse(r.querySelector('.svc-pg').dataset.photos || '[]') };
+  }
+  /* a social link as typed — «@name», «name», «site.com/…» or a full address — becomes a full https address */
+  function socUrl(v, base) {
+    v = String(v || '').trim();
+    if (!v) return '';
+    if (/^https?:\/\//i.test(v)) return v;
+    if (base && /^@?[\w.\-]+$/.test(v) && !/\.(com|net|org|bg|eu|app)$/i.test(v)) return base + v.replace(/^@/, '');
+    return 'https://' + v.replace(/^\/+/, '');
+  }
+  function lkRow(l) {   // a page in «Информация»: its title and address
+    return `<div class="lk-ed"><input data-f="t" value="${esc(l.title || '')}" placeholder="Заглавие, напр. Чести въпроси" maxlength="40"><input data-f="u" value="${esc(l.url || '')}" inputmode="url" autocapitalize="none" placeholder="адрес (връзка)"><button class="link" type="button" data-lk-rm aria-label="Махни">×</button></div>`;
+  }
+  /* a long explanation goes behind (i): a short label stays, the text opens on a tap (QUALITY_RULES: explanations behind (i)) */
+  function admHints(root) {
+    root.querySelectorAll('details.sec p.small.muted').forEach((p) => {
+      if (p.textContent.trim().length < 70 || p.closest('.hint')) return;
+      const d = document.createElement('details'); d.className = 'hint';
+      d.innerHTML = `<summary>${ic('info')}<span>Как работи</span></summary>`;
+      p.replaceWith(d); d.appendChild(p);
+    });
+    root.querySelectorAll('label.tick small.muted').forEach((sm) => {
+      if (sm.textContent.trim().length < 50) return;
+      const lab = sm.closest('label'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'tick-i'; b.setAttribute('aria-label', 'Обяснение'); b.setAttribute('aria-expanded', 'false'); b.innerHTML = ic('info');
+      sm.classList.add('tick-t'); lab.classList.add('has-i'); lab.after(b);
+      b.onclick = () => { const on = !lab.classList.contains('show'); lab.classList.toggle('show', on); b.setAttribute('aria-expanded', String(on)); };
+    });
+  }
+  /* the brand colour from the logo: the most common lively colour (not white, black or grey) */
+  async function logoColor(url) {
+    try {
+      const im = await loadPic(url), c = document.createElement('canvas'); c.width = c.height = 48;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 48, 48);
+      const p = g.getImageData(0, 0, 48, 48).data, bins = new Map();
+      for (let i = 0; i < p.length; i += 4) {
+        if (p[i + 3] < 200) continue;
+        const r = p[i], gg = p[i + 1], b = p[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+        if (mx < 40 || mx - mn < 50) continue;   // dark, white or grey
+        const k = ((r >> 5) << 6) | ((gg >> 5) << 3) | (b >> 5), e = bins.get(k) || [0, 0, 0, 0];
+        e[0] += r; e[1] += gg; e[2] += b; e[3]++; bins.set(k, e);
+      }
+      let best = null; bins.forEach((e) => { if (!best || e[3] > best[3]) best = e; });
+      if (!best || best[3] < 20) return '';
+      return '#' + best.slice(0, 3).map((v) => Math.round(v / best[3]).toString(16).padStart(2, '0')).join('');
+    } catch (_) { return ''; }
+  }
+  function bnRow(b, svcs) {
+    return `<div class="bn-ed" data-id="${esc(b.id)}" data-v="${esc(b.v)}"><button type="button" class="bn-th" data-bn-edit aria-label="Нагласи банера"><img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=banner&id=${encodeURIComponent(b.id)}&n=0&v=${b.v}"><span class="ph-ed">${ic('crop')}</span></button>
+      <select aria-label="При докосване"><option value="">Без връзка</option><option value="offers"${b.link === 'offers' ? ' selected' : ''}>Подаръци и оферти</option>${svcs.filter((x) => x.id).map((x) => `<option value="svc:${esc(x.id)}"${b.link === 'svc:' + x.id ? ' selected' : ''}>Услуга: ${esc(x.name)}</option>`).join('')}</select>
+      <button class="link mv" type="button" data-up aria-label="По-напред">${ic('up')}</button><button class="link" type="button" data-bn-rm aria-label="Махни">×</button></div>`;
+  }
+  /* ── the photo editor (owner, 2026-12): on upload the picture is turned upright, cleaned up and shrunk on its own; the admin
+     only frames it — drag, pinch with two fingers, the mouse wheel, or the − / + buttons and the slider; turn by 90°.
+     opts: { src: File | dataURL, ratio: [w, h], out: [W, H], png: keep transparency (logo), enh: auto-enhance on, crop: a saved framing }
+     → Promise<{ dataUrl, orig, crop } | null>. The original (≤ 1600 px) goes with it, so the framing can be changed later. ── */
+  function loadPic(src) {
+    return new Promise((ok, no) => {
+      const img = new Image();
+      const url = typeof src === 'string' ? src : URL.createObjectURL(src);
+      img.onload = () => { if (typeof src !== 'string') URL.revokeObjectURL(url); ok(img); };   // browsers turn a phone photo upright by its EXIF themselves
+      img.onerror = no;
+      img.src = url;
+    });
+  }
+  /* a dull photo gets more contrast (to its 0.5 %…99.5 % tones, at most ×1.35, around its mean) and a little more colour */
+  function enhancePic(cv) {
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data, hist = new Uint32Array(256);
+    const step = Math.max(1, Math.floor(p.length / 4 / 60000)) * 4;
+    let n = 0;
+    for (let i = 0; i < p.length; i += step) { if (p[i + 3] < 128) continue; hist[(p[i] * 77 + p[i + 1] * 151 + p[i + 2] * 28) >> 8]++; n++; }
+    if (!n) return false;
+    let lo = 0, hi = 255, acc = 0;
+    while (lo < 255 && (acc += hist[lo]) < n * 0.005) lo++;
+    acc = 0; while (hi > 0 && (acc += hist[hi]) < n * 0.005) hi--;
+    let used = 0, sum = 0; for (let v = 0; v < 256; v++) { if (hist[v] > n * 0.0005) used++; sum += v * hist[v]; }
+    if (used < 64 || hi - lo >= 235 || hi <= lo) return false;   // a drawing or a logo (few tones), or a good photo: left alone
+    const gain = Math.min(1.35, 255 / (hi - lo)), mid = sum / n, sat = 1.06;   // more contrast around its own mean: it gets no lighter or darker
+    const lut = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++) lut[v] = mid + (v - mid) * gain;
+    for (let i = 0; i < p.length; i += 4) {
+      const r = lut[p[i]], gg = lut[p[i + 1]], b = lut[p[i + 2]], l = (r * 77 + gg * 151 + b * 28) >> 8;
+      p[i] = l + (r - l) * sat; p[i + 1] = l + (gg - l) * sat; p[i + 2] = l + (b - l) * sat;
+    }
+    g.putImageData(d, 0, 0);
+    return true;
+  }
+  async function editImage(opts) {
+    let img;
+    try { img = await loadPic(opts.src); } catch (_) { toast('Снимката не се отвори (JPG, PNG или WebP).'); return null; }
+    const long = 1600, k0 = Math.min(1, long / Math.max(img.naturalWidth, img.naturalHeight));
+    const base = document.createElement('canvas');   // the original, ≤ 1600 px: what is kept and framed
+    base.width = Math.round(img.naturalWidth * k0); base.height = Math.round(img.naturalHeight * k0);
+    const bg = base.getContext('2d'); bg.imageSmoothingQuality = 'high'; bg.drawImage(img, 0, 0, base.width, base.height);
+    const [RW, RH] = opts.ratio, [OW, OH] = opts.out;
+    const c0 = opts.crop || {};
+    const st = { rot: c0.rot || 0, enh: opts.crop ? Boolean(c0.enh) : opts.enh !== false, s: c0.s || 0, x: c0.x ?? 0.5, y: c0.y ?? 0.5 };
+    let src = base, enhanced = null, didEnh = false;
+    const turned = () => {   // the original turned by st.rot, enhanced when asked
+      const t = document.createElement('canvas'), q = st.rot % 180;
+      t.width = q ? base.height : base.width; t.height = q ? base.width : base.height;
+      const g = t.getContext('2d'); g.translate(t.width / 2, t.height / 2); g.rotate(st.rot * Math.PI / 180); g.drawImage(base, -base.width / 2, -base.height / 2);
+      return t;
+    };
+    const rebuild = () => {
+      src = turned();
+      if (st.enh) { enhanced = src; didEnh = enhancePic(enhanced); }
+    };
+    rebuild();
+    // scale s = the picture's width in frame widths; (x, y) = its centre in frame units (0…1)
+    const cover = () => Math.max(1, (RH / RW) * (src.width / src.height));   // the picture fills the frame
+    const contain = () => Math.min(1, (RH / RW) * (src.width / src.height));   // all of it inside the frame
+    if (!st.s) st.s = opts.fit ? contain() : cover();
+    const clamp = () => {
+      st.s = Math.min(cover() * 6, Math.max(contain(), st.s));
+      const w = st.s, h = st.s * (src.height / src.width) * (RW / RH);   // in frame units
+      const fit = (c, size) => (size >= 1 ? Math.min(size / 2, Math.max(1 - size / 2, c)) : Math.min(1 - size / 2, Math.max(size / 2, c)));
+      st.x = fit(st.x, w); st.y = fit(st.y, h);
+    };
+    clamp();
+    const draw = (g, W, H) => {   // what the frame shows: the picture, and where it does not reach, a soft blurred copy of it
+      const w = st.s * W, h = w * (src.height / src.width);
+      g.clearRect(0, 0, W, H);
+      if (w < W - 0.5 || h < H - 0.5) {
+        if (opts.png) { /* the logo: transparent around it */ } else {
+          const t = document.createElement('canvas'); t.width = 24; t.height = Math.max(1, Math.round(24 * H / W));
+          const tg = t.getContext('2d'), cs = Math.max(W / src.width, H / src.height);
+          tg.drawImage(src, (W - src.width * cs) / 2 * 24 / W, (H - src.height * cs) / 2 * 24 / W, src.width * cs * 24 / W, src.height * cs * 24 / W);
+          g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, W, H);
+          g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 0, W, H);
+        }
+      }
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(src, st.x * W - w / 2, st.y * H - h / 2, w, h);
+    };
+    return new Promise((done) => {
+      const el = document.createElement('div');
+      el.className = 'ied';
+      el.innerHTML = `<div class="ied-box" role="dialog" aria-modal="true" aria-label="Нагласете снимката">
+        <div class="ied-top"><button type="button" class="ied-tx" data-ie="no">Отказ</button><b>Нагласете снимката</b><button type="button" class="ied-tx ok" data-ie="ok">Готово</button></div>
+        <div class="ied-frame${opts.png ? ' chk' : ''}" style="aspect-ratio:${RW} / ${RH}"><canvas></canvas><i class="ied-grid"></i></div>
+        <p class="ied-hint">Плъзнете · два пръста или колелце — мащаб</p>
+        <div class="ied-zoom"><button type="button" data-ie="out" aria-label="По-далеч">${ic('minus')}</button><input type="range" min="0" max="1000" aria-label="Мащаб"><button type="button" data-ie="in" aria-label="По-близо">${ic('plus')}</button></div>
+        <div class="ied-tools"><button type="button" data-ie="rot">${ic('rotate')}Завърти</button><button type="button" data-ie="fit">${ic('expand')}Цялата</button>
+          ${opts.png ? '' : `<button type="button" data-ie="enh" aria-pressed="${st.enh}">${ic('wand')}Подобри</button>`}</div>
+      </div>`;
+      document.body.appendChild(el);
+      document.body.classList.add('ied-on');
+      const fr = el.querySelector('.ied-frame'), cv = fr.querySelector('canvas'), rng = el.querySelector('input[type=range]');
+      const lg = (v) => Math.log(v), zmin = () => contain(), zmax = () => cover() * 6;
+      const syncRange = () => { rng.value = Math.round(1000 * (lg(st.s) - lg(zmin())) / Math.max(1e-6, lg(zmax()) - lg(zmin()))); };
+      let raf = 0;
+      const paint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+        const r = fr.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+        const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        draw(cv.getContext('2d'), W, H); syncRange();
+      }); };
+      const zoomAt = (f, px, py) => {   // zoom by f around a point of the frame (0…1): that point stays under the finger
+        const s0 = st.s; st.s *= f; clamp(); const k = st.s / s0;
+        st.x = px + (st.x - px) * k; st.y = py + (st.y - py) * k; clamp(); paint();
+      };
+      const rel = (e) => { const r = fr.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+      const pts = new Map(); let last = null;
+      fr.addEventListener('pointerdown', (e) => { try { fr.setPointerCapture(e.pointerId); } catch (_) {} pts.set(e.pointerId, rel(e)); last = null; e.preventDefault(); });
+      fr.addEventListener('pointermove', (e) => {
+        if (!pts.has(e.pointerId)) return;
+        const prev = pts.get(e.pointerId); pts.set(e.pointerId, rel(e));
+        if (pts.size === 1) { const [x, y] = rel(e); st.x += x - prev[0]; st.y += y - prev[1]; clamp(); paint(); return; }
+        const [a, b] = [...pts.values()];
+        const dist = Math.hypot(a[0] - b[0], (a[1] - b[1]) * RH / RW), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        if (last) { st.x += mid[0] - last.mid[0]; st.y += mid[1] - last.mid[1]; if (last.dist > 0.01) zoomAt(dist / last.dist, mid[0], mid[1]); else { clamp(); paint(); } }
+        last = { dist, mid };
+      });
+      const up = (e) => { pts.delete(e.pointerId); last = null; };
+      fr.addEventListener('pointerup', up); fr.addEventListener('pointercancel', up);
+      fr.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = rel(e); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), x, y); }, { passive: false });
+      rng.addEventListener('input', () => { const s1 = Math.exp(lg(zmin()) + (rng.value / 1000) * (lg(zmax()) - lg(zmin()))); zoomAt(s1 / st.s, 0.5, 0.5); });
+      const keys = (e) => {
+        const m = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key];
+        if (m) { st.x += m[0]; st.y += m[1]; clamp(); paint(); e.preventDefault(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(1.15, 0.5, 0.5); else if (e.key === '-') zoomAt(1 / 1.15, 0.5, 0.5);
+        else if (e.key === 'Escape') finish(false); else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') finish(true);
+      };
+      document.addEventListener('keydown', keys);
+      const ro = new ResizeObserver(paint); ro.observe(fr);
+      const finish = (ok) => {
+        document.removeEventListener('keydown', keys); ro.disconnect();
+        el.classList.add('out'); document.body.classList.remove('ied-on'); setTimeout(() => el.remove(), 220);
+        if (!ok) { done(null); return; }
+        const out = document.createElement('canvas'); out.width = OW; out.height = OH;
+        draw(out.getContext('2d'), OW, OH);
+        let q = 0.86, url = opts.png ? out.toDataURL('image/png') : out.toDataURL('image/jpeg', q);
+        if (opts.png && url.length > 540000) url = out.toDataURL('image/jpeg', (q = 0.86));
+        while (!url.startsWith('data:image/png') && url.length > 700000 && q > 0.45) { q -= 0.1; url = out.toDataURL('image/jpeg', q); }
+        let oq = 0.82, orig = base.toDataURL('image/jpeg', oq);
+        while (orig.length > 880000 && oq > 0.45) { oq -= 0.12; orig = base.toDataURL('image/jpeg', oq); }
+        done({ dataUrl: url, orig: opts.png ? '' : orig, crop: { s: st.s, x: st.x, y: st.y, rot: st.rot, enh: st.enh } });
+      };
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ie]'); if (!b) return;
+        const a = b.dataset.ie;
+        if (a === 'ok' || a === 'no') finish(a === 'ok');
+        else if (a === 'in' || a === 'out') zoomAt(a === 'in' ? 1.2 : 1 / 1.2, 0.5, 0.5);
+        else if (a === 'rot') { st.rot = (st.rot + 90) % 360; rebuild(); st.s = cover(); st.x = st.y = 0.5; clamp(); paint(); }
+        else if (a === 'fit') { st.s = Math.abs(st.s - contain()) < 1e-3 ? cover() : contain(); st.x = st.y = 0.5; clamp(); paint(); }
+        else if (a === 'enh') { st.enh = !st.enh; b.setAttribute('aria-pressed', st.enh); rebuild(); clamp(); paint(); if (st.enh && !didEnh) toast('Снимката е добра — няма какво да се подобри.'); }
+      });
+      paint();
+      el.querySelector('[data-ie=ok]').focus();
+    });
+  }
+
   const calOpts = (cals, v) => cals.map((c, i) => `<option value="${esc(c.id)}"${c.id === v || (!v && !i) ? ' selected' : ''}>Календар: ${esc(c.name || '—')}</option>`).join('');
   function calEdRow(c) {
     return `<div class="cal-ed" data-id="${esc(c.id)}"><input data-f="name" value="${esc(c.name)}" placeholder="напр. Процедури" maxlength="40">
@@ -4016,24 +4646,18 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     return r;
   }
   /* the logo: made square and small on the phone (≤ 512 px), then sent */
-  function uploadLogo(e) {
+  async function uploadLogo(e) {   // the editor (square, transparency kept), then up
     const file = e.target.files && e.target.files[0];
+    e.target.value = '';
     if (!file) return;
-    const img = new Image();
-    img.onload = async () => {
-      const size = Math.min(512, Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = c.height = size;
-      const x = c.getContext('2d');
-      const k = size / Math.max(img.width, img.height);
-      x.drawImage(img, (size - img.width * k) / 2, (size - img.height * k) / 2, img.width * k, img.height * k);
-      const dataUrl = c.toDataURL('image/png');
-      const r = await aapi('POST', 'admin/logo', { dataUrl: dataUrl.length > 540000 ? c.toDataURL('image/jpeg', 0.85) : dataUrl });
-      URL.revokeObjectURL(img.src);
-      if (r.status === 200) { adm.state.settings = r.d.settings; cfg = { ...cfg, brand: r.d.settings.brand }; save('cfg', cfg); renderStudio(); brandLogo($('a-logo')); toast('Логото е качено ✓'); }
-      else toast('Логото не се качи (до 400 KB, PNG/JPG).');
-    };
-    img.src = URL.createObjectURL(file);
+    const ed = await editImage({ src: file, ratio: [1, 1], out: [512, 512], png: true, enh: false, fit: true });
+    if (!ed) return;
+    const r = await aapi('POST', 'admin/logo', { dataUrl: ed.dataUrl });
+    const col = r.status === 200 ? await logoColor(ed.dataUrl) : '';
+    if (col && $('b-color') && $('b-color').value.toLowerCase() !== col) { $('b-color').value = col; $('b-color').dispatchEvent(new Event('input', { bubbles: true })); toast('Цветът е взет от логото — натиснете Запази'); }
+    if ($('b-logo-prev')) setTimeout(() => brandLogo($('b-logo-prev')), 50);
+    if (r.status === 200) { adm.state.settings = r.d.settings; cfg = { ...cfg, brand: r.d.settings.brand }; save('cfg', cfg); renderStudio(); brandLogo($('a-logo')); toast('Логото е качено ✓'); }
+    else toast('Логото не се качи (до 400 KB, PNG/JPG).');
   }
 
   /* ── start: the cached copy at once, then fresh ── */
@@ -4474,7 +5098,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const status = f.now >= f.target ? 'Целта за седмицата е изпълнена.'
       : inWeek ? `Записан${inWeek > 1 ? 'и' : ''}: ${booked.filter((x) => x.t < mon + 7 * 864e5).map((x) => dayName(x.t) + ' · ' + x.h.time.slice(11)).join(', ')}`
       : `Още ${f.target - f.now} за целта.`;
-    let html = `<h3>Моите цели и план</h3>${goalsCard()}
+    let html = `<h3>План</h3>${goalsCard()}
       <div class="xweek">${ring(f.now, f.target)}<div><b>Тази седмица</b><small>${esc(status)}</small>
         <div class="xbadges">${f.rhythm >= 2 ? `<span class="xbadge">Ритъм · ${f.rhythm} седмици</span>` : ''}${f.course
           ? `<span class="xbadge">${esc(f.course.name)} · ${f.course.n >= f.course.of ? 'курсът е завършен' : f.course.n + ' от ' + f.course.of}</span>` : ''}</div></div></div>`;
@@ -4505,7 +5129,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       tip('egg', 'До час след нея — протеин' + (fp.meal ? ', около ' + fp.meal + ' г' : '') + '.', 'Кисело мляко, яйца, извара, риба или пилешко.') +
       tip('check', GOAL_TIP[fp.goal] || GOAL_TIP.tone) +
       (fp.lowWater ? tip('drop', 'Кантарът показва малко вода в тялото — пийте по малко през целия ден.') : '') + '</div></details>';
-    if (xems()) html += bodyCard() + trainCard();
     const since = f.lastT ? Date.now() - f.lastT : Infinity;
     if (since < 10 * 864e5) {
       const today = new Date(f.lastT).toDateString() === new Date().toDateString();
@@ -4521,17 +5144,25 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       if (adv.active && since < 4 * 864e5) html += '<p class="small muted xwarn">Силна болка в мускулите повече от 3 дни или тъмна урина — свържете се с лекар.</p>';
     }
 
-    A.sheet(html + back, (e) => {
+    A.sheet(html + '<button class="btn sec" data-close>Затвори</button>', (e) => {   // the План tab's own root
       if (e.target.closest('[data-go=nutri]')) { openNutri(); return; }
       if (e.target.closest('[data-go=mygoals]')) { open('xems-data'); return; }
-      if (e.target.closest('[data-xb]')) A.openProfile();
-      else if (e.target.closest('[data-go=report]')) openReport();
-      else if (e.target.closest('[data-go=body]')) openBody();
-      else if (e.target.closest('[data-go=book]')) A.book();
+      if (e.target.closest('[data-go=book]')) A.book();
       else if (e.target.closest('[data-go=fill]')) openData(true);
     });
   }
 
+  /* ── the Анализ tab: the body analysis from the scale, the analysis of every training ── */
+  function openAnalysis(again) {
+    const x = xems();
+    A.sheet(`<h3 class="an-root">Анализ</h3>${bodyCard()}${trainCard()}${x ? '' : '<p class="small muted" style="text-align:center;margin:10px 4px 0">Анализите идват от кантара и таблета в студиото — щом студиото ги свърже, ще ги виждате тук.</p>'}
+      <button class="btn sec" data-close>Затвори</button>`, (e) => {
+      if (e.target.closest('[data-go=report]')) openReport();
+      else if (e.target.closest('[data-go=body]')) openBody();
+    });
+    if (x && !again) lookup(false).then(() => { if (document.querySelector('.sheet .an-root')) openAnalysis(true); }).catch(() => {});   // the newest from the tablet
+  }
+  const badges = () => ({ plan: planNew(), analysis: news() });
   /* ── Телесен анализ: the newest weigh-in; tap = the tablet's detailed page (/b/<card>), else the card's body block ── */
   const dShort = (t) => new Date(t).toLocaleDateString('bg-BG', { day: 'numeric', month: 'short' }).replace(' г.', '');
   const kg = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
@@ -4866,14 +5497,14 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (!goalsOf(p).length) { thenFood = true; st = null; openData(true); return; }
     const stop = stopOf(p);
     if (stop) {
-      A.sheet(`<h3>Съвети за хранене</h3><div class="policy">${ic('info')}<div>При ${stop} храненето се определя с лекар или диетолог.</div></div>${back}`, (e) => { if (e.target.closest('[data-xb]')) A.openProfile(); });
+      A.sheet(`<h3>Съвети за хранене</h3><div class="policy">${ic('info')}<div>При ${stop} храненето се определя с лекар или диетолог.</div></div>${back}`, (e) => { if (e.target.closest('[data-xb]')) openHub(); });
       return;
     }
     // the sheet opens at once and shows that the work goes on; the latest from the scale is read meanwhile
     const c0 = load('nutri', null);
     if (cardId() || !(c0 && c0.k === JSON.stringify(nutriInput()) && c0.d)) {
       thinkAt = Date.now(); thinkWait = Boolean(cardId());
-      A.sheet(nutriHtml(null) + back, (e) => { if (e.target.closest('[data-xb]')) A.openProfile(); else if (e.target.closest('[data-go=goals]')) { thenFood = true; st = null; openData(true); } });
+      A.sheet(nutriHtml(null) + back, (e) => { if (e.target.closest('[data-xb]')) openHub(); else if (e.target.closest('[data-go=goals]')) { thenFood = true; st = null; openData(true); } });
       thinkTick();
       const iv = setInterval(() => { if (!thinkTick()) clearInterval(iv); }, 300);
     }
@@ -4895,7 +5526,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       }
       if (e.target.closest('[data-go=goals]')) { thenFood = true; st = null; openData(true); return; }
       if (e.target.closest('[data-go=nf-again]')) { openNutri(); return; }
-      if (e.target.closest('[data-xb]')) A.openProfile();
+      if (e.target.closest('[data-xb]')) openHub();
       else if (e.target.closest('[data-go=nutriin]')) openNutriin();
     });
     show(fresh || (c && c.k === k) ? c.d : null);
@@ -4958,7 +5589,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   /* "Изтрий данните ми" also forgets this module's data on the phone */
   function forget() { ['card', 'seen', 'profile', 'sent', 'food', 'hist', 'pnudge', 'prefillAt', 'prefilled', 'nutri'].forEach((n) => { try { localStorage.removeItem(key(n)); } catch (_) {} }); card = null; }
 
-  window.Xems = { on, menuItems, dataItem, open, forget, facts: () => (on() ? facts() : null), notes, profileNote, warm, refresh: () => (on() ? lookup(false) : Promise.resolve()) };
+  window.Xems = { on, menuItems, dataItem, open, openAnalysis, badges, forget, facts: () => (on() ? facts() : null), notes, profileNote, warm, refresh: () => (on() ? lookup(false) : Promise.resolve()) };
 })();
 </script>
 

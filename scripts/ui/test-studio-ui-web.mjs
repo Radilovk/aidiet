@@ -81,7 +81,7 @@ await step('my hours after reload; nothing asked again', async () => {
   if (await page.isVisible('#old-client')) throw new Error('login link still shown');
 });
 await step('move one hour', async () => {
-  await page.click('#fab'); await page.click('[data-p=mine]'); await page.locator('.sheet [data-own]').first().click();
+  await page.click('[data-tab=hours]'); await page.locator('.sheet [data-own]').first().click();
   await page.click('[data-go=move]');
   await page.waitForSelector('#move-banner:not(.hidden)');
   await page.locator('[data-slot]').last().click();
@@ -90,7 +90,7 @@ await step('move one hour', async () => {
   await page.waitForSelector('text=Часът е преместен');
 });
 await step('cancel one hour (asks twice)', async () => {
-  await page.click('#fab'); await page.click('[data-p=mine]'); await page.locator('.sheet [data-own]').first().click();
+  await page.click('[data-tab=hours]'); await page.locator('.sheet [data-own]').first().click();
   await page.click('[data-go=cancel]'); await page.click('[data-go=cancel]');
   await page.waitForSelector('text=Часът е отказан');
   await page.waitForFunction(() => document.querySelectorAll('#mine [data-own]').length === 1);
@@ -115,6 +115,9 @@ await step('admin: clients list', async () => {
   await page.click('[data-tab=clients]');
   await page.waitForSelector('text=Мария');
   await page.waitForSelector('text=Иван Петров');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#c-csv')]);   // the list as a table for Excel / Sheets
+  const csv = readFileSync(await dl.path(), 'utf8');
+  if (!csv.startsWith('\ufeff"Име";"Телефон"') || !csv.includes('"Мария"')) throw new Error('csv: ' + csv.slice(0, 120));
 });
 await step('admin: new code', async () => {
   await page.click('[data-tab=codes]');
@@ -128,6 +131,7 @@ await step('admin: settings — rename, change hour length, save', async () => {
   await page.screenshot({ path: `${OUT}/5-settings.png`, fullPage: true });
   // the Save bar: not there until something changes; «Откажи» brings the old values back
   if (await page.locator('#s-bar.on').count()) throw new Error('the Save bar shows with nothing changed');
+  await page.click('summary:has-text("Часове и график")');   // every section starts folded: the list is the overview
   await page.fill('#s-buf', '7');
   await page.waitForSelector('#s-bar.on');
   await page.waitForTimeout(400);
@@ -135,8 +139,9 @@ await step('admin: settings — rename, change hour length, save', async () => {
   await page.click('#s-undo');
   await page.waitForSelector('#s-bar:not(.on)', { state: 'attached' });
   if ((await page.inputValue('#s-buf')) === '7') throw new Error('«Откажи» kept the change');
+  if (!(await page.isVisible('#s-min'))) await page.click('summary:has-text("Часове и график")');
   await page.fill('#s-min', '20');
-  await page.click('summary:has-text("Студио")');
+  await page.click('summary:has-text("Профил на студиото")');
   await page.fill('#b-name2', 'XBODY Бургас Център');
   await page.click('#s-save');
   await page.waitForSelector('text=Запазено ✓');
@@ -202,10 +207,27 @@ await step('the client: the gift as a window when the page opens; one tap takes 
   await page.reload();   // seen: not again
   await page.waitForTimeout(1500);
   if (await page.locator('.pmodal').count()) throw new Error('the same gift twice');
-  await page.click('#fab');
+  await page.click('[data-tab=hours]');
   await page.click('.sheet [data-p=promos]');
   await page.waitForSelector('.sheet .pm-row');
   await page.screenshot({ path: `${OUT}/8-gifts-list.png` });
+});
+await step('the client: a sheet is pulled down to close; no second «Затвори» under the × (the tab bar is there)', async () => {
+  await page.goto(PAGE + '?s=burgas'); await page.waitForTimeout(800);
+  await page.click('[data-tab=hours]'); await page.waitForSelector('.sheet');
+  if (await page.locator('.sheet .btn.sec[data-close]:visible', { hasText: 'Затвори' }).count()) throw new Error('«Затвори» still shown');
+  const pulled = await page.evaluate(async () => {
+    const sh = document.querySelector('.sheet'), r = sh.getBoundingClientRect();
+    const t = (y) => [new Touch({ identifier: 1, target: sh, clientX: r.left + 100, clientY: y })];
+    const fire = (type, y) => sh.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : t(y), changedTouches: t(y), bubbles: true, cancelable: true }));
+    fire('touchstart', r.top + 20);
+    for (let i = 1; i <= 10; i++) { fire('touchmove', r.top + 20 + i * 25); await new Promise((ok) => setTimeout(ok, 16)); }
+    fire('touchend', r.top + 270);
+    await new Promise((ok) => setTimeout(ok, 450));
+    return !document.querySelector('.sheet');
+  });
+  if (!pulled) throw new Error('the sheet stayed');
+  if (await page.locator('.tbar button.on').count()) throw new Error('the tab stayed lit');
 });
 console.log('page errors:', errors.length ? errors : 'none');
 const rows = db.prepare("SELECT status, source, name FROM bookings").all();

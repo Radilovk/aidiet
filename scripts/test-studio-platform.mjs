@@ -1198,4 +1198,41 @@ await t('activity → the studio\'s tablet (XEMS code): the saved summary goes t
   } finally { globalThis.fetch = before; }
 });
 
+await t('the page of a studio: banners (up to 3, only with a picture), each service its own page (text, effects, questions, up to 3 photos), messengers', async () => {
+  const tok = (await api('POST', 'admin/login', { studio: 'twocal', pin: '33333' })).d.token;
+  const st = (await api('GET', 'admin/state?studio=twocal', null, H(tok))).d.settings;
+  const long = 'Текст. '.repeat(500);
+  st.services = st.services.map((x) => (x.id === 'ems' ? { ...x, about: 'Цялото тяло за 20 минути', text: long, effects: 'Стягане\nСила',
+    faq: [{ q: 'Боли ли?', a: 'Не.' }, { q: '', a: 'без въпрос' }], photos: [0, 0, 0, 5] } : x));
+  st.social = { ...st.social, viber: '0888 123 456', whatsapp: '+359 888 123 456', telegram: 'https://t.me/studio_bg', instagram: 'https://evil.example/x' };
+  st.banners = [{ id: 'b1', v: 0, link: 'svc:ems' }, { id: 'b2', v: 3, link: 'javascript:alert(1)' }, { id: 'b1', v: 9 }, { id: 'b3' }, { id: 'b4' }];
+  const r = await api('POST', 'admin/settings', { studio: 'twocal', settings: st }, H(tok));
+  assert.equal(r.status, 200);   // a long service page fits in one save
+  const s = r.d.settings, ems = s.services.find((x) => x.id === 'ems');
+  assert.equal(ems.about, 'Цялото тяло за 20 минути'); assert.equal(ems.text.length, 3499); assert.deepEqual(ems.faq, [{ q: 'Боли ли?', a: 'Не.' }]);
+  assert.deepEqual(ems.photos, []);   // only three places, the empty ones at the end dropped
+  assert.deepEqual(s.social.viber, '0888123456'); assert.equal(s.social.whatsapp, '+359888123456'); assert.equal(s.social.telegram, 'studio_bg'); assert.equal(s.social.instagram, '');
+  assert.deepEqual(s.banners, [{ id: 'b1', v: 0, link: 'svc:ems' }, { id: 'b2', v: 3, link: '' }, { id: 'b3', v: 0, link: '' }]);
+  assert.deepEqual((await api('GET', 'config?studio=twocal')).d.banners.map((x) => x.id), ['b2']);   // no picture, not in the app
+  // pictures: a banner, a service photo; the app reads them by version
+  const png = 'data:image/png;base64,' + Buffer.from('PNGDATA').toString('base64');
+  const up = await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: png }, H(tok));
+  assert.ok(up.d.v > 0); assert.equal(up.d.settings.banners.find((x) => x.id === 'b1').v, up.d.v);
+  const ph = await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 1, dataUrl: png }, H(tok));
+  assert.deepEqual(ph.d.settings.services.find((x) => x.id === 'ems').photos, [0, ph.d.v]);
+  assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 3, dataUrl: png }, H(tok))).status, 400);
+  assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' }, H(tok))).status, 400);
+  assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: png })).status, 401);
+  const get = (q) => handleStudioApi(new Request(`https://w.test/api/s/image?studio=twocal&${q}`), env, ctx, {});
+  const img = await get('kind=svc&id=ems&n=1');
+  assert.equal(img.status, 200); assert.equal(img.headers.get('Content-Type'), 'image/png'); assert.equal(Buffer.from(await img.arrayBuffer()).toString(), 'PNGDATA');
+  assert.equal((await get('kind=svc&id=ems&n=2')).status, 404);
+  assert.equal((await get('kind=../x&id=ems&n=0')).status, 404);
+  // the original + its framing, for the editor: kept with the photo, read back as JSON; a bad framing is brought into range
+  await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: png, orig: png, crop: { s: 99, x: 0.4, y: 0.5, rot: 90, enh: 1 } }, H(tok));
+  const o = await (await get('kind=banner&id=b1&n=0&o=1')).json();
+  assert.equal(o.dataUrl, png); assert.deepEqual(o.crop, { s: 20, x: 0.4, y: 0.5, rot: 90, enh: true });
+  assert.equal((await get('kind=svc&id=ems&n=1&o=1')).status, 404);   // uploaded without an original
+});
+
 console.log(`\n${passed} проверки минаха`);
