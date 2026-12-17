@@ -1216,6 +1216,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   <p class="err" id="onb-err"></p>
   <button class="btn" id="onb-go" type="button">Продължи</button>
   <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="onb-login" type="button">Вече имам профил — влез с код</button></p>
+  <p class="small hidden" style="text-align:center;margin-top:4px"><button class="link" id="onb-skip" type="button" style="color:var(--muted)">Не сега — само разглеждам</button></p>
 </div></section>
 <div class="ptr" id="ptr" aria-hidden="true"></div>
 <nav class="tbar hidden" id="tbar" aria-label="Меню"><button type="button" data-tab="hours"></button><button type="button" data-tab="plan"></button><button type="button" data-tab="analysis"></button><button type="button" data-tab="profile"></button></nav>
@@ -1975,6 +1976,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       ${me.name && me.phone ? `<p class="who">${esc([me.name, me.phone].join(' · '))}</p>` : ''}
       ${me.name && me.phone ? '' : `<label class="f">Име и фамилия<input id="b-name" autocomplete="name" value="${esc(me.name || '')}"></label>
       <label class="f">Телефон<input id="b-phone" type="tel" autocomplete="tel" value="${esc(me.phone || '')}" placeholder="0888 123 456"></label>`}
+      ${cfg.guestBrowse && !me.token && !me.email && !cfg.pinLogin ? `<label class="f">Имейл<input id="b-email" type="email" autocomplete="email" value=""></label>` : ''}
+      ${cfg.guestBrowse && !me.token && !(me.name && me.phone) && (cfg.pinLogin || loginOn()) ? '<p class="small" style="margin:6px 0 0"><button class="link" data-go="have">Вече имам профил — вход</button></p>' : ''}
       ${cfg.pinLogin && !me.token && !newPin ? `<label class="f">ПИН за вход (4 цифри — измислете го)<input id="b-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>` : ''}
       ${cardLine()}
       ${codeLine()}
@@ -2009,6 +2012,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (!go) return;
     const what = go.dataset.go;
     if (what === 'terms') { e.preventDefault(); showTerms(); return; }
+    if (what === 'have') { keepWho(); openLogin({ phone: me.phone }); return; }
     if (what === 'code-open') { $('code-row').classList.add('hidden'); $('code-box').classList.remove('hidden'); $('code-in').focus(); return; }
     if (what === 'code-off') { keepWho(); me.code = null; save('me', me); openBook(); return; }
     if (what === 'code-apply') {
@@ -2028,6 +2032,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const err = $('b-err');
       if (me.name.length < 2) { err.textContent = 'Въведете име.'; return; }
       if (me.phone.replace(/\D/g, '').length < 9) { err.textContent = 'Въведете телефон.'; return; }
+      if ($('b-email')) {   // a guest's first booking: the e-mail is the way back in on another phone (as on the first-open form)
+        if (!me.email) { err.textContent = cfg.acuity ? 'Въведете имейла, с който сте записвали часове досега — по него виждаме и тях.' : 'Въведете имейл — с него влизате от друг телефон.'; return; }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(me.email)) { err.textContent = 'Проверете имейла.'; return; }
+      }
       if ($('b-pin')) { if (!/^\d{4}$/.test($('b-pin').value.trim())) { err.textContent = 'Измислете ПИН от 4 цифри.'; return; } newPin = $('b-pin').value.trim(); }
       if ($('b-terms') && !$('b-terms').checked) { err.textContent = 'Моля, прочетете и приемете правилата и условията.'; return; }
       if ($('b-terms')) { me.terms = true; me.termsV = termsVer(); tickedNow = true; }
@@ -2694,7 +2702,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       return;
     }
     closeSheet();
-    maybeOnboard();
+    maybeOnboard(true);
     toast('Първо Вашите данни — после картата.');
   }
   /* the line under the service: my card for it, or the studio's cards for it */
@@ -2967,9 +2975,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
 
   /* ── first open: the data once, as in XBody. Shown while there is no booking history on this phone and no data yet. ── */
-  function maybeOnboard() {
+  function maybeOnboard(asked) {   // asked: the client opened it (Профил → „Създай профил“, a card) — shown even for a guest
     const adminDoor = !APP && (location.pathname.replace(/\/+$/, '') === '/admin' || new URLSearchParams(location.search).has('admin'));
-    if (!cfg || adminDoor || adm || me.token || (me.name && me.phone && me.termsV === termsVer())) { $('onb').classList.add('hidden'); return; }
+    if (!cfg || adminDoor || adm || me.token || (me.name && me.phone && me.termsV === termsVer()) || (cfg.guestBrowse && !asked)) { $('onb').classList.add('hidden'); return; }
+    $('onb-skip').parentNode.classList.toggle('hidden', !cfg.guestBrowse);   // opened by the client: they may go back to browsing
     $('onb-h').textContent = `Запази час в ${cfg.brand.name}`;
     brandLogo($('onb-logo'));
     $('onb-name').value = me.name || ''; $('onb-phone').value = me.phone || ''; $('onb-email').value = me.email || '';
@@ -3003,6 +3012,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     hello(true);
   };
   $('onb-login').onclick = () => openLogin({});
+  $('onb-skip').onclick = () => $('onb').classList.add('hidden');
 
   /* ── the rules (Правила и условия): built from the studio's own settings, so what the client accepts is exactly what applies.
         The same text is what the booking sends with the tick (the server keeps it with the time of acceptance). ── */
@@ -3107,6 +3117,15 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function openMe() {
     const p = remPrefs(), h = cfg.rules.reminderHours, ln = APP && nativeLN();
     tabOn = 'profile';
+    if (!me.token && !(me.name && me.phone)) {   // a guest: nothing to show yet — the profile is made with the first booking, or here
+      const el = sheet(`<h3>Профил</h3><div class="pr-empty">${ic('user')}<p>Разглеждате като гост. Профил е нужен само за записване — името и телефона ще попитаме тогава.</p></div>
+        <button class="btn" data-go="mk">Създай профил</button>
+        <button class="btn sec" data-go="in">Вече имам профил — вход</button>`, (e) => {
+        const g = e.target.closest('[data-go]'); if (!g) return;
+        if (g.dataset.go === 'mk') { closeSheet(); maybeOnboard(true); } else openLogin({});
+      });
+      return el;
+    }
     sheet(`<h3>Лични данни и известия</h3>
       ${me.token ? `<label class="f">Име и фамилия<input id="md-name" value="${esc(me.name || '')}" autocomplete="name"></label>
       <label class="f">Имейл<input id="md-email" type="email" value="${esc(me.email || '')}" autocomplete="email"></label>
@@ -4280,6 +4299,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       </div></details>
       <details class="sec"><summary>Вход и приложение</summary><div>
         <label class="tick"><input type="checkbox" id="s-pin" ${s.pinLogin ? 'checked' : ''}><span>Вход с телефон и ПИН<small class="muted" style="display:block">Клиентът си избира 4-цифрен ПИН при регистрацията и влиза с него от всеки телефон — без кодове по Viber или имейл. Забравен ПИН: Клиенти → „Нулирай ПИН“.</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-guest" ${s.guestBrowse ? 'checked' : ''}><span>Разглеждане без профил<small class="muted" style="display:block">Страницата и приложението се отварят направо — услуги, цени, свободни часове. Име, телефон и съгласие с правилата се искат чак при първото записване.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Активност за треньора<small class="muted" style="display:block">В приложението за Android клиентът може да свърже Health Connect: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
         <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
@@ -4456,7 +4476,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         xems: $('t-xems').value.trim().toLowerCase(),
         links: [...body.querySelectorAll('#lk-list .lk-ed')].map((r) => ({ title: r.querySelector('[data-f=t]').value.trim(), url: socUrl(r.querySelector('[data-f=u]').value, '') })).filter((l) => l.title && l.url),
         google: { calendarId: $('g-id').value.trim() },
-        pinLogin: $('s-pin').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, activity: $('s-act').checked,
+        pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, activity: $('s-act').checked,
         calendars: edCals(),
         services: [...body.querySelectorAll('#svc-list .svc-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value,
           minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')),

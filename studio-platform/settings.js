@@ -33,6 +33,7 @@ export const DEFAULT_SETTINGS = {
   banners: [],                                  // up to 3 pictures at the top of the page (2:1), they slide: { id, v, link } — link '' | 'svc:<id>' | 'offers'
   // — per studio, all OFF by default (the studios before them work exactly as they did) —
   pinLogin: false,                              // the client signs in with phone + their own 4-digit PIN (no code by Viber / e-mail)
+  guestBrowse: false,                           // the page opens without the first-open form: name and phone only when booking
   locked: false,                                // the app stays on this studio: no "Смени студио", no other studio's link moves it
   services: [],                                 // { id, name, minutes, price, calendar, about, text, effects, faq: [{ q, a }], photos: [v…] } chosen before the hour; [] = one kind (slot.minutes, price)
   // the studio's own calendars (e.g. Тренировки, Процедури): one person at a time in each, and an hour taken in one does
@@ -207,6 +208,7 @@ export function normalizeSettings(raw) {
       link: /^(svc:[a-z0-9-]{1,24}|offers)$/.test(String(x && x.link || '')) ? String(x.link) : '',
     })).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, 3),
     pinLogin: s.pinLogin === true,
+    guestBrowse: s.guestBrowse === true,
     locked: s.locked === true,
     nutrition: s.nutrition !== false,   // on unless the studio turned it off
     activity: s.activity !== false,     // "Активност за треньора" (Apple Health / Health Connect, the app only): on unless turned off

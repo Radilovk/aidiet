@@ -12960,6 +12960,8 @@ var DEFAULT_SETTINGS = {
   // — per studio, all OFF by default (the studios before them work exactly as they did) —
   pinLogin: false,
   // the client signs in with phone + their own 4-digit PIN (no code by Viber / e-mail)
+  guestBrowse: false,
+  // the page opens without the first-open form: name and phone only when booking
   locked: false,
   // the app stays on this studio: no "Смени студио", no other studio's link moves it
   services: [],
@@ -13174,6 +13176,7 @@ function normalizeSettings(raw) {
       link: /^(svc:[a-z0-9-]{1,24}|offers)$/.test(String(x && x.link || "")) ? String(x.link) : ""
     })).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, 3),
     pinLogin: s2.pinLogin === true,
+    guestBrowse: s2.guestBrowse === true,
     locked: s2.locked === true,
     nutrition: s2.nutrition !== false,
     // on unless the studio turned it off
