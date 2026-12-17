@@ -2188,12 +2188,15 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function setRemPref(k, v) { save('remPrefs', { ...remPrefs(), [k]: v }); syncReminders(false); }
   /* Android (APK 1.2.3+): reminders open full screen over the lock screen — Android 14+ asks the user to allow it once */
   const fsPlugin = () => (isAndroid() && window.Capacitor.Plugins.XbFullScreen) || null;
-  /* Android 12+ (APK 1.6+): "Аларми и напомняния" — without it Android may hold a reminder back by several minutes
-     (the one 10 minutes before the hour too). Older APKs do not ask for it: their system switch stays grey and off. */
+  /* Android 12+ (APK 1.7+): "Аларми и напомняния" — without it Android may hold a reminder back by several minutes
+     (the one 10 minutes before the hour too). APK 1.6 and older do not declare the permission (the notifications
+     plugin stopped bringing it): their system switch stays grey and cannot be turned on, so they are never sent there.
+     Offered once: back from the settings with the switch still off, the row does not come again. */
   async function exactOk() {
     const ln = nativeLN();
     if (!ln || !isAndroid() || !ln.checkExactNotificationSetting) return true;
-    try { const capApp = window.Capacitor.Plugins.App; if (!capApp || newer('1.6.0', (await capApp.getInfo()).version)) return true; } catch (_) { return true; }   // an older APK cannot be given it
+    try { const capApp = window.Capacitor.Plugins.App; if (!capApp || newer('1.7.0', (await capApp.getInfo()).version)) return true; } catch (_) { return true; }   // an older APK cannot be given it
+    if (load('exAsked', false)) return true;
     try { return (await ln.checkExactNotificationSetting()).exact_alarm !== 'denied'; } catch (_) { return true; }
   }
   async function renderFullScreenRow() {
@@ -2208,7 +2211,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
           <button class="btn mini" id="rp-ex-go" style="width:100%;margin-top:10px">Разреши</button></div>`;
     const back = () => { const again = () => { if (document.visibilityState === 'visible') { document.removeEventListener('visibilitychange', again); syncReminders(false); renderFullScreenRow(); } };
       document.addEventListener('visibilitychange', again); };
-    setTimeout(() => { const b = document.getElementById('rp-ex-go'); if (b) b.onclick = async () => { try { await nativeLN().changeExactNotificationSetting(); } catch (_) {} back(); }; }, 0);
+    setTimeout(() => { const b = document.getElementById('rp-ex-go'); if (b) b.onclick = async () => { save('exAsked', true); try { await nativeLN().changeExactNotificationSetting(); } catch (_) {} back(); }; }, 0);
     box.innerHTML = exactRow + (ok
       ? '<p class="small" style="color:var(--ok);margin:4px 0 10px">Напомнянията се показват на цял екран</p>'
       : `<div class="card" style="margin:6px 0 12px;padding:14px"><b style="display:block;margin-bottom:4px">Напомняне на цял екран</b>
