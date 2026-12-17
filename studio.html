@@ -278,6 +278,12 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .svc-ed { display: grid; grid-template-columns: 1fr 72px 80px 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .svc-ed input { min-width: 0; }
 .svc-ed select[data-f=cal] { grid-column: 1 / -1; margin: -2px 0 8px; font-size: 14px; }
+.svc-pg { grid-column: 1 / -1; margin: 0 0 10px; } .svc-pg summary { font-size: 14px; cursor: pointer; padding: 4px 0; }
+.svc-ph { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.svc-ph-it { aspect-ratio: 4 / 3; border-radius: 12px; background: var(--soft); display: grid; place-items: center; overflow: hidden; cursor: pointer; font-size: 12px; color: var(--muted); text-align: center; }
+.svc-ph-it img { width: 100%; height: 100%; object-fit: cover; }
+.bn-ed { display: grid; grid-template-columns: 96px 1fr 32px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.bn-ed img { width: 96px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 10px; }
 .cal-ed { display: grid; grid-template-columns: 1fr 1.4fr 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .cal-ed input { min-width: 0; }
 .cal-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; }
@@ -4040,6 +4046,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="f">XEMS код на студиото (Моите цели и план, Хранене, Профил за тренировките) — празно = изключено<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
         <label class="f">За нас (долу на страницата, до 600 знака)<textarea id="t-about" maxlength="600" style="min-height:70px">${esc(s.texts.about || '')}</textarea></label>
         ${f('so-web', 'Уебсайт', (s.social || {}).web, 'url', 'placeholder="https://…"')}${f('so-fb', 'Facebook', (s.social || {}).facebook, 'url', 'placeholder="https://facebook.com/…"')}${f('so-ig', 'Instagram', (s.social || {}).instagram, 'url', 'placeholder="https://instagram.com/…"')}
+        ${f('so-vb', 'Viber (телефон)', (s.social || {}).viber, 'tel', 'placeholder="+359…"')}${f('so-wa', 'WhatsApp (телефон)', (s.social || {}).whatsapp, 'tel', 'placeholder="+359…"')}${f('so-tg', 'Telegram (потребител)', (s.social || {}).telegram, 'text', 'placeholder="@…"')}
+        <p class="sec-title" style="margin:14px 0 4px">Банери</p>
+        <p class="small muted">До 3 снимки над записването, сменят се сами. Размер 1200 × 600 (2 : 1).</p>
+        <div id="bn-list">${(s.banners || []).map((b) => bnRow(b, s.services || [])).join('')}</div>
+        ${(s.banners || []).length < 3 ? '<label class="btn sec mini" style="display:inline-flex">＋ Банер<input type="file" accept="image/*" id="bn-add" hidden></label>' : ''}
         <label class="f">Страници в „Информация“ (до 3, по една на ред: заглавие | https://адрес), напр. „Чести въпроси | https://…“<textarea id="t-links" style="min-height:70px">${esc((s.links || []).map((l) => `${l.title} | ${l.url}`).join('\n'))}</textarea></label>
       </div></details>
       <details class="sec" data-own><summary>Почивни дни</summary><div>
@@ -4097,6 +4108,33 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('cal-list').addEventListener('input', syncCalSel);
     $('svc-add').onclick = () => { $('svc-list').insertAdjacentHTML('beforeend', svcEdRow({ id: '', name: '', minutes: s.slot.minutes, price: s.price }, edCals())); $('svc-list').lastElementChild.querySelector('input').focus();  dirty(true); };
     $('svc-list').onclick = (e) => { const x = e.target.closest('[data-svc-rm]'); if (x) { x.closest('.svc-ed').remove(); dirty(true); } };
+    const upImg = async (file, body2) => {
+      let url; try { url = await shrinkImg(file, body2.kind === 'banner' ? 1200 : 1200, body2.kind === 'banner' ? 600 : 0); } catch { toast('Снимката не се отвори (JPG/PNG).'); return null; }
+      const r = await aapi('POST', 'admin/image', { ...body2, dataUrl: url });
+      if (r.status !== 200) { toast('Снимката не се качи.'); return null; }
+      toast('Снимката е качена ✓'); return r.d;
+    };
+    $('svc-list').onchange = async (e) => {   // a service's photo: up at once, kept in its row
+      const inp = e.target.closest('[data-svc-photo]'); if (!inp || !inp.files[0]) return;
+      e.stopPropagation();
+      const row = inp.closest('.svc-ed'), n = Number(inp.dataset.svcPhoto), pg = row.querySelector('.svc-pg');
+      const d = await upImg(inp.files[0], { kind: 'svc', id: row.dataset.id, n });
+      if (!d) return;
+      const ph = JSON.parse(pg.dataset.photos || '[]'); while (ph.length < n) ph.push(0); ph[n] = d.v; pg.dataset.photos = JSON.stringify(ph);
+      const lab = inp.closest('label'); lab.querySelector('span, img').outerHTML = `<img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(row.dataset.id)}&n=${n}&v=${d.v}">`;
+    };
+    $('bn-list').onclick = (e) => { const x = e.target.closest('[data-bn-rm]'); if (x) { x.closest('.bn-ed').remove(); dirty(true); } };
+    if ($('bn-add')) $('bn-add').onchange = async (e) => {
+      e.stopPropagation();
+      const f = e.target.files[0]; if (!f) return;
+      const used = [...document.querySelectorAll('#bn-list .bn-ed')].map((r) => r.dataset.id);
+      const id = ['b1', 'b2', 'b3'].find((x) => !used.includes(x)) || 'b' + Date.now() % 1e6;
+      const d = await upImg(f, { kind: 'banner', id });
+      if (!d) return;
+      const b = (d.settings && d.settings.banners || []).find((x) => x.id === id) || { id, v: d.v, link: '' };
+      $('bn-list').insertAdjacentHTML('beforeend', bnRow(b, (adm.state.settings.services || [])));
+      if ($('bn-list').children.length >= 3) e.target.closest('label').remove();
+    };
     const copyText = (t) => { try { navigator.clipboard.writeText(t); toast('Копирано'); } catch (_) { toast('Копирай ръчно'); } };
     $('inv-copy-link').onclick = () => copyText($('inv-link').textContent);
     $('inv-copy-msg').onclick = () => copyText($('inv-msg').value);
@@ -4149,7 +4187,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         brand: { ...s.brand, name: $('b-name2').value, tagline: $('b-tag').value, color: $('b-color').value },
         price: num('b-price'), currency: $('b-cur').value.toUpperCase(), address: $('b-addr').value, mapUrl: $('b-map').value, phone: $('b-phone').value,
         texts: { hero: $('t-hero').value, message: $('t-msg').value, terms: $('t-terms').value, about: $('t-about').value },
-        social: { web: $('so-web').value.trim(), facebook: $('so-fb').value.trim(), instagram: $('so-ig').value.trim() },
+        social: { web: $('so-web').value.trim(), facebook: $('so-fb').value.trim(), instagram: $('so-ig').value.trim(), viber: $('so-vb').value.trim(), whatsapp: $('so-wa').value.trim(), telegram: $('so-tg').value.trim() },
+        banners: [...body.querySelectorAll('#bn-list .bn-ed')].map((r) => ({ id: r.dataset.id, v: Number(r.dataset.v), link: r.querySelector('select').value })),
         xems: $('t-xems').value.trim().toLowerCase(),
         links: $('t-links').value.split('\n').map((l) => l.split('|')).filter((p) => p.length >= 2).map((p) => ({ title: p[0].trim(), url: p.slice(1).join('|').trim() })),
         google: { calendarId: $('g-id').value.trim() },
@@ -4157,7 +4196,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         calendars: edCals(),
         services: [...body.querySelectorAll('#svc-list .svc-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value,
           minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')),
-          calendar: r.querySelector('[data-f=cal]') ? r.querySelector('[data-f=cal]').value : '' })).filter((x) => x.name.trim()),
+          calendar: r.querySelector('[data-f=cal]') ? r.querySelector('[data-f=cal]').value : '', ...svcPage(r) })).filter((x) => x.name.trim()),
       });
       adm.state = (await aapi('GET', 'admin/state')).d;
       admSettings();
@@ -4168,7 +4207,46 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return `<div class="svc-ed" data-id="${esc(x.id)}"><input data-f="name" value="${esc(x.name)}" placeholder="напр. EMS тренировка" maxlength="60">
       <input data-f="min" type="number" min="10" max="240" value="${esc(x.minutes)}"><input data-f="price" type="number" min="0" step="0.01" value="${esc(x.price)}">
       <button class="link" type="button" data-svc-rm aria-label="Махни">×</button>
-      <select data-f="cal" aria-label="Календар" data-v="${esc(x.calendar || '')}" class="${cals && cals.length > 1 ? '' : 'hidden'}">${calOpts(cals || [], x.calendar)}</select></div>`;
+      <select data-f="cal" aria-label="Календар" data-v="${esc(x.calendar || '')}" class="${cals && cals.length > 1 ? '' : 'hidden'}">${calOpts(cals || [], x.calendar)}</select>
+      <details class="svc-pg" data-photos="${esc(JSON.stringify(x.photos || []))}"><summary>Страница на услугата</summary>
+        <label class="f">Кратко (един ред под името)<input data-f="about" maxlength="160" value="${esc(x.about || '')}"></label>
+        <label class="f">Описание<textarea data-f="text" rows="5" maxlength="4000">${esc(x.text || '')}</textarea></label>
+        <label class="f">Ефекти (по един на ред)<textarea data-f="effects" rows="4" maxlength="2000">${esc(x.effects || '')}</textarea></label>
+        <label class="f">Чести въпроси (въпрос на първия ред, отговор под него; празен ред между тях)<textarea data-f="faq" rows="5">${esc((x.faq || []).map((q) => q.q + '\n' + q.a).join('\n\n'))}</textarea></label>
+        ${x.id ? `<div class="svc-ph">${[0, 1, 2].map((n) => `<label class="svc-ph-it">${x.photos && x.photos[n] ? `<img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(x.id)}&n=${n}&v=${x.photos[n]}">` : `<span>${n ? 'Снимка ' + (n + 1) : 'Основна снимка'}</span>`}<input type="file" accept="image/*" data-svc-photo="${n}" hidden></label>`).join('')}</div>
+        <p class="small muted">До 3 снимки; първата се показва в списъка с услугите.</p>` : '<p class="small muted">Снимките — след като запазите услугата.</p>'}
+      </details></div>`;
+  }
+  /* the service's page fields from its row (the photos stay as uploaded) */
+  function svcPage(r) {
+    const v = (k) => r.querySelector(`[data-f=${k}]`).value.trim();
+    const faq = v('faq').split(/\n\s*\n/).map((b) => { const l = b.split('\n'); return { q: l[0].trim(), a: l.slice(1).join('\n').trim() }; }).filter((q) => q.q && q.a);
+    return { about: v('about'), text: v('text'), effects: v('effects'), faq, photos: JSON.parse(r.querySelector('.svc-pg').dataset.photos || '[]') };
+  }
+  function bnRow(b, svcs) {
+    return `<div class="bn-ed" data-id="${esc(b.id)}" data-v="${esc(b.v)}"><img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=banner&id=${encodeURIComponent(b.id)}&n=0&v=${b.v}">
+      <select aria-label="При докосване"><option value="">Без връзка</option><option value="offers"${b.link === 'offers' ? ' selected' : ''}>Подаръци и оферти</option>${svcs.filter((x) => x.id).map((x) => `<option value="svc:${esc(x.id)}"${b.link === 'svc:' + x.id ? ' selected' : ''}>Услуга: ${esc(x.name)}</option>`).join('')}</select>
+      <button class="link" type="button" data-bn-rm aria-label="Махни">×</button></div>`;
+  }
+  /* a picture → a JPEG within the size, cropped to w:h when given */
+  function shrinkImg(file, w, h) {
+    return new Promise((ok, no) => {
+      const img = new Image();
+      img.onload = () => {
+        const c = document.createElement('canvas');
+        let sx = 0, sy = 0, sw = img.width, sh = img.height;
+        if (w && h) { const r = w / h; if (sw / sh > r) { sw = sh * r; sx = (img.width - sw) / 2; } else { sh = sw / r; sy = (img.height - sh) / 2; } }
+        const k = Math.min(1, (w || 1200) / sw);
+        c.width = Math.round(sw * k); c.height = Math.round(sh * k);
+        c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(img.src);
+        let q = 0.85, url = c.toDataURL('image/jpeg', q);
+        while (url.length > 700000 && q > 0.4) { q -= 0.15; url = c.toDataURL('image/jpeg', q); }
+        ok(url);
+      };
+      img.onerror = no;
+      img.src = URL.createObjectURL(file);
+    });
   }
   const calOpts = (cals, v) => cals.map((c, i) => `<option value="${esc(c.id)}"${c.id === v || (!v && !i) ? ' selected' : ''}>Календар: ${esc(c.name || '—')}</option>`).join('');
   function calEdRow(c) {
