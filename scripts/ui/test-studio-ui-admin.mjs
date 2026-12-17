@@ -132,7 +132,9 @@ await step('service page: texts, FAQ, a photo — saved', async () => {
   await row.locator('.svc-ph-it img').first().waitFor();
   await page.waitForFunction(() => { const i = document.querySelector('.svc-ph-it img'); return i && i.complete && i.naturalWidth > 0; });
   const ps = await page.evaluate(() => { const i = document.querySelector('.svc-ph-it img'); return [i.naturalWidth, i.naturalHeight]; });
-  if (ps[0] !== 1200 || ps[1] !== 900) throw new Error('photo size ' + ps);   // cropped to 4:3, as the service page shows it
+  if (ps[0] !== 320 || ps[1] !== 240) throw new Error('tile (small copy) size ' + ps);   // the tile shows the small copy, 4:3
+  const big = await page.evaluate(async (u) => { const i = new Image(); i.src = u; await i.decode(); return [i.naturalWidth, i.naturalHeight]; }, (await page.getAttribute('.svc-ph-it img', 'src')).replace('&t=1', ''));
+  if (big[0] !== 1200 || big[1] !== 900) throw new Error('photo size ' + big);   // cropped to 4:3, as the service page shows it
   if (![...store.keys()].some((k) => k.startsWith('studio:img:burgas:svc:ems:0'))) throw new Error('photo not in KV');
   await page.screenshot({ path: `${OUT}/a1-svc-page.png` });
   await saveAll();

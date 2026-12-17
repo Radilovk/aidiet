@@ -573,6 +573,44 @@ function hourLabel(st, ms) {
 /** POST /api/s/push — this phone's push token (studio app 1.2+): { phone, token (the client's), push, on } */
 /** POST /api/s/inbox { phone, token, seen?: id, use?: id, optin?: bool } — the client's offers and gifts; marks one seen /
  *  used, or keeps their yes / no to offers as phone notifications; always answers with what runs for them now */
+/* ── pictures (logo, banners, services' photos, cards' photos): cost-aware.
+   A picture's address carries its version (&v=), so it never changes: the browser keeps it a year, and the worker keeps it
+   in Cloudflare's edge cache (caches.default) — a repeat from any phone near that data centre costs no KV read and no work.
+   New uploads are kept in KV as raw bytes (no base64 decoding when served); older ones (JSON with base64) are still read. ── */
+const b64bytes = (b64) => { const t = atob(b64), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
+const sniffType = (u) => (u[0] === 0x89 && u[1] === 0x50 ? 'image/png' : u[0] === 0xff && u[1] === 0xd8 ? 'image/jpeg' : u[0] === 0x52 && u[1] === 0x49 && u[8] === 0x57 ? 'image/webp' : '');
+async function readPicture(env, key) {
+  if (!env.page_content) return null;
+  const raw = await env.page_content.get(key, 'arrayBuffer');
+  if (raw == null) return null;
+  if (typeof raw === 'string') { const v = JSON.parse(raw); return { type: v.type, bytes: b64bytes(v.b64), crop: v.crop }; }
+  const u = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+  if (u[0] === 0x7b) { const v = JSON.parse(new TextDecoder().decode(u)); return { type: v.type, bytes: b64bytes(v.b64), crop: v.crop }; }   // the older JSON form
+  const type = sniffType(u);
+  return type ? { type, bytes: u } : null;
+}
+async function servePicture(env, ctx, request, url, path, id) {
+  const q = (k) => String(url.searchParams.get(k) || '');
+  let key = '';
+  if (path === 'logo') key = `studio:logo:${id}`;
+  else if (path === 'card-photo') { if (/^[a-z0-9-]{1,24}$/.test(q('card'))) key = `studio:cardimg:${id}:${q('card')}`; }
+  else if (['banner', 'svc'].includes(q('kind')) && /^[a-z0-9-]{1,24}$/.test(q('id')) && /^[0-2]$/.test(q('n') || '0')) key = `studio:img:${id}:${q('kind')}:${q('id')}:${q('n') || '0'}`;
+  if (!key) return new Response('', { status: 404, headers: CORS });
+  if (path === 'image' && q('o') === '1') {   // the original + its framing, as JSON (the admin's editor; rare, never cached)
+    const v = await readPicture(env, key + ':o');
+    if (!v) return new Response('', { status: 404, headers: CORS });
+    let bin = ''; for (let i = 0; i < v.bytes.length; i += 0x8000) bin += String.fromCharCode.apply(null, v.bytes.subarray(i, i + 0x8000));
+    return new Response(JSON.stringify({ dataUrl: `data:${v.type};base64,${btoa(bin)}`, crop: v.crop || null }), { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+  }
+  const cache = q('v') && typeof caches !== 'undefined' ? caches.default : null;   // only a versioned address is cached
+  if (cache) { const hit = await cache.match(request).catch(() => null); if (hit) return hit; }
+  const v = (path === 'image' && q('t') === '1' && (await readPicture(env, key + ':t'))) || (await readPicture(env, key));   // the small copy, else the picture
+  if (!v) return new Response('', { status: 404, headers: CORS });
+  const res = new Response(v.bytes, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': v.type, 'Cache-Control': 'public, max-age=31536000, immutable', 'X-Content-Type-Options': 'nosniff' } });
+  if (cache && ctx && ctx.waitUntil) ctx.waitUntil(cache.put(request, res.clone()).catch(() => {}));
+  return res;
+}
+
 async function handleInbox(env, studio, b) {
   const client = await ownClient(env, studio, b);
   if (!client) return err('token', 401);
@@ -905,6 +943,8 @@ async function handleMine(env, studio, b) {
     hours,
     cards: await cardsOf(env, studio, client.phone),   // also when the studio no longer sells that card: it is still the client's
     noAsk: st.cards.length ? await cardSkips(env, studio, client.phone) : [],   // the services the client said "no card" for
+    // the gifts and offers too, when asked: one request (one token check) on opening instead of two — `inbox` stays for the rest
+    ...(b.inbox ? { inbox: await clientInbox(env, studio, client.phone) } : {}),
   });
 }
 
@@ -1522,7 +1562,12 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ''));
     const kind = String(b.kind || ''), id = String(b.id || ''), n = kind === 'svc' ? Math.round(Number(b.n)) : 0;
     if (!m || m[2].length > 760000 || !['banner', 'svc'].includes(kind) || !/^[a-z0-9-]{1,24}$/.test(id) || !(n >= 0 && n < 3)) return err('photo');
-    await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}`, JSON.stringify({ type: m[1], b64: m[2] }));
+    const bytes = b64bytes(m[2]);
+    if (sniffType(bytes) !== m[1]) return err('photo');   // the bytes must be the picture they say they are
+    await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}`, bytes);   // raw bytes: served without decoding
+    const th = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.thumb || ''));   // the small copy for lists (≤ 60 KB)
+    if (th && th[1].length <= 80000) { const tb = b64bytes(th[1]); if (sniffType(tb) === 'image/jpeg') await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}:t`, tb); }
+    else await env.page_content.delete(`studio:img:${studio.id}:${kind}:${id}:${n}:t`);   // no old small copy of another picture
     // the original (smaller than 1600 px) and where it was framed: the admin can frame it again later without a new upload
     const o = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.orig || ''));
     if (o && o[2].length <= 900000) {
@@ -1530,6 +1575,13 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
       const num = (x, lo, hi) => Math.min(hi, Math.max(lo, Number(x) || 0));
       const crop = { s: num(c.s, 0.05, 20), x: num(c.x, -5, 5), y: num(c.y, -5, 5), rot: [0, 90, 180, 270].includes(Number(c.rot)) ? Number(c.rot) : 0, enh: Boolean(c.enh) };
       await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}:o`, JSON.stringify({ type: o[1], b64: o[2], crop }));
+    } else if (b.keepOrig && b.crop && typeof b.crop === 'object') {   // framed again: the kept original stays, only the framing is new (no 1 MB upload)
+      const okey = `studio:img:${studio.id}:${kind}:${id}:${n}:o`, cur = await env.page_content.get(okey);
+      if (cur) {
+        const c = b.crop, num = (x, lo, hi) => Math.min(hi, Math.max(lo, Number(x) || 0)), v0 = JSON.parse(cur);
+        v0.crop = { s: num(c.s, 0.05, 20), x: num(c.x, -5, 5), y: num(c.y, -5, 5), rot: [0, 90, 180, 270].includes(Number(c.rot)) ? Number(c.rot) : 0, enh: Boolean(c.enh) };
+        await env.page_content.put(okey, JSON.stringify(v0));
+      }
     }
     const v = Date.now() % 1e9;
     const st = studio.settings;
@@ -1648,34 +1700,13 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
     if (request.method === 'POST' && path === 'pin-login') return (await limit('STUDIO_VERIFY')) || (await handlePinLogin(env, body));
 
     const id = slugFrom(env, url, body);
+    // pictures need no studio row: straight from the edge cache, else from KV (the key carries the studio's id)
+    if (request.method === 'GET' && (path === 'logo' || path === 'image' || path === 'card-photo')) return id ? await servePicture(env, ctx, request, url, path, id) : err('studio', 404);
     const studio = id ? await loadStudio(env, id) : null;
     if (!studio) return err('studio', 404);
 
     if (request.method === 'GET' && path === 'config') {
-      return json({ ...publicSettings(studio.settings, studio.version, hasStripe(studio)), emailLogin: emailOn(env) }, 200, { 'Cache-Control': 'public, max-age=60' });
-    }
-    if (request.method === 'GET' && path === 'logo') {
-      const v = env.page_content ? JSON.parse((await env.page_content.get(`studio:logo:${studio.id}`)) || 'null') : null;
-      if (!v) return new Response('', { status: 404, headers: CORS });
-      const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
-      return new Response(bytes, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': v.type, 'Cache-Control': 'public, max-age=31536000, immutable' } });
-    }
-    if (request.method === 'GET' && path === 'image') {   // ?kind=banner|svc&id=…&n=0..2 (&v= its version, so it is cached for good)
-      const kind = String(url.searchParams.get('kind') || ''), k = String(url.searchParams.get('id') || ''), n = String(url.searchParams.get('n') || '0');
-      const ok = ['banner', 'svc'].includes(kind) && /^[a-z0-9-]{1,24}$/.test(k) && /^[0-2]$/.test(n);
-      const orig = url.searchParams.get('o') === '1';   // the original + its framing, as JSON (for the admin's editor)
-      const v = ok && env.page_content ? JSON.parse((await env.page_content.get(`studio:img:${studio.id}:${kind}:${k}:${n}${orig ? ':o' : ''}`)) || 'null') : null;
-      if (!v) return new Response('', { status: 404, headers: CORS });
-      if (orig) return new Response(JSON.stringify({ dataUrl: `data:${v.type};base64,${v.b64}`, crop: v.crop || null }), { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
-      const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
-      return new Response(bytes, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': v.type, 'Cache-Control': 'public, max-age=31536000, immutable' } });
-    }
-    if (request.method === 'GET' && path === 'card-photo') {
-      const k = String(url.searchParams.get('card') || '');
-      const v = /^[a-z0-9-]{1,24}$/.test(k) && env.page_content ? JSON.parse((await env.page_content.get(`studio:cardimg:${studio.id}:${k}`)) || 'null') : null;
-      if (!v) return new Response('', { status: 404, headers: CORS });
-      const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
-      return new Response(bytes, { headers: { 'Access-Control-Allow-Origin': '*', 'Content-Type': v.type, 'Cache-Control': 'public, max-age=31536000, immutable' } });
+      return json({ ...publicSettings(studio.settings, studio.version, hasStripe(studio)), emailLogin: emailOn(env) }, 200, { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=86400' });   // shown at once from the browser, refreshed behind
     }
     if (request.method === 'GET' && path === 'availability') return await handleAvailability(env, ctx, studio, url);
     if (request.method === 'POST' && path === 'nutrition') return (await limit('STUDIO_MANAGE')) || (await handleNutrition(env, studio, body));

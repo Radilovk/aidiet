@@ -1215,7 +1215,10 @@ await t('the page of a studio: banners (up to 3, only with a picture), each serv
   assert.deepEqual(s.banners, [{ id: 'b1', v: 0, link: 'svc:ems' }, { id: 'b2', v: 3, link: '' }, { id: 'b3', v: 0, link: '' }]);
   assert.deepEqual((await api('GET', 'config?studio=twocal')).d.banners.map((x) => x.id), ['b2']);   // no picture, not in the app
   // pictures: a banner, a service photo; the app reads them by version
-  const png = 'data:image/png;base64,' + Buffer.from('PNGDATA').toString('base64');
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('PNGDATA')]);
+  const png = 'data:image/png;base64,' + PNG.toString('base64');
+  // bytes that are not what they claim to be: refused
+  assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: 'data:image/png;base64,' + Buffer.from('PNGDATA').toString('base64') }, H(tok))).status, 400);
   const up = await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: png }, H(tok));
   assert.ok(up.d.v > 0); assert.equal(up.d.settings.banners.find((x) => x.id === 'b1').v, up.d.v);
   const ph = await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 1, dataUrl: png }, H(tok));
@@ -1225,7 +1228,7 @@ await t('the page of a studio: banners (up to 3, only with a picture), each serv
   assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: png })).status, 401);
   const get = (q) => handleStudioApi(new Request(`https://w.test/api/s/image?studio=twocal&${q}`), env, ctx, {});
   const img = await get('kind=svc&id=ems&n=1');
-  assert.equal(img.status, 200); assert.equal(img.headers.get('Content-Type'), 'image/png'); assert.equal(Buffer.from(await img.arrayBuffer()).toString(), 'PNGDATA');
+  assert.equal(img.status, 200); assert.equal(img.headers.get('Content-Type'), 'image/png'); assert.deepEqual(Buffer.from(await img.arrayBuffer()), PNG);
   assert.equal((await get('kind=svc&id=ems&n=2')).status, 404);
   assert.equal((await get('kind=../x&id=ems&n=0')).status, 404);
   // the original + its framing, for the editor: kept with the photo, read back as JSON; a bad framing is brought into range
@@ -1233,6 +1236,16 @@ await t('the page of a studio: banners (up to 3, only with a picture), each serv
   const o = await (await get('kind=banner&id=b1&n=0&o=1')).json();
   assert.equal(o.dataUrl, png); assert.deepEqual(o.crop, { s: 20, x: 0.4, y: 0.5, rot: 90, enh: true });
   assert.equal((await get('kind=svc&id=ems&n=1&o=1')).status, 404);   // uploaded without an original
+  // a small copy for lists: read with &t=1; without one, &t=1 gives the picture itself
+  const JPG = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff]), Buffer.from('THUMB')]);
+  await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 1, dataUrl: png, thumb: 'data:image/jpeg;base64,' + JPG.toString('base64') }, H(tok));
+  assert.deepEqual(Buffer.from(await (await get('kind=svc&id=ems&n=1&t=1')).arrayBuffer()), JPG);
+  await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 1, dataUrl: png }, H(tok));   // a new picture without one: the old small copy goes
+  assert.deepEqual(Buffer.from(await (await get('kind=svc&id=ems&n=1&t=1')).arrayBuffer()), PNG);
+  // framed again: only the framing is sent, the kept original stays
+  await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: png, keepOrig: true, crop: { s: 2, x: 0.5, y: 0.5, rot: 180 } }, H(tok));
+  const o2 = await (await get('kind=banner&id=b1&n=0&o=1')).json();
+  assert.equal(o2.dataUrl, png); assert.equal(o2.crop.rot, 180); assert.equal(o2.crop.s, 2);
 });
 
 console.log(`\n${passed} проверки минаха`);

@@ -1550,7 +1550,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const svcMeta = (x) => `${x.minutes} мин${x.price ? ' · ' + money(x.price) : ''}`;
   const svcPhoto = (x, n = 0) => (x && x.photos && x.photos[n] ? `${API}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(x.id)}&n=${n}&v=${x.photos[n]}` : '');
   const svcHasPage = (x) => Boolean(x && (x.about || x.text || x.effects || (x.faq || []).length || (x.photos || []).some(Boolean)));
-  const svcThumb = (x) => (svcPhoto(x) ? `<img alt="" src="${esc(svcPhoto(x))}">` : ic('spark'));
+  const svcThumb = (x) => (svcPhoto(x) ? `<img alt="" src="${esc(svcPhoto(x))}&t=1">` : ic('spark'));   // the small copy (≈ 10 KB, not 150)
   /* the booking card: „Изберете услуга и запазете час“, the service (a tap: the list, each with its own page), „Повече“ = its page */
   function renderServices() {
     const list = (cfg && cfg.services) || [];
@@ -3181,7 +3181,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /* ── my hours: list, cancel, move ── */
   async function refreshMine(askNotify) {
     if (!me.token || !me.phone) { renderMine(); return; }
-    const r = await api('POST', 'mine', { phone: me.phone, token: me.token }).catch(() => null);
+    const withInbox = Date.now() - promoAt > 60e3;   // the gifts come with the hours (one request); `inbox` alone only when asked again
+    if (withInbox) promoAt = Date.now();
+    const r = await api('POST', 'mine', { phone: me.phone, token: me.token, inbox: withInbox }).catch(() => null);
+    if (withInbox) { if (r && r.status === 200 && r.d.inbox) promoTake({ status: 200, d: r.d.inbox }); else promoAt = 0; }
     if (r && r.status === 200) {
       mine = r.d.hours || [];
       me.card = r.d.card || null;
@@ -4265,11 +4268,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const d = await reframe({ kind: 'svc', id: row.dataset.id, n });
       if (d) setSvcPhoto(row, n, d.v);
     };
-    const upImg = async (src, body2, crop) => {   // the editor (banner 2:1, a service's photo 4:3 — as they are shown), then up at once
+    const upImg = async (src, body2, crop, again) => {   // again: framed from the kept original — it is not sent back   // the editor (banner 2:1, a service's photo 4:3 — as they are shown), then up at once
       const ban = body2.kind === 'banner';
-      const ed = await editImage({ src, crop, ratio: ban ? [2, 1] : [4, 3], out: ban ? [1200, 600] : [1200, 900] });
+      const ed = await editImage({ src, crop, ratio: ban ? [2, 1] : [4, 3], out: ban ? [1200, 600] : [1200, 900], thumb: ban ? null : [320, 240] });
       if (!ed) return null;
-      const r = await aapi('POST', 'admin/image', { ...body2, dataUrl: ed.dataUrl, orig: ed.orig, crop: ed.crop });
+      const r = await aapi('POST', 'admin/image', { ...body2, dataUrl: ed.dataUrl, thumb: ed.thumb || undefined, crop: ed.crop, ...(again ? { keepOrig: true } : { orig: ed.orig }) });
       if (r.status !== 200) { toast('Снимката не се качи.'); return null; }
       toast('Снимката е запазена ✓'); return r.d;
     };
@@ -4277,7 +4280,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const q = `studio=${encodeURIComponent(STUDIO)}&kind=${body2.kind}&id=${encodeURIComponent(body2.id)}&n=${body2.n || 0}&o=1`;
       const o = await fetch(`${API}/api/s/image?${q}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
       if (!o) { toast('Оригиналът липсва — качете снимката отново.'); return null; }
-      return upImg(o.dataUrl, body2, o.crop);
+      return upImg(o.dataUrl, body2, o.crop, true);
     };
     const setSvcPhoto = (row, n, v) => {   // keep the row's photo list and its tile in step
       const pg = row.querySelector('.svc-pg'), ph = JSON.parse(pg.dataset.photos || '[]');
@@ -4401,7 +4404,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /* one photo tile of a service: empty — tap to add; with a photo — tap it to frame it again, × to take it off */
   function svcPhTile(id, n, v) {
     return v
-      ? `<div class="svc-ph-it has" data-n="${n}"><button type="button" class="svc-ph-img" data-ph="edit" aria-label="Нагласи снимка ${n + 1}"><img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(id)}&n=${n}&v=${v}"><span class="ph-ed">${ic('crop')}</span></button>
+      ? `<div class="svc-ph-it has" data-n="${n}"><button type="button" class="svc-ph-img" data-ph="edit" aria-label="Нагласи снимка ${n + 1}"><img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(id)}&n=${n}&v=${v}&t=1"><span class="ph-ed">${ic('crop')}</span></button>
         <button type="button" class="svc-ph-x" data-ph="rm" aria-label="Махни снимка ${n + 1}">×</button></div>`
       : `<label class="svc-ph-it" data-n="${n}"><span>${ic('plus')}${n ? 'Снимка' : 'Основна'}</span><input type="file" accept="image/*" data-svc-photo="${n}" hidden></label>`;
   }
@@ -4607,7 +4610,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         while (!url.startsWith('data:image/png') && url.length > 700000 && q > 0.45) { q -= 0.1; url = out.toDataURL('image/jpeg', q); }
         let oq = 0.82, orig = base.toDataURL('image/jpeg', oq);
         while (orig.length > 880000 && oq > 0.45) { oq -= 0.12; orig = base.toDataURL('image/jpeg', oq); }
-        done({ dataUrl: url, orig: opts.png ? '' : orig, crop: { s: st.s, x: st.x, y: st.y, rot: st.rot, enh: st.enh } });
+        let thumb = '';   // a small copy for lists and icons (a service: 320 × 240)
+        if (opts.thumb) { const t = document.createElement('canvas'); t.width = opts.thumb[0]; t.height = opts.thumb[1]; const tg = t.getContext('2d'); tg.imageSmoothingQuality = 'high'; tg.drawImage(out, 0, 0, t.width, t.height); thumb = t.toDataURL('image/jpeg', 0.8); }
+        done({ dataUrl: url, thumb, orig: opts.png ? '' : orig, crop: { s: st.s, x: st.x, y: st.y, rot: st.rot, enh: st.enh } });
       };
       el.addEventListener('click', (e) => {
         const b = e.target.closest('[data-ie]'); if (!b) return;
