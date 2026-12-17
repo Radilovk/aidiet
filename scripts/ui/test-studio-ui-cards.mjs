@@ -60,7 +60,7 @@ async function newPage(scheme) {
   return page;
 }
 let page = await newPage('light');
-const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, e.message.split('\n')[0]); await page.screenshot({ path: `${OUT}/fail-${name.replace(/\W+/g, '_')}.png` }); } };
+const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, e.message.split('\n')[0], '|', [...new Set(e.message.split('\n').filter((l) => /waiting for locator|intercepts|not visible|not stable|outside/.test(l)).map((l) => l.replace(/\x1b\[\d+m/g, '').trim()))].slice(0, 4).join(' / ')); await page.screenshot({ path: `${OUT}/fail-${name.replace(/\W+/g, '_')}.png` }); } };
 const sheetText = () => page.locator('.sheet').innerText();
 let day = '', emsTime = '';
 const pickDay = async () => {   // the 3rd day with free hours (the same day for every service)
