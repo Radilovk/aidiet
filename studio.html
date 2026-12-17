@@ -134,6 +134,12 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .sheet { width: 100%; max-width: 560px; max-height: 92vh; overflow: auto; background: var(--card); border-radius: 22px 22px 0 0;
   padding: 10px 18px calc(18px + env(safe-area-inset-bottom)); }
 .sheet::before { content: ""; display: block; width: 40px; height: 4px; border-radius: 4px; background: var(--line); margin: 0 auto 10px; }
+/* the close button: top right of every sheet, stays in view while it scrolls; the title wraps beside it */
+.sheet-x { position: sticky; top: 0; float: right; z-index: 4; width: 34px; height: 34px; margin: 0 -6px 6px 12px; padding: 0; border: 0; border-radius: 50%;
+  display: grid; place-items: center; color: var(--muted); background: color-mix(in srgb, var(--card) 70%, var(--soft)); cursor: pointer;
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); box-shadow: 0 0 0 1px color-mix(in srgb, var(--text) 8%, transparent); -webkit-tap-highlight-color: transparent; }
+.sheet-x .i { width: 16px; height: 16px; }
+.sheet-x:active { transform: scale(.92); }
 .sheet h3 { margin: 4px 0 8px; font-size: 19px; }
 .list { list-style: none; padding: 0; margin: 6px 0; }
 .list li { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
@@ -673,7 +679,7 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .imodal-card p { margin: 0 0 10px; font-size: 15px; line-height: 1.5; color: var(--text); }
 .imodal-card .btn { margin-top: 8px; }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
-.nf-h { display: flex; align-items: center; justify-content: space-between; }
+.nf-h { display: block; }   /* the (i) sits by the title, the corner is the close button's */
 .nf-edit { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; border: 0; padding: 0; background: var(--soft); color: var(--muted); cursor: pointer; }
 .nf-edit .i { width: 16px; height: 16px; }
 .xphone { display: flex; align-items: center; gap: 2px; }
@@ -1502,13 +1508,14 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   /* ── sheets ── */
   let back = null, sheetClick = null;
   /* a sheet that is already open stays open: only its content changes (no dark flash of a new backdrop, no second rise) */
+  const sheetX = () => `<button type="button" class="sheet-x" data-close aria-label="Затвори">${ic('x')}</button>`;
   function sheet(html, onClick) {
     sheetClick = onClick || null;
     if (back && back.isConnected) {
       const sh = back.firstChild;
       const h0 = sh.offsetHeight;
       sh.style.transition = ''; sh.style.height = '';
-      sh.innerHTML = html;
+      sh.innerHTML = sheetX() + html;
       sh.scrollTop = 0;
       sh.classList.remove('swap'); void sh.offsetWidth; sh.classList.add('swap');   // the new content fades in, the glass stays
       const h1 = sh.offsetHeight;
@@ -1526,7 +1533,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     closeSheet();
     back = document.createElement('div');
     back.className = 'back';
-    back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${html}</div>`;
+    back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${sheetX()}${html}</div>`;
     back.addEventListener('click', (e) => {
       if (e.target === back || e.target.closest('[data-close]')) { closeSheet(); return; }
       if (sheetClick) sheetClick(e);
