@@ -1,3 +1,4 @@
+import { SERVICE_TAGS } from './growth.js';
 /**
  * A studio's settings (studios.settings JSON): what its admin page sets. Unknown keys are dropped and every value is
  * brought into range, so the rest of the platform can trust them.
@@ -81,7 +82,9 @@ function normalizeServices(list, slotMinutes, calendars = []) {
       about: str(x.about, 160), text: str(x.text, 4000), effects: str(x.effects, 2000),
       faq: (Array.isArray(x.faq) ? x.faq : []).map((f) => ({ q: str(f && f.q, 160), a: str(f && f.a, 1200) })).filter((f) => f.q && f.a).slice(0, 10),
       photos: (Array.isArray(x.photos) ? x.photos : []).slice(0, 3).map((v) => int(v, 0, 1e9, 0)),
-      icon: int(x.icon, 0, 1e9, 0) };   // its own icon in the service picker (a square picture, image n=3); 0 = the first photo / a spark
+      icon: int(x.icon, 0, 1e9, 0),
+      // what it is for (a fixed list, growth.js SERVICE_TAGS): groups, interests and offers match services by it
+      tags: [...new Set((Array.isArray(x.tags) ? x.tags : []).map(String))].filter((t) => SERVICE_TAGS.includes(t)).slice(0, 6) };   // its own icon in the service picker (a square picture, image n=3); 0 = the first photo / a spark
     while (svc.photos.length && !svc.photos[svc.photos.length - 1]) svc.photos.pop();
     if (cals.length > 1) svc.calendar = cals.includes(String(x.calendar || '')) ? String(x.calendar) : cals[0];
     out.push(svc);

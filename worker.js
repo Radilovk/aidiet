@@ -1507,7 +1507,7 @@ var require_rewards_engine = __commonJS({
   "rewards-engine.js"(exports, module) {
     (function(global2) {
       "use strict";
-      var DAY = 864e5;
+      var DAY2 = 864e5;
       var GOOD = 60;
       var GREAT = 80;
       var GREAT_DAY = 90;
@@ -1748,14 +1748,14 @@ var require_rewards_engine = __commonJS({
       }
       function weekEndKey(todayKey) {
         var dow = new Date(keyToMs(todayKey)).getUTCDay();
-        return msToKey(keyToMs(todayKey) - (dow === 0 ? 0 : dow) * DAY);
+        return msToKey(keyToMs(todayKey) - (dow === 0 ? 0 : dow) * DAY2);
       }
       function openStats(opens, todayKey) {
         var o = opens || {};
         var end = keyToMs(todayKey || localKey(/* @__PURE__ */ new Date()));
         var days14 = 0;
         Object.keys(o.days || {}).forEach(function(k) {
-          if (isKey(k) && end - keyToMs(k) < 14 * DAY && keyToMs(k) <= end) days14++;
+          if (isKey(k) && end - keyToMs(k) < 14 * DAY2 && keyToMs(k) <= end) days14++;
         });
         var h = Array.isArray(o.hours) && o.hours.length === 24 ? o.hours : null;
         var usual = null, evening = null, best = 0, bestEve = 0;
@@ -1769,7 +1769,7 @@ var require_rewards_engine = __commonJS({
             evening = i;
           }
         }
-        var gap = o.last && o.prev ? Math.floor((o.last - o.prev) / DAY) : null;
+        var gap = o.last && o.prev ? Math.floor((o.last - o.prev) / DAY2) : null;
         return { days14, usualHour: usual, eveningHour: evening, gapDays: gap };
       }
       var FACTS = {
@@ -1859,7 +1859,7 @@ var require_rewards_engine = __commonJS({
         }).sort();
         if (!keys.length) return [];
         var out = [];
-        for (var ms2 = keyToMs(keys[0]), end = keyToMs(todayKey); ms2 <= end; ms2 += DAY) {
+        for (var ms2 = keyToMs(keys[0]), end = keyToMs(todayKey); ms2 <= end; ms2 += DAY2) {
           var k = msToKey(ms2);
           var rec = gameData[k];
           var eng = null, sc = null;
@@ -1949,13 +1949,13 @@ var require_rewards_engine = __commonJS({
         var tooFast = false;
         var ref = null;
         for (var i = list4.length - 1; i >= 0; i--) {
-          if (last.at - list4[i].at >= 21 * DAY) {
+          if (last.at - list4[i].at >= 21 * DAY2) {
             ref = list4[i];
             break;
           }
         }
         if (dir === "lose" && ref) {
-          var weeks = (last.at - ref.at) / (7 * DAY);
+          var weeks = (last.at - ref.at) / (7 * DAY2);
           tooFast = (ref.kg - last.kg) / ref.kg * 100 / weeks > 1;
         }
         var reached = [];
@@ -12907,6 +12907,219 @@ var worker_default = {
   }
 };
 
+// studio-platform/growth.js
+var DAY = 864e5;
+var SERVICE_TAGS = ["\u043E\u0442\u0441\u043B\u0430\u0431\u0432\u0430\u043D\u0435", "\u0441\u0442\u044F\u0433\u0430\u043D\u0435", "\u0441\u0438\u043B\u0430", "\u0433\u0440\u044A\u0431", "\u0440\u0435\u043B\u0430\u043A\u0441", "\u0435\u043D\u0435\u0440\u0433\u0438\u044F", "\u043A\u043E\u0436\u0430", "\u0445\u0440\u0430\u043D\u0435\u043D\u0435", "\u0432\u044A\u0437\u0441\u0442\u0430\u043D\u043E\u0432\u044F\u0432\u0430\u043D\u0435", "\u043B\u0435\u043A\u043E", "\u0438\u043D\u0442\u0435\u043D\u0437\u0438\u0432\u043D\u043E"];
+var SEGMENTS = {
+  signed: "\u0417\u0430\u043F\u0438\u0441\u0430\u043D\u0438, \u0431\u0435\u0437 \u0447\u0430\u0441",
+  new: "\u041D\u043E\u0432\u0438",
+  tried: "\u041F\u0440\u043E\u0431\u0432\u0430\u043B\u0438, \u043D\u0435 \u0441\u0435 \u0432\u044A\u0440\u043D\u0430\u043B\u0438",
+  active: "\u0410\u043A\u0442\u0438\u0432\u043D\u0438",
+  loyal: "\u0420\u0435\u0434\u043E\u0432\u043D\u0438",
+  champion: "\u041D\u0430\u0439-\u0432\u0435\u0440\u043D\u0438",
+  slipping: "\u0418\u0437\u043E\u0441\u0442\u0430\u0432\u0430\u0442",
+  risk: "\u0412 \u0440\u0438\u0441\u043A",
+  lost: "\u0417\u0430\u0433\u0443\u0431\u0435\u043D\u0438"
+};
+function median(xs) {
+  if (!xs.length) return 0;
+  const s2 = xs.slice().sort((a, b) => a - b);
+  const m = s2.length >> 1;
+  return s2.length % 2 ? s2[m] : (s2[m - 1] + s2[m]) / 2;
+}
+function segmentOf(c, now) {
+  if (!c.visits) return c.next ? "new" : "signed";
+  const since = (now - c.last) / DAY;
+  if (since > 90 && !c.next) return "lost";
+  if (c.visits === 1) return c.next || since <= 21 ? "new" : "tried";
+  const late = c.next ? 0 : since / c.rhythm;
+  if (late > 3) return "risk";
+  if (late > 1.6) return "slipping";
+  if (c.visits >= 8 && c.recent >= 6) return "champion";
+  if (c.visits >= 4) return "loyal";
+  return "active";
+}
+function growthStats({ bookings = [], cards = [], clients = [], services = [], now = Date.now() }) {
+  const by = /* @__PURE__ */ new Map();
+  const get = (phone, name) => {
+    let c = by.get(phone);
+    if (!c) {
+      c = { phone, name: name || "", visits: 0, noshow: 0, first: 0, last: 0, next: 0, recent: 0, spend: 0, times: [], svc: {} };
+      by.set(phone, c);
+    }
+    if (!c.name && name) c.name = name;
+    return c;
+  };
+  for (const k of clients) get(k.phone, k.name);
+  const svcName2 = new Map(services.map((s2) => [s2.id, s2.name]));
+  const svcStat = new Map(services.map((s2) => [s2.id, { id: s2.id, name: s2.name, tags: s2.tags || [], clients: /* @__PURE__ */ new Set(), visits30: 0, revenue30: 0, again: 0, tried: 0 }]));
+  let visits30 = 0, visitsPrev = 0, revenue30 = 0, revenuePrev = 0, noshow30 = 0;
+  for (const b of bookings) {
+    if (b.status === "canceled") continue;
+    const c = get(b.phone, b.name);
+    if (b.start_ms > now) {
+      if (b.status === "booked" && (!c.next || b.start_ms < c.next)) c.next = b.start_ms;
+      continue;
+    }
+    if (b.status === "noshow") {
+      c.noshow++;
+      if (now - b.start_ms < 30 * DAY) noshow30++;
+      continue;
+    }
+    c.visits++;
+    c.times.push(b.start_ms);
+    c.spend += Number(b.price) || 0;
+    if (!c.first || b.start_ms < c.first) c.first = b.start_ms;
+    if (b.start_ms > c.last) c.last = b.start_ms;
+    if (now - b.start_ms < 90 * DAY) c.recent++;
+    const age = now - b.start_ms;
+    if (age < 30 * DAY) {
+      visits30++;
+      revenue30 += Number(b.price) || 0;
+    } else if (age < 60 * DAY) {
+      visitsPrev++;
+      revenuePrev += Number(b.price) || 0;
+    }
+    if (b.service) {
+      c.svc[b.service] = (c.svc[b.service] || 0) + 1;
+      const s2 = svcStat.get(b.service);
+      if (s2) {
+        s2.clients.add(b.phone);
+        if (age < 30 * DAY) {
+          s2.visits30++;
+          s2.revenue30 += Number(b.price) || 0;
+        }
+      }
+    }
+  }
+  for (const k of cards) {
+    if (k.status === "canceled") continue;
+    const at = Number(k.activated_at) || 0;
+    const paid = Number(k.paid) || 0;
+    if (at && now - at < 30 * DAY) revenue30 += paid;
+    else if (at && now - at < 60 * DAY) revenuePrev += paid;
+  }
+  const cardEnd = [];
+  for (const k of cards) {
+    if (k.status !== "active") continue;
+    let total = 0;
+    try {
+      for (const it of JSON.parse(k.items || "[]")) total += Number(it.count) || 0;
+    } catch (_) {
+    }
+    const left = total - (Number(k.uses) || 0);
+    const days = k.valid_to ? Math.ceil((k.valid_to - now) / DAY) : 999;
+    if (left <= 1 || days <= 10) cardEnd.push({ phone: k.phone, name: k.name || "", left, days: days === 999 ? null : days });
+  }
+  const groups = Object.fromEntries(Object.keys(SEGMENTS).map((k) => [k, []]));
+  let firstCohort = 0, cameBack = 0;
+  for (const c of by.values()) {
+    c.times.sort((a, b) => a - b);
+    const gaps = [];
+    for (let i = 1; i < c.times.length; i++) {
+      const g = (c.times[i] - c.times[i - 1]) / DAY;
+      if (g >= 0.5) gaps.push(g);
+    }
+    c.rhythm = Math.max(3, Math.min(45, Math.round(median(gaps)) || 14));
+    c.seg = segmentOf(c, now);
+    if (c.first && now - c.first >= 14 * DAY && now - c.first <= 120 * DAY) {
+      firstCohort++;
+      if (c.visits >= 2) cameBack++;
+    }
+    for (const [sid, n] of Object.entries(c.svc)) {
+      const s2 = svcStat.get(sid);
+      if (s2) {
+        s2.tried++;
+        if (n >= 2) s2.again++;
+      }
+    }
+    const since = c.last ? Math.floor((now - c.last) / DAY) : null;
+    groups[c.seg].push({ phone: c.phone, name: c.name, visits: c.visits, since, rhythm: c.visits >= 2 ? c.rhythm : null, next: c.next || null, spend: Math.round(c.spend), fav: favOf(c.svc, svcName2) });
+  }
+  const order = { signed: (a, b) => 0, new: (a, b) => (a.since ?? 0) - (b.since ?? 0) };
+  for (const [k, list4] of Object.entries(groups)) {
+    list4.sort(order[k] || ((a, b) => b.spend - a.spend || (a.since ?? 0) - (b.since ?? 0)));
+  }
+  const active = groups.new.length + groups.active.length + groups.loyal.length + groups.champion.length;
+  const actions = [];
+  const add = (id, list4, weight, title, text3, offer) => {
+    if (list4.length) actions.push({ id, count: list4.length, score: list4.length * weight, title, text: text3, offer, phones: list4.map((x) => x.phone).slice(0, 500) });
+  };
+  add("cardEnd", cardEnd, 0.5, "\u041A\u0430\u0440\u0442\u0430\u0442\u0430 \u0438\u043C \u0441\u0432\u044A\u0440\u0448\u0432\u0430", "\u041E\u0441\u0442\u0430\u0432\u0430 \u0438\u043C 1 \u043F\u043E\u0441\u0435\u0449\u0435\u043D\u0438\u0435 \u0438\u043B\u0438 \u0434\u043E 10 \u0434\u043D\u0438. \u0421\u0435\u0433\u0430 \u0435 \u043C\u043E\u043C\u0435\u043D\u0442\u044A\u0442 \u0437\u0430 \u043D\u043E\u0432\u0430 \u043A\u0430\u0440\u0442\u0430.", { kind: "offer", title: "\u041D\u043E\u0432\u0430 \u043A\u0430\u0440\u0442\u0430 \u0441 \u043E\u0442\u0441\u0442\u044A\u043F\u043A\u0430", text: "\u041A\u0430\u0440\u0442\u0430\u0442\u0430 \u0432\u0438 \u0441\u0432\u044A\u0440\u0448\u0432\u0430. \u0410\u043A\u043E \u0432\u0437\u0435\u043C\u0435\u0442\u0435 \u043D\u043E\u0432\u0430 \u0442\u0430\u0437\u0438 \u0441\u0435\u0434\u043C\u0438\u0446\u0430, \u0432\u0438 \u043F\u0440\u0430\u0432\u0438\u043C \u043E\u0442\u0441\u0442\u044A\u043F\u043A\u0430." });
+  add("tried", groups.tried.filter((x) => x.since <= 60), 0.25, "\u0412\u044A\u0440\u043D\u0435\u0442\u0435 \u043F\u0440\u043E\u0431\u0432\u0430\u043B\u0438\u0442\u0435", "\u0418\u0434\u0432\u0430\u0445\u0430 \u0432\u0435\u0434\u043D\u044A\u0436 \u0438 \u043D\u0435 \u0441\u0435 \u0432\u044A\u0440\u043D\u0430\u0445\u0430. \u041F\u043E\u043A\u0430\u043D\u0430 \u0437\u0430 \u0432\u0442\u043E\u0440\u043E \u043F\u043E\u0441\u0435\u0449\u0435\u043D\u0438\u0435 \u0441 \u043E\u0442\u0441\u0442\u044A\u043F\u043A\u0430.", { kind: "offer", title: "\u0412\u0442\u043E\u0440\u043E\u0442\u043E \u043F\u043E\u0441\u0435\u0449\u0435\u043D\u0438\u0435 \u0435 \u0441 \u043E\u0442\u0441\u0442\u044A\u043F\u043A\u0430", text: "\u0420\u0430\u0434\u0432\u0430\u043C\u0435 \u0441\u0435, \u0447\u0435 \u043D\u0438 \u043F\u0440\u043E\u0431\u0432\u0430\u0445\u0442\u0435. \u0412\u0442\u043E\u0440\u043E\u0442\u043E \u0432\u0438 \u043F\u043E\u0441\u0435\u0449\u0435\u043D\u0438\u0435 \u0435 \u0441 \u043E\u0442\u0441\u0442\u044A\u043F\u043A\u0430 \u2014 \u0437\u0430\u043F\u0430\u0437\u0435\u0442\u0435 \u0441\u0438 \u0447\u0430\u0441." });
+  add("slipping", groups.slipping, 0.35, "\u0418\u0437\u043E\u0441\u0442\u0430\u0432\u0430\u0442 \u043E\u0442 \u0440\u0438\u0442\u044A\u043C\u0430 \u0441\u0438", "\u0417\u0430\u043A\u044A\u0441\u043D\u044F\u0432\u0430\u0442 \u0441\u043F\u0440\u044F\u043C\u043E \u0441\u043E\u0431\u0441\u0442\u0432\u0435\u043D\u0438\u044F \u0441\u0438 \u0440\u0438\u0442\u044A\u043C. \u041A\u0440\u0430\u0442\u043A\u043E \u043D\u0430\u043F\u043E\u043C\u043D\u044F\u043D\u0435 \u0441\u0442\u0438\u0433\u0430.", { kind: "news", title: "\u041B\u0438\u043F\u0441\u0432\u0430\u0442\u0435 \u043D\u0438", text: "\u041E\u0442\u0434\u0430\u0432\u043D\u0430 \u043D\u0435 \u0441\u043C\u0435 \u0441\u0435 \u0432\u0438\u0436\u0434\u0430\u043B\u0438. \u0418\u043C\u0430\u043C\u0435 \u0441\u0432\u043E\u0431\u043E\u0434\u043D\u0438 \u0447\u0430\u0441\u043E\u0432\u0435 \u0442\u0430\u0437\u0438 \u0441\u0435\u0434\u043C\u0438\u0446\u0430 \u2014 \u0437\u0430\u043F\u0430\u0437\u0435\u0442\u0435 \u0441\u0438." });
+  add("risk", groups.risk, 0.15, "\u0412\u044A\u0440\u043D\u0435\u0442\u0435 \u0433\u0438 \u0441 \u043F\u043E\u0434\u0430\u0440\u044A\u043A", "\u041D\u0435 \u0441\u0430 \u0438\u0434\u0432\u0430\u043B\u0438 \u043E\u0442\u0434\u0430\u0432\u043D\u0430 \u0441\u043F\u0440\u044F\u043C\u043E \u0440\u0438\u0442\u044A\u043C\u0430 \u0441\u0438. \u041F\u043E\u0434\u0430\u0440\u044A\u043A\u044A\u0442 \u0432\u0440\u044A\u0449\u0430 \u043F\u043E\u0432\u0435\u0447\u0435 \u043E\u0442 \u043E\u0442\u0441\u0442\u044A\u043F\u043A\u0430\u0442\u0430.", { kind: "gift", title: "\u041F\u043E\u0434\u0430\u0440\u044A\u043A \u0437\u0430 \u0432\u0430\u0441", text: "\u041F\u0440\u0438\u0433\u043E\u0442\u0432\u0438\u0445\u043C\u0435 \u0432\u0438 \u043F\u043E\u0434\u0430\u0440\u044A\u043A \u043F\u0440\u0438 \u0441\u043B\u0435\u0434\u0432\u0430\u0449\u043E\u0442\u043E \u043F\u043E\u0441\u0435\u0449\u0435\u043D\u0438\u0435. \u0417\u0430\u043F\u0430\u0437\u0435\u0442\u0435 \u0441\u0438 \u0447\u0430\u0441." });
+  add("champion", groups.champion, 0.3, "\u0411\u043B\u0430\u0433\u043E\u0434\u0430\u0440\u0435\u0442\u0435 \u043D\u0430 \u043D\u0430\u0439-\u0432\u0435\u0440\u043D\u0438\u0442\u0435", "\u0418\u0434\u0432\u0430\u0442 \u043D\u0430\u0439-\u0447\u0435\u0441\u0442\u043E. \u0411\u043B\u0430\u0433\u043E\u0434\u0430\u0440\u043D\u043E\u0441\u0442 \u0438\u043B\u0438 \u043F\u043E\u0434\u0430\u0440\u044A\u043A \u0433\u0438 \u0437\u0430\u0434\u044A\u0440\u0436\u0430 \u0438 \u0433\u0438 \u043A\u0430\u0440\u0430 \u0434\u0430 \u043F\u0440\u0435\u043F\u043E\u0440\u044A\u0447\u0432\u0430\u0442.", { kind: "gift", title: "\u0411\u043B\u0430\u0433\u043E\u0434\u0430\u0440\u0438\u043C \u0432\u0438", text: "\u0411\u043B\u0430\u0433\u043E\u0434\u0430\u0440\u0438\u043C, \u0447\u0435 \u0441\u0442\u0435 \u0441 \u043D\u0430\u0441. \u041F\u0440\u0438 \u0441\u043B\u0435\u0434\u0432\u0430\u0449\u043E\u0442\u043E \u043F\u043E\u0441\u0435\u0449\u0435\u043D\u0438\u0435 \u0432\u0438 \u0447\u0430\u043A\u0430 \u043C\u0430\u043B\u044A\u043A \u043F\u043E\u0434\u0430\u0440\u044A\u043A." });
+  add("signed", groups.signed, 0.1, "\u0417\u0430\u043F\u0438\u0441\u0430\u043D\u0438, \u043D\u043E \u0431\u0435\u0437 \u0447\u0430\u0441", "\u0418\u043C\u0430\u0442 \u043F\u0440\u043E\u0444\u0438\u043B, \u043D\u043E \u043D\u0435 \u0441\u0430 \u0437\u0430\u043F\u0430\u0437\u0438\u043B\u0438 \u0447\u0430\u0441. \u041F\u043E\u043A\u0430\u043D\u0430 \u0437\u0430 \u043F\u044A\u0440\u0432\u043E \u043F\u043E\u0441\u0435\u0449\u0435\u043D\u0438\u0435.", { kind: "offer", title: "\u041F\u044A\u0440\u0432\u043E\u0442\u043E \u043F\u043E\u0441\u0435\u0449\u0435\u043D\u0438\u0435 \u0435 \u0441 \u043E\u0442\u0441\u0442\u044A\u043F\u043A\u0430", text: "\u041D\u0430\u043F\u0440\u0430\u0432\u0438\u0445\u0442\u0435 \u043F\u0440\u043E\u0444\u0438\u043B \u2014 \u043F\u044A\u0440\u0432\u043E\u0442\u043E \u0432\u0438 \u043F\u043E\u0441\u0435\u0449\u0435\u043D\u0438\u0435 \u0435 \u0441 \u043E\u0442\u0441\u0442\u044A\u043F\u043A\u0430. \u0418\u0437\u0431\u0435\u0440\u0435\u0442\u0435 \u0441\u0438 \u0447\u0430\u0441." });
+  actions.sort((a, b) => b.score - a.score);
+  const tagCount = {};
+  const svcTags = new Map(services.map((s2) => [s2.id, s2.tags || []]));
+  for (const c of by.values()) {
+    if (!["new", "active", "loyal", "champion"].includes(c.seg)) continue;
+    const mine = /* @__PURE__ */ new Set();
+    for (const sid of Object.keys(c.svc)) for (const t of svcTags.get(sid) || []) mine.add(t);
+    for (const t of mine) tagCount[t] = (tagCount[t] || 0) + 1;
+  }
+  return {
+    at: now,
+    pulse: {
+      clients: by.size,
+      active,
+      back2: firstCohort ? Math.round(cameBack / firstCohort * 100) : null,
+      back2Of: firstCohort,
+      visits30,
+      visitsPrev,
+      revenue30: Math.round(revenue30),
+      revenuePrev: Math.round(revenuePrev),
+      noshow30
+    },
+    actions: actions.slice(0, 3),
+    segments: Object.fromEntries(Object.entries(groups).map(([k, list4]) => [k, { label: SEGMENTS[k], count: list4.length, list: list4.slice(0, 200) }])),
+    cardEnd,
+    services: [...svcStat.values()].map((s2) => ({ id: s2.id, name: s2.name, tags: s2.tags, clients: s2.clients.size, visits30: s2.visits30, revenue30: Math.round(s2.revenue30), again: s2.tried ? Math.round(s2.again / s2.tried * 100) : null })),
+    tags: tagCount
+  };
+}
+function favOf(svc, names) {
+  let best = "", n = 0;
+  for (const [k, v] of Object.entries(svc)) if (v > n) {
+    best = k;
+    n = v;
+  }
+  return best ? names.get(best) || "" : "";
+}
+async function adminGrowth(env, studio, now = Date.now()) {
+  const id = studio.id;
+  const rev = env.page_content ? await env.page_content.get(`studio:rev:${id}`).catch(() => "") || "0" : "0";
+  const key = `studio:growth:${id}`;
+  const stamp = `${rev}:${Math.floor(now / 36e5)}:${studio.version || 0}`;
+  if (env.page_content) {
+    let kept = null;
+    try {
+      kept = JSON.parse(await env.page_content.get(key) || "null");
+    } catch (_) {
+    }
+    if (kept && kept.stamp === stamp && kept.data) return kept.data;
+  }
+  const from = now - 365 * DAY;
+  const db = env.STUDIO_DB;
+  const [bk, cd, cl] = await Promise.all([
+    db.prepare(`SELECT b.phone, b.name, b.start_ms, b.status, m.service, m.price FROM bookings b LEFT JOIN booking_meta m ON m.booking_id = b.id
+      WHERE b.studio_id = ? AND b.start_ms >= ? ORDER BY b.start_ms LIMIT 60000`).bind(id, from).all(),
+    db.prepare(`SELECT c.phone, c.name, c.status, c.items, c.valid_to, c.paid, c.activated_at, (SELECT COUNT(*) FROM card_uses u WHERE u.card = c.id) AS uses
+      FROM client_cards c WHERE c.studio_id = ? AND (c.status = 'active' OR c.created_at >= ?) LIMIT 5000`).bind(id, from).all(),
+    db.prepare("SELECT phone, name, created_at FROM clients WHERE studio_id = ? LIMIT 20000").bind(id).all()
+  ]);
+  const data = growthStats({ bookings: bk.results || [], cards: cd.results || [], clients: cl.results || [], services: studio.settings.services || [], now });
+  if (env.page_content) {
+    try {
+      await env.page_content.put(key, JSON.stringify({ stamp, data }), { expirationTtl: 7200 });
+    } catch (_) {
+    }
+  }
+  return data;
+}
+
 // studio-platform/settings.js
 var DAYS = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 var DEFAULT_SETTINGS = {
@@ -13034,7 +13247,9 @@ function normalizeServices(list4, slotMinutes, calendars = []) {
       effects: str(x.effects, 2e3),
       faq: (Array.isArray(x.faq) ? x.faq : []).map((f) => ({ q: str(f && f.q, 160), a: str(f && f.a, 1200) })).filter((f) => f.q && f.a).slice(0, 10),
       photos: (Array.isArray(x.photos) ? x.photos : []).slice(0, 3).map((v) => int(v, 0, 1e9, 0)),
-      icon: int(x.icon, 0, 1e9, 0)
+      icon: int(x.icon, 0, 1e9, 0),
+      // what it is for (a fixed list, growth.js SERVICE_TAGS): groups, interests and offers match services by it
+      tags: [...new Set((Array.isArray(x.tags) ? x.tags : []).map(String))].filter((t) => SERVICE_TAGS.includes(t)).slice(0, 6)
     };
     while (svc.photos.length && !svc.photos[svc.photos.length - 1]) svc.photos.pop();
     if (cals.length > 1) svc.calendar = cals.includes(String(x.calendar || "")) ? String(x.calendar) : cals[0];
@@ -16559,6 +16774,7 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
       const sub = path3.slice(6);
       if (sub === "login" && request.method === "POST") return await limit2("STUDIO_LOGIN") || await handleLogin(env, studio, body);
       if (!await adminStudio(env, request, studio)) return err("unauthorized", 401);
+      if (sub === "growth" && request.method === "GET") return json(await adminGrowth(env, studio));
       if (sub === "ai-text" && request.method === "POST") return await limit2("STUDIO_AI") || await handleAiText(studio, body);
       return await handleAdmin(env, ctx, studio, request, sub, body, url);
     }
@@ -64663,7 +64879,7 @@ var stepsClassOf = (f) => f.source === "phone" ? "phone" : "device";
 var STEPS_RATIO_MIN = 0.7;
 var STEPS_RATIO_MAX = 1.4;
 var STEPS_OVERLAP_MIN = 5;
-var median = (xs) => {
+var median2 = (xs) => {
   const a = [...xs].sort((x, y) => x - y);
   const m = Math.floor(a.length / 2);
   return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
@@ -64686,7 +64902,7 @@ function stepsActivity(facts2, now = /* @__PURE__ */ new Date(), resolutions = {
   for (const cls of ["phone", "device"]) series[cls] = dailySeries(steps.filter((f) => stepsClassOf(f) === cls), "steps").filter((p) => p.value > 0);
   const phoneByDay = new Map(series.phone.map((p) => [p.day, p.value]));
   const ratios = series.device.filter((p) => phoneByDay.get(p.day) >= 300).map((p) => p.value / phoneByDay.get(p.day));
-  const ratio = ratios.length ? median(ratios) : null;
+  const ratio = ratios.length ? median2(ratios) : null;
   const disputed = ratios.length >= STEPS_OVERLAP_MIN && (ratio < STEPS_RATIO_MIN || ratio > STEPS_RATIO_MAX);
   const chosen = resolutions.steps_source === "phone" || resolutions.steps_source === "device" ? resolutions.steps_source : null;
   const order = chosen ? [chosen, chosen === "phone" ? "device" : "phone"] : ["device", "phone"];
@@ -64697,14 +64913,14 @@ function stepsActivity(facts2, now = /* @__PURE__ */ new Date(), resolutions = {
   const rest = all.filter((p) => !trained.has(p.day));
   let use = rest.length >= 4 ? rest : all;
   const values = (list4) => list4.map((p) => p.value);
-  let typical = median(values(use));
+  let typical = median2(values(use));
   const cut = now.getTime() - SHIFT_RECENT_DAYS * DAY_MS3;
   const recentDays = use.filter((p) => p.t >= cut);
   const priorDays = use.filter((p) => p.t < cut);
   let shift = null;
   if (recentDays.length >= 4 && priorDays.length >= 7) {
-    const recent2 = median(values(recentDays));
-    const prior = median(values(priorDays));
+    const recent2 = median2(values(recentDays));
+    const prior = median2(values(priorDays));
     if (Math.abs(recent2 - prior) >= Math.max(SHIFT_MIN_STEPS, prior * SHIFT_MIN_SHARE)) {
       const dir = (
         /** @type {'up'|'down'} */
@@ -64722,7 +64938,7 @@ function stepsActivity(facts2, now = /* @__PURE__ */ new Date(), resolutions = {
       const kept = use.filter((p) => p.t < temp.at - SHIFT_RECENT_DAYS * DAY_MS3 || p.t > temp.at + SHIFT_RECENT_DAYS * DAY_MS3);
       if (kept.length >= 4) {
         use = kept;
-        typical = median(values(kept));
+        typical = median2(values(kept));
       }
     }
   }
