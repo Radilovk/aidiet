@@ -219,9 +219,20 @@ try {
           const d = await r.json();
           const up = (d.upcoming || []).filter((a) => !a.canceled);
           summary.push(`  В Acuity по нейния имейл (${r.status}): ${up.length ? up.map((a) => `${String(a.datetime).slice(0, 16).replace('T', ' ')} кал.${a.calendarID}`).join(' · ') : 'няма предстоящи'}`);
+          const past = (d.past || []);
+          summary.push(`  Минали/отменени в Acuity по имейла: ${past.length}${past.length ? ` · последен ${String(past[0].datetime).slice(0, 10)}${past[0].canceled ? ' (отменен)' : ''} кал.${past[0].calendarID}` : ''}${d.error ? ' · грешка: ' + d.error : ''}`);
           if (up.length) summary.push('  (приложението показва часа от Acuity само ако и телефонът в Acuity съвпада с този в профила)');
         } catch (e) { summary.push('  Acuity: грешка ' + e.message); }
       }
+    }
+    if (st.acuity) {   // does Acuity answer at all: every client's e-mail, counts only
+      let withUp = 0, withPast = 0, errs = 0, asked = 0;
+      for (const c of sql(`SELECT email FROM clients WHERE studio_id = '${id}' AND email <> ''`)) {
+        asked++;
+        try { const d = await (await fetch(`https://aidiet.radilov-k.workers.dev/api/xbody/appointments?email=${encodeURIComponent(c.email)}&refresh=1`)).json();
+          if (d.error) errs++; if ((d.upcoming || []).length) withUp++; if ((d.past || []).length) withPast++; } catch (_) { errs++; }
+      }
+      summary.push(`Acuity за всички клиенти (${asked} имейла): с предстоящи ${withUp} · с минали ${withPast} · грешки ${errs}`);
     }
     // the hours of tomorrow in the app under this name (another phone?)
     const named = sql(`SELECT phone, name, start_ms, status FROM bookings WHERE studio_id = '${id}' AND start_ms BETWEEN ${now} AND ${now + 3 * 864e5}`).filter((b) => is(b.name));
