@@ -184,6 +184,11 @@ try {
     summary.push(`Часове напред (записани): ${b.ahead || 0} · направени последните 24 ч: ${b.new24 || 0} · от админа: ${b.byAdmin || 0}`);
     const c = one(`SELECT COUNT(*) AS n, SUM(CASE WHEN email <> '' THEN 1 ELSE 0 END) AS mail, SUM(CASE WHEN token_hash <> '' THEN 1 ELSE 0 END) AS tok FROM clients WHERE studio_id = '${id}'`);
     summary.push(`Клиенти: ${c.n || 0} · с имейл: ${c.mail || 0} · с вход от телефон: ${c.tok || 0}`);
+    if (tables.includes('client_pins')) {
+      const p = one(`SELECT COUNT(*) AS n, SUM(CASE WHEN c.token_hash NOT IN ('', '[]') AND (k.pin_hash IS NULL OR k.pin_hash = '') THEN 1 ELSE 0 END) AS stuck, SUM(CASE WHEN k.pin_hash <> '' THEN 1 ELSE 0 END) AS pin
+        FROM clients c LEFT JOIN client_pins k ON k.studio_id = c.studio_id AND k.phone = c.phone WHERE c.studio_id = '${id}'`);
+      summary.push(`ПИН: с ПИН ${p.pin || 0} · с устройство, но без ПИН ${p.stuck || 0}`);
+    }
     if (tables.includes('promos')) summary.push(`Активни оферти: ${one(`SELECT COUNT(*) AS n FROM promos WHERE studio_id = '${id}' AND active = 1 AND ends_ms > ${now}`).n || 0}`);
     const st = JSON.parse(one(`SELECT settings FROM studios WHERE id = '${id}'`).settings || '{}');
     summary.push(`Настройки: acuity ${st.acuity ? 'да' : 'не'} · pinLogin ${st.pinLogin ? 'да' : 'не'} · guestBrowse ${st.guestBrowse ? 'да' : 'не'} · emailLogin ${st.emailLogin === false ? 'не' : 'да'}`);
