@@ -1228,6 +1228,11 @@ await t('the page of a studio: banners (up to 3, only with a picture), each serv
   assert.equal(img.status, 200); assert.equal(img.headers.get('Content-Type'), 'image/png'); assert.equal(Buffer.from(await img.arrayBuffer()).toString(), 'PNGDATA');
   assert.equal((await get('kind=svc&id=ems&n=2')).status, 404);
   assert.equal((await get('kind=../x&id=ems&n=0')).status, 404);
+  // the original + its framing, for the editor: kept with the photo, read back as JSON; a bad framing is brought into range
+  await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: png, orig: png, crop: { s: 99, x: 0.4, y: 0.5, rot: 90, enh: 1 } }, H(tok));
+  const o = await (await get('kind=banner&id=b1&n=0&o=1')).json();
+  assert.equal(o.dataUrl, png); assert.deepEqual(o.crop, { s: 20, x: 0.4, y: 0.5, rot: 90, enh: true });
+  assert.equal((await get('kind=svc&id=ems&n=1&o=1')).status, 404);   // uploaded without an original
 });
 
 console.log(`\n${passed} проверки минаха`);

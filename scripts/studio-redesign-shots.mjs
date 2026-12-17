@@ -83,6 +83,9 @@ for (const scheme of ['light', 'dark']) {
   await p.goto(PAGE + '?s=burgas'); await p.waitForSelector('#next-btn:not(.hidden)'); await p.waitForTimeout(1000);
   const sh = (n) => p.screenshot({ path: `${OUT2}/${scheme}-${n}.png` });
   await sh('1-home'); await p.screenshot({ path: `${OUT2}/${scheme}-1-home-full.png`, fullPage: true });
+  await p.click('[data-tab=hours]'); await p.waitForTimeout(700); await sh('1b-tab-hours');
+  await p.click('[data-tab=profile]'); await p.waitForTimeout(700); await sh('1c-tab-profile');
+  await p.click('[data-tab=profile]'); await p.waitForTimeout(500);
   await p.click('#svc-main'); await p.waitForSelector('.svl'); await p.waitForTimeout(500); await sh('2-services');
   await p.click('[data-svc-info=ems]'); await p.waitForSelector('.svp-meta'); await p.waitForTimeout(700); await sh('3-service');
   await p.evaluate(() => { const s = document.querySelector('.sheet'); s.scrollTop = s.scrollHeight; }); await p.waitForTimeout(300); await sh('3b-service-end');

@@ -232,7 +232,7 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .kc-extra svg { width: 16px; height: 16px; color: var(--brand); }
 .kc-mine p { margin: 6px 0 0; }
 .kc-mine .link { margin-top: 6px; }
-.kc-photo { width: 100%; max-height: 200px; object-fit: cover; border-radius: 16px; margin-bottom: 10px; }
+.kc-photo { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 16px; margin-bottom: 10px; }
 .kc-text { white-space: pre-line; }
 .kc-holds { list-style: none; margin: 8px 0 10px; padding: 0; display: grid; gap: 8px; }
 .kc-holds li { display: flex; align-items: center; gap: 10px; }
@@ -280,11 +280,16 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .svc-ed select[data-f=cal] { grid-column: 1 / -1; margin: -2px 0 8px; font-size: 14px; }
 .svc-pg { grid-column: 1 / -1; margin: 0 0 10px; } .svc-pg summary { font-size: 14px; cursor: pointer; padding: 4px 0; }
 .svc-ph { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.svc-ph-it { aspect-ratio: 4 / 3; border-radius: 12px; background: var(--soft); display: grid; place-items: center; overflow: hidden; cursor: pointer; font-size: 12px; color: var(--muted); text-align: center; }
-.svc-ph-it img { width: 100%; height: 100%; object-fit: cover; }
+.svc-ph-it { position: relative; aspect-ratio: 4 / 3; border-radius: 12px; background: var(--soft); display: grid; place-items: center; overflow: hidden; cursor: pointer; font-size: 12.5px; font-weight: 600; color: var(--muted); text-align: center; }
+.svc-ph-it > span { display: grid; justify-items: center; gap: 2px; } .svc-ph-it > span .i { width: 20px; height: 20px; }
+.svc-ph-img, .bn-th { position: relative; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; display: block; border-radius: inherit; overflow: hidden; }
+.svc-ph-it img, .bn-th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph-ed { position: absolute; left: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; }
+.ph-ed .i { width: 15px; height: 15px; }
+.svc-ph-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
 .bn-ed { display: grid; grid-template-columns: 96px 1fr 32px; gap: 8px; align-items: center; margin-bottom: 8px; }
 .bn-ed select { min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid transparent; background: var(--soft); color: var(--text); font: inherit; font-size: 15px; }
-.bn-ed img { width: 96px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 10px; }
+.bn-th { width: 96px; height: auto; aspect-ratio: 2 / 1; border-radius: 10px; }
 .cal-ed { display: grid; grid-template-columns: 1fr 1.4fr 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .cal-ed input { min-width: 0; }
 .cal-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 0 10px; padding-bottom: 2px; }
@@ -993,18 +998,59 @@ button.bnr-it { cursor: pointer; }
 .sf-info { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 18px; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .sf-info > .i { color: var(--muted); width: 20px; height: 20px; flex: none; } .sf-info span small { display: block; font-size: 13px; color: var(--muted); font-weight: 400; }
 .sf-info span { flex: 1; font-weight: 600; } .sf-info .go { flex: none; color: var(--muted); }
-/* the tab bar */
-:root { --tabh: calc(62px + env(safe-area-inset-bottom)); }
-.tbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: var(--tabh); padding: 6px 8px env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(4, 1fr);
-  background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6);   /* --card is see-through in the glass look: the calendar read through the labels */ backdrop-filter: blur(20px) saturate(1.6);
-  box-shadow: 0 -1px 0 color-mix(in srgb, var(--text) 9%, transparent); }
-.tbar button { display: grid; justify-items: center; align-content: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer;
-  -webkit-tap-highlight-color: transparent; }
-.tbar small { font-size: 11px; font-weight: 600; letter-spacing: .01em; }
-.tb-ic { position: relative; display: grid; place-items: center; width: 52px; height: 30px; border-radius: 15px; transition: background .2s ease; }
-.tb-ic .i { width: 22px; height: 22px; }
-.tbar button.on { color: var(--text); } .tbar button.on .tb-ic { background: color-mix(in srgb, var(--text) 9%, transparent); }
-.tb-dot { position: absolute; top: 1px; right: 11px; width: 8px; height: 8px; border-radius: 50%; background: var(--food, #12935A); box-shadow: 0 0 0 2px var(--card); }
+/* the photo editor: full screen, the frame in the middle; works with fingers, a mouse and the keyboard */
+.ied { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
+  background: #0c0b0e; color: #f3f1f4; animation: ied-in .22s ease; }
+.ied.out { opacity: 0; transition: opacity .2s ease; }
+@keyframes ied-in { from { opacity: 0; } }
+body.ied-on { overflow: hidden; }
+.ied-box { width: min(100%, 720px); padding: 0 16px 16px; display: grid; gap: 14px; }
+.ied-top { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 52px; }
+.ied-top b { font-size: 16px; } .ied-top .ok { justify-self: end; color: #fff; background: var(--brand); }
+.ied-tx { justify-self: start; padding: 9px 14px; border: 0; border-radius: 999px; background: rgba(255,255,255,.1); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.ied-frame { position: relative; width: 100%; border-radius: 16px; overflow: hidden; touch-action: none; cursor: grab; background: #222;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.25), 0 20px 60px rgba(0,0,0,.5); user-select: none; -webkit-user-select: none; }
+.ied-frame:active { cursor: grabbing; }
+.ied-frame.chk { background: repeating-conic-gradient(#2a2a2e 0 25%, #1f1f23 0 50%) 0 0 / 20px 20px; }
+.ied-frame canvas { display: block; width: 100%; height: 100%; }
+.ied-grid { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .2s ease;
+  background: linear-gradient(90deg, transparent calc(33.33% - .5px), rgba(255,255,255,.45) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.45) 0 calc(66.66% + .5px), transparent 0),
+    linear-gradient(transparent calc(33.33% - .5px), rgba(255,255,255,.45) 0 calc(33.33% + .5px), transparent 0 calc(66.66% - .5px), rgba(255,255,255,.45) 0 calc(66.66% + .5px), transparent 0); }
+.ied-frame:active .ied-grid { opacity: 1; }
+.ied-hint { margin: -4px 0 0; text-align: center; font-size: 12.5px; color: rgba(255,255,255,.6); }
+.ied-zoom { display: grid; grid-template-columns: 44px 1fr 44px; gap: 10px; align-items: center; }
+.ied-zoom button, .ied-tools button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: 0; border-radius: 999px;
+  background: rgba(255,255,255,.1); color: inherit; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.ied-zoom .i, .ied-tools .i { width: 20px; height: 20px; }
+.ied-zoom input { width: 100%; accent-color: var(--brand); }
+.ied-tools { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .ied-tools button { padding: 0 10px; }
+.ied-tools button[aria-pressed=true] { background: color-mix(in srgb, var(--brand) 70%, transparent); color: #fff; }
+@media (prefers-reduced-motion: reduce) { .ied { animation: none; } }
+/* the tab bar (owner, 2026-12): Material-3-like — 24 px icons, the active one in the brand colour on a soft pill that
+   grows from the middle, its icon filled and lifted; 12 px labels; one tap = a light haptic on the phone */
+:root { --tabh: calc(66px + env(safe-area-inset-bottom)); }
+.tbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: var(--tabh); display: grid; grid-template-columns: repeat(4, 1fr);
+  padding: 6px max(8px, calc((100% - 560px) / 2)) env(safe-area-inset-bottom);
+  background: color-mix(in srgb, var(--bg) 97%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 -1px 0 color-mix(in srgb, var(--text) 8%, transparent); }   /* --bg, not --card: --card is see-through in the glass look */
+.tbar button { position: relative; display: grid; justify-items: center; align-content: center; gap: 4px; min-height: 54px; padding: 0; border: 0; background: none;
+  color: var(--muted); font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.tbar small { font-size: 12px; font-weight: 600; letter-spacing: .005em; line-height: 1; transition: color .25s ease, font-weight .25s ease; }
+.tb-ic { position: relative; display: grid; place-items: center; width: 60px; height: 32px; border-radius: 16px; }
+.tb-ic::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--brand) 14%, transparent);
+  transform: scaleX(.35); opacity: 0; transition: transform .38s cubic-bezier(.2, .9, .25, 1.15), opacity .2s ease; }
+.tb-ic .i { position: relative; width: 24px; height: 24px; transition: transform .38s cubic-bezier(.2, .9, .25, 1.3); }
+.tb-ic .tb-f { opacity: 0; fill: currentColor; stroke: none; transition: opacity .25s ease; }
+.tbar button:active .tb-ic .i { transform: scale(.88); transition-duration: .1s; }
+.tbar button.on { color: var(--brand); }
+.tbar button.on small { color: var(--text); font-weight: 700; }
+.tbar button.on .tb-ic::before { transform: scaleX(1); opacity: 1; }
+.tbar button.on .tb-ic .tb-f { opacity: .22; }
+.tbar button.on .tb-ic .i { animation: tb-pop .42s cubic-bezier(.2, .9, .25, 1.3); }
+@keyframes tb-pop { 0% { transform: scale(.82) translateY(2px); } 60% { transform: scale(1.1) translateY(-1px); } 100% { transform: none; } }
+.tbar button:focus-visible { outline: none; } .tbar button:focus-visible .tb-ic { box-shadow: 0 0 0 2px var(--brand); }
+.tb-dot { position: absolute; top: 3px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 2px var(--bg); }
+@media (prefers-reduced-motion: reduce) { .tb-ic::before, .tb-ic .i, .tbar small { transition: none; } .tbar button.on .tb-ic .i { animation: none; } }
 body.has-tbar { padding-bottom: calc(var(--tabh) + 24px); }
 body.has-tbar .back { bottom: var(--tabh); }
 body.has-tbar .sheet { max-height: calc(100vh - var(--tabh) - 24px); }
@@ -1144,6 +1190,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     megaphone: '<path d="M3.5 10v4h3l7.5 4.5V5.5L6.5 10z"/><path d="M17.5 9a4.2 4.2 0 0 1 0 6M8 14.2l1.2 5.3h2.3l-.9-4.3"/>',
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
+    minus: '<path d="M5 12h14"/>',
+    crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
+    rotate: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+    expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
+    wand: '<path d="M4 20L15 9"/><path d="M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.7 1.3L21 13l-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z"/>',
     nav: '<path d="M4 11l16-7-7 16-2-7z"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
     chart: '<path d="M4 19h16"/><path d="M6 15l4-4 3 3 5-6"/><path d="M15 8h3v3"/>',
@@ -2876,14 +2927,22 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const mapLink = () => (cfg.mapUrl || (cfg.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(cfg.address) : ''));
   /* ── the tab bar at the bottom (owner, 2026-12): Часове · План · Анализ · Профил — one word each, always the four ── */
   const TABS = [['hours', 'cal', 'Часове'], ['plan', 'chart', 'План'], ['analysis', 'bars', 'Анализ'], ['profile', 'user', 'Профил']];
+  const TAB_FILL = {   // the filled part of the active icon
+    hours: '<rect x="3" y="5" width="18" height="16" rx="3"/>',
+    plan: '<path d="M6 15l4-4 3 3 5-6V19H6z"/>',
+    analysis: '<rect x="5.5" y="12" width="3.2" height="5" rx="1"/><rect x="10.4" y="6" width="3.2" height="11" rx="1"/><rect x="15.3" y="9" width="3.2" height="8" rx="1"/>',
+    profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6z"/>',
+  };
   let tabOn = '';
   function renderTabs() {
     const X = window.Xems;
     const dot = { hours: promoNew() > 0, plan: Boolean(X && X.on() && X.badges && X.badges().plan), analysis: Boolean(X && X.badges && X.badges().analysis), profile: false };
     $('tbar').querySelectorAll('[data-tab]').forEach((b) => {
       const t = TABS.find((x) => x[0] === b.dataset.tab);
-      b.innerHTML = `<span class="tb-ic">${ic(t[1])}${dot[t[0]] ? '<i class="tb-dot"></i>' : ''}</span><small>${t[2]}</small>`;
-      b.classList.toggle('on', tabOn === t[0] && Boolean(back));
+      const on = tabOn === t[0] && Boolean(back);
+      const html = `<span class="tb-ic">${ic(t[1]).replace('aria-hidden="true">', `aria-hidden="true"><g class="tb-f">${TAB_FILL[t[0]]}</g>`)}${dot[t[0]] ? '<i class="tb-dot"></i>' : ''}</span><small>${t[2]}</small>`;
+      if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; }   // not rebuilt when nothing changed: the pill animates instead of jumping
+      b.classList.toggle('on', on);
       if (tabOn === t[0] && back) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
     });
   }
@@ -2897,7 +2956,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     else openMe();
     tabOn = k; renderTabs();
   }
-  $('tbar').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) openTab(b.dataset.tab); };
+  $('tbar').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) { haptic(); openTab(b.dataset.tab); } };
   /* Часове: the hours (next first), then the cards and packages, the gifts and offers */
   function openHours() {
     tabOn = 'hours';
@@ -3823,23 +3882,17 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     async function upload(ev) {
       const file = ev.target.files && ev.target.files[0];
       if (!file) return;
+      ev.target.value = '';
       read();
-      const img = new Image();
-      img.onload = async () => {
-        const k2 = Math.min(1, 1200 / Math.max(img.width, img.height));
-        const c = document.createElement('canvas');
-        c.width = Math.round(img.width * k2); c.height = Math.round(img.height * k2);
-        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(img.src);
-        let q = 0.85, url = c.toDataURL('image/jpeg', q);
-        while (url.length > 540000 && q > 0.4) { q -= 0.15; url = c.toDataURL('image/jpeg', q); }
-        const r = await aapi('POST', 'admin/card-photo', { card: d.id, dataUrl: url });
-        if (r.status !== 200) { toast('Снимката не се качи (JPG/PNG).'); return; }
-        d.photo = r.d.photo;
-        if (r.d.settings) { adm.state.settings = r.d.settings; cfg = { ...cfg, ...r.d.settings, google: undefined }; save('cfg', cfg); }
-        draw(); toast('Снимката е качена ✓');
-      };
-      img.src = URL.createObjectURL(file);
+      const ed = await editImage({ src: file, ratio: [16, 9], out: [1200, 675] });   // shown 16:9 on the card's page
+      if (!ed) return;
+      let url = ed.dataUrl;
+      if (url.length > 540000) { const im = await loadPic(url); const c = document.createElement('canvas'); c.width = im.width; c.height = im.height; c.getContext('2d').drawImage(im, 0, 0); url = c.toDataURL('image/jpeg', 0.6); }
+      const r = await aapi('POST', 'admin/card-photo', { card: d.id, dataUrl: url });
+      if (r.status !== 200) { toast('Снимката не се качи (JPG/PNG).'); return; }
+      d.photo = r.d.photo;
+      if (r.d.settings) { adm.state.settings = r.d.settings; cfg = { ...cfg, ...r.d.settings, google: undefined }; save('cfg', cfg); }
+      draw(); toast('Снимката е качена ✓');
     }
     draw();
   }
@@ -4106,26 +4159,50 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('cal-list').onclick = (e) => { const x = e.target.closest('[data-cal-rm]'); if (x) { x.closest('.cal-ed').remove(); syncCalSel(); dirty(true); } };
     $('cal-list').addEventListener('input', syncCalSel);
     $('svc-add').onclick = () => { $('svc-list').insertAdjacentHTML('beforeend', svcEdRow({ id: '', name: '', minutes: s.slot.minutes, price: s.price }, edCals())); $('svc-list').lastElementChild.querySelector('input').focus();  dirty(true); };
-    $('svc-list').onclick = (e) => { const x = e.target.closest('[data-svc-rm]'); if (x) { x.closest('.svc-ed').remove(); dirty(true); } };
-    const upImg = async (file, body2) => {
-      let url; try { url = await shrinkImg(file, 1200, body2.kind === 'banner' ? 600 : 900)   /* banner 2:1, a service's photo 4:3 — as they are shown */; } catch { toast('Снимката не се отвори (JPG/PNG).'); return null; }
-      const r = await aapi('POST', 'admin/image', { ...body2, dataUrl: url });
-      if (r.status !== 200) { toast('Снимката не се качи.'); return null; }
-      toast('Снимката е качена ✓'); return r.d;
+    $('svc-list').onclick = async (e) => {
+      const x = e.target.closest('[data-svc-rm]'); if (x) { x.closest('.svc-ed').remove(); dirty(true); return; }
+      const a = e.target.closest('[data-ph]'); if (!a) return;
+      const row = a.closest('.svc-ed'), n = Number(a.closest('.svc-ph-it').dataset.n);
+      if (a.dataset.ph === 'rm') { setSvcPhoto(row, n, 0); dirty(true); return; }
+      const d = await reframe({ kind: 'svc', id: row.dataset.id, n });
+      if (d) setSvcPhoto(row, n, d.v);
     };
-    $('svc-list').onchange = async (e) => {   // a service's photo: up at once, kept in its row
+    const upImg = async (src, body2, crop) => {   // the editor (banner 2:1, a service's photo 4:3 — as they are shown), then up at once
+      const ban = body2.kind === 'banner';
+      const ed = await editImage({ src, crop, ratio: ban ? [2, 1] : [4, 3], out: ban ? [1200, 600] : [1200, 900] });
+      if (!ed) return null;
+      const r = await aapi('POST', 'admin/image', { ...body2, dataUrl: ed.dataUrl, orig: ed.orig, crop: ed.crop });
+      if (r.status !== 200) { toast('Снимката не се качи.'); return null; }
+      toast('Снимката е запазена ✓'); return r.d;
+    };
+    const reframe = async (body2) => {   // frame an uploaded photo again, from its kept original
+      const q = `studio=${encodeURIComponent(STUDIO)}&kind=${body2.kind}&id=${encodeURIComponent(body2.id)}&n=${body2.n || 0}&o=1`;
+      const o = await fetch(`${API}/api/s/image?${q}`).then((x) => (x.ok ? x.json() : null)).catch(() => null);
+      if (!o) { toast('Оригиналът липсва — качете снимката отново.'); return null; }
+      return upImg(o.dataUrl, body2, o.crop);
+    };
+    const setSvcPhoto = (row, n, v) => {   // keep the row's photo list and its tile in step
+      const pg = row.querySelector('.svc-pg'), ph = JSON.parse(pg.dataset.photos || '[]');
+      while (ph.length < n) ph.push(0); ph[n] = v; pg.dataset.photos = JSON.stringify(ph);
+      row.querySelector(`.svc-ph-it[data-n="${n}"]`).outerHTML = svcPhTile(row.dataset.id, n, v);
+    };
+    $('svc-list').onchange = async (e) => {   // a service's photo: the editor, then up at once, kept in its row
       const inp = e.target.closest('[data-svc-photo]'); if (!inp || !inp.files[0]) return;
       e.stopPropagation();
-      const row = inp.closest('.svc-ed'), n = Number(inp.dataset.svcPhoto), pg = row.querySelector('.svc-pg');
-      const d = await upImg(inp.files[0], { kind: 'svc', id: row.dataset.id, n });
-      if (!d) return;
-      const ph = JSON.parse(pg.dataset.photos || '[]'); while (ph.length < n) ph.push(0); ph[n] = d.v; pg.dataset.photos = JSON.stringify(ph);
-      const lab = inp.closest('label'); lab.querySelector('span, img').outerHTML = `<img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(row.dataset.id)}&n=${n}&v=${d.v}">`;
+      const row = inp.closest('.svc-ed'), n = Number(inp.dataset.svcPhoto), f = inp.files[0]; inp.value = '';
+      const d = await upImg(f, { kind: 'svc', id: row.dataset.id, n });
+      if (d) setSvcPhoto(row, n, d.v);
     };
-    $('bn-list').onclick = (e) => { const x = e.target.closest('[data-bn-rm]'); if (x) { x.closest('.bn-ed').remove(); dirty(true); } };
+    $('bn-list').onclick = async (e) => {
+      const x = e.target.closest('[data-bn-rm]'); if (x) { x.closest('.bn-ed').remove(); dirty(true); return; }
+      const t = e.target.closest('[data-bn-edit]'); if (!t) return;
+      const row = t.closest('.bn-ed'), d = await reframe({ kind: 'banner', id: row.dataset.id });
+      if (!d) return;
+      row.dataset.v = d.v; const im = row.querySelector('img'); im.src = im.src.replace(/&v=\d+/, '&v=' + d.v);
+    };
     if ($('bn-add')) $('bn-add').onchange = async (e) => {
       e.stopPropagation();
-      const f = e.target.files[0]; if (!f) return;
+      const f = e.target.files[0]; e.target.value = ''; if (!f) return;
       const used = [...document.querySelectorAll('#bn-list .bn-ed')].map((r) => r.dataset.id);
       const id = ['b1', 'b2', 'b3'].find((x) => !used.includes(x)) || 'b' + Date.now() % 1e6;
       const d = await upImg(f, { kind: 'banner', id });
@@ -4212,9 +4289,16 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="f">Описание<textarea data-f="text" rows="5" maxlength="4000">${esc(x.text || '')}</textarea></label>
         <label class="f">Ефекти (по един на ред)<textarea data-f="effects" rows="4" maxlength="2000">${esc(x.effects || '')}</textarea></label>
         <label class="f">Чести въпроси (въпрос на първия ред, отговор под него; празен ред между тях)<textarea data-f="faq" rows="5">${esc((x.faq || []).map((q) => q.q + '\n' + q.a).join('\n\n'))}</textarea></label>
-        ${x.id ? `<div class="svc-ph">${[0, 1, 2].map((n) => `<label class="svc-ph-it">${x.photos && x.photos[n] ? `<img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(x.id)}&n=${n}&v=${x.photos[n]}">` : `<span>${n ? 'Снимка ' + (n + 1) : 'Основна снимка'}</span>`}<input type="file" accept="image/*" data-svc-photo="${n}" hidden></label>`).join('')}</div>
+        ${x.id ? `<div class="svc-ph">${[0, 1, 2].map((n) => svcPhTile(x.id, n, x.photos && x.photos[n])).join('')}</div>
         <p class="small muted">До 3 снимки, изрязват се до 4 : 3 (1200 × 900); първата се показва в списъка с услугите.</p>` : '<p class="small muted">Снимките — след като запазите услугата.</p>'}
       </details></div>`;
+  }
+  /* one photo tile of a service: empty — tap to add; with a photo — tap it to frame it again, × to take it off */
+  function svcPhTile(id, n, v) {
+    return v
+      ? `<div class="svc-ph-it has" data-n="${n}"><button type="button" class="svc-ph-img" data-ph="edit" aria-label="Нагласи снимка ${n + 1}"><img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(id)}&n=${n}&v=${v}"><span class="ph-ed">${ic('crop')}</span></button>
+        <button type="button" class="svc-ph-x" data-ph="rm" aria-label="Махни снимка ${n + 1}">×</button></div>`
+      : `<label class="svc-ph-it" data-n="${n}"><span>${ic('plus')}${n ? 'Снимка' : 'Основна'}</span><input type="file" accept="image/*" data-svc-photo="${n}" hidden></label>`;
   }
   /* the service's page fields from its row (the photos stay as uploaded) */
   function svcPage(r) {
@@ -4223,30 +4307,172 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return { about: v('about'), text: v('text'), effects: v('effects'), faq, photos: JSON.parse(r.querySelector('.svc-pg').dataset.photos || '[]') };
   }
   function bnRow(b, svcs) {
-    return `<div class="bn-ed" data-id="${esc(b.id)}" data-v="${esc(b.v)}"><img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=banner&id=${encodeURIComponent(b.id)}&n=0&v=${b.v}">
+    return `<div class="bn-ed" data-id="${esc(b.id)}" data-v="${esc(b.v)}"><button type="button" class="bn-th" data-bn-edit aria-label="Нагласи банера"><img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=banner&id=${encodeURIComponent(b.id)}&n=0&v=${b.v}"><span class="ph-ed">${ic('crop')}</span></button>
       <select aria-label="При докосване"><option value="">Без връзка</option><option value="offers"${b.link === 'offers' ? ' selected' : ''}>Подаръци и оферти</option>${svcs.filter((x) => x.id).map((x) => `<option value="svc:${esc(x.id)}"${b.link === 'svc:' + x.id ? ' selected' : ''}>Услуга: ${esc(x.name)}</option>`).join('')}</select>
       <button class="link" type="button" data-bn-rm aria-label="Махни">×</button></div>`;
   }
-  /* a picture → a JPEG within the size, cropped to w:h when given */
-  function shrinkImg(file, w, h) {
+  /* ── the photo editor (owner, 2026-12): on upload the picture is turned upright, cleaned up and shrunk on its own; the admin
+     only frames it — drag, pinch with two fingers, the mouse wheel, or the − / + buttons and the slider; turn by 90°.
+     opts: { src: File | dataURL, ratio: [w, h], out: [W, H], png: keep transparency (logo), enh: auto-enhance on, crop: a saved framing }
+     → Promise<{ dataUrl, orig, crop } | null>. The original (≤ 1600 px) goes with it, so the framing can be changed later. ── */
+  function loadPic(src) {
     return new Promise((ok, no) => {
       const img = new Image();
-      img.onload = () => {
-        const c = document.createElement('canvas');
-        let sx = 0, sy = 0, sw = img.width, sh = img.height;
-        if (w && h) { const r = w / h; if (sw / sh > r) { sw = sh * r; sx = (img.width - sw) / 2; } else { sh = sw / r; sy = (img.height - sh) / 2; } }
-        const k = Math.min(1, (w || 1200) / sw);
-        c.width = Math.round(sw * k); c.height = Math.round(sh * k);
-        c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
-        URL.revokeObjectURL(img.src);
-        let q = 0.85, url = c.toDataURL('image/jpeg', q);
-        while (url.length > 700000 && q > 0.4) { q -= 0.15; url = c.toDataURL('image/jpeg', q); }
-        ok(url);
-      };
+      const url = typeof src === 'string' ? src : URL.createObjectURL(src);
+      img.onload = () => { if (typeof src !== 'string') URL.revokeObjectURL(url); ok(img); };   // browsers turn a phone photo upright by its EXIF themselves
       img.onerror = no;
-      img.src = URL.createObjectURL(file);
+      img.src = url;
     });
   }
+  /* a dull photo gets more contrast (to its 0.5 %…99.5 % tones, at most ×1.35, around its mean) and a little more colour */
+  function enhancePic(cv) {
+    const g = cv.getContext('2d', { willReadFrequently: true });
+    const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data, hist = new Uint32Array(256);
+    const step = Math.max(1, Math.floor(p.length / 4 / 60000)) * 4;
+    let n = 0;
+    for (let i = 0; i < p.length; i += step) { if (p[i + 3] < 128) continue; hist[(p[i] * 77 + p[i + 1] * 151 + p[i + 2] * 28) >> 8]++; n++; }
+    if (!n) return false;
+    let lo = 0, hi = 255, acc = 0;
+    while (lo < 255 && (acc += hist[lo]) < n * 0.005) lo++;
+    acc = 0; while (hi > 0 && (acc += hist[hi]) < n * 0.005) hi--;
+    let used = 0, sum = 0; for (let v = 0; v < 256; v++) { if (hist[v] > n * 0.0005) used++; sum += v * hist[v]; }
+    if (used < 64 || hi - lo >= 235 || hi <= lo) return false;   // a drawing or a logo (few tones), or a good photo: left alone
+    const gain = Math.min(1.35, 255 / (hi - lo)), mid = sum / n, sat = 1.06;   // more contrast around its own mean: it gets no lighter or darker
+    const lut = new Uint8ClampedArray(256);
+    for (let v = 0; v < 256; v++) lut[v] = mid + (v - mid) * gain;
+    for (let i = 0; i < p.length; i += 4) {
+      const r = lut[p[i]], gg = lut[p[i + 1]], b = lut[p[i + 2]], l = (r * 77 + gg * 151 + b * 28) >> 8;
+      p[i] = l + (r - l) * sat; p[i + 1] = l + (gg - l) * sat; p[i + 2] = l + (b - l) * sat;
+    }
+    g.putImageData(d, 0, 0);
+    return true;
+  }
+  async function editImage(opts) {
+    let img;
+    try { img = await loadPic(opts.src); } catch (_) { toast('Снимката не се отвори (JPG, PNG или WebP).'); return null; }
+    const long = 1600, k0 = Math.min(1, long / Math.max(img.naturalWidth, img.naturalHeight));
+    const base = document.createElement('canvas');   // the original, ≤ 1600 px: what is kept and framed
+    base.width = Math.round(img.naturalWidth * k0); base.height = Math.round(img.naturalHeight * k0);
+    const bg = base.getContext('2d'); bg.imageSmoothingQuality = 'high'; bg.drawImage(img, 0, 0, base.width, base.height);
+    const [RW, RH] = opts.ratio, [OW, OH] = opts.out;
+    const c0 = opts.crop || {};
+    const st = { rot: c0.rot || 0, enh: opts.crop ? Boolean(c0.enh) : opts.enh !== false, s: c0.s || 0, x: c0.x ?? 0.5, y: c0.y ?? 0.5 };
+    let src = base, enhanced = null, didEnh = false;
+    const turned = () => {   // the original turned by st.rot, enhanced when asked
+      const t = document.createElement('canvas'), q = st.rot % 180;
+      t.width = q ? base.height : base.width; t.height = q ? base.width : base.height;
+      const g = t.getContext('2d'); g.translate(t.width / 2, t.height / 2); g.rotate(st.rot * Math.PI / 180); g.drawImage(base, -base.width / 2, -base.height / 2);
+      return t;
+    };
+    const rebuild = () => {
+      src = turned();
+      if (st.enh) { enhanced = src; didEnh = enhancePic(enhanced); }
+    };
+    rebuild();
+    // scale s = the picture's width in frame widths; (x, y) = its centre in frame units (0…1)
+    const cover = () => Math.max(1, (RH / RW) * (src.width / src.height));   // the picture fills the frame
+    const contain = () => Math.min(1, (RH / RW) * (src.width / src.height));   // all of it inside the frame
+    if (!st.s) st.s = opts.fit ? contain() : cover();
+    const clamp = () => {
+      st.s = Math.min(cover() * 6, Math.max(contain(), st.s));
+      const w = st.s, h = st.s * (src.height / src.width) * (RW / RH);   // in frame units
+      const fit = (c, size) => (size >= 1 ? Math.min(size / 2, Math.max(1 - size / 2, c)) : Math.min(1 - size / 2, Math.max(size / 2, c)));
+      st.x = fit(st.x, w); st.y = fit(st.y, h);
+    };
+    clamp();
+    const draw = (g, W, H) => {   // what the frame shows: the picture, and where it does not reach, a soft blurred copy of it
+      const w = st.s * W, h = w * (src.height / src.width);
+      g.clearRect(0, 0, W, H);
+      if (w < W - 0.5 || h < H - 0.5) {
+        if (opts.png) { /* the logo: transparent around it */ } else {
+          const t = document.createElement('canvas'); t.width = 24; t.height = Math.max(1, Math.round(24 * H / W));
+          const tg = t.getContext('2d'), cs = Math.max(W / src.width, H / src.height);
+          tg.drawImage(src, (W - src.width * cs) / 2 * 24 / W, (H - src.height * cs) / 2 * 24 / W, src.width * cs * 24 / W, src.height * cs * 24 / W);
+          g.imageSmoothingQuality = 'high'; g.drawImage(t, 0, 0, W, H);
+          g.fillStyle = 'rgba(0,0,0,.08)'; g.fillRect(0, 0, W, H);
+        }
+      }
+      g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+      g.drawImage(src, st.x * W - w / 2, st.y * H - h / 2, w, h);
+    };
+    return new Promise((done) => {
+      const el = document.createElement('div');
+      el.className = 'ied';
+      el.innerHTML = `<div class="ied-box" role="dialog" aria-modal="true" aria-label="Нагласете снимката">
+        <div class="ied-top"><button type="button" class="ied-tx" data-ie="no">Отказ</button><b>Нагласете снимката</b><button type="button" class="ied-tx ok" data-ie="ok">Готово</button></div>
+        <div class="ied-frame${opts.png ? ' chk' : ''}" style="aspect-ratio:${RW} / ${RH}"><canvas></canvas><i class="ied-grid"></i></div>
+        <p class="ied-hint">Плъзнете · два пръста или колелце — мащаб</p>
+        <div class="ied-zoom"><button type="button" data-ie="out" aria-label="По-далеч">${ic('minus')}</button><input type="range" min="0" max="1000" aria-label="Мащаб"><button type="button" data-ie="in" aria-label="По-близо">${ic('plus')}</button></div>
+        <div class="ied-tools"><button type="button" data-ie="rot">${ic('rotate')}Завърти</button><button type="button" data-ie="fit">${ic('expand')}Цялата</button>
+          ${opts.png ? '' : `<button type="button" data-ie="enh" aria-pressed="${st.enh}">${ic('wand')}Подобри</button>`}</div>
+      </div>`;
+      document.body.appendChild(el);
+      document.body.classList.add('ied-on');
+      const fr = el.querySelector('.ied-frame'), cv = fr.querySelector('canvas'), rng = el.querySelector('input[type=range]');
+      const lg = (v) => Math.log(v), zmin = () => contain(), zmax = () => cover() * 6;
+      const syncRange = () => { rng.value = Math.round(1000 * (lg(st.s) - lg(zmin())) / Math.max(1e-6, lg(zmax()) - lg(zmin()))); };
+      let raf = 0;
+      const paint = () => { cancelAnimationFrame(raf); raf = requestAnimationFrame(() => {
+        const r = fr.getBoundingClientRect(), dpr = Math.min(2, window.devicePixelRatio || 1);
+        const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+        if (cv.width !== W || cv.height !== H) { cv.width = W; cv.height = H; }
+        draw(cv.getContext('2d'), W, H); syncRange();
+      }); };
+      const zoomAt = (f, px, py) => {   // zoom by f around a point of the frame (0…1): that point stays under the finger
+        const s0 = st.s; st.s *= f; clamp(); const k = st.s / s0;
+        st.x = px + (st.x - px) * k; st.y = py + (st.y - py) * k; clamp(); paint();
+      };
+      const rel = (e) => { const r = fr.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+      const pts = new Map(); let last = null;
+      fr.addEventListener('pointerdown', (e) => { fr.setPointerCapture(e.pointerId); pts.set(e.pointerId, rel(e)); last = null; e.preventDefault(); });
+      fr.addEventListener('pointermove', (e) => {
+        if (!pts.has(e.pointerId)) return;
+        const prev = pts.get(e.pointerId); pts.set(e.pointerId, rel(e));
+        if (pts.size === 1) { const [x, y] = rel(e); st.x += x - prev[0]; st.y += y - prev[1]; clamp(); paint(); return; }
+        const [a, b] = [...pts.values()];
+        const dist = Math.hypot(a[0] - b[0], (a[1] - b[1]) * RH / RW), mid = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        if (last) { st.x += mid[0] - last.mid[0]; st.y += mid[1] - last.mid[1]; if (last.dist > 0.01) zoomAt(dist / last.dist, mid[0], mid[1]); else { clamp(); paint(); } }
+        last = { dist, mid };
+      });
+      const up = (e) => { pts.delete(e.pointerId); last = null; };
+      fr.addEventListener('pointerup', up); fr.addEventListener('pointercancel', up);
+      fr.addEventListener('wheel', (e) => { e.preventDefault(); const [x, y] = rel(e); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), x, y); }, { passive: false });
+      rng.addEventListener('input', () => { const s1 = Math.exp(lg(zmin()) + (rng.value / 1000) * (lg(zmax()) - lg(zmin()))); zoomAt(s1 / st.s, 0.5, 0.5); });
+      const keys = (e) => {
+        const m = { ArrowLeft: [-0.02, 0], ArrowRight: [0.02, 0], ArrowUp: [0, -0.02], ArrowDown: [0, 0.02] }[e.key];
+        if (m) { st.x += m[0]; st.y += m[1]; clamp(); paint(); e.preventDefault(); }
+        else if (e.key === '+' || e.key === '=') zoomAt(1.15, 0.5, 0.5); else if (e.key === '-') zoomAt(1 / 1.15, 0.5, 0.5);
+        else if (e.key === 'Escape') finish(false); else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') finish(true);
+      };
+      document.addEventListener('keydown', keys);
+      const ro = new ResizeObserver(paint); ro.observe(fr);
+      const finish = (ok) => {
+        document.removeEventListener('keydown', keys); ro.disconnect();
+        el.classList.add('out'); document.body.classList.remove('ied-on'); setTimeout(() => el.remove(), 220);
+        if (!ok) { done(null); return; }
+        const out = document.createElement('canvas'); out.width = OW; out.height = OH;
+        draw(out.getContext('2d'), OW, OH);
+        let q = 0.86, url = opts.png ? out.toDataURL('image/png') : out.toDataURL('image/jpeg', q);
+        if (opts.png && url.length > 540000) url = out.toDataURL('image/jpeg', (q = 0.86));
+        while (!url.startsWith('data:image/png') && url.length > 700000 && q > 0.45) { q -= 0.1; url = out.toDataURL('image/jpeg', q); }
+        let oq = 0.82, orig = base.toDataURL('image/jpeg', oq);
+        while (orig.length > 880000 && oq > 0.45) { oq -= 0.12; orig = base.toDataURL('image/jpeg', oq); }
+        done({ dataUrl: url, orig: opts.png ? '' : orig, crop: { s: st.s, x: st.x, y: st.y, rot: st.rot, enh: st.enh } });
+      };
+      el.addEventListener('click', (e) => {
+        const b = e.target.closest('[data-ie]'); if (!b) return;
+        const a = b.dataset.ie;
+        if (a === 'ok' || a === 'no') finish(a === 'ok');
+        else if (a === 'in' || a === 'out') zoomAt(a === 'in' ? 1.2 : 1 / 1.2, 0.5, 0.5);
+        else if (a === 'rot') { st.rot = (st.rot + 90) % 360; rebuild(); st.s = cover(); st.x = st.y = 0.5; clamp(); paint(); }
+        else if (a === 'fit') { st.s = Math.abs(st.s - contain()) < 1e-3 ? cover() : contain(); st.x = st.y = 0.5; clamp(); paint(); }
+        else if (a === 'enh') { st.enh = !st.enh; b.setAttribute('aria-pressed', st.enh); rebuild(); clamp(); paint(); if (st.enh && !didEnh) toast('Снимката е добра — няма какво да се подобри.'); }
+      });
+      paint();
+      el.querySelector('[data-ie=ok]').focus();
+    });
+  }
+
   const calOpts = (cals, v) => cals.map((c, i) => `<option value="${esc(c.id)}"${c.id === v || (!v && !i) ? ' selected' : ''}>Календар: ${esc(c.name || '—')}</option>`).join('');
   function calEdRow(c) {
     return `<div class="cal-ed" data-id="${esc(c.id)}"><input data-f="name" value="${esc(c.name)}" placeholder="напр. Процедури" maxlength="40">
@@ -4270,24 +4496,15 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return r;
   }
   /* the logo: made square and small on the phone (≤ 512 px), then sent */
-  function uploadLogo(e) {
+  async function uploadLogo(e) {   // the editor (square, transparency kept), then up
     const file = e.target.files && e.target.files[0];
+    e.target.value = '';
     if (!file) return;
-    const img = new Image();
-    img.onload = async () => {
-      const size = Math.min(512, Math.max(img.width, img.height));
-      const c = document.createElement('canvas');
-      c.width = c.height = size;
-      const x = c.getContext('2d');
-      const k = size / Math.max(img.width, img.height);
-      x.drawImage(img, (size - img.width * k) / 2, (size - img.height * k) / 2, img.width * k, img.height * k);
-      const dataUrl = c.toDataURL('image/png');
-      const r = await aapi('POST', 'admin/logo', { dataUrl: dataUrl.length > 540000 ? c.toDataURL('image/jpeg', 0.85) : dataUrl });
-      URL.revokeObjectURL(img.src);
-      if (r.status === 200) { adm.state.settings = r.d.settings; cfg = { ...cfg, brand: r.d.settings.brand }; save('cfg', cfg); renderStudio(); brandLogo($('a-logo')); toast('Логото е качено ✓'); }
-      else toast('Логото не се качи (до 400 KB, PNG/JPG).');
-    };
-    img.src = URL.createObjectURL(file);
+    const ed = await editImage({ src: file, ratio: [1, 1], out: [512, 512], png: true, enh: false, fit: true });
+    if (!ed) return;
+    const r = await aapi('POST', 'admin/logo', { dataUrl: ed.dataUrl });
+    if (r.status === 200) { adm.state.settings = r.d.settings; cfg = { ...cfg, brand: r.d.settings.brand }; save('cfg', cfg); renderStudio(); brandLogo($('a-logo')); toast('Логото е качено ✓'); }
+    else toast('Логото не се качи (до 400 KB, PNG/JPG).');
   }
 
   /* ── start: the cached copy at once, then fresh ── */

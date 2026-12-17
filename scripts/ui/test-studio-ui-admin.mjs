@@ -67,11 +67,32 @@ await step('admin opens (saved token, 7 taps)', async () => {
 await step('banner: upload → cropped 1200×600, kept on the server, linked to a service, saved', async () => {
   await page.click('summary:has-text("Студио и външен вид")');
   await page.setInputFiles('#bn-add', file('b.png'));
+  // the editor: drag, the wheel, the buttons; «Подобри» on by itself
+  await page.waitForSelector('.ied .ied-frame canvas');
+  if ((await page.getAttribute('.ied [data-ie=enh]', 'aria-pressed')) !== 'true') throw new Error('auto-enhance not on');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/a0-editor.png` });
+  const fb = await page.locator('.ied-frame').boundingBox();
+  await page.mouse.move(fb.x + fb.width / 2, fb.y + fb.height / 2); await page.mouse.wheel(0, -400);
+  await page.mouse.down(); await page.mouse.move(fb.x + fb.width / 2 + 60, fb.y + fb.height / 2 + 20, { steps: 5 }); await page.mouse.up();
+  await page.click('.ied [data-ie=in]'); await page.click('.ied [data-ie=out]');
+  await page.click('.ied [data-ie=ok]');
+  await page.waitForSelector('.ied', { state: 'detached' });
   await page.waitForSelector('#bn-list .bn-ed img');
   await page.waitForFunction(() => { const i = document.querySelector('#bn-list .bn-ed img'); return i && i.complete && i.naturalWidth > 0; });
   const size = await page.evaluate(() => { const i = document.querySelector('#bn-list .bn-ed img'); return [i.naturalWidth, i.naturalHeight]; });
   if (size[0] !== 1200 || size[1] !== 600) throw new Error('banner size ' + size);
   if (![...store.keys()].some((k) => k.startsWith('studio:img:burgas:banner:b1:0'))) throw new Error('not in KV: ' + [...store.keys()]);
+  const o = JSON.parse(store.get('studio:img:burgas:banner:b1:0:o') || 'null');
+  if (!o || !o.crop || !(o.crop.s > 1) || !o.crop.enh) throw new Error('no original/framing: ' + JSON.stringify(o && o.crop));
+  // framed again from the kept original: the editor opens where it was left; a turn → a new version
+  const v0 = await page.getAttribute('#bn-list .bn-ed', 'data-v');
+  await page.click('#bn-list [data-bn-edit]');
+  await page.waitForSelector('.ied .ied-frame canvas');
+  await page.click('.ied [data-ie=rot]'); await page.click('.ied [data-ie=ok]');
+  await page.waitForSelector('.ied', { state: 'detached' });
+  await page.waitForFunction((v) => document.querySelector('#bn-list .bn-ed').dataset.v !== v, v0);
+  if (JSON.parse(store.get('studio:img:burgas:banner:b1:0:o')).crop.rot !== 90) throw new Error('the turn was not kept');
   await page.selectOption('#bn-list .bn-ed select', 'svc:ems');
   await page.waitForSelector('#s-bar.on');
   await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');
@@ -87,6 +108,7 @@ await step('service page: texts, FAQ, a photo — saved', async () => {
   await row.locator('[data-f=effects]').fill('Сила\nСтойка');
   await row.locator('[data-f=faq]').fill('Боли ли?\nНе, усещането е като масаж.\n\nКолко често?\nДва пъти седмично.');
   await row.locator('[data-svc-photo="0"]').setInputFiles(file('p.png'));
+  await page.waitForSelector('.ied .ied-frame canvas'); await page.click('.ied [data-ie=ok]');
   await row.locator('.svc-ph-it img').first().waitFor();
   await page.waitForFunction(() => { const i = document.querySelector('.svc-ph-it img'); return i && i.complete && i.naturalWidth > 0; });
   const ps = await page.evaluate(() => { const i = document.querySelector('.svc-ph-it img'); return [i.naturalWidth, i.naturalHeight]; });
@@ -98,6 +120,12 @@ await step('service page: texts, FAQ, a photo — saved', async () => {
   if (s.about !== '20 минути, цялото тяло' || !/стимулация/.test(s.text) || !/Стойка/.test(s.effects)) throw new Error('texts: ' + JSON.stringify(s));
   if ((s.faq || []).length !== 2 || s.faq[1].a !== 'Два пъти седмично.') throw new Error('faq: ' + JSON.stringify(s.faq));
   if (!(s.photos || [])[0]) throw new Error('photos: ' + JSON.stringify(s.photos));
+  // a photo taken off with ×
+  await page.click('summary:has-text("Услуги")'); await row.locator('summary:has-text("Страница на услугата")').click();
+  await row.locator('.svc-ph-it[data-n="0"] [data-ph=rm]').click();
+  await row.locator('.svc-ph-it[data-n="0"] [data-svc-photo]').waitFor({ state: 'attached' });
+  await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');
+  if (((stored().services || []).find((x) => x.id === 'ems').photos || [])[0]) throw new Error('the photo is still there');
 });
 await step('banner: removed and saved', async () => {
   await page.click('summary:has-text("Студио и външен вид")').catch(() => {});
