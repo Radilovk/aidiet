@@ -1077,6 +1077,41 @@ body.ied-on { overflow: hidden; }
 .tbar button:focus-visible { outline: none; } .tbar button:focus-visible .tb-ic { box-shadow: 0 0 0 2px var(--brand); }
 .tb-dot { position: absolute; top: 3px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 2px var(--bg); }
 @media (prefers-reduced-motion: reduce) { .tb-ic::before, .tb-ic .i, .tbar small { transition: none; } .tbar button.on .tb-ic .i { animation: none; } }
+/* the admin on a desktop (≥1024 px): the tabs become a side menu, the page widens, Settings get a contents list that stays in view */
+@media (min-width: 1024px) {
+  .adm { padding-left: 248px; padding-bottom: 40px; }
+  .adm .wrap { max-width: 1040px; padding: 0 32px; }
+  .adm-top .wrap { padding: 14px 32px; } .adm-top h2 { font-size: 19px; }
+  .adm .tabs { top: 0; right: auto; width: 248px; flex-direction: column; justify-content: flex-start; gap: 4px; padding: calc(76px + env(safe-area-inset-top)) 14px 20px;
+    border-top: 0; border-right: 1px solid var(--line); }
+  .adm .tabs::before { content: 'Управление'; display: block; margin: 0 12px 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .adm .tabs button { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 12px; font-size: 15px; text-align: left;
+    transition: background .18s ease, color .18s ease; }
+  .adm .tabs button b { width: 24px; height: 24px; margin: 0; } .adm .tabs button b::before { display: none; }
+  .adm .tabs button:hover { background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); }
+  .adm .tabs button.on { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); }
+  .adm .tabs button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+  .adm .savebar { left: 280px; right: 32px; bottom: 24px; max-width: 760px; }
+  .adm.dirty { padding-bottom: 120px; } .adm.dirty ~ .toast { bottom: 96px; }
+  .adm .stats { grid-template-columns: repeat(3, 1fr); }
+  .adm-set { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 32px; align-items: start; }
+  .adm-idx { display: block !important; position: sticky; top: 84px; font-size: 14px; }
+  .adm-idx b { display: block; margin: 14px 0 4px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .adm-idx b:first-child { margin-top: 8px; }
+  .adm-idx a { display: block; padding: 6px 10px; border-radius: 8px; color: var(--text); text-decoration: none; cursor: pointer; }
+  .adm-idx a:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } .adm-idx a.on { color: var(--brand); font-weight: 650; background: color-mix(in srgb, var(--brand) 10%, transparent); }
+  .adm button, .adm summary, .adm .btn { cursor: pointer; }
+  .adm summary:hover { color: var(--brand); }
+  .adm .btn[data-a=add], .adm .btn[data-a=close-day] { display: inline-flex; width: auto; padding: 0 24px; margin: 10px 8px 0 0; vertical-align: top; }
+  .adm #a-body > .btn:first-child { display: inline-flex; width: auto; padding: 0 24px; }
+}
+/* a desktop with a mouse: sheets open as a window in the middle, not from the bottom edge */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .back { align-items: center; padding: 32px; }
+  .sheet { max-height: 86vh; border-radius: 24px !important; padding-bottom: 22px; box-shadow: 0 24px 70px rgba(0,0,0,.28) !important; }
+  .sheet::before { display: none; }
+}
+.adm-idx { display: none; } .adm details.sec { scroll-margin-top: 80px; }
 body.has-tbar { padding-bottom: calc(var(--tabh) + 24px); }
 body.has-tbar .back { bottom: var(--tabh); }
 body.has-tbar .sheet { max-height: calc(100vh - var(--tabh) - 24px); }
@@ -3569,6 +3604,28 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('adm').querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === adm.tab));
     $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
     ({ today: admToday, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, settings: admSettings })[adm.tab]();
+    if (adm.tab === 'settings') admIndex();
+  }
+  /* desktop: the settings' contents beside them — a click opens that section and brings it into view (hidden on a phone) */
+  function admIndex() {
+    const body = $('a-body');
+    if (!body || body.querySelector('.adm-set')) return;
+    const main = document.createElement('div'); main.className = 'adm-main';
+    while (body.firstChild) main.appendChild(body.firstChild);
+    const idx = document.createElement('nav'); idx.className = 'adm-idx'; idx.setAttribute('aria-label', 'Съдържание на настройките');
+    const secs = [];
+    main.querySelectorAll(':scope > .adm-grp, :scope > details.sec').forEach((el) => {
+      if (el.matches('.adm-grp')) { const b = document.createElement('b'); b.textContent = el.textContent; idx.appendChild(b); return; }
+      const sm = el.querySelector('summary'); if (!sm) return;
+      const a = document.createElement('a'); a.tabIndex = 0; a.textContent = sm.textContent.trim();
+      const go = () => { main.querySelectorAll(':scope > details.sec[open]').forEach((d) => { if (d !== el) d.open = false; }); el.open = true;
+        idx.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      a.onclick = go; a.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+      el.addEventListener('toggle', () => { if (el.open) idx.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); });
+      idx.appendChild(a); secs.push(el);
+    });
+    const wrapEl = document.createElement('div'); wrapEl.className = 'adm-set';
+    wrapEl.append(main, idx); body.appendChild(wrapEl);
   }
 
   /* — the schedule: today first, the next 2 weeks, actions on each hour — */

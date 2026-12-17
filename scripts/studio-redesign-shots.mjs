@@ -62,8 +62,9 @@ await call('POST', 'admin/image', { studio: 'burgas', kind: 'banner', id: 'b1', 
 await call('POST', 'admin/image', { studio: 'burgas', kind: 'banner', id: 'b2', dataUrl: await jpg('#1565c0', '#26a69a') }, A);
 const st = JSON.parse(db.prepare("SELECT settings FROM studios WHERE id='burgas'").get().settings);
 console.log('banners', JSON.stringify(st.banners), 'photos', JSON.stringify((st.services||[])[0].photos));
+const DESK = Boolean(process.env.DESK);   // DESK=1: the admin at 1440×900, each tab
 for (const scheme of ['light', 'dark']) {
-  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, colorScheme: scheme });
+  const ctx = await browser.newContext({ viewport: DESK ? { width: 1440, height: 900 } : { width: 390, height: 844 }, deviceScaleFactor: DESK ? 1 : 2, colorScheme: scheme });
   const p = await ctx.newPage(); p.setDefaultTimeout(8000);
   await p.route('https://aidiet.radilov-k.workers.dev/**', async (route) => { const rq = route.request();
     const r = await handleStudioApi(new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: ['GET', 'HEAD'].includes(rq.method()) ? undefined : rq.postData() }), env, { waitUntil() {} });
@@ -97,6 +98,12 @@ for (const scheme of ['light', 'dark']) {
   await p.evaluate((v) => sessionStorage.setItem('st:burgas:admin', v), JSON.stringify({ token: tok, expires: Date.now() + 3600e3 }));
   for (let i = 0; i < 7; i++) await p.click('#logo');
   await p.waitForSelector('#adm .stats'); await p.click('[data-tab=settings]');
+  if (DESK) {
+    for (const t of ['today', 'clients', 'codes', 'cards', 'promos', 'settings']) { await p.click(`[data-tab=${t}]`).catch(() => {}); await p.waitForTimeout(700); await sh('desk-' + t); }
+    await p.click('.adm-idx a:has-text("Часове и график")'); await p.waitForTimeout(900); await sh('desk-settings-jump');
+    await p.click('[data-tab=today]'); await p.waitForTimeout(500); await p.click('[data-a=add]'); await p.waitForTimeout(700); await sh('desk-sheet');
+    await ctx.close(); continue;
+  }
   await sh('5a-admin-settings');
   for (const t of ['Профил на студиото', 'Контакти и мрежи']) { await p.click(`summary:has-text("${t}")`); }
   await p.locator('summary:has-text("Профил на студиото")').scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await sh('5b-admin-profile');
