@@ -97,11 +97,16 @@ for (const scheme of ['light', 'dark']) {
   await p.evaluate((v) => sessionStorage.setItem('st:burgas:admin', v), JSON.stringify({ token: tok, expires: Date.now() + 3600e3 }));
   for (let i = 0; i < 7; i++) await p.click('#logo');
   await p.waitForSelector('#adm .stats'); await p.click('[data-tab=settings]');
-  await p.click('summary:has-text("Студио и външен вид")');
+  await sh('5a-admin-settings');
+  for (const t of ['Профил на студиото', 'Контакти и мрежи']) { await p.click(`summary:has-text("${t}")`); }
+  await p.locator('summary:has-text("Профил на студиото")').scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await sh('5b-admin-profile');
+  await p.locator('summary:has-text("Контакти и мрежи")').scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await sh('5c-admin-contacts');
+  await p.click('summary:has-text("Вход и приложение")'); await p.locator('summary:has-text("Вход и приложение")').scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await sh('5d-admin-app');
+  await p.click('summary:has-text("Начален екран")');
   await p.locator('#bn-list').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 120)); await p.waitForTimeout(600); await sh('5-admin-banners');
-  await p.click('summary:has-text("Студио и външен вид")');
+  await p.click('summary:has-text("Начален екран")');
   await p.click('summary:has-text("Услуги")');
-  await p.locator('.svc-ed[data-id=ems] summary').click();
+  await p.locator('.svc-ed[data-id=ems] .svc-pg > summary').click();
   await p.locator('.svc-ed[data-id=ems] .svc-pg').scrollIntoViewIfNeeded(); await p.waitForTimeout(600); await sh('6-admin-service-page');
   await p.locator('.svc-ed[data-id=ems] .svc-ph').scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await sh('6b-admin-service-photos');
   await ctx.close();

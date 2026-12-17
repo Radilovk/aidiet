@@ -185,12 +185,20 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .adm.dirty ~ .toast { bottom: calc(146px + env(safe-area-inset-bottom)); }   /* a word over the Save bar, not on it */
 .savebar > span { white-space: nowrap; }
 .tabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 31; display: flex; background: var(--card); border-top: 1px solid var(--line);
-  padding-bottom: env(safe-area-inset-bottom); }
-.tabs button { flex: 1; border: 0; background: none; padding: 10px 0 12px; font-size: 12px; color: var(--muted); cursor: pointer; }
-.tabs button b { display: grid; place-items: center; height: 26px; margin-bottom: 2px; }
-.tabs button b .i { width: 23px; height: 23px; }
+  padding: 0 max(0px, calc((100% - 640px) / 2)) env(safe-area-inset-bottom); }
+.tabs button { flex: 1; min-width: 0; border: 0; background: none; padding: 8px 0 10px; font: inherit; font-size: 11.5px; font-weight: 600; color: var(--muted); cursor: pointer;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation; white-space: nowrap; }
+.tabs button b { position: relative; display: grid; place-items: center; width: 52px; height: 30px; margin: 0 auto 3px; border-radius: 15px; }
+.tabs button b::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--brand) 14%, transparent); transform: scaleX(.35); opacity: 0;
+  transition: transform .38s cubic-bezier(.2, .9, .25, 1.15), opacity .2s ease; }
+.tabs button b .i { position: relative; width: 23px; height: 23px; transition: transform .38s cubic-bezier(.2, .9, .25, 1.3); }
+.tabs button:active b .i { transform: scale(.88); transition-duration: .1s; }
+.tabs button.on b::before { transform: none; opacity: 1; } .tabs button.on b .i { animation: tb-pop .42s cubic-bezier(.2, .9, .25, 1.3); }
 .tabs { -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6); background: var(--card-solid, #fff) !important; }
-.tabs button.on { color: var(--brand); font-weight: 700; }
+.tabs button.on { color: var(--brand); font-weight: 700; } .tabs button.on { color: var(--text); } .tabs button.on b { color: var(--brand); }
+@media (prefers-reduced-motion: reduce) { .tabs button b::before, .tabs button b .i { transition: none; } .tabs button.on b .i { animation: none; } }
+label.f input[type=color] { height: 52px; padding: 6px; cursor: pointer; } label.f input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+label.f input[type=color]::-webkit-color-swatch { border: 0; border-radius: 10px; } label.f input[type=color]::-moz-color-swatch { border: 0; border-radius: 10px; }
 /* the service, chosen before the hour: a card over the phone's own picker */
 .svc-pick { position: relative; display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 11px 14px; border-radius: 16px;
   background: var(--soft, rgba(127,127,127,.08)); border: 1px solid transparent; cursor: pointer; }
@@ -275,7 +283,7 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .svc-line { display: flex; align-items: center; gap: 8px; margin: -2px 0 10px; font-size: 14px; color: var(--muted); }
 .svc-line b { color: var(--text); }
 .svc-line svg { flex: none; width: 16px; height: 16px; color: var(--brand); }
-.svc-ed { display: grid; grid-template-columns: 1fr 72px 80px 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.svc-ed { display: grid; grid-template-columns: 1fr 62px 72px 28px 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .svc-ed input { min-width: 0; }
 .svc-ed select[data-f=cal] { grid-column: 1 / -1; margin: -2px 0 8px; font-size: 14px; }
 .svc-pg { grid-column: 1 / -1; margin: 0 0 10px; } .svc-pg summary { font-size: 14px; cursor: pointer; padding: 4px 0; }
@@ -287,7 +295,7 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .ph-ed { position: absolute; left: 6px; bottom: 6px; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; }
 .ph-ed .i { width: 15px; height: 15px; }
 .svc-ph-x { position: absolute; top: 4px; right: 4px; width: 28px; height: 28px; border: 0; border-radius: 50%; background: rgba(0,0,0,.55); color: #fff; font-size: 18px; line-height: 1; cursor: pointer; }
-.bn-ed { display: grid; grid-template-columns: 96px 1fr 32px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.bn-ed { display: grid; grid-template-columns: 96px 1fr 28px 28px; gap: 8px; align-items: center; margin-bottom: 8px; }
 .bn-ed select { min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid transparent; background: var(--soft); color: var(--text); font: inherit; font-size: 15px; }
 .bn-th { width: 96px; height: auto; aspect-ratio: 2 / 1; border-radius: 10px; }
 .cal-ed { display: grid; grid-template-columns: 1fr 1.4fr 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
@@ -998,6 +1006,22 @@ button.bnr-it { cursor: pointer; }
 .sf-info { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 18px; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
 .sf-info > .i { color: var(--muted); width: 20px; height: 20px; flex: none; } .sf-info span small { display: block; font-size: 13px; color: var(--muted); font-weight: 400; }
 .sf-info span { flex: 1; font-weight: 600; } .sf-info .go { flex: none; color: var(--muted); }
+/* the admin: groups, the logo row, the Информация pages, explanations behind (i) */
+.adm-grp { margin: 22px 4px 6px; font-size: 12.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.adm-grp:first-child { margin-top: 8px; }
+.logo-ed { display: flex; align-items: center; gap: 14px; margin: 4px 0 6px; } .logo-ed .logo { width: 64px; height: 64px; flex: none; }
+.faq-ed { display: grid; grid-template-columns: 1fr 28px; gap: 6px; margin-bottom: 10px; } .faq-ed textarea { grid-column: 1 / -1; resize: vertical; }
+.f-lab { margin: 14px 0 6px; font-size: 14px; font-weight: 600; }
+.link.mv { display: grid; place-items: center; color: var(--muted); } .link.mv .i { width: 18px; height: 18px; }
+#svc-list > .svc-ed:first-child .mv, #bn-list > .bn-ed:first-child .mv { visibility: hidden; }
+.moved { animation: moved .5s ease; } @keyframes moved { from { background: color-mix(in srgb, var(--brand) 14%, transparent); } }
+.lk-ed { display: grid; grid-template-columns: 1fr 1.3fr 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
+.lk-ed input, .faq-ed input, .faq-ed textarea { min-width: 0; padding: 11px 12px; border-radius: 12px; border: 1px solid transparent; background: var(--soft); color: var(--text); font: inherit; font-size: 15px; }
+details.hint { margin: 6px 0 2px; } details.hint summary { display: inline-flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; font-size: 13px; font-weight: 600; color: var(--muted); padding: 4px 0; }
+details.hint summary::-webkit-details-marker { display: none; } details.hint summary .i { width: 16px; height: 16px; } details.hint p { margin: 4px 0 6px; }
+.tick.has-i { padding-right: 40px; } .tick.has-i .tick-t { display: none !important; } .tick.has-i.show .tick-t { display: block !important; }
+.tick-i { float: right; margin: -34px 0 0; width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; position: relative; }
+.tick-i .i { width: 18px; height: 18px; } .tick-i[aria-expanded=true] { color: var(--brand); }
 /* the photo editor: full screen, the frame in the middle; works with fingers, a mouse and the keyboard */
 .ied { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: env(safe-area-inset-top) 0 env(safe-area-inset-bottom);
   background: #0c0b0e; color: #f3f1f4; animation: ied-in .22s ease; }
@@ -1191,6 +1215,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     x: '<path d="M6 6l12 12M18 6L6 18"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     minus: '<path d="M5 12h14"/>',
+    up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
     crop: '<path d="M6 2v14a2 2 0 0 0 2 2h14"/><path d="M18 22V8a2 2 0 0 0-2-2H2"/>',
     rotate: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
     expand: '<path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/>',
@@ -3467,6 +3492,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     document.body.style.overflow = 'hidden';
     $('a-out').onclick = closeAdmin;
     root.querySelector('.tabs').onclick = (e) => {
+      if (e.target.closest('[data-tab]')) haptic();
       const b = e.target.closest('[data-tab]');
       if (!b || b.dataset.tab === adm.tab) return;
       if (adm.dirty && !confirm('Има незапазени промени в настройките. Да се откажа ли от тях?')) return;
@@ -4033,10 +4059,53 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <div class="dayrow ${b[0] ? '' : 'hidden'}" data-second="${k}"><span class="small muted">след</span><input type="time" data-h="${k}2" value="${b[0]}"><input type="time" data-h="${k}3" value="${b[1]}"></div>`;
     }).join('');
     $('a-body').innerHTML = `
-      <details class="sec" open><summary>Часове и график</summary><div>
+      <h4 class="adm-grp">Студио</h4>
+      <details class="sec"><summary>Профил на студиото</summary><div>
+        <div class="logo-ed"><div class="logo" id="b-logo-prev"></div><label class="btn sec mini">${cfg && cfg.brand.logo ? 'Смени логото' : '＋ Лого'}<input id="b-logo" type="file" accept="image/png,image/jpeg,image/webp" hidden></label></div>
+        ${f('b-name2', 'Име на студиото', s.brand.name)}
+        <div class="row">${f('b-color', 'Цвят на марката', s.brand.color, 'color')}${f('b-cur', 'Валута', s.currency, 'text', 'maxlength=3 autocapitalize=characters')}${(s.services || []).length ? `<input type="hidden" id="b-price" value="${esc(s.price)}">` : f('b-price', 'Цена на час', s.price, 'number', 'min=0 step=0.01')}</div>
+        <p class="small muted">Цветът се взема сам от логото при качване — може да го смените.</p>
+      </div></details>
+      <details class="sec"><summary>Контакти и мрежи</summary><div>
+        ${f('b-addr', 'Адрес', s.address)}${f('b-phone', 'Телефон', s.phone, 'tel')}
+        ${f('b-map', 'Връзка към карта — по желание', s.mapUrl, 'text', 'inputmode=url autocapitalize=none placeholder="без нея — картата по адреса"')}
+        ${f('so-web', 'Уебсайт', (s.social || {}).web, 'text', 'inputmode=url autocapitalize=none placeholder="example.com"')}${f('so-fb', 'Facebook', (s.social || {}).facebook, 'text', 'inputmode=url autocapitalize=none placeholder="страница или връзка"')}${f('so-ig', 'Instagram', (s.social || {}).instagram, 'text', 'inputmode=url autocapitalize=none placeholder="@профил или връзка"')}
+        ${f('so-vb', 'Viber (телефон)', (s.social || {}).viber, 'tel', 'placeholder="+359…"')}${f('so-wa', 'WhatsApp (телефон)', (s.social || {}).whatsapp, 'tel', 'placeholder="+359…"')}${f('so-tg', 'Telegram (потребител)', (s.social || {}).telegram, 'text', 'autocapitalize=none placeholder="@потребител"')}
+      </div></details>
+      <details class="sec"><summary>Начален екран</summary><div>
+        <p class="sec-title" style="margin:6px 0 4px">Банери</p>
+        <p class="small muted">До 3, сменят се сами над записването. Изрязват се сами; докоснете банер, за да го нагласите.</p>
+        <div id="bn-list">${(s.banners || []).map((b) => bnRow(b, s.services || [])).join('')}</div>
+        ${(s.banners || []).length < 3 ? '<label class="btn sec mini" style="display:inline-flex">＋ Банер<input type="file" accept="image/*" id="bn-add" hidden></label>' : ''}
+                <label class="f">За нас (в „Информация“, до 600 знака)<textarea id="t-about" maxlength="600" style="min-height:70px">${esc(s.texts.about || '')}</textarea></label>
+        <p class="sec-title" style="margin:14px 0 4px">Страници в „Информация“</p>
+        <div id="lk-list">${(s.links || []).map(lkRow).join('')}</div>
+        ${(s.links || []).length < 3 ? '<button class="btn sec mini" id="lk-add" type="button">＋ Страница</button>' : ''}
+      </div></details>
+      <details class="sec"><summary>Правила и условия</summary><div>
+        <label class="f">Текстът, който клиентът приема при регистрация<textarea id="t-terms" style="min-height:160px">${esc(s.texts.terms)}</textarea></label>
+      </div></details>
+      <h4 class="adm-grp">Записване</h4>
+      <details class="sec"><summary>Часове и график</summary><div>
         <div class="row">${f('s-min', 'Продължителност (мин)', s.slot.minutes, 'number', 'min=10 max=240')}${f('s-buf', 'Буфер след часа (мин)', s.slot.buffer, 'number', 'min=0 max=120')}</div>
         <p class="small muted">Нов час на всеки ${s.slot.step || s.slot.minutes + s.slot.buffer} мин. Отметни ден, за да е работен; „+ почивка“ дава втори интервал.</p>
         ${dayRows}<p class="small"><button class="link" id="s-break">+ почивка в средата на деня</button> · <button class="link" id="s-copy">часовете на Пн за всички отметнати дни</button></p>
+      </div></details>
+      <details class="sec" data-own><summary>Почивни дни</summary><div>
+        <div class="row">${f('c-day', 'Дата', '', 'date')}<button class="btn mini" id="c-add" style="flex:none;margin-top:28px">Добави</button></div>
+        <div id="c-days" class="small" style="margin-top:8px">${(s.closed || []).filter((d) => d >= todayYmd()).map((d) => `<span class="chip">${esc(d.split('-').reverse().join('.'))} <button class="link" data-rmday="${d}">×</button></span>`).join(' ') || '<span class="muted">Няма.</span>'}</div>
+      </div></details>
+      <details class="sec"><summary>Услуги ${(s.services || []).length ? '(' + s.services.length + ')' : ''}</summary><div>
+        <p class="small muted">Видовете часове, които клиентът избира (име, продължителност в минути, цена). Без услуги — един вид час с продължителността и цената от „Часове и график“ и „Студио и външен вид“. Началата на часовете са през ${s.slot.step || s.slot.minutes + s.slot.buffer} мин за всички услуги.</p>
+        <div class="svc-ed small muted"><span>Име</span><span>Мин</span><span>Цена</span><span></span><span></span></div>
+        <div id="svc-list">${(s.services || []).map((x) => svcEdRow(x, s.calendars || [])).join('')}</div>
+        <button class="btn sec mini" id="svc-add" type="button">＋ Услуга</button>
+      </div></details>
+      <details class="sec"><summary>Календари ${(s.calendars || []).length ? '(' + s.calendars.length + ')' : ''}</summary><div>
+        <p class="small muted">Отделни графици за различните услуги — напр. „Тренировки“ и „Процедури“. Час в единия не заема другия, а един клиент не може да запише два часа по едно и също време. С един календар нищо не се попълва.</p>
+        <div id="cal-list">${(s.calendars || []).map(calEdRow).join('')}</div>
+        <button class="btn sec mini" id="cal-add" type="button">＋ Календар</button>
+        <p class="small muted">Google Calendar ID е по желание: празно при първия — този от „Google Calendar“ по-долу. Всяка услуга избира своя календар в „Услуги“.</p>
       </div></details>
       <details class="sec"><summary>Правила за записване</summary><div>
         <div class="row">${f('r-notice', 'Най-късно преди часа (ч)', Math.round(s.rules.minNoticeMin / 60 * 10) / 10, 'number', 'min=0 step=0.5')}${f('r-ahead', 'До колко дни напред', s.rules.daysAhead, 'number', 'min=1 max=365')}</div>
@@ -4051,24 +4120,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="tick"><input type="checkbox" id="r-viber" ${s.viber ? 'checked' : ''}><span>Viber съобщения (само ако имаш компютър с viber-sender)</span></label>
         <label class="tick"><input type="checkbox" id="s-listed" ${s.listed ? 'checked' : ''}><span>Показвай студиото в списъка на приложението (изключено: клиентите го намират само с код или връзка)</span></label>
       </div></details>
-      <details class="sec"><summary>Календари ${(s.calendars || []).length ? '(' + s.calendars.length + ')' : ''}</summary><div>
-        <p class="small muted">Отделни графици за различните услуги — напр. „Тренировки“ и „Процедури“. Час в единия не заема другия, а един клиент не може да запише два часа по едно и също време. С един календар нищо не се попълва.</p>
-        <div id="cal-list">${(s.calendars || []).map(calEdRow).join('')}</div>
-        <button class="btn sec mini" id="cal-add" type="button">＋ Календар</button>
-        <p class="small muted">Google Calendar ID е по желание: празно при първия — този от „Google Calendar“ по-долу. Всяка услуга избира своя календар в „Услуги“.</p>
-      </div></details>
-      <details class="sec"><summary>Услуги ${(s.services || []).length ? '(' + s.services.length + ')' : ''}</summary><div>
-        <p class="small muted">Видовете часове, които клиентът избира (име, продължителност в минути, цена). Без услуги — един вид час с продължителността и цената от „Часове и график“ и „Студио и външен вид“. Началата на часовете са през ${s.slot.step || s.slot.minutes + s.slot.buffer} мин за всички услуги.</p>
-        <div class="svc-ed small muted"><span>Име</span><span>Мин</span><span>Цена</span><span></span></div>
-        <div id="svc-list">${(s.services || []).map((x) => svcEdRow(x, s.calendars || [])).join('')}</div>
-        <button class="btn sec mini" id="svc-add" type="button">＋ Услуга</button>
-      </div></details>
-      <details class="sec"><summary>Вход и приложение</summary><div>
-        <label class="tick"><input type="checkbox" id="s-pin" ${s.pinLogin ? 'checked' : ''}><span>Вход с телефон и ПИН<small class="muted" style="display:block">Клиентът си избира 4-цифрен ПИН при регистрацията и влиза с него от всеки телефон — без кодове по Viber или имейл. Забравен ПИН: Клиенти → „Нулирай ПИН“.</small></span></label>
-        <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
-        <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Активност за треньора<small class="muted" style="display:block">В приложението за Android клиентът може да свърже Health Connect: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
-        <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
-      </div></details>
+      <h4 class="adm-grp">Клиенти</h4>
       <details class="sec" data-own><summary>Покана на клиенти</summary><div>
         <p class="small muted">Приложението е едно за всички студиа. Клиентът го сваля, въвежда <b>кода на вашето студио</b> и после вижда <b>само вашето</b> студио (помни се). Кодът не е парола — това е адресът на студиото.</p>
         <div class="copy"><span style="flex:1"><b>Код:</b> ${esc(STUDIO)}</span></div>
@@ -4088,27 +4140,14 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <button class="btn" id="nt-send">Изпрати известието</button>
         <button class="btn sec" id="nt-clear">Махни известието</button>
       </div></details>
-      <details class="sec"><summary>Студио и външен вид</summary><div>
-        ${f('b-name2', 'Име на студиото', s.brand.name)}${f('b-tag', 'Подзаглавие', s.brand.tagline)}
-        <div class="row">${f('b-color', 'Цвят', s.brand.color, 'color')}${f('b-price', 'Цена на час', s.price, 'number', 'min=0 step=0.01')}${f('b-cur', 'Валута', s.currency, 'text', 'maxlength=3')}</div>
-        <label class="f">Лого (PNG/JPG, квадратно)<input id="b-logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
-        ${f('b-addr', 'Адрес', s.address)}${f('b-map', 'Линк към карта (Google Maps)', s.mapUrl, 'url')}${f('b-phone', 'Телефон на студиото', s.phone, 'tel')}
-        <label class="f">Текст на началната страница<textarea id="t-hero">${esc(s.texts.hero)}</textarea></label>
-        <label class="f">Условия и правила на студиото<textarea id="t-terms">${esc(s.texts.terms)}</textarea></label>
-        <label class="f">XEMS код на студиото (Моите цели и план, Хранене, Профил за тренировките) — празно = изключено<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
-        <label class="f">За нас (долу на страницата, до 600 знака)<textarea id="t-about" maxlength="600" style="min-height:70px">${esc(s.texts.about || '')}</textarea></label>
-        ${f('so-web', 'Уебсайт', (s.social || {}).web, 'url', 'placeholder="https://…"')}${f('so-fb', 'Facebook', (s.social || {}).facebook, 'url', 'placeholder="https://facebook.com/…"')}${f('so-ig', 'Instagram', (s.social || {}).instagram, 'url', 'placeholder="https://instagram.com/…"')}
-        ${f('so-vb', 'Viber (телефон)', (s.social || {}).viber, 'tel', 'placeholder="+359…"')}${f('so-wa', 'WhatsApp (телефон)', (s.social || {}).whatsapp, 'tel', 'placeholder="+359…"')}${f('so-tg', 'Telegram (потребител)', (s.social || {}).telegram, 'text', 'placeholder="@…"')}
-        <p class="sec-title" style="margin:14px 0 4px">Банери</p>
-        <p class="small muted">До 3 снимки над записването, сменят се сами. Размер 1200 × 600 (2 : 1).</p>
-        <div id="bn-list">${(s.banners || []).map((b) => bnRow(b, s.services || [])).join('')}</div>
-        ${(s.banners || []).length < 3 ? '<label class="btn sec mini" style="display:inline-flex">＋ Банер<input type="file" accept="image/*" id="bn-add" hidden></label>' : ''}
-        <label class="f">Страници в „Информация“ (до 3, по една на ред: заглавие | https://адрес), напр. „Чести въпроси | https://…“<textarea id="t-links" style="min-height:70px">${esc((s.links || []).map((l) => `${l.title} | ${l.url}`).join('\n'))}</textarea></label>
+      <details class="sec"><summary>Вход и приложение</summary><div>
+        <label class="tick"><input type="checkbox" id="s-pin" ${s.pinLogin ? 'checked' : ''}><span>Вход с телефон и ПИН<small class="muted" style="display:block">Клиентът си избира 4-цифрен ПИН при регистрацията и влиза с него от всеки телефон — без кодове по Viber или имейл. Забравен ПИН: Клиенти → „Нулирай ПИН“.</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Активност за треньора<small class="muted" style="display:block">В приложението за Android клиентът може да свърже Health Connect: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
+        <label class="f">XEMS код (цели, план и хранене от XEMS; празно — изключено)<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
       </div></details>
-      <details class="sec" data-own><summary>Почивни дни</summary><div>
-        <div class="row">${f('c-day', 'Дата', '', 'date')}<button class="btn mini" id="c-add" style="flex:none;margin-top:28px">Добави</button></div>
-        <div id="c-days" class="small" style="margin-top:8px">${(s.closed || []).filter((d) => d >= todayYmd()).map((d) => `<span class="chip">${esc(d.split('-').reverse().join('.'))} <button class="link" data-rmday="${d}">×</button></span>`).join(' ') || '<span class="muted">Няма.</span>'}</div>
-      </div></details>
+      <h4 class="adm-grp">Връзки и сигурност</h4>
       <details class="sec"><summary>Google Calendar ${g.calendarError ? (g.calendarError === 'none' ? '' : '!') : '✓'}</summary><div>
         <ol class="small"><li>Google Calendar (компютър) → настройки на календара → <b>Споделяне с конкретни хора</b>.</li>
         <li>Добави този имейл с право <b>„Промяна на събития“</b>:</li></ol>
@@ -4135,6 +4174,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     dirty(false);
     const touched = (e) => { if (!e.target.closest('[data-own], #s-bar')) dirty(true); };
     body.oninput = touched; body.onchange = touched;
+    admHints(body);
+    brandLogo($('b-logo-prev'));
+    if (!$('t-about').value && s.texts.hero) $('t-about').value = s.texts.hero;   // the old home-page text becomes «За нас» (it is shown there)
+    if ($('lk-add')) $('lk-add').onclick = (e) => { $('lk-list').insertAdjacentHTML('beforeend', lkRow({})); $('lk-list').lastElementChild.querySelector('input').focus(); if ($('lk-list').children.length >= 3) e.target.remove(); dirty(true); };
+    $('lk-list').onclick = (e) => { const x = e.target.closest('[data-lk-rm]'); if (x) { x.closest('.lk-ed').remove(); dirty(true); } };
     $('s-undo').onclick = () => { admSettings(); toast('Промените са отказани'); };
     $('s-break').onclick = () => { body.querySelectorAll('[data-second]').forEach((r) => r.classList.remove('hidden')); };
     $('s-copy').onclick = () => {
@@ -4159,8 +4203,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('cal-list').onclick = (e) => { const x = e.target.closest('[data-cal-rm]'); if (x) { x.closest('.cal-ed').remove(); syncCalSel(); dirty(true); } };
     $('cal-list').addEventListener('input', syncCalSel);
     $('svc-add').onclick = () => { $('svc-list').insertAdjacentHTML('beforeend', svcEdRow({ id: '', name: '', minutes: s.slot.minutes, price: s.price }, edCals())); $('svc-list').lastElementChild.querySelector('input').focus();  dirty(true); };
+    const moveUp = (row) => { const pr = row.previousElementSibling; if (pr) { pr.before(row); row.classList.remove('moved'); void row.offsetWidth; row.classList.add('moved'); dirty(true); } };
     $('svc-list').onclick = async (e) => {
       const x = e.target.closest('[data-svc-rm]'); if (x) { x.closest('.svc-ed').remove(); dirty(true); return; }
+      if (e.target.closest('[data-up]')) { moveUp(e.target.closest('.svc-ed')); return; }
+      const fa = e.target.closest('[data-faq-add]'); if (fa) { const l = fa.previousElementSibling; l.insertAdjacentHTML('beforeend', faqRow({})); l.lastElementChild.querySelector('input').focus(); dirty(true); return; }
+      const fr = e.target.closest('[data-faq-rm]'); if (fr) { fr.closest('.faq-ed').remove(); dirty(true); return; }
       const a = e.target.closest('[data-ph]'); if (!a) return;
       const row = a.closest('.svc-ed'), n = Number(a.closest('.svc-ph-it').dataset.n);
       if (a.dataset.ph === 'rm') { setSvcPhoto(row, n, 0); dirty(true); return; }
@@ -4195,6 +4243,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     };
     $('bn-list').onclick = async (e) => {
       const x = e.target.closest('[data-bn-rm]'); if (x) { x.closest('.bn-ed').remove(); dirty(true); return; }
+      if (e.target.closest('[data-up]')) { moveUp(e.target.closest('.bn-ed')); return; }
       const t = e.target.closest('[data-bn-edit]'); if (!t) return;
       const row = t.closest('.bn-ed'), d = await reframe({ kind: 'banner', id: row.dataset.id });
       if (!d) return;
@@ -4260,13 +4309,14 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         slot: { minutes: num('s-min'), buffer: num('s-buf'), step: 0 }, hours,
         rules: { minNoticeMin: Math.round(num('r-notice') * 60), daysAhead: num('r-ahead'), maxPerDay: num('r-day'), maxUpcoming: num('r-up'), freeCancelHours: num('r-free'), reminderHours: num('r-rem') },
         guarantee: $('r-g').value, viber: $('r-viber').checked, listed: $('s-listed').checked,
-        brand: { ...s.brand, name: $('b-name2').value, tagline: $('b-tag').value, color: $('b-color').value },
+        brand: { ...s.brand, name: $('b-name2').value, color: $('b-color').value },
         price: num('b-price'), currency: $('b-cur').value.toUpperCase(), address: $('b-addr').value, mapUrl: $('b-map').value, phone: $('b-phone').value,
-        texts: { hero: $('t-hero').value, message: '', terms: $('t-terms').value, about: $('t-about').value },
-        social: { web: $('so-web').value.trim(), facebook: $('so-fb').value.trim(), instagram: $('so-ig').value.trim(), viber: $('so-vb').value.trim(), whatsapp: $('so-wa').value.trim(), telegram: $('so-tg').value.trim() },
+        texts: { hero: s.texts.hero || '', message: '', terms: $('t-terms').value, about: $('t-about').value },
+        social: { web: socUrl($('so-web').value, ''), facebook: socUrl($('so-fb').value, 'https://facebook.com/'), instagram: socUrl($('so-ig').value, 'https://instagram.com/'),
+          viber: $('so-vb').value.trim(), whatsapp: $('so-wa').value.trim(), telegram: $('so-tg').value.trim().replace(/^(https?:\/\/)?(t\.me\/|telegram\.me\/)?@?/i, '').replace(/[/?].*$/, '') },
         banners: [...body.querySelectorAll('#bn-list .bn-ed')].map((r) => ({ id: r.dataset.id, v: Number(r.dataset.v), link: r.querySelector('select').value })),
         xems: $('t-xems').value.trim().toLowerCase(),
-        links: $('t-links').value.split('\n').map((l) => l.split('|')).filter((p) => p.length >= 2).map((p) => ({ title: p[0].trim(), url: p.slice(1).join('|').trim() })),
+        links: [...body.querySelectorAll('#lk-list .lk-ed')].map((r) => ({ title: r.querySelector('[data-f=t]').value.trim(), url: socUrl(r.querySelector('[data-f=u]').value, '') })).filter((l) => l.title && l.url),
         google: { calendarId: $('g-id').value.trim() },
         pinLogin: $('s-pin').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, activity: $('s-act').checked,
         calendars: edCals(),
@@ -4282,16 +4332,21 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function svcEdRow(x, cals) {
     return `<div class="svc-ed" data-id="${esc(x.id)}"><input data-f="name" value="${esc(x.name)}" placeholder="напр. EMS тренировка" maxlength="60">
       <input data-f="min" type="number" min="10" max="240" value="${esc(x.minutes)}"><input data-f="price" type="number" min="0" step="0.01" value="${esc(x.price)}">
-      <button class="link" type="button" data-svc-rm aria-label="Махни">×</button>
+      <button class="link mv" type="button" data-up aria-label="По-нагоре">${ic('up')}</button><button class="link" type="button" data-svc-rm aria-label="Махни">×</button>
       <select data-f="cal" aria-label="Календар" data-v="${esc(x.calendar || '')}" class="${cals && cals.length > 1 ? '' : 'hidden'}">${calOpts(cals || [], x.calendar)}</select>
       <details class="svc-pg" data-photos="${esc(JSON.stringify(x.photos || []))}"><summary>Страница на услугата</summary>
         <label class="f">Кратко (един ред под името)<input data-f="about" maxlength="160" value="${esc(x.about || '')}"></label>
         <label class="f">Описание<textarea data-f="text" rows="5" maxlength="4000">${esc(x.text || '')}</textarea></label>
         <label class="f">Ефекти (по един на ред)<textarea data-f="effects" rows="4" maxlength="2000">${esc(x.effects || '')}</textarea></label>
-        <label class="f">Чести въпроси (въпрос на първия ред, отговор под него; празен ред между тях)<textarea data-f="faq" rows="5">${esc((x.faq || []).map((q) => q.q + '\n' + q.a).join('\n\n'))}</textarea></label>
+        <p class="f-lab">Чести въпроси</p>
+        <div class="faq-list">${(x.faq || []).map(faqRow).join('')}</div>
+        <button class="btn sec mini" type="button" data-faq-add>＋ Въпрос</button>
         ${x.id ? `<div class="svc-ph">${[0, 1, 2].map((n) => svcPhTile(x.id, n, x.photos && x.photos[n])).join('')}</div>
         <p class="small muted">До 3 снимки, изрязват се до 4 : 3 (1200 × 900); първата се показва в списъка с услугите.</p>` : '<p class="small muted">Снимките — след като запазите услугата.</p>'}
       </details></div>`;
+  }
+  function faqRow(q) {   // a question and its answer
+    return `<div class="faq-ed"><input data-q value="${esc(q.q || '')}" placeholder="Въпрос" maxlength="200"><button class="link" type="button" data-faq-rm aria-label="Махни въпроса">×</button><textarea data-a rows="2" maxlength="1200" placeholder="Отговор">${esc(q.a || '')}</textarea></div>`;
   }
   /* one photo tile of a service: empty — tap to add; with a photo — tap it to frame it again, × to take it off */
   function svcPhTile(id, n, v) {
@@ -4303,13 +4358,58 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /* the service's page fields from its row (the photos stay as uploaded) */
   function svcPage(r) {
     const v = (k) => r.querySelector(`[data-f=${k}]`).value.trim();
-    const faq = v('faq').split(/\n\s*\n/).map((b) => { const l = b.split('\n'); return { q: l[0].trim(), a: l.slice(1).join('\n').trim() }; }).filter((q) => q.q && q.a);
+    const faq = [...r.querySelectorAll('.faq-ed')].map((e) => ({ q: e.querySelector('[data-q]').value.trim(), a: e.querySelector('[data-a]').value.trim() })).filter((q) => q.q && q.a);
     return { about: v('about'), text: v('text'), effects: v('effects'), faq, photos: JSON.parse(r.querySelector('.svc-pg').dataset.photos || '[]') };
+  }
+  /* a social link as typed — «@name», «name», «site.com/…» or a full address — becomes a full https address */
+  function socUrl(v, base) {
+    v = String(v || '').trim();
+    if (!v) return '';
+    if (/^https?:\/\//i.test(v)) return v;
+    if (base && /^@?[\w.\-]+$/.test(v) && !/\.(com|net|org|bg|eu|app)$/i.test(v)) return base + v.replace(/^@/, '');
+    return 'https://' + v.replace(/^\/+/, '');
+  }
+  function lkRow(l) {   // a page in «Информация»: its title and address
+    return `<div class="lk-ed"><input data-f="t" value="${esc(l.title || '')}" placeholder="Заглавие, напр. Чести въпроси" maxlength="40"><input data-f="u" value="${esc(l.url || '')}" inputmode="url" autocapitalize="none" placeholder="адрес (връзка)"><button class="link" type="button" data-lk-rm aria-label="Махни">×</button></div>`;
+  }
+  /* a long explanation goes behind (i): a short label stays, the text opens on a tap (QUALITY_RULES: explanations behind (i)) */
+  function admHints(root) {
+    root.querySelectorAll('details.sec p.small.muted').forEach((p) => {
+      if (p.textContent.trim().length < 70 || p.closest('.hint')) return;
+      const d = document.createElement('details'); d.className = 'hint';
+      d.innerHTML = `<summary>${ic('info')}<span>Как работи</span></summary>`;
+      p.replaceWith(d); d.appendChild(p);
+    });
+    root.querySelectorAll('label.tick small.muted').forEach((sm) => {
+      if (sm.textContent.trim().length < 50) return;
+      const lab = sm.closest('label'), b = document.createElement('button');
+      b.type = 'button'; b.className = 'tick-i'; b.setAttribute('aria-label', 'Обяснение'); b.setAttribute('aria-expanded', 'false'); b.innerHTML = ic('info');
+      sm.classList.add('tick-t'); lab.classList.add('has-i'); lab.after(b);
+      b.onclick = () => { const on = !lab.classList.contains('show'); lab.classList.toggle('show', on); b.setAttribute('aria-expanded', String(on)); };
+    });
+  }
+  /* the brand colour from the logo: the most common lively colour (not white, black or grey) */
+  async function logoColor(url) {
+    try {
+      const im = await loadPic(url), c = document.createElement('canvas'); c.width = c.height = 48;
+      const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(im, 0, 0, 48, 48);
+      const p = g.getImageData(0, 0, 48, 48).data, bins = new Map();
+      for (let i = 0; i < p.length; i += 4) {
+        if (p[i + 3] < 200) continue;
+        const r = p[i], gg = p[i + 1], b = p[i + 2], mx = Math.max(r, gg, b), mn = Math.min(r, gg, b);
+        if (mx < 40 || mx - mn < 50) continue;   // dark, white or grey
+        const k = ((r >> 5) << 6) | ((gg >> 5) << 3) | (b >> 5), e = bins.get(k) || [0, 0, 0, 0];
+        e[0] += r; e[1] += gg; e[2] += b; e[3]++; bins.set(k, e);
+      }
+      let best = null; bins.forEach((e) => { if (!best || e[3] > best[3]) best = e; });
+      if (!best || best[3] < 20) return '';
+      return '#' + best.slice(0, 3).map((v) => Math.round(v / best[3]).toString(16).padStart(2, '0')).join('');
+    } catch (_) { return ''; }
   }
   function bnRow(b, svcs) {
     return `<div class="bn-ed" data-id="${esc(b.id)}" data-v="${esc(b.v)}"><button type="button" class="bn-th" data-bn-edit aria-label="Нагласи банера"><img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=banner&id=${encodeURIComponent(b.id)}&n=0&v=${b.v}"><span class="ph-ed">${ic('crop')}</span></button>
       <select aria-label="При докосване"><option value="">Без връзка</option><option value="offers"${b.link === 'offers' ? ' selected' : ''}>Подаръци и оферти</option>${svcs.filter((x) => x.id).map((x) => `<option value="svc:${esc(x.id)}"${b.link === 'svc:' + x.id ? ' selected' : ''}>Услуга: ${esc(x.name)}</option>`).join('')}</select>
-      <button class="link" type="button" data-bn-rm aria-label="Махни">×</button></div>`;
+      <button class="link mv" type="button" data-up aria-label="По-напред">${ic('up')}</button><button class="link" type="button" data-bn-rm aria-label="Махни">×</button></div>`;
   }
   /* ── the photo editor (owner, 2026-12): on upload the picture is turned upright, cleaned up and shrunk on its own; the admin
      only frames it — drag, pinch with two fingers, the mouse wheel, or the − / + buttons and the slider; turn by 90°.
@@ -4503,6 +4603,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const ed = await editImage({ src: file, ratio: [1, 1], out: [512, 512], png: true, enh: false, fit: true });
     if (!ed) return;
     const r = await aapi('POST', 'admin/logo', { dataUrl: ed.dataUrl });
+    const col = r.status === 200 ? await logoColor(ed.dataUrl) : '';
+    if (col && $('b-color') && $('b-color').value.toLowerCase() !== col) { $('b-color').value = col; $('b-color').dispatchEvent(new Event('input', { bubbles: true })); toast('Цветът е взет от логото — натиснете Запази'); }
+    if ($('b-logo-prev')) setTimeout(() => brandLogo($('b-logo-prev')), 50);
     if (r.status === 200) { adm.state.settings = r.d.settings; cfg = { ...cfg, brand: r.d.settings.brand }; save('cfg', cfg); renderStudio(); brandLogo($('a-logo')); toast('Логото е качено ✓'); }
     else toast('Логото не се качи (до 400 KB, PNG/JPG).');
   }

@@ -128,6 +128,7 @@ await step('admin: settings — rename, change hour length, save', async () => {
   await page.screenshot({ path: `${OUT}/5-settings.png`, fullPage: true });
   // the Save bar: not there until something changes; «Откажи» brings the old values back
   if (await page.locator('#s-bar.on').count()) throw new Error('the Save bar shows with nothing changed');
+  await page.click('summary:has-text("Часове и график")');   // every section starts folded: the list is the overview
   await page.fill('#s-buf', '7');
   await page.waitForSelector('#s-bar.on');
   await page.waitForTimeout(400);
@@ -135,8 +136,9 @@ await step('admin: settings — rename, change hour length, save', async () => {
   await page.click('#s-undo');
   await page.waitForSelector('#s-bar:not(.on)', { state: 'attached' });
   if ((await page.inputValue('#s-buf')) === '7') throw new Error('«Откажи» kept the change');
+  if (!(await page.isVisible('#s-min'))) await page.click('summary:has-text("Часове и график")');
   await page.fill('#s-min', '20');
-  await page.click('summary:has-text("Студио")');
+  await page.click('summary:has-text("Профил на студиото")');
   await page.fill('#b-name2', 'XBODY Бургас Център');
   await page.click('#s-save');
   await page.waitForSelector('text=Запазено ✓');

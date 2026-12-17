@@ -34,7 +34,7 @@ const all = (h) => ({ mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h });
 await call('POST', 'admin/settings', { studio: 'burgas', settings: { brand: { name: 'XBODY Бургас', tagline: 'EMS тренировки · 20 минути', color: '#d32f2f' },
   address: 'бул. Демокрация 15, Бургас', phone: '0888 123 456', price: 25, texts: { hero: '20 минути EMS = 90 минути класическа тренировка.', message: 'Носете удобни дрехи и вода.' },
   slot: { minutes: 30, buffer: 0 }, hours: all([['08:00', '12:00'], ['15:00', '20:00']]), rules: { minNoticeMin: 60, daysAhead: 30, maxPerDay: 2, maxUpcoming: 6, freeCancelHours: 24 },
-  guarantee: 'card_or_code', services: [{ id: 'ems', name: 'EMS тренировка', minutes: 20, price: 25 }] } }, { Authorization: 'Bearer ' + tok });
+  guarantee: 'card_or_code', services: [{ id: 'ems', name: 'EMS тренировка', minutes: 20, price: 25 }, { id: 'lymph', name: 'Лимфодренаж', minutes: 30, price: 30 }] } }, { Authorization: 'Bearer ' + tok });
 
 const browser = await launch();
 const page = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); page.setDefaultTimeout(8000);
@@ -65,7 +65,7 @@ await step('admin opens (saved token, 7 taps)', async () => {
   await page.click('[data-tab=settings]');
 });
 await step('banner: upload → cropped 1200×600, kept on the server, linked to a service, saved', async () => {
-  await page.click('summary:has-text("Студио и външен вид")');
+  await page.click('summary:has-text("Начален екран")');
   await page.setInputFiles('#bn-add', file('b.png'));
   // the editor: drag, the wheel, the buttons; «Подобри» on by itself
   await page.waitForSelector('.ied .ied-frame canvas');
@@ -106,7 +106,11 @@ await step('service page: texts, FAQ, a photo — saved', async () => {
   await row.locator('[data-f=about]').fill('20 минути, цялото тяло');
   await row.locator('[data-f=text]').fill('Електрическа стимулация на мускулите с треньор.');
   await row.locator('[data-f=effects]').fill('Сила\nСтойка');
-  await row.locator('[data-f=faq]').fill('Боли ли?\nНе, усещането е като масаж.\n\nКолко често?\nДва пъти седмично.');
+  for (const [q, an] of [['Боли ли?', 'Не, усещането е като масаж.'], ['Колко често?', 'Два пъти седмично.'], ['Махнат', 'този ред се маха']]) {
+    await row.locator('[data-faq-add]').click();
+    await row.locator('.faq-ed').last().locator('[data-q]').fill(q); await row.locator('.faq-ed').last().locator('[data-a]').fill(an);
+  }
+  await row.locator('.faq-ed').last().locator('[data-faq-rm]').click();
   await row.locator('[data-svc-photo="0"]').setInputFiles(file('p.png'));
   await page.waitForSelector('.ied .ied-frame canvas'); await page.click('.ied [data-ie=ok]');
   await row.locator('.svc-ph-it img').first().waitFor();
@@ -127,8 +131,15 @@ await step('service page: texts, FAQ, a photo — saved', async () => {
   await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');
   if (((stored().services || []).find((x) => x.id === 'ems').photos || [])[0]) throw new Error('the photo is still there');
 });
+await step('services: the second moved up with ↑, saved in that order', async () => {
+  if (!(await page.isVisible('#svc-list'))) await page.click('summary:has-text("Услуги")');
+  await page.locator('#svc-list .svc-ed[data-id=lymph] [data-up]').click();
+  await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');
+  const ids = (stored().services || []).map((x) => x.id).join(',');
+  if (ids !== 'lymph,ems') throw new Error('order: ' + ids);
+});
 await step('banner: removed and saved', async () => {
-  await page.click('summary:has-text("Студио и външен вид")').catch(() => {});
+  await page.click('summary:has-text("Начален екран")').catch(() => {});
   await page.click('#bn-list [data-bn-rm]');
   await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');
   if ((stored().banners || []).length) throw new Error('banner still there');
