@@ -212,6 +212,23 @@ await step('the client: the gift as a window when the page opens; one tap takes 
   await page.waitForSelector('.sheet .pm-row');
   await page.screenshot({ path: `${OUT}/8-gifts-list.png` });
 });
+await step('the client: a sheet is pulled down to close; no second «Затвори» under the × (the tab bar is there)', async () => {
+  await page.goto(PAGE + '?s=burgas'); await page.waitForTimeout(800);
+  await page.click('[data-tab=hours]'); await page.waitForSelector('.sheet');
+  if (await page.locator('.sheet .btn.sec[data-close]:visible', { hasText: 'Затвори' }).count()) throw new Error('«Затвори» still shown');
+  const pulled = await page.evaluate(async () => {
+    const sh = document.querySelector('.sheet'), r = sh.getBoundingClientRect();
+    const t = (y) => [new Touch({ identifier: 1, target: sh, clientX: r.left + 100, clientY: y })];
+    const fire = (type, y) => sh.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : t(y), changedTouches: t(y), bubbles: true, cancelable: true }));
+    fire('touchstart', r.top + 20);
+    for (let i = 1; i <= 10; i++) { fire('touchmove', r.top + 20 + i * 25); await new Promise((ok) => setTimeout(ok, 16)); }
+    fire('touchend', r.top + 270);
+    await new Promise((ok) => setTimeout(ok, 450));
+    return !document.querySelector('.sheet');
+  });
+  if (!pulled) throw new Error('the sheet stayed');
+  if (await page.locator('.tbar button.on').count()) throw new Error('the tab stayed lit');
+});
 console.log('page errors:', errors.length ? errors : 'none');
 const rows = db.prepare("SELECT status, source, name FROM bookings").all();
 console.log('bookings:', JSON.stringify(rows));

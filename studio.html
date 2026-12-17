@@ -868,6 +868,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
 .card { background: var(--card); box-shadow: var(--shadow), inset 0 0 0 1px var(--glass-edge); border-radius: 24px; }
 .sheet { background: color-mix(in srgb, var(--card-solid) 86%, transparent); box-shadow: 0 -8px 40px rgba(0,0,0,.14), inset 0 1px 0 var(--glass-edge); border-radius: 30px 30px 0 0; }
 .sheet::before { background: rgba(120,120,128,.35); width: 36px; height: 5px; }
+.sheet { overscroll-behavior: contain; }
+body.has-tbar .sheet .btn.sec.x-dup { display: none; }   /* × at the top, the tab bar and a pull down close it: no third «Затвори» */
 .acts { background: linear-gradient(to top, color-mix(in srgb, var(--card-solid) 96%, transparent) 70%, transparent); box-shadow: none; }
 .onb-card { background: var(--card); box-shadow: var(--shadow), inset 0 0 0 1px var(--glass-edge); border-radius: 30px; }
 .onb { background: rgba(242,242,247,.72); -webkit-backdrop-filter: blur(18px) saturate(1.4); backdrop-filter: blur(18px) saturate(1.4); }
@@ -1775,6 +1777,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /* ── sheets ── */
   let back = null, sheetClick = null;
   /* a sheet that is already open stays open: only its content changes (no dark flash of a new backdrop, no second rise) */
+  const markDup = (sh) => sh.querySelectorAll('.btn.sec[data-close]').forEach((b) => { if (b.textContent.trim() === 'Затвори') b.classList.add('x-dup'); });
   const sheetX = () => `<button type="button" class="sheet-x" data-close aria-label="Затвори">${ic('x')}</button>`;
   function sheet(html, onClick) {
     sheetClick = onClick || null;
@@ -1783,6 +1786,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const h0 = sh.offsetHeight;
       sh.style.transition = ''; sh.style.height = '';
       sh.innerHTML = sheetX() + html;
+      markDup(sh);
       sh.scrollTop = 0;
       sh.classList.remove('swap'); void sh.offsetWidth; sh.classList.add('swap');   // the new content fades in, the glass stays
       const h1 = sh.offsetHeight;
@@ -1801,12 +1805,44 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     back = document.createElement('div');
     back.className = 'back';
     back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${sheetX()}${html}</div>`;
+    markDup(back.firstChild);
     back.addEventListener('click', (e) => {
       if (e.target === back || e.target.closest('[data-close]')) { closeSheet(); return; }
       if (sheetClick) sheetClick(e);
     });
     document.body.appendChild(back);
+    sheetDrag(back.firstChild);
     return back.firstChild;
+  }
+  /* the handle at the top means it: a sheet is pulled down to close (from its top, or anywhere while it is scrolled to the top) */
+  function sheetDrag(sh) {   // touch events: the page's own scrolling must give way once the sheet is at its top
+    let y0 = 0, t0 = 0, dy = 0, on = false, go = false;
+    sh.addEventListener('touchstart', (e) => {
+      go = e.touches.length === 1 && !e.target.closest('input, textarea, select, [data-nodrag]') && sh.scrollTop <= 0;
+      if (!go) return;
+      y0 = e.touches[0].clientY; t0 = Date.now(); dy = 0; on = false;
+    }, { passive: true });
+    sh.addEventListener('touchmove', (e) => {
+      if (!go) return;
+      const d = e.touches[0].clientY - y0;
+      if (!on) { if (d < -4 || sh.scrollTop > 0) { go = false; return; } if (d > 8) { on = true; sh.style.transition = 'none'; } else return; }
+      e.preventDefault();
+      dy = Math.max(0, d - 8); sh.style.transform = `translateY(${dy}px)`;
+      if (back) back.style.backgroundColor = `rgba(0,0,0,${Math.max(0, 0.38 - dy / 800)})`;
+    }, { passive: false });
+    const end = () => {
+      if (!go) return;
+      go = false;
+      if (!on) return;
+      on = false;
+      const fast = dy / Math.max(1, Date.now() - t0) > 0.6;
+      sh.style.transition = 'transform .24s cubic-bezier(.2, .8, .2, 1)';
+      if (dy > Math.min(140, sh.offsetHeight * 0.3) || (fast && dy > 30)) {
+        sh.style.transform = 'translateY(110%)'; haptic();
+        setTimeout(() => { if (back && back.firstChild === sh) closeSheet(); }, 200);
+      } else { sh.style.transform = ''; if (back) back.style.backgroundColor = ''; }
+    };
+    sh.addEventListener('touchend', end); sh.addEventListener('touchcancel', end);
   }
   /* the same part of a form, rebuilt without a flash: the nodes that stay are only updated (a chip keeps its place and
      colours over its transition), new ones fade in, gone ones leave — the page does not blink or jump */
