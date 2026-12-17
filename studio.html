@@ -4574,7 +4574,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       };
       const rel = (e) => { const r = fr.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
       const pts = new Map(); let last = null;
-      fr.addEventListener('pointerdown', (e) => { fr.setPointerCapture(e.pointerId); pts.set(e.pointerId, rel(e)); last = null; e.preventDefault(); });
+      fr.addEventListener('pointerdown', (e) => { try { fr.setPointerCapture(e.pointerId); } catch (_) {} pts.set(e.pointerId, rel(e)); last = null; e.preventDefault(); });
       fr.addEventListener('pointermove', (e) => {
         if (!pts.has(e.pointerId)) return;
         const prev = pts.get(e.pointerId); pts.set(e.pointerId, rel(e));

@@ -16202,6 +16202,13 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
     const kind = String(b.kind || ""), id = String(b.id || ""), n = kind === "svc" ? Math.round(Number(b.n)) : 0;
     if (!m || m[2].length > 76e4 || !["banner", "svc"].includes(kind) || !/^[a-z0-9-]{1,24}$/.test(id) || !(n >= 0 && n < 3)) return err("photo");
     await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}`, JSON.stringify({ type: m[1], b64: m[2] }));
+    const o = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.orig || ""));
+    if (o && o[2].length <= 9e5) {
+      const c = b.crop && typeof b.crop === "object" ? b.crop : {};
+      const num3 = (x, lo, hi) => Math.min(hi, Math.max(lo, Number(x) || 0));
+      const crop = { s: num3(c.s, 0.05, 20), x: num3(c.x, -5, 5), y: num3(c.y, -5, 5), rot: [0, 90, 180, 270].includes(Number(c.rot)) ? Number(c.rot) : 0, enh: Boolean(c.enh) };
+      await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}:o`, JSON.stringify({ type: o[1], b64: o[2], crop }));
+    }
     const v = Date.now() % 1e9;
     const st = studio.settings;
     if (kind === "banner") {
@@ -16304,7 +16311,7 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
   const path3 = url.pathname.slice("/api/s/".length);
   const limit2 = (name) => opts.rateLimit ? opts.rateLimit(name) : null;
   try {
-    const body = request.method === "GET" ? {} : await readBody(request, path3 === "admin/logo" || path3 === "admin/card-photo" || path3 === "admin/image" ? 8e5 : path3 === "admin/settings" ? 16e4 : path3 === "book" ? 2e4 : 8192);
+    const body = request.method === "GET" ? {} : await readBody(request, path3 === "admin/image" ? 18e5 : path3 === "admin/logo" || path3 === "admin/card-photo" ? 8e5 : path3 === "admin/settings" ? 16e4 : path3 === "book" ? 2e4 : 8192);
     if (!body) return err("body");
     if (path3 === "master/studio" && request.method === "POST") return await handleMaster(env, request, body);
     if (request.method === "GET" && path3 === "list") return await handleList(env);
@@ -16325,8 +16332,10 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
     if (request.method === "GET" && path3 === "image") {
       const kind = String(url.searchParams.get("kind") || ""), k = String(url.searchParams.get("id") || ""), n = String(url.searchParams.get("n") || "0");
       const ok = ["banner", "svc"].includes(kind) && /^[a-z0-9-]{1,24}$/.test(k) && /^[0-2]$/.test(n);
-      const v = ok && env.page_content ? JSON.parse(await env.page_content.get(`studio:img:${studio.id}:${kind}:${k}:${n}`) || "null") : null;
+      const orig = url.searchParams.get("o") === "1";
+      const v = ok && env.page_content ? JSON.parse(await env.page_content.get(`studio:img:${studio.id}:${kind}:${k}:${n}${orig ? ":o" : ""}`) || "null") : null;
       if (!v) return new Response("", { status: 404, headers: CORS });
+      if (orig) return new Response(JSON.stringify({ dataUrl: `data:${v.type};base64,${v.b64}`, crop: v.crop || null }), { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json", "Cache-Control": "no-store" } });
       const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
       return new Response(bytes, { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": v.type, "Cache-Control": "public, max-age=31536000, immutable" } });
     }

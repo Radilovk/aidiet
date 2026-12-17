@@ -54,6 +54,11 @@ const step = async (name, fn) => { try { await fn(); console.log('✓', name); }
 // a 1600×900 PNG made in the page (a banner gets cropped to 2:1, 1200×600)
 const png = Buffer.from((await (async () => { const p = await browser.newPage(); const d = await p.evaluate(() => { const c = document.createElement('canvas'); c.width = 1600; c.height = 900; const g = c.getContext('2d'); g.fillStyle = '#2e7d32'; g.fillRect(0, 0, 1600, 900); g.fillStyle = '#fff'; g.fillRect(200, 200, 400, 300); return c.toDataURL('image/png'); }); await p.close(); return d; })()).split(',')[1], 'base64');
 const file = (name) => ({ name, mimeType: 'image/png', buffer: png });
+// Save, and wait for this save's own «Запазено ✓» (an earlier one can still be on screen) and the re-drawn settings
+const saveAll = async () => {
+  await page.waitForSelector('text=Запазено ✓', { state: 'detached', timeout: 10000 });
+  await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');
+};
 const stored = () => JSON.parse(db.prepare("SELECT settings FROM studios WHERE id='burgas'").get().settings);
 await page.addInitScript((v) => { try { sessionStorage.setItem('st:burgas:admin', v); } catch (_) {} }, JSON.stringify(login));
 await page.goto(PAGE + '?s=burgas');
@@ -76,6 +81,17 @@ await step('banner: upload → cropped 1200×600, kept on the server, linked to 
   await page.mouse.move(fb.x + fb.width / 2, fb.y + fb.height / 2); await page.mouse.wheel(0, -400);
   await page.mouse.down(); await page.mouse.move(fb.x + fb.width / 2 + 60, fb.y + fb.height / 2 + 20, { steps: 5 }); await page.mouse.up();
   await page.click('.ied [data-ie=in]'); await page.click('.ied [data-ie=out]');
+  // two fingers apart = closer (pointer events, as on a phone)
+  const zoomed = await page.evaluate(async () => {
+    const fr = document.querySelector('.ied-frame'), r = fr.getBoundingClientRect(), rng = document.querySelector('.ied input[type=range]'), z0 = Number(rng.value);
+    const ev = (type, id, x) => fr.dispatchEvent(new PointerEvent(type, { pointerId: id, pointerType: 'touch', isPrimary: id === 1, clientX: r.left + x, clientY: r.top + r.height / 2, bubbles: true, cancelable: true }));
+    ev('pointerdown', 1, r.width * 0.45); ev('pointerdown', 2, r.width * 0.55);
+    for (let i = 1; i <= 8; i++) { ev('pointermove', 1, r.width * (0.45 - i * 0.03)); ev('pointermove', 2, r.width * (0.55 + i * 0.03)); }
+    ev('pointerup', 1, 0); ev('pointerup', 2, 0);
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)));
+    return Number(rng.value) - z0;
+  });
+  if (!(zoomed > 50)) throw new Error('pinch did not zoom: ' + zoomed);
   await page.click('.ied [data-ie=ok]');
   await page.waitForSelector('.ied', { state: 'detached' });
   await page.waitForSelector('#bn-list .bn-ed img');
@@ -95,7 +111,7 @@ await step('banner: upload → cropped 1200×600, kept on the server, linked to 
   if (JSON.parse(store.get('studio:img:burgas:banner:b1:0:o')).crop.rot !== 90) throw new Error('the turn was not kept');
   await page.selectOption('#bn-list .bn-ed select', 'svc:ems');
   await page.waitForSelector('#s-bar.on');
-  await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');
+  await saveAll();
   const b = stored().banners || [];
   if (b.length !== 1 || b[0].id !== 'b1' || b[0].link !== 'svc:ems' || !b[0].v) throw new Error('banners: ' + JSON.stringify(b));
 });
@@ -119,7 +135,7 @@ await step('service page: texts, FAQ, a photo — saved', async () => {
   if (ps[0] !== 1200 || ps[1] !== 900) throw new Error('photo size ' + ps);   // cropped to 4:3, as the service page shows it
   if (![...store.keys()].some((k) => k.startsWith('studio:img:burgas:svc:ems:0'))) throw new Error('photo not in KV');
   await page.screenshot({ path: `${OUT}/a1-svc-page.png` });
-  await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');
+  await saveAll();
   const s = (stored().services || []).find((x) => x.id === 'ems') || {};
   if (s.about !== '20 минути, цялото тяло' || !/стимулация/.test(s.text) || !/Стойка/.test(s.effects)) throw new Error('texts: ' + JSON.stringify(s));
   if ((s.faq || []).length !== 2 || s.faq[1].a !== 'Два пъти седмично.') throw new Error('faq: ' + JSON.stringify(s.faq));
@@ -128,20 +144,21 @@ await step('service page: texts, FAQ, a photo — saved', async () => {
   await page.click('summary:has-text("Услуги")'); await row.locator('summary:has-text("Страница на услугата")').click();
   await row.locator('.svc-ph-it[data-n="0"] [data-ph=rm]').click();
   await row.locator('.svc-ph-it[data-n="0"] [data-svc-photo]').waitFor({ state: 'attached' });
-  await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');
+  await saveAll();
   if (((stored().services || []).find((x) => x.id === 'ems').photos || [])[0]) throw new Error('the photo is still there');
 });
 await step('services: the second moved up with ↑, saved in that order', async () => {
-  if (!(await page.isVisible('#svc-list'))) await page.click('summary:has-text("Услуги")');
-  await page.locator('#svc-list .svc-ed[data-id=lymph] [data-up]').click();
-  await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');
+  if (!(await page.evaluate(() => document.querySelector('#svc-list').closest('details').open))) await page.click('summary:has-text("Услуги")');
+  const up = page.locator('#svc-list .svc-ed[data-id=lymph] [data-up]');
+  await up.scrollIntoViewIfNeeded(); await page.waitForTimeout(300); await up.click();
+  await saveAll();
   const ids = (stored().services || []).map((x) => x.id).join(',');
   if (ids !== 'lymph,ems') throw new Error('order: ' + ids);
 });
 await step('banner: removed and saved', async () => {
   await page.click('summary:has-text("Начален екран")').catch(() => {});
   await page.click('#bn-list [data-bn-rm]');
-  await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');
+  await saveAll();
   if ((stored().banners || []).length) throw new Error('banner still there');
 });
 console.log('page errors:', errors.length ? errors : 'none');
