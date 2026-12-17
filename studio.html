@@ -925,14 +925,94 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
 @keyframes breathe { 0%, 100% { transform: scale(1); opacity: .9; } 50% { transform: scale(1.06); opacity: .45; } }
 
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ════ the main screen (owner, 2026-12): the name and its icons · the next hour · the banners · „Изберете услуга и запазете час“ · Информация;
+   the tab bar Часове · План · Анализ · Профил at the bottom; sheets open above it ════ */
+.top-t { min-width: 0; flex: 1; }
+.s-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.s-link { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 0; cursor: pointer; text-decoration: none;
+  color: var(--text); background: color-mix(in srgb, var(--card) 70%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
+  -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
+.s-link .i { width: 18px; height: 18px; } .s-link:active { transform: scale(.92); }
+.wrap > .next-btn { margin: 4px 0 12px; border-radius: 16px; padding: 11px 14px; }
+.bnr { position: relative; margin: 4px 0 14px; border-radius: 22px; overflow: hidden; aspect-ratio: 2 / 1; background: var(--soft);
+  box-shadow: 0 10px 30px -14px rgba(0,0,0,.35); }
+.bnr-track { display: flex; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; }
+.bnr-track::-webkit-scrollbar { display: none; }
+.bnr-it { flex: 0 0 100%; height: 100%; scroll-snap-align: start; padding: 0; border: 0; background: none; cursor: default; }
+button.bnr-it { cursor: pointer; }
+.bnr-it img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.bnr-dots { position: absolute; left: 0; right: 0; bottom: 9px; display: flex; justify-content: center; gap: 6px; pointer-events: none; }
+.bnr-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255,255,255,.55); box-shadow: 0 0 4px rgba(0,0,0,.3); transition: width .25s ease; }
+.bnr-dots i.on { width: 18px; background: #fff; }
+.cal-h { margin: 2px 2px 12px; font-size: 18px; font-weight: 800; letter-spacing: -.01em; }
+.cal-sub { margin: -8px 2px 12px; font-size: 14px; color: var(--muted); }
+#svc-pick { padding: 0; }
+.svc-main { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 11px 6px 11px 14px; border: 0; background: none; color: inherit;
+  font: inherit; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.svc-pick .svc-ic.ph { background: none; overflow: hidden; } .svc-ic img { width: 100%; height: 100%; object-fit: cover; }
+.svc-more { flex: none; display: inline-flex; align-items: center; gap: 5px; margin-right: 12px; padding: 7px 11px; border: 0; border-radius: 999px; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 700; color: var(--text); background: color-mix(in srgb, var(--text) 7%, transparent); }
+.svc-more .i { width: 15px; height: 15px; }
+.svl { display: grid; gap: 8px; margin-bottom: 8px; }
+.svl-row { display: grid; grid-template-columns: 56px 1fr 18px; gap: 12px; align-items: center; width: 100%; padding: 10px; border: 0; border-radius: 18px;
+  background: var(--soft); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.svl-row.on { box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 45%, transparent); }
+.svl-row > .i { color: var(--muted); width: 18px; height: 18px; }
+.svl-it { position: relative; } .svl-row.pick { grid-template-columns: 56px 1fr 34px; }
+.svl-i { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; display: grid; place-items: center; border: 0; border-radius: 50%; background: transparent; color: var(--muted); }
+.svl-i .i { width: 20px; height: 20px; }
+.svl-ph { width: 56px; height: 56px; border-radius: 14px; display: grid; place-items: center; overflow: hidden; color: #fff; background: var(--brand); }
+.svl-ph.ph { background: none; } .svl-ph img { width: 100%; height: 100%; object-fit: cover; } .svl-ph .i { width: 24px; height: 24px; }
+.svl-t b { display: block; font-size: 16px; } .svl-t small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); line-height: 1.35; }
+.svl-t em { display: block; margin-top: 4px; font-style: normal; font-size: 13px; font-weight: 600; }
+.svp-ph { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -2px 6px; border-radius: 20px; scrollbar-width: none; }
+.svp-ph img { flex: 0 0 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 20px; scroll-snap-align: start; }
+.svp-n { margin: 0 0 6px; font-size: 12px; color: var(--muted); text-align: center; }
+.svp-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: -2px 0 12px; }
+.svp-meta span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; font-size: 14px; font-weight: 600; background: var(--soft); }
+.svp-meta .i { width: 15px; height: 15px; color: var(--muted); }
+.svp-lead { margin: 0 0 10px; font-size: 16px; font-weight: 600; line-height: 1.45; }
+.svp-text p { margin: 0 0 10px; font-size: 15px; line-height: 1.55; color: color-mix(in srgb, var(--text) 85%, var(--muted)); }
+.svp-more { display: grid; gap: 8px; margin: 6px 0 4px; }
+.svp-list { list-style: none; margin: 0; padding: 4px 14px 12px; display: grid; gap: 8px; }
+.svp-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.4; } .svp-list .i { flex: none; width: 17px; height: 17px; margin-top: 2px; color: var(--ok); }
+.svp-faq { padding: 2px 14px 6px; } .svp-faq p { margin: 0 0 12px; font-size: 15px; line-height: 1.45; }
+.inf-head { display: flex; align-items: center; gap: 14px; }
+.inf-head .logo { width: 56px; height: 56px; border-radius: 17px; } .inf-head h3 { margin: 0 !important; } .inf-head small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
+.inf-links { margin: 14px 0 6px; gap: 10px; } .inf-links .s-link { width: 46px; height: 46px; background: var(--soft); box-shadow: none; } .inf-links .s-link .i { width: 21px; height: 21px; }
+.inf-hours { margin: 10px 0 4px; } .inf-hours summary { list-style: none; } .inf-hours summary::-webkit-details-marker { display: none; }
+.inf-hours summary .i { margin-left: auto; transition: transform .2s; } .inf-hours[open] summary .i { transform: rotate(90deg); }
+.sf-info { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 18px; border: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.sf-info > .i { color: var(--muted); width: 20px; height: 20px; flex: none; } .sf-info span small { display: block; font-size: 13px; color: var(--muted); font-weight: 400; }
+.sf-info span { flex: 1; font-weight: 600; } .sf-info .go { flex: none; color: var(--muted); }
+/* the tab bar */
+:root { --tabh: calc(62px + env(safe-area-inset-bottom)); }
+.tbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: var(--tabh); padding: 6px 8px env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(4, 1fr);
+  background: color-mix(in srgb, var(--card) 82%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  box-shadow: 0 -1px 0 color-mix(in srgb, var(--text) 9%, transparent); }
+.tbar button { display: grid; justify-items: center; align-content: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; }
+.tbar small { font-size: 11px; font-weight: 600; letter-spacing: .01em; }
+.tb-ic { position: relative; display: grid; place-items: center; width: 52px; height: 30px; border-radius: 15px; transition: background .2s ease; }
+.tb-ic .i { width: 22px; height: 22px; }
+.tbar button.on { color: var(--text); } .tbar button.on .tb-ic { background: color-mix(in srgb, var(--text) 9%, transparent); }
+.tb-dot { position: absolute; top: 1px; right: 11px; width: 8px; height: 8px; border-radius: 50%; background: var(--food, #12935A); box-shadow: 0 0 0 2px var(--card); }
+body.has-tbar { padding-bottom: calc(var(--tabh) + 24px); }
+body.has-tbar .back { bottom: var(--tabh); }
+body.has-tbar .sheet { max-height: calc(100vh - var(--tabh) - 24px); }
+body.has-tbar .bar { bottom: calc(var(--tabh) + 10px); }
+body:has(#onb:not(.hidden)) .tbar, body:has(.adm:not(.hidden)) .tbar, body:has(.upcoming) .tbar { display: none; }
+body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0; }
 </style>
 </head>
 <body>
 <div class="wrap">
   <header class="top">
     <div class="logo" id="logo" aria-label="Лого"></div>
-    <div><h1 id="s-name">Зареждане…</h1><p id="s-tag"></p></div>
+    <div class="top-t"><h1 id="s-name">Зареждане…</h1><p id="s-tag" class="hidden"></p><div class="s-links hidden" id="s-links"></div></div>
   </header>
+  <button type="button" class="next-btn hidden" id="next-btn"></button>
 
   <div id="offline" class="alert hidden">Няма връзка. Показаните часове може да не са актуални.</div>
 
@@ -955,12 +1035,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   <section class="card note hidden" id="notice"><div class="row" style="align-items:flex-start"><div id="notice-text" style="flex:1"></div>
     <button class="icon-btn" id="notice-x" aria-label="Затвори" style="flex:none;width:32px;height:32px">×</button></div></section>
 
-  <section class="card hidden" id="studio-card">
-    <h2 class="info-h">Запазване на часове</h2>
-    <p class="hero" id="s-hero"></p>
-    <div class="facts" id="s-facts"></div>
-    <button type="button" class="next-btn hidden" id="next-btn"></button>
-  </section>
+  <div class="bnr hidden" id="bnr"><div class="bnr-track" id="bnr-track"></div><div class="bnr-dots" id="bnr-dots"></div></div>
   <section class="card note hidden" id="s-msg"></section>
 
   <section class="card hidden" id="mine-card" hidden>
@@ -973,7 +1048,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   <div id="move-banner" class="alert hidden"></div>
 
   <section class="card" id="cal-card">
-    <label class="svc-pick hidden" id="svc-pick"><span class="svc-ic" id="svc-ic"></span><span class="svc-txt"><b id="svc-name"></b><small id="svc-meta"></small></span><span class="svc-dd" id="svc-dd"></span><select id="svc" aria-label="Услуга"></select></label>
+    <h2 class="cal-h" id="cal-h">Изберете услуга и запазете час</h2><p class="cal-sub hidden" id="cal-sub"></p>
+    <div class="svc-pick hidden" id="svc-pick"><button type="button" class="svc-main" id="svc-main" aria-label="Смени услугата"><span class="svc-ic" id="svc-ic"></span><span class="svc-txt"><b id="svc-name"></b><small id="svc-meta"></small></span><span class="svc-dd" id="svc-dd"></span></button><button type="button" class="svc-more hidden" id="svc-more"></button></div>
     <button class="svc-pick kc-pick hidden" id="cards-pick" type="button"></button>
     <button class="btn" id="cal-open" type="button" aria-expanded="false"></button>
     <div class="cal-body" id="cal-body">
@@ -994,8 +1070,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     <button class="link" id="old-client">Вече съм клиент — влез с код</button>
   </p>
   <footer class="sfoot hidden" id="sfoot">
-    <section class="card sf-card" id="sf-card"></section>
-    <details class="card sf-more" id="sf-more"><summary id="sf-sum">Информация</summary><ul class="menu" id="sf-list"></ul></details>
+    <button type="button" class="card sf-info" id="sf-info"></button>
     <p class="sf-fine"><span id="sf-copy"></span><span id="switch-wrap"> · <button class="link" id="switch">Смени студио</button></span></p>
   </footer>
 </div>
@@ -1013,7 +1088,8 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="onb-login" type="button">Вече имам профил — влез с код</button></p>
 </div></section>
 <div class="ptr" id="ptr" aria-hidden="true"></div>
-<button class="fab hidden" id="fab" type="button" aria-label="Моят профил"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Моят профил</button>
+<nav class="tbar hidden" id="tbar" aria-label="Меню"><button type="button" data-tab="hours"></button><button type="button" data-tab="plan"></button><button type="button" data-tab="analysis"></button><button type="button" data-tab="profile"></button></nav>
+<button class="fab hidden" id="fab" type="button" aria-label="Моят профил" style="display:none"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Моят профил</button>
 <div class="bar hidden" id="bar"><div class="wrap"><div class="txt" id="bar-txt"></div><button class="btn" id="bar-go">Запази</button></div></div>
 
 <script>
@@ -1177,17 +1253,15 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     document.querySelector('meta[name=theme-color]').setAttribute('content', b.color);
     document.title = `${b.name} — записване`;
     $('s-name').textContent = b.name;
-    $('s-tag').textContent = b.tagline || '';
     brandLogo($('logo'));
-    $('s-hero').textContent = cfg.texts.hero || '';
-    $('s-hero').classList.toggle('hidden', !cfg.texts.hero);
-    const facts = [];
-    if (cfg.price && !(cfg.services || []).length) facts.push(`<span><b>${esc(money(cfg.price))}</b>&nbsp;на час</span>`);
-    if (cfg.address) facts.push(`<a href="${esc(mapLink())}" target="_blank" rel="noopener">${ic('pin')}${esc(cfg.address)}</a>`);
-    $('s-facts').innerHTML = facts.join('');
-    $('studio-card').classList.remove('hidden');
+    // under the name: only icons — where, call, the studio's pages and messengers, then „Информация“ (owner, 2026-12)
+    $('s-links').innerHTML = linksHtml(true);
+    $('s-links').classList.remove('hidden');
+    renderBanners();
     renderFoot();
-    $('fab').classList.remove('hidden');
+    $('tbar').classList.remove('hidden');
+    document.body.classList.add('has-tbar');
+    renderTabs();
     setTimeout(maybeOnboard, 0);
     $('s-msg').textContent = cfg.texts.message || '';
     $('s-msg').classList.toggle('hidden', !cfg.texts.message);
@@ -1219,28 +1293,87 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     ig: '<rect x="3.5" y="3.5" width="17" height="17" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.2" cy="6.8" r=".6" fill="currentColor"/>',
   };
   const sfIc = (k) => (SF_IC[k] ? `<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${SF_IC[k]}</svg>` : ic(k));
-  function renderFoot() {
-    const b = cfg.brand, so = cfg.social || {}, now = openNow();
-    const out = (href) => (APP ? '' : ' target="_blank" rel="noopener"') + ' data-out';
-    const acts = [
-      cfg.phone && [`tel:${cfg.phone.replace(/[^\d+]/g, '')}`, 'phone', 'Обади се', ''],
-      mapLink() && [mapLink(), 'nav', 'Навигация', ''],
-      so.facebook && [so.facebook, 'fb', 'Facebook', 'out'],
-      so.instagram && [so.instagram, 'ig', 'Instagram', 'out'],
-      so.web && [so.web, 'globe', 'Сайт', 'out'],
+  SF_IC.viber = '<path d="M12 3c5 0 8 2.6 8 7.5S17 18 12 18c-.8 0-1.6-.1-2.3-.2L6 20.5v-3.3C4.7 15.9 4 13.9 4 10.5 4 5.6 7 3 12 3z"/><path d="M9.6 7.8c.3-.3.8-.3 1 .1l.6 1c.2.3.1.7-.1 1l-.3.3c.4.8 1 1.4 1.8 1.8l.3-.3c.3-.2.7-.3 1-.1l1 .6c.4.2.4.7.1 1-.6.6-1.5.8-2.3.4-1.6-.8-2.8-2-3.6-3.6-.3-.7-.1-1.6.5-2.2z"/>';
+  SF_IC.wa = '<path d="M4 20l1.3-3.9A8 8 0 1 1 8 19z"/><path d="M9.6 8.3c.3-.3.8-.3 1 .1l.6 1c.2.3.1.7-.1 1l-.3.3c.4.8 1 1.4 1.8 1.8l.3-.3c.3-.2.7-.3 1-.1l1 .6c.4.2.4.7.1 1-.6.6-1.5.8-2.3.4-1.6-.8-2.8-2-3.6-3.6-.3-.7-.1-1.6.5-2.2z"/>';
+  SF_IC.tg = '<path d="M21 4L3 11.2l5.8 2.1L18 7.5l-7.2 7.3V20l3.3-3.5L18.6 20z"/>';
+  /* the studio's ways to reach it, as round icons: the map, a call, its pages, its messengers; „Информация“ last (on the main screen) */
+  const intl = (p) => { const d = String(p || '').replace(/[^\d+]/g, ''); return d.startsWith('+') ? d : d.startsWith('0') ? '+359' + d.slice(1) : '+' + d; };
+  function linksHtml(withInfo) {
+    const so = cfg.social || {};
+    const out = APP ? ' data-out' : ' target="_blank" rel="noopener" data-out';
+    const L = [
+      mapLink() && [mapLink(), 'nav', 'Навигация до студиото', ' target="_blank" rel="noopener"'],
+      cfg.phone && [`tel:${cfg.phone.replace(/[^\d+]/g, '')}`, 'phone', 'Обадете се', ''],
+      so.facebook && [so.facebook, 'fb', 'Facebook', out],
+      so.instagram && [so.instagram, 'ig', 'Instagram', out],
+      so.viber && [`viber://chat?number=${encodeURIComponent(intl(so.viber))}`, 'viber', 'Viber', ' data-out'],
+      so.whatsapp && [`https://wa.me/${intl(so.whatsapp).slice(1)}`, 'wa', 'WhatsApp', out],
+      so.telegram && [`https://t.me/${so.telegram}`, 'tg', 'Telegram', out],
+      so.web && [so.web, 'globe', 'Сайтът на студиото', out],
     ].filter(Boolean);
-    $('sf-card').innerHTML = `<div class="sf-head"><div class="logo sf-logo" id="sf-logo"></div><div><b>${esc(b.name)}</b>${b.tagline ? `<small>${esc(b.tagline)}</small>` : ''}</div></div>
-      ${cfg.texts.about ? `<p class="sf-about">${esc(cfg.texts.about)}</p>` : ''}
-      ${now ? `<button type="button" class="sf-open${now.on ? ' on' : ''}" data-sf="hours"><i></i><span>${esc(now.text)}</span>${ic('chev')}</button>` : ''}
-      ${acts.length ? `<div class="sf-acts">${acts.map(([href, i, label, ext]) => `<a class="sf-act" href="${esc(href)}"${ext || /^https?:/.test(href) ? out(href) : ''} aria-label="${label}"><span>${sfIc(i)}</span><small>${label}</small></a>`).join('')}</div>` : ''}`;
-    brandLogo($('sf-logo'));
-    $('sf-sum').innerHTML = `${ic('info')}<span>Информация</span><span class="go">${ic('chev')}</span>`;
-    $('sf-list').innerHTML = (cfg.links || []).map((l) => `<li><a href="${esc(l.url)}" data-title="${esc(l.title)}">${ic(/въпрос/i.test(l.title) ? 'help' : 'doc')}<span>${esc(l.title)}</span><span class="go">${ic('chev')}</span></a></li>`).join('') +
-      `<li><button type="button" data-sf="terms">${ic('doc')}<span>Правила и условия</span><span class="go">${ic('chev')}</span></button></li>
-      <li><a href="https://biocode.website/studio-support.html" data-title="Помощ и контакт">${ic('help')}<span>Помощ и контакт</span><span class="go">${ic('chev')}</span></a></li>
-      <li><a href="https://biocode.website/studio-privacy.html" data-title="Поверителност">${ic('shield')}<span>Поверителност</span><span class="go">${ic('chev')}</span></a></li>`;
+    return L.map(([href, i, label, extra]) => `<a class="s-link" href="${esc(href)}"${extra} aria-label="${esc(label)}" title="${esc(label)}">${sfIc(i)}</a>`).join('')
+      + (withInfo ? `<button type="button" class="s-link" data-info-open aria-label="Информация" title="Информация">${ic('info')}</button>` : '');
+  }
+  function renderFoot() {
+    const b = cfg.brand;
+    $('sf-info').innerHTML = `${ic('info')}<span>Информация<small>${esc((cfg.services || []).length ? 'Услуги, за нас, работно време, правила' : 'За нас, работно време, правила')}</small></span><span class="go">${ic('chev')}</span>`;
     $('sf-copy').textContent = `© ${new Date().getFullYear()} ${b.name}`;
     $('sfoot').classList.remove('hidden');
+  }
+  /* „Информация“: the studio on one sheet — the icons, open now (the week under it), the services, about us, its pages, the rules */
+  function openInfo() {
+    const now = openNow(), b = cfg.brand, list = cfg.services || [];
+    const about = cfg.texts.about || cfg.texts.hero || '';
+    const row = (attr, i, t, sub) => `<li><button type="button" ${attr}>${ic(i)}<span>${t}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="go">${ic('chev')}</span></button></li>`;
+    sheet(`<div class="inf-head"><div class="logo" id="inf-logo"></div><div><h3>${esc(b.name)}</h3>${cfg.address ? `<small>${esc(cfg.address)}</small>` : ''}</div></div>
+      <div class="s-links inf-links">${linksHtml(false)}</div>
+      ${now ? `<details class="inf-hours"><summary class="sf-open${now.on ? ' on' : ''}"><i></i><span>${esc(now.text)}</span>${ic('chev')}</summary>${hoursTable()}</details>` : ''}
+      <ul class="menu">
+        ${list.length ? row('data-i="svc"', 'spark', 'Услуги', list.map((x) => x.name).slice(0, 3).join(' · ') + (list.length > 3 ? '…' : '')) : ''}
+        ${about ? row('data-i="about"', 'user', 'За нас') : ''}
+        ${(cfg.links || []).map((l) => `<li><a href="${esc(l.url)}" data-title="${esc(l.title)}">${ic(/въпрос/i.test(l.title) ? 'help' : 'doc')}<span>${esc(l.title)}</span><span class="go">${ic('chev')}</span></a></li>`).join('')}
+        ${row('data-i="terms"', 'doc', 'Правила и условия')}
+        <li><a href="https://biocode.website/studio-support.html" data-title="Помощ и контакт">${ic('help')}<span>Помощ и контакт</span><span class="go">${ic('chev')}</span></a></li>
+        <li><a href="https://biocode.website/studio-privacy.html" data-title="Поверителност">${ic('shield')}<span>Поверителност</span><span class="go">${ic('chev')}</span></a></li>
+        ${APP && !cfg.locked ? row('data-i="switch"', 'swap', 'Смени студио') : ''}
+      </ul>
+      <button class="btn sec" data-close>Затвори</button>`, (e) => {
+      const k = e.target.closest('[data-i]');
+      if (!k) return;
+      if (k.dataset.i === 'svc') openServices(openInfo);
+      else if (k.dataset.i === 'about') openPage(null, 'За нас', about.split(/\n\s*\n/).map((x) => `<p>${esc(x).replace(/\n/g, '<br>')}</p>`).join(''));
+      else if (k.dataset.i === 'terms') showTerms();
+      else if (k.dataset.i === 'switch') { closeSheet(); $('switch').click(); }
+    });
+    brandLogo($('inf-logo'));
+  }
+  const openStudioInfo = () => openInfo();
+
+  /* ── the banners at the top (admin → Студио → Банери): up to 3 pictures that slide; a tap opens a service or the offers ── */
+  let bnrTimer = 0;
+  function renderBanners() {
+    const list = (cfg.banners || []).filter((x) => x.v);
+    clearInterval(bnrTimer);
+    $('bnr').classList.toggle('hidden', !list.length);
+    if (!list.length) return;
+    const src = (x) => `${API}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=banner&id=${encodeURIComponent(x.id)}&n=0&v=${x.v}`;
+    $('bnr-track').innerHTML = list.map((x, i) => `<${x.link ? 'button type="button"' : 'div'} class="bnr-it" data-link="${esc(x.link)}"><img alt="" src="${esc(src(x))}"${i ? ' loading="lazy"' : ''}></${x.link ? 'button' : 'div'}>`).join('');
+    $('bnr-dots').innerHTML = list.length > 1 ? list.map((_, i) => `<i${i ? '' : ' class="on"'}></i>`).join('') : '';
+    const tr = $('bnr-track');
+    const at = () => Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
+    tr.onscroll = () => { const k = at(); $('bnr-dots').querySelectorAll('i').forEach((d, i) => d.classList.toggle('on', i === k)); };
+    let held = false;
+    tr.ontouchstart = tr.onpointerdown = () => { held = true; };
+    if (list.length > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) bnrTimer = setInterval(() => {
+      if (held || document.hidden || !tr.isConnected) return;
+      tr.scrollTo({ left: ((at() + 1) % list.length) * tr.clientWidth, behavior: 'smooth' });
+    }, 5000);
+    tr.onclick = (e) => {
+      const it = e.target.closest('[data-link]'); const l = it && it.dataset.link;
+      if (!l) return;
+      if (l === 'offers') { if (me.token && promos.length) openPromos(); else openHours(); }
+      else if (l.startsWith('svc:')) openService(l.slice(4));
+    };
   }
 
   /* a message from the studio (admin → Известие): a banner in the page until it is closed — never a phone notification
@@ -1332,27 +1465,80 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const unitPrice = () => (svcOf() ? svcOf().price : (cfg && cfg.price) || 0);
   const unitMin = () => (svcOf() ? svcOf().minutes : (cfg && cfg.slot.minutes) || 30);
   const svcMeta = (x) => `${x.minutes} мин${x.price ? ' · ' + money(x.price) : ''}`;
-  function renderServices() {   // a drop-down before the hour, shown as soon as the studio lists a service
+  const svcPhoto = (x, n = 0) => (x && x.photos && x.photos[n] ? `${API}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(x.id)}&n=${n}&v=${x.photos[n]}` : '');
+  const svcHasPage = (x) => Boolean(x && (x.about || x.text || x.effects || (x.faq || []).length || (x.photos || []).some(Boolean)));
+  const svcThumb = (x) => (svcPhoto(x) ? `<img alt="" src="${esc(svcPhoto(x))}">` : ic('spark'));
+  /* the booking card: „Изберете услуга и запазете час“, the service (a tap: the list, each with its own page), „Повече“ = its page */
+  function renderServices() {
     const list = (cfg && cfg.services) || [];
     renderCardsPick();
     $('svc-pick').classList.toggle('hidden', !list.length);
+    $('cal-h').textContent = list.length ? 'Изберете услуга и запазете час' : 'Запазете час';
+    const sub = !list.length && cfg ? `${cfg.slot.minutes} мин${cfg.price ? ' · ' + money(cfg.price) : ''}` : '';
+    $('cal-sub').textContent = sub; $('cal-sub').classList.toggle('hidden', !sub);
     if (!list.length) return;
     const cur = svcOf();
-    $('svc-ic').innerHTML = ic('bolt'); $('svc-dd').innerHTML = ic('chev');
+    $('svc-ic').innerHTML = svcThumb(cur);
+    $('svc-ic').classList.toggle('ph', Boolean(svcPhoto(cur)));
+    $('svc-dd').innerHTML = list.length > 1 ? ic('chev') : '';
+    $('svc-main').setAttribute('aria-label', list.length > 1 ? 'Смени услугата' : 'За услугата');
     $('svc-name').textContent = cur.name;
     $('svc-meta').textContent = svcMeta(cur);
-    $('svc').innerHTML = list.map((x) => `<option value="${esc(x.id)}"${x.id === cur.id ? ' selected' : ''}>${esc(x.name)} · ${esc(svcMeta(x))}</option>`).join('');
+    $('svc-more').innerHTML = `${ic('info')}Повече за услугата`;
+    $('svc-more').classList.toggle('hidden', !svcHasPage(cur));
   }
-  $('svc').onchange = () => {
-    const v = $('svc').value;
-    if (!v || (svcOf() && svcOf().id === v)) return;
-    svcId = v; calOpen(true);
+  function pickService(id) {
+    if (!id || (svcOf() && svcOf().id === id)) return;
+    svcId = id;
     save('svc', svcId);
     picked = []; save('picked', picked);   // the free hours differ by the length of the service
     Object.keys(months).forEach((k) => delete months[k]);
     renderServices(); renderBar();
     if (view) showMonth(view.y, view.m);
-  };
+  }
+  $('svc-main').onclick = () => { const list = cfg.services || []; if (list.length > 1) openServices(); else openService(list[0].id); };
+  $('svc-more').onclick = () => openService(svcOf().id);
+  /* every service: a photo, its name, a line about it, minutes and price.
+     From the booking card (no back): a tap chooses it, the (i) opens its page; from „Информация“: a tap = its page */
+  function openServices(back) {
+    const list = cfg.services || [], cur = svcOf();
+    const row = (x) => `<span class="svl-ph${svcPhoto(x) ? ' ph' : ''}">${svcThumb(x)}</span><span class="svl-t"><b>${esc(x.name)}</b>${x.about ? `<small>${esc(x.about)}</small>` : ''}<em>${esc(svcMeta(x))}</em></span>`;
+    sheet(`<h3>${back ? 'Услуги' : 'Изберете услуга'}</h3><div class="svl">${list.map((x) => back
+      ? `<button type="button" class="svl-row" data-svc="${esc(x.id)}">${row(x)}${ic('chev')}</button>`
+      : `<div class="svl-it"><button type="button" class="svl-row pick${x.id === cur.id ? ' on' : ''}" data-svc-pick="${esc(x.id)}" aria-pressed="${x.id === cur.id}">${row(x)}<span></span></button>${svcHasPage(x)
+        ? `<button type="button" class="svl-i" data-svc-info="${esc(x.id)}" aria-label="Повече за ${esc(x.name)}">${ic('info')}</button>` : ''}</div>`).join('')}</div>
+      <button class="btn sec" ${back ? 'data-back>Назад' : 'data-close>Затвори'}</button>`, (e) => {
+      if (e.target.closest('[data-back]')) { back(); return; }
+      const i = e.target.closest('[data-svc-info]');
+      if (i) { openService(i.dataset.svcInfo, () => openServices(back)); return; }
+      const k = e.target.closest('[data-svc-pick]');
+      if (k) { closeSheet(); pickService(k.dataset.svcPick); return; }
+      const r = e.target.closest('[data-svc]');
+      if (r) openService(r.dataset.svc, () => openServices(back));
+    });
+  }
+  /* a service's own page: the photos, what it is, minutes and price, the full text; effects and questions fold open; book it */
+  function openService(id, back) {
+    const x = (cfg.services || []).find((v) => v.id === id);
+    if (!x) return;
+    const ph = (x.photos || []).map((v, n) => (v ? svcPhoto(x, n) : '')).filter(Boolean);
+    const paras = (t) => t.split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+    const bullets = (t) => `<ul class="svp-list">${t.split('\n').map((l) => l.replace(/^[-•*]\s*/, '').trim()).filter(Boolean).map((l) => `<li>${ic('check')}<span>${esc(l)}</span></li>`).join('')}</ul>`;
+    sheet(`${ph.length ? `<div class="svp-ph">${ph.map((u, i) => `<img alt=""${i ? ' loading="lazy"' : ''} src="${esc(u)}">`).join('')}</div>${ph.length > 1 ? `<p class="svp-n">${ph.length} снимки · плъзнете</p>` : ''}` : ''}
+      <h3>${esc(x.name)}</h3>
+      <div class="svp-meta"><span>${ic('clock')}${x.minutes} мин</span>${x.price ? `<span>${esc(money(x.price))}</span>` : ''}</div>
+      ${x.about ? `<p class="svp-lead">${esc(x.about)}</p>` : ''}
+      ${x.text ? `<div class="svp-text">${paras(x.text)}</div>` : ''}
+      ${x.effects || (x.faq || []).length ? `<div class="svp-more">
+        ${x.effects ? `<details class="xadv"><summary>${ic('spark')}<span>Ефекти</span>${ic('chev')}</summary>${bullets(x.effects)}</details>` : ''}
+        ${(x.faq || []).length ? `<details class="xadv"><summary>${ic('help')}<span>Чести въпроси</span>${ic('chev')}</summary><div class="svp-faq">${x.faq.map((f) => `<p><b>${esc(f.q)}</b><br>${esc(f.a).replace(/\n/g, '<br>')}</p>`).join('')}</div></details>` : ''}
+      </div>` : ''}
+      <button class="btn" data-go="svc-book">${ic('cal')}${svcOf() && svcOf().id === x.id && !back ? 'Избери ден и час' : 'Запази час за тази услуга'}</button>
+      <button class="btn sec" ${back ? 'data-back>Назад' : 'data-close>Затвори'}</button>`, (e) => {
+      if (e.target.closest('[data-back]')) { back(); return; }
+      if (e.target.closest('[data-go=svc-book]')) { closeSheet(); pickService(x.id); goCal(); }
+    });
+  }
 
   /* ── the calendar: folded at first (the service + „Избери ден и час“); once opened, it stays open ── */
   function calOpen(open, keep) {
@@ -1530,7 +1716,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       }
       return sh;
     }
-    closeSheet();
+    if (back) { back.remove(); back = null; }   // (not closeSheet: the tab that opens it stays lit)
     back = document.createElement('div');
     back.className = 'back';
     back.innerHTML = `<div class="sheet" role="dialog" aria-modal="true">${sheetX()}${html}</div>`;
@@ -1568,7 +1754,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     };
     walk(live, tpl.content);
   }
-  function closeSheet() { if (back) { back.remove(); back = null; sheetClick = null; } }
+  function closeSheet() { if (back) { back.remove(); back = null; sheetClick = null; } if (tabOn) { tabOn = ''; if (cfg) renderTabs(); } }
   function busy(btn, text) { if (btn) { btn.disabled = true; btn.dataset.label = btn.innerHTML; btn.textContent = text; } }
   function unbusy(btn) { if (btn && btn.dataset.label) { btn.disabled = false; btn.innerHTML = btn.dataset.label; } }
 
@@ -2406,7 +2592,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   const promoTake = (r) => {
     if (!r || r.status !== 200) return;
     promos = r.d.promos || []; promoOptin = r.d.optin; save('promos', promos);
-    $('fab').classList.toggle('dot', promoNew() > 0);
+    if ($('tbar')) renderTabs();
   };
   async function loadPromos(force) {
     if (!me.token || !me.phone) { promos = []; return promos; }
@@ -2471,7 +2657,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
         : '<p class="empty">В момента няма активни оферти.</p>'}
       ${ask ? `<label class="tick"><input type="checkbox" id="pm-optin" ${promoOptin ? 'checked' : ''}><span>Известие на телефона за нов подарък или оферта<small class="muted" style="display:block">Без него ги виждате тук, когато отворите приложението.</small></span></label>` : ''}
       <button class="btn sec" data-back>Назад</button>`, (e) => {
-      if (e.target.closest('[data-back]')) { openProfile(); return; }
+      if (e.target.closest('[data-back]')) { openHours(); return; }
       const r = e.target.closest('[data-pid]');
       if (r) { const p = promos.find((x) => x.id === r.dataset.pid); if (p) showPromo(p); }
     });
@@ -2683,59 +2869,57 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     return `<table class="hrs">${order.map((d) => { const l = (cfg.hours && cfg.hours[d]) || []; return `<tr><td>${names[d]}</td><td>${l.length ? l.map((r) => `${r[0]}–${r[1]}`).join(', ') : 'почивен ден'}</td></tr>`; }).join('')}</table>`;
   };
   const mapLink = () => (cfg.mapUrl || (cfg.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(cfg.address) : ''));
-  function openProfile() {
+  /* ── the tab bar at the bottom (owner, 2026-12): Часове · План · Анализ · Профил — one word each, always the four ── */
+  const TABS = [['hours', 'cal', 'Часове'], ['plan', 'chart', 'План'], ['analysis', 'scale', 'Анализ'], ['profile', 'user', 'Профил']];
+  let tabOn = '';
+  function renderTabs() {
+    const X = window.Xems;
+    const dot = { hours: promoNew() > 0, plan: Boolean(X && X.on() && X.badges && X.badges().plan), analysis: Boolean(X && X.badges && X.badges().analysis), profile: false };
+    $('tbar').querySelectorAll('[data-tab]').forEach((b) => {
+      const t = TABS.find((x) => x[0] === b.dataset.tab);
+      b.innerHTML = `<span class="tb-ic">${ic(t[1])}${dot[t[0]] ? '<i class="tb-dot"></i>' : ''}</span><small>${t[2]}</small>`;
+      b.classList.toggle('on', tabOn === t[0] && Boolean(back));
+      if (tabOn === t[0] && back) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+  }
+  function openTab(k) {
     if (!cfg) return;
-    const ahead = mine.filter((h) => h.status === 'booked' && zonedMs(h.time.slice(0, 10), h.time.slice(11), tz()) > Date.now()).length;
-    // one theme per row (owner, 2026-12): what is booked · my goals and the plan (the goals' profile inside) · cards / offers ·
-    // me and my settings. The studio (address, hours, rules, help, privacy, another studio) is the main screen's foot.
-    const el = sheet(`<h3>Моят профил</h3>
-      <ul class="menu">
-        <li><button data-p="mine">${ic('cal')}<span>Моите часове<small>${ahead === 1 ? '1 предстоящ час' : ahead ? ahead + ' предстоящи часа' : 'Няма предстоящи'}</small></span><span class="go">${ic('chev')}</span></button></li>
-        ${window.Xems && Xems.on() ? Xems.menuItems() : ''}
-        ${shopCards().length || myCards.some((c) => c.status !== 'canceled') ? `<li><button data-p="cards">${ic('ticket')}<span>Карти и пакети<small>${esc(cardsSummary())}</small></span><span class="go">${ic('chev')}</span></button></li>` : ''}
+    if (tabOn === k && back) { closeSheet(); return; }   // the same tab again: back to the main screen
+    tabOn = k;
+    if (k === 'hours') openHours();
+    else if (k === 'plan') { if (window.Xems && Xems.on()) Xems.open('xems-card'); else sheet(`<h3>План</h3><div class="pr-empty">${ic('chart')}<p>Целите и съветите за хранене ще се появят тук, когато студиото ги включи.</p></div><button class="btn sec" data-close>Затвори</button>`); }
+    else if (k === 'analysis') { if (window.Xems && Xems.openAnalysis) Xems.openAnalysis(); }
+    else openMe();
+    tabOn = k; renderTabs();
+  }
+  $('tbar').onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) openTab(b.dataset.tab); };
+  /* Часове: the hours (next first), then the cards and packages, the gifts and offers */
+  function openHours() {
+    tabOn = 'hours';
+    const showCards = shopCards().length || myCards.some((c) => c.status !== 'canceled');
+    const extra = $('mine-extra').textContent;
+    sheet(`<h3>Моите часове</h3><ul class="mine">${$('mine').innerHTML}</ul>${extra ? `<p class="small muted">${esc(extra)}</p>` : ''}
+      <button class="btn" data-go="book">${ic('plus')}Запази час</button>
+      ${showCards || (me.token && promos.length) ? `<ul class="menu">
+        ${showCards ? `<li><button data-p="cards">${ic('ticket')}<span>Карти и пакети<small>${esc(cardsSummary())}</small></span><span class="go">${ic('chev')}</span></button></li>` : ''}
         ${me.token && promos.length ? `<li><button data-p="promos">${ic('gift')}<span>Подаръци и оферти<small>${promoNew() ? (promoNew() === 1 ? '1 ново' : promoNew() + ' нови') : promos.length === 1 ? '1 активно' : promos.length + ' активни'}</small></span><span class="go">${ic('chev')}</span></button></li>` : ''}
-        <li><button data-p="me">${ic('user')}<span>Лични данни и известия<small>${esc([me.name || 'Още не сте записвали час', APP && nativeLN() ? (remPrefs().hours ? 'напомняния вкл.' : 'без напомняния') : ''].filter(Boolean).join(' · '))}</small></span><span class="go">${ic('chev')}</span></button></li>
-      </ul><button class="btn sec" data-close>Затвори</button>`, (e) => {
-      const b = e.target.closest('[data-p]');
-      if (!b) return;
-      const k = b.dataset.p;
-      if (k.startsWith('xems-') && window.Xems) { Xems.open(k); return; }
-      if (k === 'mine') openMine();
-      else if (k === 'studio') openStudioInfo();
-      else if (k === 'me') openMe();
-      else if (k === 'promos') openPromos();
-      else if (k === 'cards') openCards({ back: openProfile });
-    });
-    if (window.Xems && Xems.on()) {   // the card may have news: the menu updates itself once it is known
-      const before = Xems.menuItems();
-      Xems.refresh().then(() => { if (document.querySelector('.sheet .menu') && Xems.menuItems() !== before) openProfile(); });
-    }
-    return el;
-  }
-  function openStudioInfo(alone) {
-    const map = mapLink();
-    sheet(`<h3>${esc(cfg.brand.name)}</h3>
-      ${cfg.address ? `<p style="margin:4px 0">${esc(cfg.address)}</p>` : ''}
-      ${map ? `<a class="btn" href="${esc(map)}" target="_blank" rel="noopener">${ic('nav')}Навигация</a>` : ''}
-      ${cfg.phone ? `<a class="btn sec" href="tel:${esc(cfg.phone.replace(/[^\d+]/g, ''))}">${ic('phone')}Обади се</a>` : ''}
-      <b style="display:flex;align-items:center;gap:6px;margin-top:16px">${ic('clock')}Работно време</b>${hoursTable()}
-      <p class="small muted">Час: ${cfg.slot.minutes} мин${cfg.price ? ' · ' + esc(money(cfg.price)) : ''}. Записване до ${cfg.rules.daysAhead} дни напред.</p>
-      ${alone ? '' : `<ul class="menu menu-quiet">
-        <li><button data-p="terms">${ic('doc')}<span>Правила и условия</span><span class="go">${ic('chev')}</span></button></li>
-        <li><a href="https://biocode.website/studio-support.html">${ic('help')}<span>Помощ и контакт</span><span class="go">${ic('chev')}</span></a></li>
-        <li><a href="https://biocode.website/studio-privacy.html">${ic('shield')}<span>Поверителност</span><span class="go">${ic('chev')}</span></a></li>
-        ${APP && !cfg.locked ? `<li><button data-p="switch">${ic('swap')}<span>Смени студио</span><span class="go">${ic('chev')}</span></button></li>` : ''}
-      </ul>`}
-      <button class="btn sec" ${alone ? 'data-close>Затвори' : 'data-back>Назад'}</button>`, (e) => {
-      if (e.target.closest('[data-back]')) { openProfile(); return; }
+      </ul>` : ''}
+      <button class="btn sec" data-close>Затвори</button>`, (e) => {
+      const o = e.target.closest('[data-own]'); if (o) { openOwn(mine.find((h) => h.id === o.dataset.own)); return; }
+      if (e.target.closest('[data-go=book]')) { closeSheet(); goCal(); return; }
       const p = e.target.closest('[data-p]');
-      if (p && p.dataset.p === 'terms') { closeSheet(); showTerms(); }
-      else if (p && p.dataset.p === 'switch') $('switch').click();
+      if (p && p.dataset.p === 'promos') openPromos();
+      else if (p && p.dataset.p === 'cards') openCards({ back: openHours });
     });
+    renderTabs();
   }
+  const openMine = () => openHours();
+  const openProfile = () => openMe();   // the old menu's callers land on Профил
+
   /* Профил: who I am for the studio (name, e-mail, phone), the training profile (XEMS studios), the notifications, delete */
   function openMe() {
     const p = remPrefs(), h = cfg.rules.reminderHours, ln = APP && nativeLN();
+    tabOn = 'profile';
     sheet(`<h3>Лични данни и известия</h3>
       ${me.token ? `<label class="f">Име и фамилия<input id="md-name" value="${esc(me.name || '')}" autocomplete="name"></label>
       <label class="f">Имейл<input id="md-email" type="email" value="${esc(me.email || '')}" autocomplete="email"></label>
@@ -2750,7 +2934,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       <label class="tick"><input type="checkbox" id="rp-week" ${p.weekly ? 'checked' : ''}><span>Седмицата и съвети<small class="muted" style="display:block">В неделя в 18:00 — седмицата спрямо целта; след тренировка — едно кратко напомняне</small></span></label>
       <div id="rp-fs"></div>` : ''}
       <p class="small muted">Данните се пазят на устройството и в студиото ${esc(cfg.brand.name)} — само за часовете Ви. Можете да ги изтриете по всяко време.</p>
-      <button class="btn sec" data-back>Назад</button>
+      <button class="btn sec" data-close>Затвори</button>
       ${me.token ? `<button class="btn quiet xdel" data-go="forget">${ic('trash')}Изтрий данните ми</button>` : ''}`, (e) => {
       if (e.target.closest('[data-back]')) { openProfile(); return; }
       if (e.target.closest('[data-go=forget]')) { closeSheet(); $('forget').click(); return; }
@@ -2780,7 +2964,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       setRemPref('weekly', e.target.checked);
     };
   }
-  $('fab').onclick = openProfile;
   $('mine-mail-go').onclick = openMe;
 
 
@@ -2905,7 +3088,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     $('next-btn').classList.toggle('hidden', !n);
     if (n) {
       $('next-btn').innerHTML = `${ic('cal')}<span><small>Следващ час</small><strong>${esc(timeLabel(n.time))}</strong></span><span class="go">${ic('chev')}</span>`;
-      $('next-btn').dataset.day = n.time.slice(0, 10);
     }
     const rel = (t) => { const d = Math.round((zonedMs(t.slice(0, 10), '12:00', tz()) - zonedMs(todayYmd(), '12:00', tz())) / 864e5); return d === 0 ? 'днес' : d === 1 ? 'утре' : `след ${d} дни`; };
     const MON = ['яну', 'фев', 'мар', 'апр', 'май', 'юни', 'юли', 'авг', 'сеп', 'окт', 'ное', 'дек'];
@@ -2915,16 +3097,10 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       sorted.slice(1).map((h) => `<li><div class="when"><b>${esc(timeLabel(h.time))}</b>${h.late ? '<small>под ' + cfg.rules.freeCancelHours + ' ч до часа</small>' : ''}</div>
       <button class="btn mini sec" data-own="${esc(h.id)}">Промени</button></li>`).join('') : '<li class="muted small" style="border-top:0">Нямате предстоящи часове.</li>';
   }
-  $('next-btn').onclick = async () => {   // as in XBody: the calendar goes to that day
-    const k = $('next-btn').dataset.day;
-    if (!k) return;
-    const y = +k.slice(0, 4), m = +k.slice(5, 7) - 1;
-    selDay = k;
-    if (!view || view.y !== y || view.m !== m) await showMonth(y, m);
-    selDay = k; renderCal();
-    goCal();
-  };
-  $('sfoot').onclick = (e) => { const b = e.target.closest('[data-sf]'); if (!b) return; if (b.dataset.sf === 'terms') showTerms(); else openStudioInfo(true); };
+  $('next-btn').onclick = () => openHours();
+
+  $('sf-info').onclick = () => openInfo();
+  document.addEventListener('click', (e) => { if (e.target.closest && e.target.closest('[data-info-open]')) openInfo(); });
 
   /* pull down at the top = everything fresh (the hours, my hours) — as in XBody */
   (function pullToRefresh() {
@@ -2949,12 +3125,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     });
   })();
 
-  function openMine() {
-    sheet(`<h3>Моите часове</h3><ul class="mine">${$('mine').innerHTML}</ul>${$('mine-extra').textContent ? `<p class="small muted">${esc($('mine-extra').textContent)}</p>` : ''}
-      <button class="btn sec" data-close>Затвори</button>`, (e) => {
-      const b = e.target.closest('[data-own]'); if (b) openOwn(mine.find((h) => h.id === b.dataset.own));
-    });
-  }
   $('mine').onclick = (e) => {
     const b = e.target.closest('[data-own]'); if (b) openOwn(mine.find((h) => h.id === b.dataset.own));
   };
@@ -4481,7 +4651,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     const status = f.now >= f.target ? 'Целта за седмицата е изпълнена.'
       : inWeek ? `Записан${inWeek > 1 ? 'и' : ''}: ${booked.filter((x) => x.t < mon + 7 * 864e5).map((x) => dayName(x.t) + ' · ' + x.h.time.slice(11)).join(', ')}`
       : `Още ${f.target - f.now} за целта.`;
-    let html = `<h3>Моите цели и план</h3>${goalsCard()}
+    let html = `<h3>План</h3>${goalsCard()}
       <div class="xweek">${ring(f.now, f.target)}<div><b>Тази седмица</b><small>${esc(status)}</small>
         <div class="xbadges">${f.rhythm >= 2 ? `<span class="xbadge">Ритъм · ${f.rhythm} седмици</span>` : ''}${f.course
           ? `<span class="xbadge">${esc(f.course.name)} · ${f.course.n >= f.course.of ? 'курсът е завършен' : f.course.n + ' от ' + f.course.of}</span>` : ''}</div></div></div>`;
@@ -4512,7 +4682,6 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       tip('egg', 'До час след нея — протеин' + (fp.meal ? ', около ' + fp.meal + ' г' : '') + '.', 'Кисело мляко, яйца, извара, риба или пилешко.') +
       tip('check', GOAL_TIP[fp.goal] || GOAL_TIP.tone) +
       (fp.lowWater ? tip('drop', 'Кантарът показва малко вода в тялото — пийте по малко през целия ден.') : '') + '</div></details>';
-    if (xems()) html += bodyCard() + trainCard();
     const since = f.lastT ? Date.now() - f.lastT : Infinity;
     if (since < 10 * 864e5) {
       const today = new Date(f.lastT).toDateString() === new Date().toDateString();
@@ -4528,17 +4697,25 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       if (adv.active && since < 4 * 864e5) html += '<p class="small muted xwarn">Силна болка в мускулите повече от 3 дни или тъмна урина — свържете се с лекар.</p>';
     }
 
-    A.sheet(html + back, (e) => {
+    A.sheet(html + '<button class="btn sec" data-close>Затвори</button>', (e) => {   // the План tab's own root
       if (e.target.closest('[data-go=nutri]')) { openNutri(); return; }
       if (e.target.closest('[data-go=mygoals]')) { open('xems-data'); return; }
-      if (e.target.closest('[data-xb]')) A.openProfile();
-      else if (e.target.closest('[data-go=report]')) openReport();
-      else if (e.target.closest('[data-go=body]')) openBody();
-      else if (e.target.closest('[data-go=book]')) A.book();
+      if (e.target.closest('[data-go=book]')) A.book();
       else if (e.target.closest('[data-go=fill]')) openData(true);
     });
   }
 
+  /* ── the Анализ tab: the body analysis from the scale, the analysis of every training ── */
+  function openAnalysis(again) {
+    const x = xems();
+    A.sheet(`<h3 class="an-root">Анализ</h3>${bodyCard()}${trainCard()}${x ? '' : '<p class="small muted" style="text-align:center;margin:10px 4px 0">Анализите идват от кантара и таблета в студиото — щом студиото ги свърже, ще ги виждате тук.</p>'}
+      <button class="btn sec" data-close>Затвори</button>`, (e) => {
+      if (e.target.closest('[data-go=report]')) openReport();
+      else if (e.target.closest('[data-go=body]')) openBody();
+    });
+    if (x && !again) lookup(false).then(() => { if (document.querySelector('.sheet .an-root')) openAnalysis(true); }).catch(() => {});   // the newest from the tablet
+  }
+  const badges = () => ({ plan: planNew(), analysis: news() });
   /* ── Телесен анализ: the newest weigh-in; tap = the tablet's detailed page (/b/<card>), else the card's body block ── */
   const dShort = (t) => new Date(t).toLocaleDateString('bg-BG', { day: 'numeric', month: 'short' }).replace(' г.', '');
   const kg = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
@@ -4873,14 +5050,14 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
     if (!goalsOf(p).length) { thenFood = true; st = null; openData(true); return; }
     const stop = stopOf(p);
     if (stop) {
-      A.sheet(`<h3>Съвети за хранене</h3><div class="policy">${ic('info')}<div>При ${stop} храненето се определя с лекар или диетолог.</div></div>${back}`, (e) => { if (e.target.closest('[data-xb]')) A.openProfile(); });
+      A.sheet(`<h3>Съвети за хранене</h3><div class="policy">${ic('info')}<div>При ${stop} храненето се определя с лекар или диетолог.</div></div>${back}`, (e) => { if (e.target.closest('[data-xb]')) openHub(); });
       return;
     }
     // the sheet opens at once and shows that the work goes on; the latest from the scale is read meanwhile
     const c0 = load('nutri', null);
     if (cardId() || !(c0 && c0.k === JSON.stringify(nutriInput()) && c0.d)) {
       thinkAt = Date.now(); thinkWait = Boolean(cardId());
-      A.sheet(nutriHtml(null) + back, (e) => { if (e.target.closest('[data-xb]')) A.openProfile(); else if (e.target.closest('[data-go=goals]')) { thenFood = true; st = null; openData(true); } });
+      A.sheet(nutriHtml(null) + back, (e) => { if (e.target.closest('[data-xb]')) openHub(); else if (e.target.closest('[data-go=goals]')) { thenFood = true; st = null; openData(true); } });
       thinkTick();
       const iv = setInterval(() => { if (!thinkTick()) clearInterval(iv); }, 300);
     }
@@ -4902,7 +5079,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
       }
       if (e.target.closest('[data-go=goals]')) { thenFood = true; st = null; openData(true); return; }
       if (e.target.closest('[data-go=nf-again]')) { openNutri(); return; }
-      if (e.target.closest('[data-xb]')) A.openProfile();
+      if (e.target.closest('[data-xb]')) openHub();
       else if (e.target.closest('[data-go=nutriin]')) openNutriin();
     });
     show(fresh || (c && c.k === k) ? c.d : null);
@@ -4965,7 +5142,7 @@ body::before { content: ""; position: fixed; inset: -20vh -20vw; z-index: -1; po
   /* "Изтрий данните ми" also forgets this module's data on the phone */
   function forget() { ['card', 'seen', 'profile', 'sent', 'food', 'hist', 'pnudge', 'prefillAt', 'prefilled', 'nutri'].forEach((n) => { try { localStorage.removeItem(key(n)); } catch (_) {} }); card = null; }
 
-  window.Xems = { on, menuItems, dataItem, open, forget, facts: () => (on() ? facts() : null), notes, profileNote, warm, refresh: () => (on() ? lookup(false) : Promise.resolve()) };
+  window.Xems = { on, menuItems, dataItem, open, openAnalysis, badges, forget, facts: () => (on() ? facts() : null), notes, profileNote, warm, refresh: () => (on() ? lookup(false) : Promise.resolve()) };
 })();
 </script>
 

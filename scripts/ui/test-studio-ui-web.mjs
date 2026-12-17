@@ -81,7 +81,7 @@ await step('my hours after reload; nothing asked again', async () => {
   if (await page.isVisible('#old-client')) throw new Error('login link still shown');
 });
 await step('move one hour', async () => {
-  await page.click('#fab'); await page.click('[data-p=mine]'); await page.locator('.sheet [data-own]').first().click();
+  await page.click('[data-tab=hours]'); await page.locator('.sheet [data-own]').first().click();
   await page.click('[data-go=move]');
   await page.waitForSelector('#move-banner:not(.hidden)');
   await page.locator('[data-slot]').last().click();
@@ -90,7 +90,7 @@ await step('move one hour', async () => {
   await page.waitForSelector('text=Часът е преместен');
 });
 await step('cancel one hour (asks twice)', async () => {
-  await page.click('#fab'); await page.click('[data-p=mine]'); await page.locator('.sheet [data-own]').first().click();
+  await page.click('[data-tab=hours]'); await page.locator('.sheet [data-own]').first().click();
   await page.click('[data-go=cancel]'); await page.click('[data-go=cancel]');
   await page.waitForSelector('text=Часът е отказан');
   await page.waitForFunction(() => document.querySelectorAll('#mine [data-own]').length === 1);
@@ -202,7 +202,7 @@ await step('the client: the gift as a window when the page opens; one tap takes 
   await page.reload();   // seen: not again
   await page.waitForTimeout(1500);
   if (await page.locator('.pmodal').count()) throw new Error('the same gift twice');
-  await page.click('#fab');
+  await page.click('[data-tab=hours]');
   await page.click('.sheet [data-p=promos]');
   await page.waitForSelector('.sheet .pm-row');
   await page.screenshot({ path: `${OUT}/8-gifts-list.png` });

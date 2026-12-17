@@ -12953,15 +12953,17 @@ var DEFAULT_SETTINGS = {
   // the studio's XEMS code (Моят прогрес, Хранене, Профил за тренировките); '' = off
   links: [],
   // up to 3 pages under „Информация“ at the foot of the page (e.g. Чести въпроси, Ефекти): { title, url }
-  social: { web: "", facebook: "", instagram: "" },
-  // the round buttons of the studio card at the foot of the page ('' = none)
+  social: { web: "", facebook: "", instagram: "", viber: "", whatsapp: "", telegram: "" },
+  // the icons under the studio's name ('' = none)
+  banners: [],
+  // up to 3 pictures at the top of the page (2:1), they slide: { id, v, link } — link '' | 'svc:<id>' | 'offers'
   // — per studio, all OFF by default (the studios before them work exactly as they did) —
   pinLogin: false,
   // the client signs in with phone + their own 4-digit PIN (no code by Viber / e-mail)
   locked: false,
   // the app stays on this studio: no "Смени студио", no other studio's link moves it
   services: [],
-  // { id, name, minutes, price, calendar } chosen before the hour; [] = one kind (slot.minutes, price)
+  // { id, name, minutes, price, calendar, about, text, effects, faq: [{ q, a }], photos: [v…] } chosen before the hour; [] = one kind (slot.minutes, price)
   // the studio's own calendars (e.g. Тренировки, Процедури): one person at a time in each, and an hour taken in one does
   // not take the others; each service lives in one. [] or one = the one line of hours, as before. The first is the main.
   calendars: [],
@@ -12988,7 +12990,22 @@ function socialOf(v) {
       return "";
     }
   };
-  return { web: url(o.web), facebook: url(o.facebook, /(^|\.)(facebook\.com|fb\.com)$/i), instagram: url(o.instagram, /(^|\.)instagram\.com$/i) };
+  const phone = (x) => {
+    const d = String(x || "").replace(/[^\d+]/g, "").replace(/^00/, "+");
+    return /^\+?\d{8,15}$/.test(d) ? d : "";
+  };
+  const tg = (x) => {
+    const m = /^(?:https?:\/\/)?(?:t\.me\/|@)?([A-Za-z0-9_]{5,32})\/?$/.exec(String(x || "").trim());
+    return m ? m[1] : "";
+  };
+  return {
+    web: url(o.web),
+    facebook: url(o.facebook, /(^|\.)(facebook\.com|fb\.com)$/i),
+    instagram: url(o.instagram, /(^|\.)instagram\.com$/i),
+    viber: phone(o.viber),
+    whatsapp: phone(o.whatsapp),
+    telegram: tg(o.telegram)
+  };
 }
 function normalizeServices(list4, slotMinutes, calendars = []) {
   const out = [];
@@ -13004,7 +13021,19 @@ function normalizeServices(list4, slotMinutes, calendars = []) {
       id = `s${i}`;
     }
     seen.add(id);
-    const svc = { id, name, minutes: int(x.minutes, 10, 240, slotMinutes), price: money(x.price) };
+    const svc = {
+      id,
+      name,
+      minutes: int(x.minutes, 10, 240, slotMinutes),
+      price: money(x.price),
+      // its own page in the app: a line under the name, the full text, the effects, questions and answers, up to 3 photos
+      about: str(x.about, 160),
+      text: str(x.text, 4e3),
+      effects: str(x.effects, 2e3),
+      faq: (Array.isArray(x.faq) ? x.faq : []).map((f) => ({ q: str(f && f.q, 160), a: str(f && f.a, 1200) })).filter((f) => f.q && f.a).slice(0, 10),
+      photos: (Array.isArray(x.photos) ? x.photos : []).slice(0, 3).map((v) => int(v, 0, 1e9, 0))
+    };
+    while (svc.photos.length && !svc.photos[svc.photos.length - 1]) svc.photos.pop();
     if (cals.length > 1) svc.calendar = cals.includes(String(x.calendar || "")) ? String(x.calendar) : cals[0];
     out.push(svc);
     if (out.length >= 12) break;
@@ -13139,6 +13168,11 @@ function normalizeSettings(raw) {
     xems: /^[a-z0-9][a-z0-9-]{3,23}$/.test(String(s2.xems || "")) ? String(s2.xems) : "",
     links: (Array.isArray(s2.links) ? s2.links : []).map((l) => ({ title: str(l && l.title, 30), url: str(l && l.url, 500) })).filter((l) => l.title && /^https:\/\//.test(l.url)).slice(0, 3),
     social: socialOf(s2.social),
+    banners: (Array.isArray(s2.banners) ? s2.banners : []).map((x, i) => ({
+      id: /^[a-z0-9-]{1,24}$/.test(String(x && x.id || "")) ? String(x.id) : `b${i + 1}`,
+      v: int(x && x.v, 0, 1e9, 0),
+      link: /^(svc:[a-z0-9-]{1,24}|offers)$/.test(String(x && x.link || "")) ? String(x.link) : ""
+    })).filter((x, i, a) => a.findIndex((y) => y.id === x.id) === i).slice(0, 3),
     pinLogin: s2.pinLogin === true,
     locked: s2.locked === true,
     nutrition: s2.nutrition !== false,
@@ -13160,6 +13194,7 @@ function publicSettings(st, version, hasStripe2, now = Date.now()) {
   const live = notice.text && (!notice.until || notice.until > now);
   rest.calendars = st.calendars.map(({ id, name }) => ({ id, name }));
   rest.cards = st.cards.filter((c) => c.active);
+  rest.banners = st.banners.filter((x) => x.v);
   return { ...rest, version, cardPay: Boolean(hasStripe2), card: hasStripe2 && st.guarantee !== "none", calendar: Boolean(google.calendarId), notice: live ? notice : null };
 }
 
@@ -16162,6 +16197,24 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
     const r = await adminCardSell(env, studio, b, { normPhone, newId, upsertClient });
     return r.error ? err(r.error, r.status) : json({ ok: true, id: r.id, cards: await adminCards(env, studio) });
   }
+  if (path3 === "image") {
+    const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ""));
+    const kind = String(b.kind || ""), id = String(b.id || ""), n = kind === "svc" ? Math.round(Number(b.n)) : 0;
+    if (!m || m[2].length > 76e4 || !["banner", "svc"].includes(kind) || !/^[a-z0-9-]{1,24}$/.test(id) || !(n >= 0 && n < 3)) return err("photo");
+    await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}`, JSON.stringify({ type: m[1], b64: m[2] }));
+    const v = Date.now() % 1e9;
+    const st = studio.settings;
+    if (kind === "banner") {
+      const list4 = st.banners.some((x) => x.id === id) ? st.banners.map((x) => x.id === id ? { ...x, v } : x) : [...st.banners, { id, v, link: "" }];
+      return json({ v, settings: await saveSettings(env, studio, { ...st, banners: list4.slice(0, 3) }) });
+    }
+    const svc = st.services.find((x) => x.id === id);
+    if (!svc) return json({ v });
+    const photos = [...svc.photos];
+    while (photos.length < n) photos.push(0);
+    photos[n] = v;
+    return json({ v, settings: await saveSettings(env, studio, { ...st, services: st.services.map((x) => x.id === id ? { ...x, photos } : x) }) });
+  }
   if (path3 === "card-photo") {
     const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ""));
     const id = String(b.card || "");
@@ -16251,7 +16304,7 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
   const path3 = url.pathname.slice("/api/s/".length);
   const limit2 = (name) => opts.rateLimit ? opts.rateLimit(name) : null;
   try {
-    const body = request.method === "GET" ? {} : await readBody(request, path3 === "admin/logo" || path3 === "admin/card-photo" ? 6e5 : path3 === "book" ? 2e4 : 8192);
+    const body = request.method === "GET" ? {} : await readBody(request, path3 === "admin/logo" || path3 === "admin/card-photo" || path3 === "admin/image" ? 8e5 : path3 === "admin/settings" ? 16e4 : path3 === "book" ? 2e4 : 8192);
     if (!body) return err("body");
     if (path3 === "master/studio" && request.method === "POST") return await handleMaster(env, request, body);
     if (request.method === "GET" && path3 === "list") return await handleList(env);
@@ -16265,6 +16318,14 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
     }
     if (request.method === "GET" && path3 === "logo") {
       const v = env.page_content ? JSON.parse(await env.page_content.get(`studio:logo:${studio.id}`) || "null") : null;
+      if (!v) return new Response("", { status: 404, headers: CORS });
+      const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
+      return new Response(bytes, { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": v.type, "Cache-Control": "public, max-age=31536000, immutable" } });
+    }
+    if (request.method === "GET" && path3 === "image") {
+      const kind = String(url.searchParams.get("kind") || ""), k = String(url.searchParams.get("id") || ""), n = String(url.searchParams.get("n") || "0");
+      const ok = ["banner", "svc"].includes(kind) && /^[a-z0-9-]{1,24}$/.test(k) && /^[0-2]$/.test(n);
+      const v = ok && env.page_content ? JSON.parse(await env.page_content.get(`studio:img:${studio.id}:${kind}:${k}:${n}`) || "null") : null;
       if (!v) return new Response("", { status: 404, headers: CORS });
       const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
       return new Response(bytes, { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": v.type, "Cache-Control": "public, max-age=31536000, immutable" } });
