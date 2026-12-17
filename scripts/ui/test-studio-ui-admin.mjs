@@ -88,6 +88,9 @@ await step('service page: texts, FAQ, a photo — saved', async () => {
   await row.locator('[data-f=faq]').fill('Боли ли?\nНе, усещането е като масаж.\n\nКолко често?\nДва пъти седмично.');
   await row.locator('[data-svc-photo="0"]').setInputFiles(file('p.png'));
   await row.locator('.svc-ph-it img').first().waitFor();
+  await page.waitForFunction(() => { const i = document.querySelector('.svc-ph-it img'); return i && i.complete && i.naturalWidth > 0; });
+  const ps = await page.evaluate(() => { const i = document.querySelector('.svc-ph-it img'); return [i.naturalWidth, i.naturalHeight]; });
+  if (ps[0] !== 1200 || ps[1] !== 900) throw new Error('photo size ' + ps);   // cropped to 4:3, as the service page shows it
   if (![...store.keys()].some((k) => k.startsWith('studio:img:burgas:svc:ems:0'))) throw new Error('photo not in KV');
   await page.screenshot({ path: `${OUT}/a1-svc-page.png` });
   await page.click('#s-save'); await page.waitForSelector('text=Запазено ✓');

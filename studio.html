@@ -283,6 +283,7 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .svc-ph-it { aspect-ratio: 4 / 3; border-radius: 12px; background: var(--soft); display: grid; place-items: center; overflow: hidden; cursor: pointer; font-size: 12px; color: var(--muted); text-align: center; }
 .svc-ph-it img { width: 100%; height: 100%; object-fit: cover; }
 .bn-ed { display: grid; grid-template-columns: 96px 1fr 32px; gap: 8px; align-items: center; margin-bottom: 8px; }
+.bn-ed select { min-width: 0; padding: 10px 12px; border-radius: 12px; border: 1px solid transparent; background: var(--soft); color: var(--text); font: inherit; font-size: 15px; }
 .bn-ed img { width: 96px; aspect-ratio: 2 / 1; object-fit: cover; border-radius: 10px; }
 .cal-ed { display: grid; grid-template-columns: 1fr 1.4fr 32px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .cal-ed input { min-width: 0; }
@@ -995,7 +996,7 @@ button.bnr-it { cursor: pointer; }
 /* the tab bar */
 :root { --tabh: calc(62px + env(safe-area-inset-bottom)); }
 .tbar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: var(--tabh); padding: 6px 8px env(safe-area-inset-bottom); display: grid; grid-template-columns: repeat(4, 1fr);
-  background: color-mix(in srgb, var(--card) 82%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6); backdrop-filter: blur(20px) saturate(1.6);
+  background: color-mix(in srgb, var(--bg) 92%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.6);   /* --card is see-through in the glass look: the calendar read through the labels */ backdrop-filter: blur(20px) saturate(1.6);
   box-shadow: 0 -1px 0 color-mix(in srgb, var(--text) 9%, transparent); }
 .tbar button { display: grid; justify-items: center; align-content: center; gap: 3px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; cursor: pointer;
   -webkit-tap-highlight-color: transparent; }
@@ -1042,7 +1043,6 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     <button class="icon-btn" id="notice-x" aria-label="Затвори" style="flex:none;width:32px;height:32px">×</button></div></section>
 
   <div class="bnr hidden" id="bnr"><div class="bnr-track" id="bnr-track"></div><div class="bnr-dots" id="bnr-dots"></div></div>
-  <section class="card note hidden" id="s-msg"></section>
 
   <section class="card hidden" id="mine-card" hidden>
     <div class="row" style="justify-content:space-between"><p class="sec-title" style="margin:0">Моите часове</p><span class="small muted" id="mine-extra" style="text-align:right"></span></div>
@@ -1150,6 +1150,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     fire: '<path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.3 3.6-8.3.6 1.8 1.6 2.9 2.8 3.4.3-2.5 1.4-4.6 3.1-6.4.2 3 3.5 5.4 3.5 10.3C18.5 18.4 16 21 12 21z"/>',
     egg: '<path d="M12 3c3.3 0 6 5.2 6 9.5S15.3 21 12 21s-6-4.2-6-8.5S8.7 3 12 3z"/>',
     drop: '<path d="M12 3.5s6 6.4 6 10.6A6 6 0 0 1 6 14.1C6 9.9 12 3.5 12 3.5z"/>',
+    bars: '<path d="M4 20h16"/><rect x="5.5" y="12" width="3.2" height="5" rx="1"/><rect x="10.4" y="6" width="3.2" height="11" rx="1"/><rect x="15.3" y="9" width="3.2" height="8" rx="1"/>',
     scale: '<rect x="4" y="4" width="16" height="16" rx="4"/><path d="M9 9.5a4 4 0 0 1 6 0M12 9.5l1.2-1.5"/>',
     users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.3-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/>',
     gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
@@ -1261,7 +1262,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('s-name').textContent = b.name;
     brandLogo($('logo'));
     // under the name: only icons — where, call, the studio's pages and messengers, then „Информация“ (owner, 2026-12)
-    $('s-links').innerHTML = linksHtml(true);
+    $('s-links').innerHTML = linksHtml();   // no (i) here: the «Информация» card below opens it
     $('s-links').classList.remove('hidden');
     renderBanners();
     renderFoot();
@@ -1269,8 +1270,6 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     document.body.classList.add('has-tbar');
     renderTabs();
     setTimeout(maybeOnboard, 0);
-    $('s-msg').textContent = cfg.texts.message || '';
-    $('s-msg').classList.toggle('hidden', !cfg.texts.message);
     renderNotice();
     $('switch-wrap').classList.toggle('hidden', Boolean(SUB || cfg.locked));
     renderServices();
@@ -1304,7 +1303,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   SF_IC.tg = '<path d="M21 4L3 11.2l5.8 2.1L18 7.5l-7.2 7.3V20l3.3-3.5L18.6 20z"/>';
   /* the studio's ways to reach it, as round icons: the map, a call, its pages, its messengers; „Информация“ last (on the main screen) */
   const intl = (p) => { const d = String(p || '').replace(/[^\d+]/g, ''); return d.startsWith('+') ? d : d.startsWith('0') ? '+359' + d.slice(1) : '+' + d; };
-  function linksHtml(withInfo) {
+  function linksHtml() {
     const so = cfg.social || {};
     const out = APP ? ' data-out' : ' target="_blank" rel="noopener" data-out';
     const L = [
@@ -1318,7 +1317,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       so.web && [so.web, 'globe', 'Сайтът на студиото', out],
     ].filter(Boolean);
     return L.map(([href, i, label, extra]) => `<a class="s-link" href="${esc(href)}"${extra} aria-label="${esc(label)}" title="${esc(label)}">${sfIc(i)}</a>`).join('')
-      + (withInfo ? `<button type="button" class="s-link" data-info-open aria-label="Информация" title="Информация">${ic('info')}</button>` : '');
+;
   }
   function renderFoot() {
     const b = cfg.brand;
@@ -1332,7 +1331,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const about = cfg.texts.about || cfg.texts.hero || '';
     const row = (attr, i, t, sub) => `<li><button type="button" ${attr}>${ic(i)}<span>${t}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="go">${ic('chev')}</span></button></li>`;
     sheet(`<div class="inf-head"><div class="logo" id="inf-logo"></div><div><h3>${esc(b.name)}</h3>${cfg.address ? `<small>${esc(cfg.address)}</small>` : ''}</div></div>
-      <div class="s-links inf-links">${linksHtml(false)}</div>
+      <div class="s-links inf-links">${linksHtml()}</div>
       ${now ? `<details class="inf-hours"><summary class="sf-open${now.on ? ' on' : ''}"><i></i><span>${esc(now.text)}</span>${ic('chev')}</summary>${hoursTable()}</details>` : ''}
       <ul class="menu">
         ${list.length ? row('data-i="svc"', 'spark', 'Услуги', list.map((x) => x.name).slice(0, 3).join(' · ') + (list.length > 3 ? '…' : '')) : ''}
@@ -2876,7 +2875,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   };
   const mapLink = () => (cfg.mapUrl || (cfg.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(cfg.address) : ''));
   /* ── the tab bar at the bottom (owner, 2026-12): Часове · План · Анализ · Профил — one word each, always the four ── */
-  const TABS = [['hours', 'cal', 'Часове'], ['plan', 'chart', 'План'], ['analysis', 'scale', 'Анализ'], ['profile', 'user', 'Профил']];
+  const TABS = [['hours', 'cal', 'Часове'], ['plan', 'chart', 'План'], ['analysis', 'bars', 'Анализ'], ['profile', 'user', 'Профил']];
   let tabOn = '';
   function renderTabs() {
     const X = window.Xems;
@@ -4042,7 +4041,6 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="f">Лого (PNG/JPG, квадратно)<input id="b-logo" type="file" accept="image/png,image/jpeg,image/webp"></label>
         ${f('b-addr', 'Адрес', s.address)}${f('b-map', 'Линк към карта (Google Maps)', s.mapUrl, 'url')}${f('b-phone', 'Телефон на студиото', s.phone, 'tel')}
         <label class="f">Текст на началната страница<textarea id="t-hero">${esc(s.texts.hero)}</textarea></label>
-        <label class="f">Послание / съобщение (подчертано)<textarea id="t-msg">${esc(s.texts.message)}</textarea></label>
         <label class="f">Условия и правила на студиото<textarea id="t-terms">${esc(s.texts.terms)}</textarea></label>
         <label class="f">XEMS код на студиото (Моите цели и план, Хранене, Профил за тренировките) — празно = изключено<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
         <label class="f">За нас (долу на страницата, до 600 знака)<textarea id="t-about" maxlength="600" style="min-height:70px">${esc(s.texts.about || '')}</textarea></label>
@@ -4110,7 +4108,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('svc-add').onclick = () => { $('svc-list').insertAdjacentHTML('beforeend', svcEdRow({ id: '', name: '', minutes: s.slot.minutes, price: s.price }, edCals())); $('svc-list').lastElementChild.querySelector('input').focus();  dirty(true); };
     $('svc-list').onclick = (e) => { const x = e.target.closest('[data-svc-rm]'); if (x) { x.closest('.svc-ed').remove(); dirty(true); } };
     const upImg = async (file, body2) => {
-      let url; try { url = await shrinkImg(file, body2.kind === 'banner' ? 1200 : 1200, body2.kind === 'banner' ? 600 : 0); } catch { toast('Снимката не се отвори (JPG/PNG).'); return null; }
+      let url; try { url = await shrinkImg(file, 1200, body2.kind === 'banner' ? 600 : 900)   /* banner 2:1, a service's photo 4:3 — as they are shown */; } catch { toast('Снимката не се отвори (JPG/PNG).'); return null; }
       const r = await aapi('POST', 'admin/image', { ...body2, dataUrl: url });
       if (r.status !== 200) { toast('Снимката не се качи.'); return null; }
       toast('Снимката е качена ✓'); return r.d;
@@ -4187,7 +4185,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         guarantee: $('r-g').value, viber: $('r-viber').checked, listed: $('s-listed').checked,
         brand: { ...s.brand, name: $('b-name2').value, tagline: $('b-tag').value, color: $('b-color').value },
         price: num('b-price'), currency: $('b-cur').value.toUpperCase(), address: $('b-addr').value, mapUrl: $('b-map').value, phone: $('b-phone').value,
-        texts: { hero: $('t-hero').value, message: $('t-msg').value, terms: $('t-terms').value, about: $('t-about').value },
+        texts: { hero: $('t-hero').value, message: '', terms: $('t-terms').value, about: $('t-about').value },
         social: { web: $('so-web').value.trim(), facebook: $('so-fb').value.trim(), instagram: $('so-ig').value.trim(), viber: $('so-vb').value.trim(), whatsapp: $('so-wa').value.trim(), telegram: $('so-tg').value.trim() },
         banners: [...body.querySelectorAll('#bn-list .bn-ed')].map((r) => ({ id: r.dataset.id, v: Number(r.dataset.v), link: r.querySelector('select').value })),
         xems: $('t-xems').value.trim().toLowerCase(),
@@ -4215,7 +4213,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="f">Ефекти (по един на ред)<textarea data-f="effects" rows="4" maxlength="2000">${esc(x.effects || '')}</textarea></label>
         <label class="f">Чести въпроси (въпрос на първия ред, отговор под него; празен ред между тях)<textarea data-f="faq" rows="5">${esc((x.faq || []).map((q) => q.q + '\n' + q.a).join('\n\n'))}</textarea></label>
         ${x.id ? `<div class="svc-ph">${[0, 1, 2].map((n) => `<label class="svc-ph-it">${x.photos && x.photos[n] ? `<img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(x.id)}&n=${n}&v=${x.photos[n]}">` : `<span>${n ? 'Снимка ' + (n + 1) : 'Основна снимка'}</span>`}<input type="file" accept="image/*" data-svc-photo="${n}" hidden></label>`).join('')}</div>
-        <p class="small muted">До 3 снимки; първата се показва в списъка с услугите.</p>` : '<p class="small muted">Снимките — след като запазите услугата.</p>'}
+        <p class="small muted">До 3 снимки, изрязват се до 4 : 3 (1200 × 900); първата се показва в списъка с услугите.</p>` : '<p class="small muted">Снимките — след като запазите услугата.</p>'}
       </details></div>`;
   }
   /* the service's page fields from its row (the photos stay as uploaded) */

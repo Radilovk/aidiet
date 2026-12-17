@@ -52,12 +52,12 @@ const step = async (name, fn) => { try { await fn(); console.log('✓', name); }
 
 const OUT2 = process.env.SHOTS; mkdirSync(OUT2, { recursive: true });
 const pg0 = await browser.newPage();
-const jpg = (c1, c2) => pg0.evaluate(([a, b]) => { const c = document.createElement('canvas'); c.width = 1200; c.height = 600; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 1200, 600); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 1200, 600); g.fillStyle = '#fff'; g.font = 'bold 90px sans-serif'; g.fillText('-20% през декември', 80, 330); return c.toDataURL('image/jpeg', 0.85); }, [c1, c2]);
+const jpg = (c1, c2, h = 600, t = '-20% през декември') => pg0.evaluate(([a, b, h, t]) => { const c = document.createElement('canvas'); c.width = 1200; c.height = h; const g = c.getContext('2d'); const gr = g.createLinearGradient(0, 0, 1200, h); gr.addColorStop(0, a); gr.addColorStop(1, b); g.fillStyle = gr; g.fillRect(0, 0, 1200, h); g.fillStyle = '#fff'; g.font = 'bold 90px sans-serif'; g.fillText(t, 80, h / 2 + 30); return c.toDataURL('image/jpeg', 0.85); }, [c1, c2, h, t]);
 const A = { Authorization: 'Bearer ' + tok };
 const svcs = [{ id: 'ems', name: 'EMS тренировка', minutes: 20, price: 25, about: '20 минути, цялото тяло', text: 'Електрическа стимулация на мускулите под наблюдението на треньор.\n\nПодходяща за всяка възраст.', effects: 'Сила\nПо-добра стойка\nСтегнато тяло', faq: [{ q: 'Боли ли?', a: 'Не, усещането е като масаж.' }, { q: 'Колко често?', a: 'Два пъти седмично.' }] },
   { id: 'lymph', name: 'Лимфодренаж', minutes: 30, price: 30, about: 'Лекота в краката' }];
 await call('POST', 'admin/settings', { studio: 'burgas', settings: { ...JSON.parse(db.prepare("SELECT settings FROM studios WHERE id='burgas'").get().settings), services: svcs, social: { web: 'https://example.com', instagram: 'https://instagram.com/x', viber: '+359888123456' }, texts: { hero: '20 минути EMS = 90 минути класическа тренировка.', message: 'Носете удобни дрехи и вода.', about: 'Студио за EMS тренировки в центъра на Бургас.' } } }, A);
-await call('POST', 'admin/image', { studio: 'burgas', kind: 'svc', id: 'ems', n: 0, dataUrl: await jpg('#d32f2f', '#6a1b9a') }, A);
+await call('POST', 'admin/image', { studio: 'burgas', kind: 'svc', id: 'ems', n: 0, dataUrl: await jpg('#d32f2f', '#6a1b9a', 900, 'EMS') }, A);
 await call('POST', 'admin/image', { studio: 'burgas', kind: 'banner', id: 'b1', dataUrl: await jpg('#d32f2f', '#ff8a65') }, A);
 await call('POST', 'admin/image', { studio: 'burgas', kind: 'banner', id: 'b2', dataUrl: await jpg('#1565c0', '#26a69a') }, A);
 const st = JSON.parse(db.prepare("SELECT settings FROM studios WHERE id='burgas'").get().settings);
@@ -71,8 +71,16 @@ for (const scheme of ['light', 'dark']) {
   p.on('pageerror', (e) => console.log(scheme, 'ERR', e.message));
   await p.goto(PAGE + '?s=burgas');
   await p.waitForSelector('#onb:not(.hidden)');
-  await p.fill('#onb-name', 'Иван Петров'); await p.fill('#onb-phone', '0888 111 222'); await p.fill('#onb-email', 'ivan@example.com'); await p.check('#onb-terms'); await p.click('#onb-go');
+  await p.fill('#onb-name', 'Иван Петров'); await p.fill('#onb-phone', scheme === 'dark' ? '0888 111 333' : '0888 111 222'); await p.fill('#onb-email', 'ivan@example.com'); await p.check('#onb-terms'); await p.click('#onb-go');
   await p.waitForSelector('#onb', { state: 'hidden' }); await p.waitForTimeout(1200);
+  // one booked hour: the «Следващ час» row
+  await p.click('#cal-open'); await p.waitForSelector('.slot');
+  let days = p.locator('.day.has');
+  if ((await days.count()) < 4) { await p.click('#next'); await p.waitForTimeout(700); days = p.locator('.day.has'); }
+  await days.nth(Math.min(3, (await days.count()) - 1)).click();
+  await p.locator('[data-slot]').nth(0).click(); await p.click('#bar-go'); await p.click('[data-go=book]');
+  await p.waitForSelector('text=Записани'); await p.click('.sheet [data-close]');
+  await p.goto(PAGE + '?s=burgas'); await p.waitForSelector('#next-btn:not(.hidden)'); await p.waitForTimeout(1000);
   const sh = (n) => p.screenshot({ path: `${OUT2}/${scheme}-${n}.png` });
   await sh('1-home'); await p.screenshot({ path: `${OUT2}/${scheme}-1-home-full.png`, fullPage: true });
   await p.click('#svc-main'); await p.waitForSelector('.svl'); await p.waitForTimeout(500); await sh('2-services');
@@ -81,6 +89,18 @@ for (const scheme of ['light', 'dark']) {
   await p.click('.sheet [data-close], .sheet [data-back]').catch(() => {}); await p.keyboard.press('Escape').catch(() => {});
   await p.goto(PAGE + '?s=burgas'); await p.waitForTimeout(1200);
   await p.click('#sf-info'); await p.waitForSelector('.inf-head'); await p.waitForTimeout(500); await sh('4-info');
+  // the admin: banners and a service's page
+  await p.goto(PAGE + '?s=burgas'); await p.waitForTimeout(800);
+  await p.evaluate((v) => sessionStorage.setItem('st:burgas:admin', v), JSON.stringify({ token: tok, expires: Date.now() + 3600e3 }));
+  for (let i = 0; i < 7; i++) await p.click('#logo');
+  await p.waitForSelector('#adm .stats'); await p.click('[data-tab=settings]');
+  await p.click('summary:has-text("Студио и външен вид")');
+  await p.locator('#bn-list').scrollIntoViewIfNeeded(); await p.evaluate(() => window.scrollBy(0, 120)); await p.waitForTimeout(600); await sh('5-admin-banners');
+  await p.click('summary:has-text("Студио и външен вид")');
+  await p.click('summary:has-text("Услуги")');
+  await p.locator('.svc-ed[data-id=ems] summary').click();
+  await p.locator('.svc-ed[data-id=ems] .svc-pg').scrollIntoViewIfNeeded(); await p.waitForTimeout(600); await sh('6-admin-service-page');
+  await p.locator('.svc-ed[data-id=ems] .svc-ph').scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await sh('6b-admin-service-photos');
   await ctx.close();
 }
 await browser.close();

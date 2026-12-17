@@ -501,13 +501,14 @@ await step('ПИН студио: регистрация с ПИН, после п
   eq(await page.evaluate(() => localStorage.getItem('studio:lock')), 'ergoline', 'locked');
   await page.waitForSelector('#svc-pick:not(.hidden) #svc-main');
   await page.screenshot({ path: `${OUT}/app-pin-studio.png` });
-  // the top: the name, the icons (map · call · Facebook · Instagram · „Информация“), no tagline
+  // the top: the name, the icons (map · call · Facebook · Instagram), no tagline; no (i) there — the «Информация» card opens it
   eq(await page.locator('#s-tag:not(.hidden)').count(), 0, 'a tagline under the name');
   eq(await page.locator('#s-links a.s-link').count(), 4, 'icons: map · call · Facebook · Instagram');
   eq(await page.locator('#s-links a[href*="facebook.com"][data-out]').count(), 1, 'Facebook leaves the app');
   await page.locator('#sf-info').scrollIntoViewIfNeeded();
   await page.screenshot({ path: `${OUT}/app-foot.png` });
-  await page.click('#s-links [data-info-open]');
+  eq(await page.locator('#s-links [data-info-open]').count(), 0, 'an (i) in the top row (the «Информация» card is below)');
+  await page.click('#sf-info');
   await page.waitForSelector('.sheet .inf-head');
   eq(await page.locator('.sheet [data-i=switch]').count(), 0, '"Смени студио" in a locked app');
   await page.click('.sheet [data-i=svc]');   // Услуги → the list → a service's page
