@@ -9,6 +9,7 @@ import { strict as assert } from 'node:assert';
 import { handleStudioApi, handleStudioSite, studioArrive } from '../studio-platform/index.js';
 import { slotsForMonth, zonedMs, zonedParts, tzOffset } from '../studio-platform/slots.js';
 import { normalizeSettings } from '../studio-platform/settings.js';
+import { growthStats, segmentOf } from '../studio-platform/growth.js';
 import { normalizeNutriInput, APPLIES, GOALS as N_GOALS, FOOD_COND, INTOL as N_INTOL } from '../studio-platform/nutrition.js';
 
 /* ── D1 on node:sqlite ── */
@@ -1223,7 +1224,9 @@ await t('the page of a studio: banners (up to 3, only with a picture), each serv
   assert.ok(up.d.v > 0); assert.equal(up.d.settings.banners.find((x) => x.id === 'b1').v, up.d.v);
   const ph = await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 1, dataUrl: png }, H(tok));
   assert.deepEqual(ph.d.settings.services.find((x) => x.id === 'ems').photos, [0, ph.d.v]);
-  assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 3, dataUrl: png }, H(tok))).status, 400);
+  const icn = await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 3, dataUrl: png }, H(tok));   // n=3: the service's icon
+  assert.equal(icn.d.settings.services.find((x) => x.id === 'ems').icon, icn.d.v); assert.deepEqual(icn.d.settings.services.find((x) => x.id === 'ems').photos, [0, ph.d.v]);
+  assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 4, dataUrl: png }, H(tok))).status, 400);
   assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' }, H(tok))).status, 400);
   assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: png })).status, 401);
   const get = (q) => handleStudioApi(new Request(`https://w.test/api/s/image?studio=twocal&${q}`), env, ctx, {});
@@ -1246,6 +1249,46 @@ await t('the page of a studio: banners (up to 3, only with a picture), each serv
   await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: png, keepOrig: true, crop: { s: 2, x: 0.5, y: 0.5, rot: 180 } }, H(tok));
   const o2 = await (await get('kind=banner&id=b1&n=0&o=1')).json();
   assert.equal(o2.dataUrl, png); assert.equal(o2.crop.rot, 180); assert.equal(o2.crop.s, 2);
+});
+
+await t('Растеж: each client by their own rhythm, the groups, what to do today, the services and their tags; admin only', async () => {
+  const D = 86400000, now = Date.UTC(2026, 11, 17, 12);
+  const at = (d) => now - d * D;
+  const b = (phone, days, extra = {}) => ({ phone, name: phone, start_ms: at(days), status: 'booked', service: 'ems', price: 30, ...extra });
+  const bookings = [
+    ...[3, 7, 11, 15, 19, 23, 27, 31, 35].map((d) => b('champ', d)),            // every 4 days, 9 times
+    ...[30, 34, 38, 42].map((d) => b('slip', d)),                                // every 4 days, last 30 days ago: 7.5× late → risk
+    ...[9, 13, 17].map((d) => b('lateish', d)),                                  // every 4 days, last 9 days ago: 2.25× → slipping
+    ...[2, 23, 44, 65].map((d) => b('monthly', d)),                              // every 3 weeks, on time
+    b('once', 40), b('fresh', 5), b('gone', 200), b('gone', 220),
+    b('ahead', 1), b('ahead', -3),                                               // has an hour ahead
+    b('champ', 1, { status: 'canceled' }), b('fresh', 2, { status: 'noshow' }),
+  ];
+  const g = growthStats({ bookings, now, clients: [{ phone: 'signed', name: 'Без час' }],
+    cards: [{ phone: 'monthly', status: 'active', items: JSON.stringify([{ count: 5 }]), uses: 4, valid_to: at(-40), paid: 100, activated_at: at(10) }],
+    services: [{ id: 'ems', name: 'EMS', tags: ['стягане'] }] });
+  const seg = (ph) => Object.entries(g.segments).find(([, v]) => v.list.some((x) => x.phone === ph))[0];
+  assert.equal(seg('champ'), 'champion'); assert.equal(seg('slip'), 'risk'); assert.equal(seg('lateish'), 'slipping');
+  assert.equal(seg('monthly'), 'loyal'); assert.equal(seg('once'), 'tried'); assert.equal(seg('fresh'), 'new');
+  assert.equal(seg('gone'), 'lost'); assert.equal(seg('ahead'), 'new'); assert.equal(seg('signed'), 'signed');
+  assert.equal(g.segments.loyal.list[0].rhythm, 21);
+  assert.equal(g.pulse.clients, 9); assert.equal(g.pulse.noshow30, 1);
+  assert.equal(g.pulse.revenue30, 30 * 14 + 100);                                // 14 visits in 30 days + the card paid 10 days ago
+  assert.deepEqual(g.cardEnd.map((x) => x.phone), ['monthly']);                  // 1 hour left
+  assert.ok(g.actions.length <= 3 && g.actions.every((a) => a.phones.length === a.count && a.offer.title));
+  assert.ok(g.actions.some((a) => a.id === 'cardEnd'));
+  assert.equal(g.tags['стягане'] >= 3, true);
+  assert.equal(segmentOf({ visits: 0, next: 0 }, now), 'signed');
+  // through the API: tags kept from the fixed list only; admin/growth needs the admin; read again, the same (kept)
+  const tok = (await api('POST', 'admin/login', { studio: 'twocal', pin: '33333' })).d.token;
+  const st = (await api('GET', 'admin/state?studio=twocal', null, H(tok))).d.settings;
+  st.services[0].tags = ['стягане', 'измислен', 'стягане', 'сила'];
+  const saved = (await api('POST', 'admin/settings', { studio: 'twocal', settings: st }, H(tok))).d.settings;
+  assert.deepEqual(saved.services[0].tags, ['стягане', 'сила']);
+  assert.equal((await api('GET', 'admin/growth?studio=twocal')).status, 401);
+  const r = await api('GET', 'admin/growth?studio=twocal', null, H(tok));
+  assert.equal(r.status, 200); assert.ok(r.d.pulse.clients > 0); assert.ok(r.d.segments.new && r.d.services.find((x) => x.id === 'ems').tags.includes('сила'));
+  assert.deepEqual((await api('GET', 'admin/growth?studio=twocal', null, H(tok))).d.at, r.d.at);
 });
 
 console.log(`\n${passed} проверки минаха`);

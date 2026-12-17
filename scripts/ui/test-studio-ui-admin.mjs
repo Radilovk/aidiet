@@ -172,6 +172,22 @@ await step('banner: removed and saved', async () => {
   await saveAll();
   if ((stored().banners || []).length) throw new Error('banner still there');
 });
+await step('service icon: a square PNG 512×512, saved with the service', async () => {
+  if (!(await page.evaluate(() => document.querySelector('#svc-list').closest('details').open))) await page.click('summary:has-text("Услуги")');
+  const row = page.locator('#svc-list .svc-ed[data-id=ems]');
+  if (!(await row.locator('details.svc-pg').evaluate((d) => d.open))) await row.locator('summary:has-text("Страница на услугата")').click();
+  await row.locator('[data-svc-photo="3"]').setInputFiles(file('i.png'));
+  await page.waitForSelector('.ied .ied-frame canvas'); await page.click('.ied [data-ie=ok]'); await page.waitForSelector('.ied', { state: 'detached' });
+  await page.waitForSelector('#svc-list .svc-ed[data-id=ems] .svc-icr .svc-ph-it.has');
+  const v = (stored().services || []).find((x) => x.id === 'ems').icon;
+  if (!v) throw new Error('no icon in the settings');
+  const raw = store.get('studio:img:burgas:svc:ems:3'); const b = raw instanceof Uint8Array ? raw : Buffer.from(raw);
+  if (!(b[0] === 0x89 && b[1] === 0x50)) throw new Error('not a PNG');
+  const w = b.readUInt32BE ? b.readUInt32BE(16) : new DataView(b.buffer, b.byteOffset).getUint32(16);
+  if (w !== 512) throw new Error('width ' + w);
+  await saveAll();
+  if (!(stored().services || []).find((x) => x.id === 'ems').icon) throw new Error('the icon lost on Save');
+});
 await step('AI editor: the whole service page in one go — parts filled, cleaned, «Върни» undoes', async () => {
   if (!(await page.evaluate(() => document.querySelector('#svc-list').closest('details').open))) await page.click('summary:has-text("Услуги")');
   const row = page.locator('#svc-list .svc-ed[data-id=ems]');
@@ -199,6 +215,55 @@ await step('AI helper: one field («За нас») — «Подобри», clean
   await page.waitForFunction(() => document.querySelector('#t-about').value.includes('центъра'));
   if ((await ta.inputValue()).includes('**')) throw new Error('markdown left');
   if (!/About us/.test(aiPrompt)) throw new Error('the field is not named to the model');
+});
+await step('service tags: «За какво е» — picked, saved with the service', async () => {
+  if (await page.isVisible('#s-undo').catch(() => false)) await page.click('#s-undo');
+  await page.click('[data-tab=today]'); await page.click('[data-tab=settings]');   // a fresh settings page
+  await page.click('summary:has-text("Услуги")');
+  const row = page.locator('#svc-list .svc-ed[data-id=ems]');
+  if (!(await row.locator('.tag-pick').isVisible())) await row.locator('summary:has-text("Страница на услугата")').click();
+  await row.locator('.tag-c[data-tag="стягане"]').click(); await row.locator('.tag-c[data-tag="сила"]').click();
+  if ((await row.locator('.tag-c[data-tag="сила"]').getAttribute('aria-pressed')) !== 'true') throw new Error('not pressed');
+  await saveAll();
+  const t = (stored().services || []).find((x) => x.id === 'ems').tags;
+  if (JSON.stringify(t) !== JSON.stringify(['стягане', 'сила'])) throw new Error('tags: ' + JSON.stringify(t));
+});
+await step('Растеж: pulse, what to do today → Оферти with the group and a draft; a group opens its list', async () => {
+  // a year of visits: regulars, one who came once, one slipping behind their rhythm
+  const D = 864e5, now = Date.now();
+  let i = 0;
+  const visit = (phone, name, days, svc = 'ems') => {
+    const id = 'gb' + (++i), t = now - days * D;
+    db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, created_at, changed_at) VALUES (?, 'burgas', ?, ?, 'booked', ?, ?, ?, ?)").run(id, t, t + 20 * 6e4, phone, name, t, t);
+    db.prepare("INSERT INTO booking_meta (booking_id, studio_id, service, service_name, price) VALUES (?, 'burgas', ?, '', 25)").run(id, svc);
+  };
+  for (const d of [2, 6, 10, 14, 18, 22, 26, 30, 34]) visit('+359888000001', 'Мария Петрова', d);
+  for (const d of [3, 10, 17, 24]) visit('+359888000002', 'Иван Колев', d, 'lymph');
+  for (const d of [20, 24, 28]) visit('+359888000003', 'Петя Ангелова', d);
+  for (const d of [12, 16, 20]) visit('+359888000005', 'Георги Димов', d);
+  visit('+359888000004', 'Никола Стоев', 35);
+  visit('+359888000006', 'Деница Илиева', 4);
+  await page.click('[data-tab=growth]');
+  await page.waitForSelector('.g-pulse');
+  if (!(await page.isVisible('.g-act'))) throw new Error('no actions');
+  await page.screenshot({ path: `${OUT}/a-growth.png` });
+  await page.evaluate(() => { document.getElementById('adm').scrollTop = 1e5; });
+  await page.screenshot({ path: `${OUT}/a-growth-2.png` });
+  await page.emulateMedia({ colorScheme: 'dark' }); await page.screenshot({ path: `${OUT}/a-growth-dark.png` }); await page.evaluate(() => { document.getElementById('adm').scrollTop = 0; }); await page.emulateMedia({ colorScheme: 'light' });
+  const act = page.locator('.g-act').first();
+  const n = Number((await act.locator('.chip').innerText()).match(/\d+/)[0]);
+  await act.locator('[data-gsend]').click();
+  await page.waitForSelector('.sheet #pd-title');
+  if (!(await page.inputValue('#pd-title'))) throw new Error('no draft title');
+  await page.waitForFunction((k) => /Избрани: (\d+)/.test(document.querySelector('.sheet').innerText) && Number(document.querySelector('.sheet').innerText.match(/Избрани: (\d+)/)[1]) === k, n);
+  await page.screenshot({ path: `${OUT}/a-growth-send.png` });
+  await page.click('.sheet [data-close]');
+  await page.waitForSelector('.sheet', { state: 'detached' }).catch(() => {});
+  await page.click('[data-gseg=champion]');
+  await page.waitForSelector('.sheet .g-row');
+  if (!(await page.innerText('.sheet')).includes('Мария Петрова')) throw new Error('champion list');
+  await page.screenshot({ path: `${OUT}/a-growth-group.png` });
+  await page.click('.sheet [data-close]');
 });
 console.log('page errors:', errors.length ? errors : 'none');
 await browser.close();

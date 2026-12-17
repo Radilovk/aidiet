@@ -14,7 +14,9 @@ const root = path.join(__dirname, '..');
 const svg = fs.readFileSync(path.join(root, 'brand/xbody-logo.svg'), 'utf8').replace(/<!--[\s\S]*?-->\s*/, '');
 const jobs = [
   // file, canvas, logo size, background (null = transparent)
-  ['assets/icon-foreground.png', 1024, 653, null],
+  // 62.5%: the word XBODY well inside the visible part (66–72 of 108 dp), a little air at its ends; the launcher
+  // background is the same red, so no white ring under any mask (patch-android.py takes off @capacitor/assets' inset)
+  ['assets/icon-foreground.png', 1024, 640, null],
 ];
 
 (async () => {

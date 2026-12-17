@@ -16,6 +16,7 @@ import { pushTo, pushReady, apnsReady, fcmReady, pushDevices, savePushToken, for
 export { fcmSetup } from './push.js';
 import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
+import { adminGrowth } from './growth.js';
 import { normalizeNutriInput, nutritionFor, basicNutri } from './nutrition.js';
 import { saveActivity, activityForBookings, activityOf, forgetActivity, toTablet } from './activity.js';
 import { cardsOf, pickCards, useCard, releaseCard, cardOfBookings, cardSkips, cardSkip, clientCardRequest, clientCardGuarantee, clientCardCancel, adminCards, adminCard, adminCardSell, forgetCards } from './cards.js';
@@ -595,7 +596,7 @@ async function servePicture(env, ctx, request, url, path, id) {
   let key = '';
   if (path === 'logo') key = `studio:logo:${id}`;
   else if (path === 'card-photo') { if (/^[a-z0-9-]{1,24}$/.test(q('card'))) key = `studio:cardimg:${id}:${q('card')}`; }
-  else if (['banner', 'svc'].includes(q('kind')) && /^[a-z0-9-]{1,24}$/.test(q('id')) && /^[0-2]$/.test(q('n') || '0')) key = `studio:img:${id}:${q('kind')}:${q('id')}:${q('n') || '0'}`;
+  else if (['banner', 'svc'].includes(q('kind')) && /^[a-z0-9-]{1,24}$/.test(q('id')) && /^[0-3]$/.test(q('n') || '0')) key = `studio:img:${id}:${q('kind')}:${q('id')}:${q('n') || '0'}`;   // svc n=3: its icon
   if (!key) return new Response('', { status: 404, headers: CORS });
   if (path === 'image' && q('o') === '1') {   // the original + its framing, as JSON (the admin's editor; rare, never cached)
     const v = await readPicture(env, key + ':o');
@@ -945,7 +946,8 @@ async function handleMine(env, studio, b) {
     cards: await cardsOf(env, studio, client.phone),   // also when the studio no longer sells that card: it is still the client's
     noAsk: st.cards.length ? await cardSkips(env, studio, client.phone) : [],   // the services the client said "no card" for
     // the gifts and offers too, when asked: one request (one token check) on opening instead of two — `inbox` stays for the rest
-    ...(b.inbox ? { inbox: await clientInbox(env, studio, client.phone) } : {}),
+    // a failure there never takes the hours with it: without `inbox` the app asks for it on its own later
+    ...(b.inbox ? await clientInbox(env, studio, client.phone).then((inbox) => ({ inbox }), (e) => { console.error('[studio] inbox with mine failed:', e && e.message); return {}; }) : {}),
   });
 }
 
@@ -1578,7 +1580,7 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
   if (path === 'image') {   // { kind: 'banner' | 'svc', id, n, dataUrl } — a banner at the top, a photo of a service (like the logo; no SVG)
     const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ''));
     const kind = String(b.kind || ''), id = String(b.id || ''), n = kind === 'svc' ? Math.round(Number(b.n)) : 0;
-    if (!m || m[2].length > 760000 || !['banner', 'svc'].includes(kind) || !/^[a-z0-9-]{1,24}$/.test(id) || !(n >= 0 && n < 3)) return err('photo');
+    if (!m || m[2].length > 760000 || !['banner', 'svc'].includes(kind) || !/^[a-z0-9-]{1,24}$/.test(id) || !(n >= 0 && n < (kind === 'svc' ? 4 : 3))) return err('photo');   // svc n=3: the service's icon
     const bytes = b64bytes(m[2]);
     if (sniffType(bytes) !== m[1]) return err('photo');   // the bytes must be the picture they say they are
     await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}`, bytes);   // raw bytes: served without decoding
@@ -1608,6 +1610,7 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     }
     const svc = st.services.find((x) => x.id === id);
     if (!svc) return json({ v });   // a service not saved yet: its photo waits for it
+    if (n === 3) return json({ v, settings: await saveSettings(env, studio, { ...st, services: st.services.map((x) => (x.id === id ? { ...x, icon: v } : x)) }) });
     const photos = [...svc.photos]; while (photos.length < n) photos.push(0); photos[n] = v;
     return json({ v, settings: await saveSettings(env, studio, { ...st, services: st.services.map((x) => (x.id === id ? { ...x, photos } : x)) }) });
   }
@@ -1732,6 +1735,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       const sub = path.slice(6);
       if (sub === 'login' && request.method === 'POST') return (await limit('STUDIO_LOGIN')) || (await handleLogin(env, studio, body));
       if (!(await adminStudio(env, request, studio))) return err('unauthorized', 401);
+      if (sub === 'growth' && request.method === 'GET') return json(await adminGrowth(env, studio));
       if (sub === 'ai-text' && request.method === 'POST') return (await limit('STUDIO_AI')) || (await handleAiText(studio, body));
       return await handleAdmin(env, ctx, studio, request, sub, body, url);
     }

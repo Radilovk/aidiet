@@ -58,6 +58,9 @@ const svcs = [{ id: 'ems', name: 'EMS тренировка', minutes: 20, price:
   { id: 'lymph', name: 'Лимфодренаж', minutes: 30, price: 30, about: 'Лекота в краката' }];
 await call('POST', 'admin/settings', { studio: 'burgas', settings: { ...JSON.parse(db.prepare("SELECT settings FROM studios WHERE id='burgas'").get().settings), services: svcs, social: { web: 'https://example.com', instagram: 'https://instagram.com/x', viber: '+359888123456' }, texts: { hero: '20 минути EMS = 90 минути класическа тренировка.', message: 'Носете удобни дрехи и вода.', about: 'Студио за EMS тренировки в центъра на Бургас.' } } }, A);
 await call('POST', 'admin/image', { studio: 'burgas', kind: 'svc', id: 'ems', n: 0, dataUrl: await jpg('#d32f2f', '#6a1b9a', 900, 'EMS') }, A);
+// the second service has its own icon (a PNG, clear background): a white lightning on a round green field
+const iconPng = await pg0.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.fillStyle = '#2e7d32'; g.beginPath(); g.arc(256, 256, 240, 0, 7); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.moveTo(290, 70); g.lineTo(150, 290); g.lineTo(250, 290); g.lineTo(220, 450); g.lineTo(360, 220); g.lineTo(260, 220); g.closePath(); g.fill(); return c.toDataURL('image/png'); });
+await call('POST', 'admin/image', { studio: 'burgas', kind: 'svc', id: (JSON.parse(db.prepare("SELECT settings FROM studios WHERE id='burgas'").get().settings).services[1] || {}).id || 'x', n: 3, dataUrl: iconPng }, A);
 await call('POST', 'admin/image', { studio: 'burgas', kind: 'banner', id: 'b1', dataUrl: await jpg('#d32f2f', '#ff8a65') }, A);
 await call('POST', 'admin/image', { studio: 'burgas', kind: 'banner', id: 'b2', dataUrl: await jpg('#1565c0', '#26a69a') }, A);
 const st = JSON.parse(db.prepare("SELECT settings FROM studios WHERE id='burgas'").get().settings);
@@ -115,7 +118,7 @@ for (const scheme of ['light', 'dark']) {
   await p.click('summary:has-text("Услуги")');
   await p.locator('.svc-ed[data-id=ems] .svc-pg > summary').click();
   await p.locator('.svc-ed[data-id=ems] .svc-pg').scrollIntoViewIfNeeded(); await p.waitForTimeout(600); await sh('6-admin-service-page');
-  await p.locator('.svc-ed[data-id=ems] .svc-ph').scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await sh('6b-admin-service-photos');
+  await p.locator('.svc-ed[data-id=ems] .svc-ph:not(.svc-icr .svc-ph)').scrollIntoViewIfNeeded(); await p.waitForTimeout(400); await sh('6b-admin-service-photos');
   await ctx.close();
 }
 await browser.close();

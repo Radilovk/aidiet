@@ -100,5 +100,6 @@
       "minutes": 45,
       "price": 0
     }
-  ]
+  ],
+  "guestBrowse": true
 }

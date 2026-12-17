@@ -52,6 +52,31 @@ a { color: var(--brand); }
 .mine li:first-child { border-top: 0; }
 .mine .when { flex: 1; }
 .mine .when small { display: block; color: var(--muted); font-size: 12px; }
+.g-hero { margin: 4px 0 12px; } .g-hero h3 { margin: 0 0 2px; font-size: 24px; }
+.g-pulse { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 18px; }
+.g-k { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 1px; }
+.g-k b { font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; } .g-k span { font-size: 13px; color: var(--text); } .g-k small { font-size: 12px; color: var(--muted); }
+.gd { font-style: normal; font-weight: 600; } .gd.up { color: var(--ok); } .gd.dn { color: var(--bad); }
+.g-acts { display: flex; flex-direction: column; gap: 8px; margin: 0 0 18px; }
+.g-act { display: flex; gap: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; }
+.g-act-n { flex: none; width: 28px; height: 28px; border-radius: 50%; background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); font-weight: 700; display: grid; place-items: center; font-size: 14px; }
+.g-act-b { flex: 1; min-width: 0; } .g-act-b > b { display: block; margin-top: 3px; } .g-act-b p { margin: 2px 0 8px; }
+.g-act .row { flex-wrap: nowrap; } .g-act .row > * { flex: none; width: auto; } .g-act .btn { white-space: nowrap; }
+.g-act .chip .i { width: 12px; height: 12px; vertical-align: -2px; margin-right: 3px; }
+.g-bar { display: flex; height: 10px; border-radius: 99px; overflow: hidden; gap: 2px; margin: 0 0 10px; } .g-bar i { min-width: 4px; }
+.g-segs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0 0 8px; }
+.g-seg { position: relative; text-align: left; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 10px 10px 10px 12px; font: inherit; color: var(--text); cursor: pointer; display: flex; flex-direction: column; min-height: 70px; }
+.g-seg i { position: absolute; top: 12px; right: 10px; width: 8px; height: 8px; border-radius: 50%; } .g-seg b { font-size: 20px; } .g-seg span { font-size: 12px; color: var(--muted); line-height: 1.25; }
+.g-svcs { padding: 4px 14px; } .g-svc { padding: 10px 0; border-bottom: 1px solid var(--line); } .g-svc:last-child { border: 0; }
+.g-svc-t { display: flex; flex-direction: column; } .g-svc-bar { height: 6px; border-radius: 99px; background: var(--soft); margin: 6px 0 0; overflow: hidden; } .g-svc-bar i { display: block; height: 100%; background: var(--brand); border-radius: 99px; }
+.g-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; } .g-tags span { font-size: 11.5px; padding: 2px 8px; border-radius: 99px; background: var(--soft); color: var(--muted); }
+.g-dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 8px; vertical-align: 1px; }
+.g-list { display: flex; flex-direction: column; max-height: 52vh; overflow: auto; margin: 4px 0 10px; }
+.g-row { display: flex; justify-content: space-between; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--line); } .g-row > div:first-child { display: flex; flex-direction: column; min-width: 0; } .g-row-r { text-align: right; flex: none; }
+@media (min-width: 1024px) { .g-pulse { grid-template-columns: repeat(4, 1fr); } .g-segs { grid-template-columns: repeat(5, 1fr); } }
+.tag-pick { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 12px; }
+.tag-c { border: 1px solid var(--line); background: transparent; color: var(--muted); border-radius: 99px; padding: 6px 12px; font: inherit; font-size: 13px; cursor: pointer; min-height: 32px; transition: background .15s, color .15s, border-color .15s; }
+.tag-c.on { background: var(--brand); border-color: var(--brand); color: #fff; }
 .chip { display: inline-block; padding: 2px 8px; border-radius: 99px; background: var(--soft); font-size: 12px; color: var(--muted); }
 .chip.ok { color: var(--ok); } .chip.bad { color: var(--bad); } .chip.warn { color: var(--warn); }
 
@@ -165,6 +190,7 @@ body.has-bar .fab { bottom: calc(92px + env(safe-area-inset-bottom)); }
 .pay { min-height: 56px; margin: 14px 0 4px; }
 
 /* admin */
+@media (max-width: 1023px) { .adm .tabs { padding-left: 2px; padding-right: 2px; } .adm .tabs button { font-size: 10.5px; letter-spacing: -.02em; white-space: nowrap; overflow: hidden; text-overflow: clip; } }   /* seven tabs on a phone: every word whole */
 .adm { position: fixed; inset: 0; z-index: 30; background: var(--bg); overflow: auto; padding-top: env(safe-area-inset-top); padding-bottom: calc(110px + env(safe-area-inset-bottom)); }
 .adm-top { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); }
 .adm-top .wrap { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
@@ -285,6 +311,13 @@ label.f input[type=color]::-webkit-color-swatch { border: 0; border-radius: 10px
 .svc-line svg { flex: none; width: 16px; height: 16px; color: var(--brand); }
 .svc-ed { display: grid; grid-template-columns: 1fr 62px 72px 28px 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .svc-ed input { min-width: 0; }
+.svc-ed > input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--soft); color: var(--text); font: inherit; font-size: 16px; }
+.svc-ed > input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(var(--brand-rgb), .16); }
+.svc-ed > input[type=number] { padding: 0 8px; text-align: center; }
+/* a service's own icon: drawn as uploaded (its clear corners stay clear), not on the coloured tile */
+:has(> img.own) { background: none !important; box-shadow: none !important; } img.own { object-fit: contain !important; }
+.svc-icr { display: flex; align-items: center; gap: 12px; margin: 12px 0 6px; } .svc-icr .svc-ph { flex: none; width: 84px; margin: 0; display: block; }
+.svc-icr .svc-ph-it { width: 84px; aspect-ratio: 1; } .svc-icr .svc-ph-it img { object-fit: contain; } .svc-icr p { margin: 0; }
 .svc-ed select[data-f=cal] { grid-column: 1 / -1; margin: -2px 0 8px; font-size: 14px; }
 .svc-pg { grid-column: 1 / -1; margin: 0 0 10px; } .svc-pg summary { font-size: 14px; cursor: pointer; padding: 4px 0; }
 .svc-ph { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -1603,7 +1636,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const svcMeta = (x) => `${x.minutes} мин${x.price ? ' · ' + money(x.price) : ''}`;
   const svcPhoto = (x, n = 0) => (x && x.photos && x.photos[n] ? `${API}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(x.id)}&n=${n}&v=${x.photos[n]}` : '');
   const svcHasPage = (x) => Boolean(x && (x.about || x.text || x.effects || (x.faq || []).length || (x.photos || []).some(Boolean)));
-  const svcThumb = (x) => (svcPhoto(x) ? `<img alt="" src="${esc(svcPhoto(x))}&t=1">` : ic('spark'));   // the small copy (≈ 10 KB, not 150)
+  const svcIcon = (x) => (x && x.icon ? `${API}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(x.id)}&n=3&v=${x.icon}` : '');
+  // the service's own icon (a square the admin uploads), else the small copy of its first photo (≈ 10 KB, not 150), else a spark
+  const svcThumb = (x) => (svcIcon(x) ? `<img class="own" alt="" src="${esc(svcIcon(x))}">` : svcPhoto(x) ? `<img alt="" src="${esc(svcPhoto(x))}&t=1">` : ic('spark'));
   /* the booking card: „Изберете услуга и запазете час“, the service (a tap: the list, each with its own page), „Повече“ = its page */
   function renderServices() {
     const list = (cfg && cfg.services) || [];
@@ -3606,7 +3641,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <h2>${esc(cfg.brand.name)} · admin</h2><button class="btn mini sec" id="a-out">Изход</button></div></div>
       <div class="wrap" id="a-body"><p class="muted">Зареждане…</p></div>
       <nav class="tabs"><button data-tab="today"><b>${ic('cal')}</b>График</button><button data-tab="clients"><b>${ic('users')}</b>Клиенти</button>
-      <button data-tab="codes"><b>${ic('ticket')}</b>Кодове</button><button data-tab="cards"><b>${ic('card')}</b>Карти</button><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
+      <button data-tab="codes"><b>${ic('ticket')}</b>Кодове</button><button data-tab="cards"><b>${ic('card')}</b>Карти</button><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="growth"><b>${ic('chart')}</b>Растеж</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
     brandLogo($('a-logo'));
     root.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
@@ -3639,7 +3674,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (!adm) return;
     $('adm').querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === adm.tab));
     $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
-    ({ today: admToday, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, settings: admSettings })[adm.tab]();
+    ({ today: admToday, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, growth: admGrowth, settings: admSettings })[adm.tab]();
     if (adm.tab === 'settings') admIndex();
     aiWatch(); aiDeco(document); aiPage(document);
   }
@@ -4108,10 +4143,78 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       await aapi('POST', 'admin/promo-stop', { id: b.dataset.stop }); toast('Спряно'); admPromos();
     }; });
   }
-  async function promoSheet() {
+  /* ── Растеж (the owner only): the clients by their own rhythm, what to do today, the groups and the services.
+     Statistics from the server (admin/growth, no AI, kept until a booking changes); the send goes through Оферти. ── */
+  const GSEG = [['champion', 'Най-верни', '#2e7d32'], ['loyal', 'Редовни', '#43a047'], ['active', 'Активни', '#7cb342'], ['new', 'Нови', '#1e88e5'],
+    ['slipping', 'Изостават', '#f9a825'], ['risk', 'В риск', '#ef6c00'], ['tried', 'Пробвали, не се върнали', '#8e24aa'], ['lost', 'Загубени', '#9e9e9e'], ['signed', 'Записани, без час', '#78909c']];
+  async function admGrowth() {
+    const body = $('a-body');
+    if (!adm.growth || Date.now() - adm.growthAt > 5 * 60000) {
+      body.innerHTML = '<p class="muted">Смятане…</p>';
+      const r = await aapi('GET', 'admin/growth');
+      if (r.status !== 200) { body.innerHTML = '<p class="err">Не успях да заредя данните. Опитайте пак.</p>'; return; }
+      adm.growth = r.d; adm.growthAt = Date.now();
+    }
+    if (adm.tab !== 'growth') return;
+    const g = adm.growth, p = g.pulse, cur = (adm.state.settings.currency || 'EUR');
+    const delta = (a, b) => (b < 5 ? '' : `<em class="gd ${a >= b ? 'up' : 'dn'}">${a >= b ? '▲' : '▼'} ${Math.abs(Math.round(((a - b) / b) * 100))}%</em>`);
+    if (!p.clients) {
+      body.innerHTML = `<div class="g-hero"><h3>Растеж</h3><p class="muted">Щом клиентите започнат да си запазват часове, тук ще видите кой идва редовно, кой изостава и какво да направите днес.</p></div>`;
+      return;
+    }
+    const segs = GSEG.filter(([k]) => g.segments[k] && g.segments[k].count);
+    const maxSvc = Math.max(1, ...g.services.map((x) => x.visits30));
+    body.innerHTML = `<div class="g-hero"><h3>Растеж</h3><p class="small muted">Последните 12 месеца · всеки клиент спрямо собствения си ритъм</p></div>
+      <div class="g-pulse">
+        <div class="g-k"><b>${p.active}</b><span>активни клиенти</span><small>от ${p.clients}</small></div>
+        <div class="g-k"><b>${p.back2 == null ? '—' : p.back2 + '%'}</b><span>идват втори път</span><small>${p.back2Of ? `от ${p.back2Of} нови` : 'още няма данни'}</small></div>
+        <div class="g-k"><b>${p.visits30}</b><span>посещения за 30 дни</span><small>${delta(p.visits30, p.visitsPrev) || '&nbsp;'}</small></div>
+        <div class="g-k"><b>${money(p.revenue30)}</b><span>приход за 30 дни</span><small>${delta(p.revenue30, p.revenuePrev) || '&nbsp;'}</small></div>
+      </div>
+      ${g.actions.length ? `<p class="sec-title">Днес да направите</p><div class="g-acts">${g.actions.map((a, i) => `<div class="g-act">
+        <div class="g-act-n">${i + 1}</div><div class="g-act-b"><b>${esc(a.title)}</b><p class="small muted">${esc(a.text)}</p>
+        <div class="row" style="align-items:center;gap:8px"><span class="chip">${ic('users')}${a.count} ${a.count === 1 ? 'клиент' : 'клиенти'}</span>
+        <button class="btn mini" type="button" data-gsend="${i}">${ic('gift')}Изпрати оферта</button></div></div></div>`).join('')}</div>` : ''}
+      <p class="sec-title">Групи</p>
+      <div class="g-bar" aria-hidden="true">${segs.map(([k, , c]) => `<i style="flex:${g.segments[k].count};background:${c}"></i>`).join('')}</div>
+      <div class="g-segs">${segs.map(([k, n, c]) => `<button type="button" class="g-seg" data-gseg="${k}"><i style="background:${c}"></i><b>${g.segments[k].count}</b><span>${n}</span></button>`).join('')}</div>
+      <details class="hint"><summary>${ic('info')}<span>Как се разпределят</span></summary><p class="small muted">Ритъмът е обичайният интервал между посещенията на всеки клиент. Изостава, който закъснява над 1,6 пъти спрямо него; в риск — над 3 пъти; загубен — без посещение над 90 дни. Най-верни: 8+ посещения, 6 от тях в последните 3 месеца.</p></details>
+      ${g.services.length ? `<p class="sec-title" style="margin-top:18px">Услуги · 30 дни</p><div class="card g-svcs">${g.services.map((x) => `<div class="g-svc">
+        <div class="g-svc-t"><b>${esc(x.name)}</b><span class="small muted">${x.visits30} посещ. · ${money(x.revenue30)}${x.again != null ? ` · ${x.again}% се връщат` : ''}</span></div>
+        <div class="g-svc-bar"><i style="width:${Math.round((x.visits30 / maxSvc) * 100)}%"></i></div>
+        ${x.tags && x.tags.length ? `<div class="g-tags">${x.tags.map((t) => `<span>${esc(t)}</span>`).join('')}</div>` : ''}</div>`).join('')}</div>
+        ${g.services.some((x) => x.tags && x.tags.length) ? '' : '<p class="small muted">Отбележете за какво е всяка услуга (Настройки → Услуги → Страница на услугата) — така групите и офертите ще се свързват с интересите на клиентите.</p>'}` : ''}`;
+    body.onclick = (e) => {
+      const s = e.target.closest('[data-gsend]');
+      if (s) { const a = g.actions[Number(s.dataset.gsend)]; promoSheet({ kind: a.offer.kind, title: a.offer.title, body: a.offer.text, phones: a.phones }); return; }
+      const sg = e.target.closest('[data-gseg]'); if (sg) growthGroup(sg.dataset.gseg);
+    };
+  }
+  function growthGroup(k) {
+    const seg = adm.growth.segments[k], [, n, c] = GSEG.find((x) => x[0] === k);
+    const ago = (d) => (d == null ? 'без посещение' : d === 0 ? 'днес' : d === 1 ? 'вчера' : `преди ${d} дни`);
+    const draft = { champion: ['gift', 'Благодарим ви', 'Благодарим, че сте с нас. При следващото посещение ви чака малък подарък.'],
+      loyal: ['gift', 'Подарък за постоянството', 'Благодарим за постоянството. При следващото посещение ви чака подарък.'],
+      active: ['news', 'Ново в студиото', ''], new: ['offer', 'Добре дошли', 'Радваме се, че сте при нас. Следващото ви посещение е с отстъпка.'],
+      slipping: ['news', 'Липсвате ни', 'Отдавна не сме се виждали. Имаме свободни часове тази седмица — запазете си.'],
+      risk: ['gift', 'Подарък за вас', 'Приготвихме ви подарък при следващото посещение. Запазете си час.'],
+      tried: ['offer', 'Второто посещение е с отстъпка', 'Радваме се, че ни пробвахте. Второто ви посещение е с отстъпка — запазете си час.'],
+      lost: ['gift', 'Подарък, за да се видим пак', 'Отдавна не сте идвали. При следващото посещение ви чака подарък.'],
+      signed: ['offer', 'Първото посещение е с отстъпка', 'Направихте профил — първото ви посещение е с отстъпка. Изберете си час.'] }[k];
+    sheet(`<h3><i class="g-dot" style="background:${c}"></i>${esc(n)} · ${seg.count}</h3>
+      <div class="g-list">${seg.list.map((x) => `<div class="g-row"><div><b>${esc(x.name || '—')}</b><span class="small muted">${esc(x.phone)}</span></div>
+        <div class="g-row-r small muted">${x.visits ? `${x.visits} посещ. · ${ago(x.since)}` : ago(null)}${x.rhythm ? `<br>на ${x.rhythm} дни` : ''}${x.next ? `<br><span style="color:var(--ok)">има час</span>` : ''}</div></div>`).join('')}</div>
+      ${seg.count > seg.list.length ? `<p class="small muted">Показани са първите ${seg.list.length}.</p>` : ''}
+      <div class="acts"><button class="btn" data-go="g-send">${ic('gift')}Изпрати оферта на групата</button><button class="btn quiet" data-close>Затвори</button></div>`, (e) => {
+      if (!e.target.closest('[data-go=g-send]')) return;
+      closeSheet();
+      promoSheet({ kind: draft[0], title: draft[1], body: draft[2], phones: seg.list.map((x) => x.phone) });
+    });
+  }
+  async function promoSheet(pre = {}) {   // pre: { kind, title, body, phones } — from Растеж, the group and a draft ready
     if (!adm.clients) { const r = await aapi('GET', 'admin/clients'); adm.clients = (r.d && r.d.clients) || []; }
     const codes = (adm.state.codes || []).filter((c) => c.active && !(c.valid_to && c.valid_to < Date.now()) && c.uses_left !== 0);
-    const d = { kind: 'gift', title: '', body: '', action: codes.length ? 'code' : 'book', code: codes[0] ? codes[0].code : '', aud: 'all', f: {}, phones: [], q: '',
+    const d = { kind: pre.kind || 'gift', title: pre.title || '', body: pre.body || '', action: codes.length && (pre.kind || 'gift') === 'gift' ? 'code' : 'book', code: codes[0] ? codes[0].code : '', aud: pre.phones ? 'phones' : 'all', f: {}, phones: (pre.phones || []).slice(), q: '',
       popup: true, push: false, days: 7, n: null, pushN: 0 };
     const chip = (attr, v, on, label, dis) => `<button type="button" class="xchip" ${attr}="${esc(v)}" aria-pressed="${on}"${dis ? ' disabled' : ''}>${label}</button>`;
     const kindHtml = () => `<div class="pk-tiles">${PKIND.map(([k, n, icon]) => `<button type="button" class="pk pm-${k}" data-kind="${k}" aria-pressed="${d.kind === k}"><span class="pm-dot">${ic(icon)}</span>${n}</button>`).join('')}</div>`;
@@ -4151,8 +4254,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const draw = () => { morph($('pd-kind'), kindHtml()); morph($('pd-dyn'), dynHtml()); };
     const titles = { gift: 'Подарък от нас', offer: 'Специална оферта', news: 'Ново в студиото' };
     sheet(`<h3>Ново съобщение</h3><div id="pd-kind">${kindHtml()}</div>
-      <label class="f">Заглавие<input id="pd-title" maxlength="60" placeholder="${titles.gift}"></label>
-      <label class="f">Текст<textarea id="pd-body" maxlength="300" style="min-height:84px" placeholder="напр. Втората тренировка тази седмица е подарък — с кода по-долу."></textarea></label>
+      <label class="f">Заглавие<input id="pd-title" maxlength="60" placeholder="${titles[d.kind]}" value="${esc(d.title)}"></label>
+      <label class="f">Текст<textarea id="pd-body" maxlength="300" style="min-height:84px" placeholder="напр. Втората тренировка тази седмица е подарък — с кода по-долу.">${esc(d.body)}</textarea></label>
       <div id="pd-dyn">${dynHtml()}</div>
       <p class="err" id="pd-err"></p>
       <div class="acts"><button class="btn" data-go="pd-send">${ic('check')}Изпрати</button><button class="btn quiet" data-close>Откажи</button></div>`, async (e) => {
@@ -4365,6 +4468,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('svc-list').onclick = async (e) => {
       const x = e.target.closest('[data-svc-rm]'); if (x) { x.closest('.svc-ed').remove(); dirty(true); return; }
       if (e.target.closest('[data-up]')) { moveUp(e.target.closest('.svc-ed')); return; }
+      const tg = e.target.closest('.tag-c'); if (tg) { const on = tg.classList.toggle('on'); tg.setAttribute('aria-pressed', on); dirty(true); return; }
       const fa = e.target.closest('[data-faq-add]'); if (fa) { const l = fa.previousElementSibling; l.insertAdjacentHTML('beforeend', faqRow({})); l.lastElementChild.querySelector('input').focus(); dirty(true); return; }
       const fr = e.target.closest('[data-faq-rm]'); if (fr) { fr.closest('.faq-ed').remove(); dirty(true); return; }
       const a = e.target.closest('[data-ph]'); if (!a) return;
@@ -4374,8 +4478,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (d) setSvcPhoto(row, n, d.v);
     };
     const upImg = async (src, body2, crop, again) => {   // again: framed from the kept original — it is not sent back   // the editor (banner 2:1, a service's photo 4:3 — as they are shown), then up at once
-      const ban = body2.kind === 'banner';
-      const ed = await editImage({ src, crop, ratio: ban ? [2, 1] : [4, 3], out: ban ? [1200, 600] : [1200, 900], thumb: ban ? null : [320, 240] });
+      const ban = body2.kind === 'banner', icon = body2.kind === 'svc' && body2.n === 3;   // a service's icon: a square, PNG (its clear background kept)
+      const ed = await editImage(icon ? { src, crop, ratio: [1, 1], out: [512, 512], png: true, enh: false, fit: true }
+        : { src, crop, ratio: ban ? [2, 1] : [4, 3], out: ban ? [1200, 600] : [1200, 900], thumb: ban ? null : [320, 240] });
       if (!ed) return null;
       const r = await aapi('POST', 'admin/image', { ...body2, dataUrl: ed.dataUrl, thumb: ed.thumb || undefined, crop: ed.crop, ...(again ? { keepOrig: true } : { orig: ed.orig }) });
       if (r.status !== 200) { toast('Снимката не се качи.'); return null; }
@@ -4389,7 +4494,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     };
     const setSvcPhoto = (row, n, v) => {   // keep the row's photo list and its tile in step
       const pg = row.querySelector('.svc-pg'), ph = JSON.parse(pg.dataset.photos || '[]');
-      while (ph.length < n) ph.push(0); ph[n] = v; pg.dataset.photos = JSON.stringify(ph);
+      if (n === 3) pg.dataset.icon = String(v || 0);
+      else { while (ph.length < n) ph.push(0); ph[n] = v; pg.dataset.photos = JSON.stringify(ph); }
       row.querySelector(`.svc-ph-it[data-n="${n}"]`).outerHTML = svcPhTile(row.dataset.id, n, v);
     };
     $('svc-list').onchange = async (e) => {   // a service's photo: the editor, then up at once, kept in its row
@@ -4487,19 +4593,24 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       toast('Запазено ✓');
     };
   }
+  /* what a service is for (the same list as growth.js SERVICE_TAGS): groups, interests and offers go by it */
+  const SVC_TAGS = ['отслабване', 'стягане', 'сила', 'гръб', 'релакс', 'енергия', 'кожа', 'хранене', 'възстановяване', 'леко', 'интензивно'];
   function svcEdRow(x, cals) {
     return `<div class="svc-ed" data-id="${esc(x.id)}"><input data-f="name" value="${esc(x.name)}" placeholder="напр. EMS тренировка" maxlength="60">
       <input data-f="min" type="number" min="10" max="240" value="${esc(x.minutes)}"><input data-f="price" type="number" min="0" step="0.01" value="${esc(x.price)}">
       <button class="link mv" type="button" data-up aria-label="По-нагоре">${ic('up')}</button><button class="link" type="button" data-svc-rm aria-label="Махни">×</button>
       <select data-f="cal" aria-label="Календар" data-v="${esc(x.calendar || '')}" class="${cals && cals.length > 1 ? '' : 'hidden'}">${calOpts(cals || [], x.calendar)}</select>
-      <details class="svc-pg" data-photos="${esc(JSON.stringify(x.photos || []))}"><summary>Страница на услугата</summary>
+      <details class="svc-pg" data-photos="${esc(JSON.stringify(x.photos || []))}" data-icon="${Number(x.icon) || 0}"><summary>Страница на услугата</summary>
+        <p class="f-lab">За какво е</p>
+        <div class="tag-pick" role="group" aria-label="За какво е">${SVC_TAGS.map((t) => `<button type="button" class="tag-c${(x.tags || []).includes(t) ? ' on' : ''}" data-tag="${t}" aria-pressed="${(x.tags || []).includes(t)}">${t}</button>`).join('')}</div>
         <label class="f">Кратко (един ред под името)<input data-f="about" maxlength="160" value="${esc(x.about || '')}"></label>
         <label class="f">Описание<textarea data-f="text" rows="5" maxlength="4000">${esc(x.text || '')}</textarea></label>
         <label class="f">Ефекти (по един на ред)<textarea data-f="effects" rows="4" maxlength="2000">${esc(x.effects || '')}</textarea></label>
         <p class="f-lab">Чести въпроси</p>
         <div class="faq-list">${(x.faq || []).map(faqRow).join('')}</div>
         <button class="btn sec mini" type="button" data-faq-add>＋ Въпрос</button>
-        ${x.id ? `<div class="svc-ph">${[0, 1, 2].map((n) => svcPhTile(x.id, n, x.photos && x.photos[n])).join('')}</div>
+        ${x.id ? `<div class="svc-icr"><div class="svc-ph">${svcPhTile(x.id, 3, x.icon)}</div><p class="small muted"><b style="color:var(--text)">Икона</b> в списъка с услугите<br>квадратна, PNG с прозрачен фон</p></div>
+        <div class="svc-ph">${[0, 1, 2].map((n) => svcPhTile(x.id, n, x.photos && x.photos[n])).join('')}</div>
         <p class="small muted">До 3 снимки, изрязват се до 4 : 3 (1200 × 900); първата се показва в списъка с услугите.</p>` : '<p class="small muted">Снимките — след като запазите услугата.</p>'}
       </details></div>`;
   }
@@ -4511,13 +4622,13 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return v
       ? `<div class="svc-ph-it has" data-n="${n}"><button type="button" class="svc-ph-img" data-ph="edit" aria-label="Нагласи снимка ${n + 1}"><img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(id)}&n=${n}&v=${v}&t=1"><span class="ph-ed">${ic('crop')}</span></button>
         <button type="button" class="svc-ph-x" data-ph="rm" aria-label="Махни снимка ${n + 1}">×</button></div>`
-      : `<label class="svc-ph-it" data-n="${n}"><span>${ic('plus')}${n ? 'Снимка' : 'Основна'}</span><input type="file" accept="image/*" data-svc-photo="${n}" hidden></label>`;
+      : `<label class="svc-ph-it" data-n="${n}"><span>${ic('plus')}${n === 3 ? 'Икона' : n ? 'Снимка' : 'Основна'}</span><input type="file" accept="image/*" data-svc-photo="${n}" hidden></label>`;
   }
   /* the service's page fields from its row (the photos stay as uploaded) */
   function svcPage(r) {
     const v = (k) => r.querySelector(`[data-f=${k}]`).value.trim();
     const faq = [...r.querySelectorAll('.faq-ed')].map((e) => ({ q: e.querySelector('[data-q]').value.trim(), a: e.querySelector('[data-a]').value.trim() })).filter((q) => q.q && q.a);
-    return { about: v('about'), text: v('text'), effects: v('effects'), faq, photos: JSON.parse(r.querySelector('.svc-pg').dataset.photos || '[]') };
+    return { about: v('about'), text: v('text'), effects: v('effects'), faq, tags: [...r.querySelectorAll('.tag-c.on')].map((b) => b.dataset.tag), photos: JSON.parse(r.querySelector('.svc-pg').dataset.photos || '[]'), icon: Number(r.querySelector('.svc-pg').dataset.icon) || 0 };
   }
   /* a social link as typed — «@name», «name», «site.com/…» or a full address — becomes a full https address */
   function socUrl(v, base) {
