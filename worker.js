@@ -13198,6 +13198,115 @@ function publicSettings(st, version, hasStripe2, now = Date.now()) {
   return { ...rest, version, cardPay: Boolean(hasStripe2), card: hasStripe2 && st.guarantee !== "none", calendar: Boolean(google.calendarId), notice: live ? notice : null };
 }
 
+// studio-platform/ai-text.js
+var AI_FIELDS = {
+  about: {
+    max: 600,
+    where: `the studio's "About us" section, inside "\u0418\u043D\u0444\u043E\u0440\u043C\u0430\u0446\u0438\u044F" in the mobile app and on the studio web page`,
+    goal: "introduce the studio: what it offers, for whom, what makes it different, a warm invitation",
+    form: "1\u20133 short paragraphs, plain prose"
+  },
+  terms: {
+    max: 12e3,
+    where: "the rules the client reads and accepts before the first booking (app and web)",
+    goal: "clear, fair booking rules: booking, cancelling and moving in time, being late, not showing up, payment, health notes",
+    form: "numbered points, one rule per point, short sentences; legal clarity, polite and neutral, never threatening",
+    strict: true
+  },
+  notice: {
+    max: 300,
+    where: "a banner at the very top of the app and the web page, read at a glance",
+    goal: "one important, practical piece of news (closed tomorrow, changed hours)",
+    form: "1\u20132 short sentences, the key fact (date, time) first"
+  },
+  promo: {
+    max: 300,
+    where: "a pop-up message in the app and a phone notification to clients who agreed to offers",
+    goal: "a gift, a discount or news that makes the client want to come; one clear call to action",
+    form: "1\u20133 short sentences, friendly and concrete; no ALL CAPS, at most one emoji"
+  },
+  card: {
+    max: 1200,
+    where: "the description of a prepaid card / package in the app's card shop",
+    goal: "what the card includes, for whom it suits, why it pays off",
+    form: "2\u20134 short sentences or a short list; numbers exactly as given"
+  },
+  svcAbout: {
+    max: 160,
+    where: "one line under the service name in the service picker of the app and the web page",
+    goal: "the single strongest benefit of the service",
+    form: "one line, no full stop at the end, under 90 characters if possible"
+  },
+  svcText: {
+    max: 4e3,
+    where: "the service's own page in the app and on the web (opened from the service picker)",
+    goal: "explain the service: what happens, how it works, how long, for whom, what to expect, what to bring",
+    form: "short paragraphs (2\u20135), each one idea; plain prose, easy to scan on a phone"
+  },
+  svcEffects: {
+    max: 2e3,
+    where: "a list of effects on the service's page, each line shown with a tick",
+    goal: "the benefits a client can expect",
+    form: "one effect per line, 3\u20137 lines, each 2\u20137 words, no bullets or numbers, no full stops"
+  },
+  faq: {
+    max: 1200,
+    where: 'an answer in "\u0427\u0435\u0441\u0442\u0438 \u0432\u044A\u043F\u0440\u043E\u0441\u0438" (FAQ) of the app and the web page',
+    goal: "answer the question directly and helpfully",
+    form: "the answer first, then 1\u20132 sentences of detail"
+  }
+};
+var clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+function aiTextPrompt(settings, b) {
+  const f = AI_FIELDS[b.field];
+  const s2 = settings || {};
+  const cur = s2.currency || "EUR";
+  const services = (s2.services || []).slice(0, 12).map((x) => `- ${clip(x.name, 60)} \xB7 ${x.minutes || ""} min \xB7 ${x.price ? x.price + " " + cur : "price not set"}${x.about ? " \xB7 " + clip(x.about, 120) : ""}`).join("\n");
+  const near = (Array.isArray(b.near) ? b.near : []).slice(0, 12).map((p) => `- ${clip(p && p.label, 60)}: ${clip(p && p.value, 300)}`).filter((l) => !/: $/.test(l)).join("\n");
+  const text3 = String(b.text || "").slice(0, f.max * 2).trim();
+  const task = text3 ? "Rewrite the owner's text below so it reads well: grammatically flawless Bulgarian, correct punctuation and typography (\u201E\u2026\u201C quotes, \u2013 dash, non-breaking units like \u201E20 \u043C\u0438\u043D\u201C), well ordered, representative and warm. Keep every fact, number, name, price, date and promise exactly; do not add facts, prices, guarantees or medical claims that are not given. If it is already good, change little." : "Write a first draft for this field from the business context below. Use only facts given here (names, durations, prices, address); where a fact is missing, write around it \u2014 never invent numbers, prices, dates or medical claims.";
+  return `You are the copywriter of a fitness / wellness studio. Output language: Bulgarian (formal "\u0412\u0438\u0435" to the client, capitalised in direct address only where natural).
+TASK: ${task}
+
+THE FIELD
+- Shown: ${f.where}
+- Purpose: ${f.goal}
+- Form: ${f.form}
+- Hard limit: ${f.max} characters${f.strict ? "\n- These are rules the client accepts: precise, unambiguous, no marketing language." : ""}
+
+THE BUSINESS
+- Studio: ${clip(s2.brand && s2.brand.name, 80)}${s2.brand && s2.brand.tagline ? " \u2014 " + clip(s2.brand.tagline, 160) : ""}
+- Address: ${clip(s2.address, 200) || "not given"}
+- Services:
+${services || "- none yet"}
+${s2.texts && s2.texts.about && b.field !== "about" ? `- About the studio: ${clip(s2.texts.about, 600)}
+` : ""}${near ? `THE SURROUNDING FIELDS (the same form, what this text belongs to)
+${near}
+` : ""}
+STYLE: modern, calm and confident, like a premium app in 2026; short sentences; no clich\xE9s (\u201E\u0443\u043D\u0438\u043A\u0430\u043B\u0435\u043D\u201C, \u201E\u043D\u0435\u0432\u0435\u0440\u043E\u044F\u0442\u0435\u043D\u201C), no exclamation marks in a row, no hashtags, no markdown (no **, #, bullets unless the form asks for lines). Gender-neutral wording toward the client.
+
+${text3 ? `THE OWNER'S TEXT
+"""
+${text3}
+"""
+` : ""}Answer with the final text only \u2014 no quotes around it, no comments.`;
+}
+function cleanAiText(field, out) {
+  const f = AI_FIELDS[field];
+  let t = String(out || "").replace(/\r/g, "").trim();
+  t = t.replace(/^```[a-z]*\n?|```$/g, "").replace(/\*\*(.+?)\*\*/g, "$1").replace(/^#+\s*/gm, "").trim();
+  if (/^["„“].*["“”]$/s.test(t) && !/["„“]/.test(t.slice(1, -1))) t = t.slice(1, -1).trim();
+  if (field === "svcEffects") t = t.split("\n").map((l) => l.replace(/^\s*(?:[-•*✓✔]|\d+[.)])\s*/, "").replace(/[.;]\s*$/, "").trim()).filter(Boolean).slice(0, 10).join("\n");
+  if (field === "svcAbout") t = t.split("\n")[0].replace(/\.\s*$/, "");
+  t = t.replace(/\n{3,}/g, "\n\n");
+  if (t.length > f.max) {
+    const cut = t.slice(0, f.max);
+    const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("\n"));
+    t = (end > f.max * 0.6 ? cut.slice(0, end + 1) : cut).trim();
+  }
+  return t;
+}
+
 // studio-platform/slots.js
 var offsetFmt = /* @__PURE__ */ new Map();
 function tzOffset(tz, ms2) {
@@ -16032,6 +16141,17 @@ async function backfillCalendar(env, studio, st) {
   }
   return added;
 }
+async function handleAiText(studio, b) {
+  if (!AI_FIELDS[b.field]) return err("field");
+  if (!aiHook) return err("ai", 503);
+  try {
+    const text3 = cleanAiText(b.field, await aiHook(aiTextPrompt(studio.settings, b), "text"));
+    return text3 ? json({ text: text3 }) : err("ai", 502);
+  } catch (e) {
+    console.warn("[studio] ai-text failed:", e && e.message);
+    return err(e && e.message === "budget" ? "budget" : "ai", 503);
+  }
+}
 async function handleAdmin(env, ctx, studio, request, path3, b, url) {
   if (path3 === "state") return adminState(env, studio);
   if (path3 === "settings") {
@@ -16395,6 +16515,7 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
       const sub = path3.slice(6);
       if (sub === "login" && request.method === "POST") return await limit2("STUDIO_LOGIN") || await handleLogin(env, studio, body);
       if (!await adminStudio(env, request, studio)) return err("unauthorized", 401);
+      if (sub === "ai-text" && request.method === "POST") return await limit2("STUDIO_AI") || await handleAiText(studio, body);
       return await handleAdmin(env, ctx, studio, request, sub, body, url);
     }
     if (request.method !== "POST") return err("not_found", 404);
@@ -91484,7 +91605,7 @@ var PENDING_KEY = "plan_review_pending";
 var SEVERITIES = /* @__PURE__ */ new Set(["critical", "major", "minor"]);
 var reviewKey = (id) => `plan_review:${id}`;
 var firedKey = (id) => `plan_review_fired:${id}`;
-var clip = (v, n) => String(v == null ? "" : v).slice(0, n);
+var clip2 = (v, n) => String(v == null ? "" : v).slice(0, n);
 var GUIDE = `\u041F\u0440\u0435\u0433\u043B\u0435\u0436\u0434\u0430\u0448 \u0445\u0440\u0430\u043D\u0438\u0442\u0435\u043B\u0435\u043D \u043F\u043B\u0430\u043D \u043D\u0430 Nutriin, \u043F\u0440\u0435\u0434\u0438 \u0434\u0430 \u0441\u0442\u0438\u0433\u043D\u0435 \u0434\u043E \u043A\u043B\u0438\u0435\u043D\u0442\u0430. \u041F\u0440\u0438 "ok" \u0438\u043B\u0438 "fix" \u043F\u043B\u0430\u043D\u044A\u0442 \u0441\u0442\u0438\u0433\u0430 \u0434\u043E
 \u043A\u043B\u0438\u0435\u043D\u0442\u0430 \u0432\u0435\u0434\u043D\u0430\u0433\u0430 (\u0431\u0435\u0437 \u0440\u0438\u0441\u043A\u043E\u0432 \u043F\u0440\u043E\u0444\u0438\u043B), \u0431\u0435\u0437 \u0434\u0440\u0443\u0433 \u043F\u0440\u0435\u0433\u043B\u0435\u0434 \u2014 \u0437\u0430\u0442\u043E\u0432\u0430 \u043F\u0440\u0438 \u0432\u0441\u044F\u043A\u043E \u0441\u044A\u043C\u043D\u0435\u043D\u0438\u0435 \u0437\u0430 \u0431\u0435\u0437\u043E\u043F\u0430\u0441\u043D\u043E\u0441\u0442: "stop".
 \u041F\u0438\u0448\u0435\u0448 \u043D\u0430 \u0435\u043A\u0438\u043F\u0430, \u043D\u0430 \u0431\u044A\u043B\u0433\u0430\u0440\u0441\u043A\u0438: \u043A\u0440\u0430\u0442\u043A\u043E, \u043A\u043E\u043D\u043A\u0440\u0435\u0442\u043D\u043E, \u0441 \u043C\u044F\u0441\u0442\u043E (\u0434\u0435\u043D, \u0445\u0440\u0430\u043D\u0435\u043D\u0435). \u041D\u0435 \u043F\u0438\u0448\u0435\u0448 \u043D\u0430 \u043A\u043B\u0438\u0435\u043D\u0442\u0430.
@@ -91725,11 +91846,11 @@ async function applyChanges(c, changes, reconcile) {
   }
   if (reconcile && copy.plan?.weekPlan) await reconcile(copy.plan, copy.answers);
   const diff = [
-    ...swaps.map(({ ch, path: path3, before: b, after }) => ({ op: "swap", path: path3, reason: clip(ch.reason, 800), before: b, after })),
+    ...swaps.map(({ ch, path: path3, before: b, after }) => ({ op: "swap", path: path3, reason: clip2(ch.reason, 800), before: b, after })),
     ...list4.filter((ch) => ch.op !== "swap").map((ch, i) => ({
       op: ch.op,
       path: patches[i].path,
-      reason: clip(ch.reason, 800),
+      reason: clip2(ch.reason, 800),
       before: valueAt(before, patches[i].path) ?? null,
       after: ch.op === "remove" ? null : patches[i].value
     }))
@@ -91798,13 +91919,13 @@ async function runPlanReview(env, { clientId, planUpdatedAt }, { reconcile, addS
   const declined = !result;
   const findings = (declined ? [] : result.findings || []).slice(0, MAX_FINDINGS).map((f) => ({
     severity: SEVERITIES.has(f?.severity) ? f.severity : "minor",
-    where: clip(f?.where, 120),
-    issue: clip(f?.issue, 800),
-    fix: clip(f?.fix, 800)
+    where: clip2(f?.where, 120),
+    issue: clip2(f?.issue, 800),
+    fix: clip2(f?.fix, 800)
   })).filter((f) => f.issue);
   let verdict = declined ? "stop" : ["ok", "fix", "stop"].includes(result.verdict) ? result.verdict : "stop";
   if (verdict === "fix" && !applied) verdict = "stop";
-  const summary = declined ? message.stop_reason === "refusal" ? "\u041F\u0440\u0435\u0433\u043B\u0435\u0434\u044A\u0442 \u043D\u0435 \u043C\u043E\u0436\u0430 \u0434\u0430 \u0441\u0435 \u043D\u0430\u043F\u0440\u0430\u0432\u0438 (\u043C\u043E\u0434\u0435\u043B\u044A\u0442 \u043E\u0442\u043A\u0430\u0437\u0430). \u041D\u0443\u0436\u043D\u0430 \u0435 \u0440\u044A\u0447\u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430." : "\u041F\u0440\u0435\u0433\u043B\u0435\u0434\u044A\u0442 \u043F\u0440\u0435\u043A\u044A\u0441\u043D\u0430 (\u0442\u0432\u044A\u0440\u0434\u0435 \u0434\u044A\u043B\u044A\u0433 \u043E\u0442\u0433\u043E\u0432\u043E\u0440). \u041D\u0443\u0436\u043D\u0430 \u0435 \u0440\u044A\u0447\u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430." : clip(result.summary, 2e3) + (applyError ? ` \u041F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u0442\u0435 \u043F\u0440\u043E\u043C\u0435\u043D\u0438 \u043D\u0435 \u0441\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0438\u0445\u0430 (${clip(applyError, 200)}) \u2014 \u043E\u043F\u0438\u0441\u0430\u043D\u0438 \u0441\u0430 \u0432 \u0437\u0430\u0431\u0435\u043B\u0435\u0436\u043A\u0438\u0442\u0435.` : "");
+  const summary = declined ? message.stop_reason === "refusal" ? "\u041F\u0440\u0435\u0433\u043B\u0435\u0434\u044A\u0442 \u043D\u0435 \u043C\u043E\u0436\u0430 \u0434\u0430 \u0441\u0435 \u043D\u0430\u043F\u0440\u0430\u0432\u0438 (\u043C\u043E\u0434\u0435\u043B\u044A\u0442 \u043E\u0442\u043A\u0430\u0437\u0430). \u041D\u0443\u0436\u043D\u0430 \u0435 \u0440\u044A\u0447\u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430." : "\u041F\u0440\u0435\u0433\u043B\u0435\u0434\u044A\u0442 \u043F\u0440\u0435\u043A\u044A\u0441\u043D\u0430 (\u0442\u0432\u044A\u0440\u0434\u0435 \u0434\u044A\u043B\u044A\u0433 \u043E\u0442\u0433\u043E\u0432\u043E\u0440). \u041D\u0443\u0436\u043D\u0430 \u0435 \u0440\u044A\u0447\u043D\u0430 \u043F\u0440\u043E\u0432\u0435\u0440\u043A\u0430." : clip2(result.summary, 2e3) + (applyError ? ` \u041F\u0440\u0435\u0434\u043B\u043E\u0436\u0435\u043D\u0438\u0442\u0435 \u043F\u0440\u043E\u043C\u0435\u043D\u0438 \u043D\u0435 \u0441\u0435 \u043F\u0440\u0438\u043B\u043E\u0436\u0438\u0445\u0430 (${clip2(applyError, 200)}) \u2014 \u043E\u043F\u0438\u0441\u0430\u043D\u0438 \u0441\u0430 \u0432 \u0437\u0430\u0431\u0435\u043B\u0435\u0436\u043A\u0438\u0442\u0435.` : "");
   const review = {
     clientId,
     planUpdatedAt: c.planUpdatedAt || null,
@@ -94300,7 +94421,8 @@ var RATE_LIMIT = {
   STUDIO_BOOK: { maxRequests: 10, windowSec: 600 },
   // studio platform: card guarantee + booking
   STUDIO_MANAGE: { maxRequests: 30, windowSec: 600 },
-  // studio platform: my hours, cancel, move, a code
+  STUDIO_AI: { maxRequests: 40, windowSec: 3600 },
+  // studio admin: "Подобри" / "Напиши" over a text field (Gemini)  // studio platform: my hours, cancel, move, a code
   STUDIO_VERIFY: { maxRequests: 5, windowSec: 3600 },
   // studio platform: a Viber login code
   STUDIO_LOGIN: { maxRequests: 10, windowSec: 900 },
@@ -107703,6 +107825,7 @@ var worker_entry_default = {
       // The answer is cached for 30 days per kind of person, so the two calls are rare.
       ai: async (prompt, kind) => {
         if (!await budgetOk(env, "free")) throw new Error("budget");
+        if (kind === "text") return callGemini2(env, prompt, STUDIO_NUTRI_MODEL, 4e3, false, "low", 0.5);
         return callGemini2(env, prompt, STUDIO_NUTRI_MODEL, 3e3, true, kind === "proof" ? "low" : "medium", kind === "proof" ? 0.1 : 0.4);
       }
     });

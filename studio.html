@@ -1112,6 +1112,19 @@ body.ied-on { overflow: hidden; }
   .sheet::before { display: none; }
 }
 .adm-idx { display: none; } .adm details.sec { scroll-margin-top: 80px; }
+.ai-bar { display: flex; justify-content: flex-end; gap: 6px; margin: 0 0 6px; }
+.ai-lab { position: relative; } .ai-lt { display: block; min-height: 22px; padding-right: 118px; } .ai-lab > .ai-bar { position: absolute; top: -5px; right: 0; margin: 0; }
+.ai-btn, .ai-undo { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 11px; border: 0; border-radius: 14px; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: transform .15s ease, opacity .2s ease; }
+.ai-btn { color: #fff; background: linear-gradient(135deg, #7c4dff, #d81b60 55%, #ff7043); box-shadow: 0 4px 14px rgba(124, 77, 255, .28); }
+.ai-btn .i { width: 15px; height: 15px; } .ai-btn:active, .ai-undo:active { transform: scale(.94); } .ai-btn:disabled { opacity: .75; cursor: progress; }
+.ai-undo { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.ai-busy { background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, #7c4dff 14%, transparent) 50%, transparent 70%) !important;
+  background-size: 250% 100% !important; animation: ai-sh 1.2s linear infinite; }
+@keyframes ai-sh { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.ai-done { box-shadow: 0 0 0 2px #7c4dff !important; transition: box-shadow .6s ease; }
+.svc-ed .ai-bar, .faq-ed .ai-bar { grid-column: 1 / -1; }
+@media (prefers-reduced-motion: reduce) { .ai-busy { animation: none; } }
 body.has-tbar { padding-bottom: calc(var(--tabh) + 24px); }
 body.has-tbar .back { bottom: var(--tabh); }
 body.has-tbar .sheet { max-height: calc(100vh - var(--tabh) - 24px); }
@@ -3605,6 +3618,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
     ({ today: admToday, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, settings: admSettings })[adm.tab]();
     if (adm.tab === 'settings') admIndex();
+    aiWatch(); aiDeco(document);
   }
   /* desktop: the settings' contents beside them — a click opens that section and brings it into view (hidden on a phone) */
   function admIndex() {
@@ -4493,6 +4507,73 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return `<div class="lk-ed"><input data-f="t" value="${esc(l.title || '')}" placeholder="Заглавие, напр. Чести въпроси" maxlength="40"><input data-f="u" value="${esc(l.url || '')}" inputmode="url" autocapitalize="none" placeholder="адрес (връзка)"><button class="link" type="button" data-lk-rm aria-label="Махни">×</button></div>`;
   }
   /* a long explanation goes behind (i): a short label stays, the text opens on a tap (QUALITY_RULES: explanations behind (i)) */
+  /* ── the AI text helper over the admin's longer texts: "Напиши" on an empty field (a draft from the studio's data),
+     "Подобри" over the owner's own text. The server knows the field (where it is shown, its form) and the studio
+     (services, prices, address); the fields around it go along (the service's name, the card's price…). "Върни" undoes. ── */
+  const AI_SEL = [['#t-about', 'about'], ['#t-terms', 'terms'], ['#nt-text', 'notice'], ['#pd-body', 'promo'], ['#kd-text', 'card'],
+    ['.svc-ed [data-f="about"]', 'svcAbout'], ['.svc-ed [data-f="text"]', 'svcText'], ['.svc-ed [data-f="effects"]', 'svcEffects'], ['.faq-ed [data-a]', 'faq']];
+  function aiNear(el) {
+    const out = [];
+    const add = (label, value) => { if (value && String(value).trim()) out.push({ label, value: String(value).trim().slice(0, 300) }); };
+    const svc = el.closest('.svc-ed');
+    if (svc) {
+      const v = (f) => (svc.querySelector(`[data-f="${f}"]`) || {}).value || '';
+      add('Service name', v('name')); add('Duration, min', v('min')); add('Price', v('price') && `${v('price')} ${(adm.state.settings.currency || 'EUR')}`);
+      if (el.dataset.f !== 'about') add('One-line summary', v('about'));
+      if (el.dataset.f !== 'text') add('Description', v('text'));
+      return out;
+    }
+    const faq = el.closest('.faq-ed');
+    if (faq) { add('The question', (faq.querySelector('[data-q]') || {}).value); return out; }
+    const box = el.closest('.sheet, details.sec') || document;
+    const kind = box.querySelector('.pk[aria-pressed="true"]'); if (kind) add('Kind of message', kind.textContent);
+    box.querySelectorAll('label.f').forEach((l) => {
+      const f = l.querySelector('input:not([type=file]):not([type=checkbox]), select, textarea');
+      if (!f || f === el || f.type === 'password') return;
+      const val = f.tagName === 'SELECT' ? (f.selectedOptions[0] || {}).textContent : f.value;
+      add((l.firstChild && l.firstChild.textContent || '').trim(), val);
+    });
+    return out.slice(0, 12);
+  }
+  function aiDeco(root) {
+    if (!adm || !root || !root.querySelectorAll) return;
+    AI_SEL.forEach(([sel, field]) => root.querySelectorAll(sel).forEach((el) => {
+      if (el.dataset.ai || el.readOnly) return;
+      el.dataset.ai = field;
+      const bar = document.createElement('div'); bar.className = 'ai-bar';
+      bar.innerHTML = `<button type="button" class="ai-btn"><svg class="i" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l1.9 5.1 5.1 1.9-5.1 1.9L12 16.5l-1.9-5.1L5 9.5l5.1-1.9z"/><path d="M18.5 14l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" opacity=".7"/></svg><span></span></button><button type="button" class="ai-undo hidden">Върни</button>`;
+      const lab = el.closest('label');
+      if (lab) {   // on the label's own line, at the right; the label points at its field, so a tap on the button stays the button's
+        if (!el.id) el.id = 'ai-f' + (++aiN);
+        lab.htmlFor = el.id; lab.classList.add('ai-lab');
+        if (lab.firstChild && lab.firstChild.nodeType === 3) { const t = document.createElement('span'); t.className = 'ai-lt'; lab.insertBefore(t, lab.firstChild); t.appendChild(t.nextSibling); }
+        lab.insertBefore(bar, lab.firstChild.nextSibling);
+      } else el.parentNode.insertBefore(bar, el);
+      const btn = bar.querySelector('.ai-btn'), undo = bar.querySelector('.ai-undo'), lbl = btn.querySelector('span');
+      const label = () => { lbl.textContent = el.value.trim() ? 'Подобри' : 'Напиши'; };
+      label(); el.addEventListener('input', label);
+      const put = (v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+      btn.onclick = async () => {
+        if (btn.disabled) return;
+        haptic(); btn.disabled = true; el.classList.add('ai-busy'); lbl.textContent = el.value.trim() ? 'Подобрявам…' : 'Пиша…';
+        const r = await aapi('POST', 'admin/ai-text', { field, text: el.value, near: aiNear(el) }).catch(() => ({ status: 0 }));
+        btn.disabled = false; el.classList.remove('ai-busy');
+        if (r.status === 200 && r.d && r.d.text) {
+          el._aiPrev = el.value; put(r.d.text); undo.classList.remove('hidden'); haptic('ok');
+          el.classList.add('ai-done'); setTimeout(() => el.classList.remove('ai-done'), 900);
+        } else toast(r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Много заявки — опитайте след малко.' : 'AI не отговори. Опитайте пак.');
+        label();
+      };
+      undo.onclick = () => { if (el._aiPrev == null) return; put(el._aiPrev); el._aiPrev = null; undo.classList.add('hidden'); };
+    }));
+  }
+  let aiObs = null, aiN = 0;
+  function aiWatch() {   // the admin's screens and its sheets (cards, offers) are drawn later: decorate what appears
+    if (aiObs) return;
+    let q = false;
+    aiObs = new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; aiDeco(document); }); });
+    aiObs.observe(document.body, { childList: true, subtree: true });
+  }
   function admHints(root) {
     root.querySelectorAll('details.sec p.small.muted').forEach((p) => {
       if (p.textContent.trim().length < 70 || p.closest('.hint')) return;

@@ -43,11 +43,15 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.route('https://aidiet.radilov-k.workers.dev/**', async (route) => {
   const rq = route.request();
-  const r = await handleStudioApi(new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: ['GET', 'HEAD'].includes(rq.method()) ? undefined : rq.postData() }), env, { waitUntil() {} });
+  const r = await handleStudioApi(new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: ['GET', 'HEAD'].includes(rq.method()) ? undefined : rq.postData() }), env, { waitUntil() {} }, { ai: fakeAi });
   const headers = {}; r.headers.forEach((v, k) => { headers[k] = v; });
   await route.fulfill({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()) });
 });
 let fails = 0;
+// the AI helper's model, faked: keeps the prompt, answers with a fixed text
+let aiPrompt = '';
+async function fakeAi(prompt, kind) { aiPrompt = prompt; if (kind !== 'text') throw new Error('kind ' + kind); return '**EMS тренировката** трае 20 минути.\n\n\n\nПодходяща е за всеки.'; }
+
 const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, e.message.split('\n')[0]); await page.screenshot({ path: `${OUT}/fail-${name.replace(/\W+/g, '_')}.png` }); } };
 
 
@@ -162,6 +166,25 @@ await step('banner: removed and saved', async () => {
   await page.click('#bn-list [data-bn-rm]');
   await saveAll();
   if ((stored().banners || []).length) throw new Error('banner still there');
+});
+await step('AI helper: "Напиши" on an empty service text — the service and the field go to the model, «Върни» undoes', async () => {
+  if (!(await page.evaluate(() => document.querySelector('#svc-list').closest('details').open))) await page.click('summary:has-text("Услуги")');
+  const row = page.locator('#svc-list .svc-ed[data-id=ems]');
+  await row.locator('summary:has-text("Страница на услугата")').click();
+  const ta = row.locator('[data-f="text"]');
+  await ta.fill('');
+  const btn = row.locator('.svc-pg .ai-bar').nth(1).locator('.ai-btn');
+  if ((await btn.textContent()).trim() !== 'Напиши') throw new Error('label: ' + await btn.textContent());
+  await btn.click();
+  await page.waitForFunction(() => document.querySelector('.svc-ed[data-id=ems] [data-f="text"]').value.includes('20 минути'));
+  const v = await ta.inputValue();
+  if (v.includes('**') || /\n{3}/.test(v)) throw new Error('not cleaned: ' + JSON.stringify(v));
+  if (!/EMS/.test(aiPrompt) || !/service's own page/.test(aiPrompt) || !/Write a first draft/.test(aiPrompt)) throw new Error('prompt lacks the context');
+  if (!(await page.locator('#adm.dirty').count())) throw new Error('no Save bar after the AI text');
+  await row.locator('.ai-undo:visible').click();
+  if ((await ta.inputValue()) !== '') throw new Error('undo did not restore');
+  await ta.fill('ems е яко');
+  if ((await btn.textContent()).trim() !== 'Подобри') throw new Error('label after typing');
 });
 console.log('page errors:', errors.length ? errors : 'none');
 await browser.close();
