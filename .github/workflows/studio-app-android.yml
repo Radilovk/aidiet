@@ -60,7 +60,7 @@ jobs:
         run: |
           npx cap add android
           npx @capacitor/assets generate --android --assetPath assets \
-            --iconBackgroundColor '#ffffff' --iconBackgroundColorDark '#ffffff' \
+            --iconBackgroundColor '#f20019' --iconBackgroundColorDark '#f20019' \
             --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#ffffff'
           python3 scripts/patch-android.py
           npx cap sync android

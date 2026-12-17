@@ -285,6 +285,13 @@ label.f input[type=color]::-webkit-color-swatch { border: 0; border-radius: 10px
 .svc-line svg { flex: none; width: 16px; height: 16px; color: var(--brand); }
 .svc-ed { display: grid; grid-template-columns: 1fr 62px 72px 28px 28px; gap: 6px; align-items: center; margin-bottom: 6px; }
 .svc-ed input { min-width: 0; }
+.svc-ed > input { width: 100%; height: 44px; padding: 0 12px; border: 1px solid transparent; border-radius: 12px; background: var(--soft); color: var(--text); font: inherit; font-size: 16px; }
+.svc-ed > input:focus { outline: none; border-color: var(--brand); box-shadow: 0 0 0 4px rgba(var(--brand-rgb), .16); }
+.svc-ed > input[type=number] { padding: 0 8px; text-align: center; }
+/* a service's own icon: drawn as uploaded (its clear corners stay clear), not on the coloured tile */
+:has(> img.own) { background: none !important; box-shadow: none !important; } img.own { object-fit: contain !important; }
+.svc-icr { display: flex; align-items: center; gap: 12px; margin: 12px 0 6px; } .svc-icr .svc-ph { flex: none; width: 84px; margin: 0; display: block; }
+.svc-icr .svc-ph-it { width: 84px; aspect-ratio: 1; } .svc-icr .svc-ph-it img { object-fit: contain; } .svc-icr p { margin: 0; }
 .svc-ed select[data-f=cal] { grid-column: 1 / -1; margin: -2px 0 8px; font-size: 14px; }
 .svc-pg { grid-column: 1 / -1; margin: 0 0 10px; } .svc-pg summary { font-size: 14px; cursor: pointer; padding: 4px 0; }
 .svc-ph { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
@@ -1603,7 +1610,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const svcMeta = (x) => `${x.minutes} мин${x.price ? ' · ' + money(x.price) : ''}`;
   const svcPhoto = (x, n = 0) => (x && x.photos && x.photos[n] ? `${API}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(x.id)}&n=${n}&v=${x.photos[n]}` : '');
   const svcHasPage = (x) => Boolean(x && (x.about || x.text || x.effects || (x.faq || []).length || (x.photos || []).some(Boolean)));
-  const svcThumb = (x) => (svcPhoto(x) ? `<img alt="" src="${esc(svcPhoto(x))}&t=1">` : ic('spark'));   // the small copy (≈ 10 KB, not 150)
+  const svcIcon = (x) => (x && x.icon ? `${API}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(x.id)}&n=3&v=${x.icon}` : '');
+  // the service's own icon (a square the admin uploads), else the small copy of its first photo (≈ 10 KB, not 150), else a spark
+  const svcThumb = (x) => (svcIcon(x) ? `<img class="own" alt="" src="${esc(svcIcon(x))}">` : svcPhoto(x) ? `<img alt="" src="${esc(svcPhoto(x))}&t=1">` : ic('spark'));
   /* the booking card: „Изберете услуга и запазете час“, the service (a tap: the list, each with its own page), „Повече“ = its page */
   function renderServices() {
     const list = (cfg && cfg.services) || [];
@@ -4374,8 +4383,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (d) setSvcPhoto(row, n, d.v);
     };
     const upImg = async (src, body2, crop, again) => {   // again: framed from the kept original — it is not sent back   // the editor (banner 2:1, a service's photo 4:3 — as they are shown), then up at once
-      const ban = body2.kind === 'banner';
-      const ed = await editImage({ src, crop, ratio: ban ? [2, 1] : [4, 3], out: ban ? [1200, 600] : [1200, 900], thumb: ban ? null : [320, 240] });
+      const ban = body2.kind === 'banner', icon = body2.kind === 'svc' && body2.n === 3;   // a service's icon: a square, PNG (its clear background kept)
+      const ed = await editImage(icon ? { src, crop, ratio: [1, 1], out: [512, 512], png: true, enh: false, fit: true }
+        : { src, crop, ratio: ban ? [2, 1] : [4, 3], out: ban ? [1200, 600] : [1200, 900], thumb: ban ? null : [320, 240] });
       if (!ed) return null;
       const r = await aapi('POST', 'admin/image', { ...body2, dataUrl: ed.dataUrl, thumb: ed.thumb || undefined, crop: ed.crop, ...(again ? { keepOrig: true } : { orig: ed.orig }) });
       if (r.status !== 200) { toast('Снимката не се качи.'); return null; }
@@ -4389,7 +4399,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     };
     const setSvcPhoto = (row, n, v) => {   // keep the row's photo list and its tile in step
       const pg = row.querySelector('.svc-pg'), ph = JSON.parse(pg.dataset.photos || '[]');
-      while (ph.length < n) ph.push(0); ph[n] = v; pg.dataset.photos = JSON.stringify(ph);
+      if (n === 3) pg.dataset.icon = String(v || 0);
+      else { while (ph.length < n) ph.push(0); ph[n] = v; pg.dataset.photos = JSON.stringify(ph); }
       row.querySelector(`.svc-ph-it[data-n="${n}"]`).outerHTML = svcPhTile(row.dataset.id, n, v);
     };
     $('svc-list').onchange = async (e) => {   // a service's photo: the editor, then up at once, kept in its row
@@ -4492,14 +4503,15 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <input data-f="min" type="number" min="10" max="240" value="${esc(x.minutes)}"><input data-f="price" type="number" min="0" step="0.01" value="${esc(x.price)}">
       <button class="link mv" type="button" data-up aria-label="По-нагоре">${ic('up')}</button><button class="link" type="button" data-svc-rm aria-label="Махни">×</button>
       <select data-f="cal" aria-label="Календар" data-v="${esc(x.calendar || '')}" class="${cals && cals.length > 1 ? '' : 'hidden'}">${calOpts(cals || [], x.calendar)}</select>
-      <details class="svc-pg" data-photos="${esc(JSON.stringify(x.photos || []))}"><summary>Страница на услугата</summary>
+      <details class="svc-pg" data-photos="${esc(JSON.stringify(x.photos || []))}" data-icon="${Number(x.icon) || 0}"><summary>Страница на услугата</summary>
         <label class="f">Кратко (един ред под името)<input data-f="about" maxlength="160" value="${esc(x.about || '')}"></label>
         <label class="f">Описание<textarea data-f="text" rows="5" maxlength="4000">${esc(x.text || '')}</textarea></label>
         <label class="f">Ефекти (по един на ред)<textarea data-f="effects" rows="4" maxlength="2000">${esc(x.effects || '')}</textarea></label>
         <p class="f-lab">Чести въпроси</p>
         <div class="faq-list">${(x.faq || []).map(faqRow).join('')}</div>
         <button class="btn sec mini" type="button" data-faq-add>＋ Въпрос</button>
-        ${x.id ? `<div class="svc-ph">${[0, 1, 2].map((n) => svcPhTile(x.id, n, x.photos && x.photos[n])).join('')}</div>
+        ${x.id ? `<div class="svc-icr"><div class="svc-ph">${svcPhTile(x.id, 3, x.icon)}</div><p class="small muted"><b style="color:var(--text)">Икона</b> в списъка с услугите<br>квадратна, PNG с прозрачен фон</p></div>
+        <div class="svc-ph">${[0, 1, 2].map((n) => svcPhTile(x.id, n, x.photos && x.photos[n])).join('')}</div>
         <p class="small muted">До 3 снимки, изрязват се до 4 : 3 (1200 × 900); първата се показва в списъка с услугите.</p>` : '<p class="small muted">Снимките — след като запазите услугата.</p>'}
       </details></div>`;
   }
@@ -4511,13 +4523,13 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return v
       ? `<div class="svc-ph-it has" data-n="${n}"><button type="button" class="svc-ph-img" data-ph="edit" aria-label="Нагласи снимка ${n + 1}"><img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(id)}&n=${n}&v=${v}&t=1"><span class="ph-ed">${ic('crop')}</span></button>
         <button type="button" class="svc-ph-x" data-ph="rm" aria-label="Махни снимка ${n + 1}">×</button></div>`
-      : `<label class="svc-ph-it" data-n="${n}"><span>${ic('plus')}${n ? 'Снимка' : 'Основна'}</span><input type="file" accept="image/*" data-svc-photo="${n}" hidden></label>`;
+      : `<label class="svc-ph-it" data-n="${n}"><span>${ic('plus')}${n === 3 ? 'Икона' : n ? 'Снимка' : 'Основна'}</span><input type="file" accept="image/*" data-svc-photo="${n}" hidden></label>`;
   }
   /* the service's page fields from its row (the photos stay as uploaded) */
   function svcPage(r) {
     const v = (k) => r.querySelector(`[data-f=${k}]`).value.trim();
     const faq = [...r.querySelectorAll('.faq-ed')].map((e) => ({ q: e.querySelector('[data-q]').value.trim(), a: e.querySelector('[data-a]').value.trim() })).filter((q) => q.q && q.a);
-    return { about: v('about'), text: v('text'), effects: v('effects'), faq, photos: JSON.parse(r.querySelector('.svc-pg').dataset.photos || '[]') };
+    return { about: v('about'), text: v('text'), effects: v('effects'), faq, photos: JSON.parse(r.querySelector('.svc-pg').dataset.photos || '[]'), icon: Number(r.querySelector('.svc-pg').dataset.icon) || 0 };
   }
   /* a social link as typed — «@name», «name», «site.com/…» or a full address — becomes a full https address */
   function socUrl(v, base) {

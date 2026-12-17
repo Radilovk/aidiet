@@ -595,7 +595,7 @@ async function servePicture(env, ctx, request, url, path, id) {
   let key = '';
   if (path === 'logo') key = `studio:logo:${id}`;
   else if (path === 'card-photo') { if (/^[a-z0-9-]{1,24}$/.test(q('card'))) key = `studio:cardimg:${id}:${q('card')}`; }
-  else if (['banner', 'svc'].includes(q('kind')) && /^[a-z0-9-]{1,24}$/.test(q('id')) && /^[0-2]$/.test(q('n') || '0')) key = `studio:img:${id}:${q('kind')}:${q('id')}:${q('n') || '0'}`;
+  else if (['banner', 'svc'].includes(q('kind')) && /^[a-z0-9-]{1,24}$/.test(q('id')) && /^[0-3]$/.test(q('n') || '0')) key = `studio:img:${id}:${q('kind')}:${q('id')}:${q('n') || '0'}`;   // svc n=3: its icon
   if (!key) return new Response('', { status: 404, headers: CORS });
   if (path === 'image' && q('o') === '1') {   // the original + its framing, as JSON (the admin's editor; rare, never cached)
     const v = await readPicture(env, key + ':o');
@@ -1578,7 +1578,7 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
   if (path === 'image') {   // { kind: 'banner' | 'svc', id, n, dataUrl } — a banner at the top, a photo of a service (like the logo; no SVG)
     const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ''));
     const kind = String(b.kind || ''), id = String(b.id || ''), n = kind === 'svc' ? Math.round(Number(b.n)) : 0;
-    if (!m || m[2].length > 760000 || !['banner', 'svc'].includes(kind) || !/^[a-z0-9-]{1,24}$/.test(id) || !(n >= 0 && n < 3)) return err('photo');
+    if (!m || m[2].length > 760000 || !['banner', 'svc'].includes(kind) || !/^[a-z0-9-]{1,24}$/.test(id) || !(n >= 0 && n < (kind === 'svc' ? 4 : 3))) return err('photo');   // svc n=3: the service's icon
     const bytes = b64bytes(m[2]);
     if (sniffType(bytes) !== m[1]) return err('photo');   // the bytes must be the picture they say they are
     await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}`, bytes);   // raw bytes: served without decoding
@@ -1608,6 +1608,7 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     }
     const svc = st.services.find((x) => x.id === id);
     if (!svc) return json({ v });   // a service not saved yet: its photo waits for it
+    if (n === 3) return json({ v, settings: await saveSettings(env, studio, { ...st, services: st.services.map((x) => (x.id === id ? { ...x, icon: v } : x)) }) });
     const photos = [...svc.photos]; while (photos.length < n) photos.push(0); photos[n] = v;
     return json({ v, settings: await saveSettings(env, studio, { ...st, services: st.services.map((x) => (x.id === id ? { ...x, photos } : x)) }) });
   }

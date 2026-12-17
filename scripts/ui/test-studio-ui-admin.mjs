@@ -172,6 +172,22 @@ await step('banner: removed and saved', async () => {
   await saveAll();
   if ((stored().banners || []).length) throw new Error('banner still there');
 });
+await step('service icon: a square PNG 512×512, saved with the service', async () => {
+  if (!(await page.evaluate(() => document.querySelector('#svc-list').closest('details').open))) await page.click('summary:has-text("Услуги")');
+  const row = page.locator('#svc-list .svc-ed[data-id=ems]');
+  if (!(await row.locator('details.svc-pg').evaluate((d) => d.open))) await row.locator('summary:has-text("Страница на услугата")').click();
+  await row.locator('[data-svc-photo="3"]').setInputFiles(file('i.png'));
+  await page.waitForSelector('.ied .ied-frame canvas'); await page.click('.ied [data-ie=ok]'); await page.waitForSelector('.ied', { state: 'detached' });
+  await page.waitForSelector('#svc-list .svc-ed[data-id=ems] .svc-icr .svc-ph-it.has');
+  const v = (stored().services || []).find((x) => x.id === 'ems').icon;
+  if (!v) throw new Error('no icon in the settings');
+  const raw = store.get('studio:img:burgas:svc:ems:3'); const b = raw instanceof Uint8Array ? raw : Buffer.from(raw);
+  if (!(b[0] === 0x89 && b[1] === 0x50)) throw new Error('not a PNG');
+  const w = b.readUInt32BE ? b.readUInt32BE(16) : new DataView(b.buffer, b.byteOffset).getUint32(16);
+  if (w !== 512) throw new Error('width ' + w);
+  await saveAll();
+  if (!(stored().services || []).find((x) => x.id === 'ems').icon) throw new Error('the icon lost on Save');
+});
 await step('AI editor: the whole service page in one go — parts filled, cleaned, «Върни» undoes', async () => {
   if (!(await page.evaluate(() => document.querySelector('#svc-list').closest('details').open))) await page.click('summary:has-text("Услуги")');
   const row = page.locator('#svc-list .svc-ed[data-id=ems]');

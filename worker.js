@@ -12965,7 +12965,7 @@ var DEFAULT_SETTINGS = {
   locked: false,
   // the app stays on this studio: no "Смени студио", no other studio's link moves it
   services: [],
-  // { id, name, minutes, price, calendar, about, text, effects, faq: [{ q, a }], photos: [v…] } chosen before the hour; [] = one kind (slot.minutes, price)
+  // { id, name, minutes, price, calendar, about, text, effects, faq: [{ q, a }], photos: [v…], icon: v } chosen before the hour; [] = one kind (slot.minutes, price)
   // the studio's own calendars (e.g. Тренировки, Процедури): one person at a time in each, and an hour taken in one does
   // not take the others; each service lives in one. [] or one = the one line of hours, as before. The first is the main.
   calendars: [],
@@ -13033,7 +13033,8 @@ function normalizeServices(list4, slotMinutes, calendars = []) {
       text: str(x.text, 4e3),
       effects: str(x.effects, 2e3),
       faq: (Array.isArray(x.faq) ? x.faq : []).map((f) => ({ q: str(f && f.q, 160), a: str(f && f.a, 1200) })).filter((f) => f.q && f.a).slice(0, 10),
-      photos: (Array.isArray(x.photos) ? x.photos : []).slice(0, 3).map((v) => int(v, 0, 1e9, 0))
+      photos: (Array.isArray(x.photos) ? x.photos : []).slice(0, 3).map((v) => int(v, 0, 1e9, 0)),
+      icon: int(x.icon, 0, 1e9, 0)
     };
     while (svc.photos.length && !svc.photos[svc.photos.length - 1]) svc.photos.pop();
     if (cals.length > 1) svc.calendar = cals.includes(String(x.calendar || "")) ? String(x.calendar) : cals[0];
@@ -15434,7 +15435,7 @@ async function servePicture(env, ctx, request, url, path3, id) {
   if (path3 === "logo") key = `studio:logo:${id}`;
   else if (path3 === "card-photo") {
     if (/^[a-z0-9-]{1,24}$/.test(q("card"))) key = `studio:cardimg:${id}:${q("card")}`;
-  } else if (["banner", "svc"].includes(q("kind")) && /^[a-z0-9-]{1,24}$/.test(q("id")) && /^[0-2]$/.test(q("n") || "0")) key = `studio:img:${id}:${q("kind")}:${q("id")}:${q("n") || "0"}`;
+  } else if (["banner", "svc"].includes(q("kind")) && /^[a-z0-9-]{1,24}$/.test(q("id")) && /^[0-3]$/.test(q("n") || "0")) key = `studio:img:${id}:${q("kind")}:${q("id")}:${q("n") || "0"}`;
   if (!key) return new Response("", { status: 404, headers: CORS });
   if (path3 === "image" && q("o") === "1") {
     const v2 = await readPicture(env, key + ":o");
@@ -16413,7 +16414,7 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
   if (path3 === "image") {
     const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ""));
     const kind = String(b.kind || ""), id = String(b.id || ""), n = kind === "svc" ? Math.round(Number(b.n)) : 0;
-    if (!m || m[2].length > 76e4 || !["banner", "svc"].includes(kind) || !/^[a-z0-9-]{1,24}$/.test(id) || !(n >= 0 && n < 3)) return err("photo");
+    if (!m || m[2].length > 76e4 || !["banner", "svc"].includes(kind) || !/^[a-z0-9-]{1,24}$/.test(id) || !(n >= 0 && n < (kind === "svc" ? 4 : 3))) return err("photo");
     const bytes = b64bytes(m[2]);
     if (sniffType(bytes) !== m[1]) return err("photo");
     await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}`, bytes);
@@ -16444,6 +16445,7 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
     }
     const svc = st.services.find((x) => x.id === id);
     if (!svc) return json({ v });
+    if (n === 3) return json({ v, settings: await saveSettings(env, studio, { ...st, services: st.services.map((x) => x.id === id ? { ...x, icon: v } : x) }) });
     const photos = [...svc.photos];
     while (photos.length < n) photos.push(0);
     photos[n] = v;

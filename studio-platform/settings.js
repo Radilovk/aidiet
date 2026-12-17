@@ -35,7 +35,7 @@ export const DEFAULT_SETTINGS = {
   pinLogin: false,                              // the client signs in with phone + their own 4-digit PIN (no code by Viber / e-mail)
   guestBrowse: false,                           // the page opens without the first-open form: name and phone only when booking
   locked: false,                                // the app stays on this studio: no "Смени студио", no other studio's link moves it
-  services: [],                                 // { id, name, minutes, price, calendar, about, text, effects, faq: [{ q, a }], photos: [v…] } chosen before the hour; [] = one kind (slot.minutes, price)
+  services: [],                                 // { id, name, minutes, price, calendar, about, text, effects, faq: [{ q, a }], photos: [v…], icon: v } chosen before the hour; [] = one kind (slot.minutes, price)
   // the studio's own calendars (e.g. Тренировки, Процедури): one person at a time in each, and an hour taken in one does
   // not take the others; each service lives in one. [] or one = the one line of hours, as before. The first is the main.
   calendars: [],                                // { id, name, calendarId } (calendarId: its own Google Calendar, optional)
@@ -80,7 +80,8 @@ function normalizeServices(list, slotMinutes, calendars = []) {
       // its own page in the app: a line under the name, the full text, the effects, questions and answers, up to 3 photos
       about: str(x.about, 160), text: str(x.text, 4000), effects: str(x.effects, 2000),
       faq: (Array.isArray(x.faq) ? x.faq : []).map((f) => ({ q: str(f && f.q, 160), a: str(f && f.a, 1200) })).filter((f) => f.q && f.a).slice(0, 10),
-      photos: (Array.isArray(x.photos) ? x.photos : []).slice(0, 3).map((v) => int(v, 0, 1e9, 0)) };
+      photos: (Array.isArray(x.photos) ? x.photos : []).slice(0, 3).map((v) => int(v, 0, 1e9, 0)),
+      icon: int(x.icon, 0, 1e9, 0) };   // its own icon in the service picker (a square picture, image n=3); 0 = the first photo / a spark
     while (svc.photos.length && !svc.photos[svc.photos.length - 1]) svc.photos.pop();
     if (cals.length > 1) svc.calendar = cals.includes(String(x.calendar || '')) ? String(x.calendar) : cals[0];
     out.push(svc);

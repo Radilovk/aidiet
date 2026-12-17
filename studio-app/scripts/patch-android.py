@@ -40,6 +40,15 @@ if not manifest.exists():
 </vector>
 """, encoding="utf-8")
 
+# The launcher icon, big: @capacitor/assets wraps the foreground in a 16.7% inset on every side, and our foreground
+# already keeps the logo in the safe zone — the logo came out a third smaller than it should, a small red disc in a
+# white shape. Without the inset the logo (assets/icon-foreground.png, 62.5% of the canvas) nearly fills the part
+# the launcher shows, and the background is the disc's own red (studio-app-android.yml) — any mask shape is filled.
+for xml in (res / "mipmap-anydpi-v26").glob("ic_launcher*.xml"):
+    t = xml.read_text(encoding="utf-8")
+    t = re.sub(r'<inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="[^"]*"\s*/>', '<inset android:drawable="@mipmap/ic_launcher_foreground" android:inset="0%" />', t)
+    xml.write_text(t, encoding="utf-8")
+
 (res / "raw").mkdir(parents=True, exist_ok=True)
 shutil.copyfile("ios-extra/studio.wav", res / "raw" / "studio.wav")
 

@@ -153,8 +153,8 @@ jobs:
             SIZE=${entry%% *}
             DPI=${entry##* }
             ICON_DIR="android/app/src/main/res/mipmap-${DPI}"
-            # Безопасната зона е кръг 66dp от 108dp; знакът (бял) е 56% от платното, за да не се реже от кръга.
-            SAFE=$((SIZE * 56 / 100))
+            # Видимата част е 72 от 108dp (безопасната — кръг 66dp); знакът е 60% от платното: голям, листото не се реже и в кръг.
+            SAFE=$((SIZE * 60 / 100))
             FG_SRC="brand/mark-color-512.png"; [ -f "$FG_SRC" ] || FG_SRC="$MARK_SRC"
             convert -size "${SIZE}x${SIZE}" xc:none \
               \( "$FG_SRC" -resize "${SAFE}x${SAFE}" \) \

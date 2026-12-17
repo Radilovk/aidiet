@@ -1223,7 +1223,9 @@ await t('the page of a studio: banners (up to 3, only with a picture), each serv
   assert.ok(up.d.v > 0); assert.equal(up.d.settings.banners.find((x) => x.id === 'b1').v, up.d.v);
   const ph = await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 1, dataUrl: png }, H(tok));
   assert.deepEqual(ph.d.settings.services.find((x) => x.id === 'ems').photos, [0, ph.d.v]);
-  assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 3, dataUrl: png }, H(tok))).status, 400);
+  const icn = await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 3, dataUrl: png }, H(tok));   // n=3: the service's icon
+  assert.equal(icn.d.settings.services.find((x) => x.id === 'ems').icon, icn.d.v); assert.deepEqual(icn.d.settings.services.find((x) => x.id === 'ems').photos, [0, ph.d.v]);
+  assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'svc', id: 'ems', n: 4, dataUrl: png }, H(tok))).status, 400);
   assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' }, H(tok))).status, 400);
   assert.equal((await api('POST', 'admin/image', { studio: 'twocal', kind: 'banner', id: 'b1', dataUrl: png })).status, 401);
   const get = (q) => handleStudioApi(new Request(`https://w.test/api/s/image?studio=twocal&${q}`), env, ctx, {});
