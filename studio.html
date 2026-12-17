@@ -952,10 +952,11 @@ body.has-tbar .sheet .btn.sec.x-dup { display: none; }   /* × at the top, the t
    the tab bar Часове · План · Анализ · Профил at the bottom; sheets open above it ════ */
 .top-t { min-width: 0; flex: 1; }
 .s-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
-.s-link { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 0; cursor: pointer; text-decoration: none;
-  color: var(--text); background: color-mix(in srgb, var(--card) 70%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 10%, transparent);
-  -webkit-tap-highlight-color: transparent; transition: transform .12s ease; }
-.s-link .i { width: 18px; height: 18px; } .s-link:active { transform: scale(.92); }
+.s-link { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; padding: 0; border: 0; cursor: pointer; text-decoration: none;
+  color: var(--brand); background: color-mix(in srgb, var(--brand) 11%, var(--card)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--brand) 14%, transparent);
+  -webkit-tap-highlight-color: transparent; transition: transform .16s cubic-bezier(.2, .9, .25, 1.3), background .2s ease; }
+@media (hover: hover) { .s-link:hover { background: color-mix(in srgb, var(--brand) 18%, var(--card)); } }
+.s-link .i { width: 19px; height: 19px; stroke-width: 1.9; } .s-link:active { transform: scale(.9); }
 .wrap > .next-btn { margin: 4px 0 12px; border-radius: 16px; padding: 11px 14px; }
 .bnr { position: relative; margin: 4px 0 14px; border-radius: 22px; overflow: hidden; aspect-ratio: 2 / 1; background: var(--soft);
   box-shadow: 0 10px 30px -14px rgba(0,0,0,.35); }
@@ -1065,14 +1066,13 @@ body.ied-on { overflow: hidden; }
 .tb-ic { position: relative; display: grid; place-items: center; width: 60px; height: 32px; border-radius: 16px; }
 .tb-ic::before { content: ''; position: absolute; inset: 0; border-radius: inherit; background: color-mix(in srgb, var(--brand) 14%, transparent);
   transform: scaleX(.35); opacity: 0; transition: transform .38s cubic-bezier(.2, .9, .25, 1.15), opacity .2s ease; }
-.tb-ic .i { position: relative; width: 24px; height: 24px; transition: transform .38s cubic-bezier(.2, .9, .25, 1.3); }
-.tb-ic .tb-f { opacity: 0; fill: currentColor; stroke: none; transition: opacity .25s ease; }
-.tbar button:active .tb-ic .i { transform: scale(.88); transition-duration: .1s; }
+.tb-ic .i { grid-area: 1 / 1; position: relative; width: 25px; height: 25px; transition: transform .38s cubic-bezier(.2, .9, .25, 1.3), opacity .22s ease; }
+.tb-ic .tb-s { opacity: 0; } .tb-ic .tb-k { stroke: var(--bg); stroke-width: 2.1; } .tb-ic .tb-kf { fill: var(--bg); stroke: none; }
+.tbar button:active .tb-ic .i { transform: scale(.86); transition-duration: .1s; }
 .tbar button.on { color: var(--brand); }
-.tbar button.on small { color: var(--text); font-weight: 700; }
+.tbar button.on small { color: var(--brand); font-weight: 700; }
 .tbar button.on .tb-ic::before { transform: scaleX(1); opacity: 1; }
-.tbar button.on .tb-ic .tb-f { opacity: .22; }
-.tbar button.on .tb-ic .i { animation: tb-pop .42s cubic-bezier(.2, .9, .25, 1.3); }
+.tbar button.on .tb-ic .tb-o { opacity: 0; } .tbar button.on .tb-ic .tb-s { opacity: 1; animation: tb-pop .42s cubic-bezier(.2, .9, .25, 1.3); }
 @keyframes tb-pop { 0% { transform: scale(.82) translateY(2px); } 60% { transform: scale(1.1) translateY(-1px); } 100% { transform: none; } }
 .tbar button:focus-visible { outline: none; } .tbar button:focus-visible .tb-ic { box-shadow: 0 0 0 2px var(--brand); }
 .tb-dot { position: absolute; top: 3px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 2px var(--bg); }
@@ -2991,12 +2991,19 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const mapLink = () => (cfg.mapUrl || (cfg.address ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(cfg.address) : ''));
   /* ── the tab bar at the bottom (owner, 2026-12): Часове · План · Анализ · Профил — one word each, always the four ── */
   const TABS = [['hours', 'cal', 'Часове'], ['plan', 'chart', 'План'], ['analysis', 'bars', 'Анализ'], ['profile', 'user', 'Профил']];
-  const TAB_FILL = {   // the filled part of the active icon
-    hours: '<rect x="3" y="5" width="18" height="16" rx="3"/>',
-    plan: '<path d="M6 15l4-4 3 3 5-6V19H6z"/>',
-    analysis: '<rect x="5.5" y="12" width="3.2" height="5" rx="1"/><rect x="10.4" y="6" width="3.2" height="11" rx="1"/><rect x="15.3" y="9" width="3.2" height="8" rx="1"/>',
-    profile: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6z"/>',
+  /* each tab: a line icon at rest and a solid one when chosen (iOS 26 / Material 3) — one 24 grid, the same optical size
+     (about 17×17), marks inside the solid one cut out in the bar's colour */
+  const TAB_IC = {
+    hours: ['<rect x="3.5" y="5" width="17" height="15.5" rx="4"/><path d="M8 3v3.5M16 3v3.5M3.5 10h17"/><rect x="13.2" y="13.2" width="3.6" height="3.6" rx="1" fill="currentColor" stroke="none"/>',
+      '<path d="M8 3v3.5M16 3v3.5"/><rect x="3.5" y="5" width="17" height="15.5" rx="4" fill="currentColor"/><path class="tb-k" d="M3.5 10h17"/><rect class="tb-kf" x="13" y="13" width="4" height="4" rx="1.1"/>'],
+    plan: ['<rect x="4.5" y="4.5" width="15" height="16" rx="4"/><path d="M9.5 3h5v3h-5zM8.5 13l2.3 2.3 4.7-4.8"/>',
+      '<rect x="4.5" y="4.5" width="15" height="16" rx="4" fill="currentColor"/><path d="M9.5 3h5v3h-5z" fill="currentColor"/><path class="tb-k" d="M8.5 13l2.3 2.3 4.7-4.8"/>'],
+    analysis: ['<rect x="4" y="11" width="4.2" height="9" rx="1.6"/><rect x="9.9" y="4" width="4.2" height="16" rx="1.6"/><rect x="15.8" y="8" width="4.2" height="12" rx="1.6"/>',
+      '<g fill="currentColor"><rect x="4" y="11" width="4.2" height="9" rx="1.6"/><rect x="9.9" y="4" width="4.2" height="16" rx="1.6"/><rect x="15.8" y="8" width="4.2" height="12" rx="1.6"/></g>'],
+    profile: ['<circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.9-3.9 3.8-6 7.5-6s6.6 2.1 7.5 6"/>',
+      '<g fill="currentColor"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5c.9-3.9 3.8-6 7.5-6s6.6 2.1 7.5 6z"/></g>'],
   };
+  const tabSvg = (d, cls) => `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   let tabOn = '';
   function renderTabs() {
     const X = window.Xems;
@@ -3004,7 +3011,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('tbar').querySelectorAll('[data-tab]').forEach((b) => {
       const t = TABS.find((x) => x[0] === b.dataset.tab);
       const on = tabOn === t[0] && Boolean(back);
-      const html = `<span class="tb-ic">${ic(t[1]).replace('aria-hidden="true">', `aria-hidden="true"><g class="tb-f">${TAB_FILL[t[0]]}</g>`)}${dot[t[0]] ? '<i class="tb-dot"></i>' : ''}</span><small>${t[2]}</small>`;
+      const html = `<span class="tb-ic">${tabSvg(TAB_IC[t[0]][0], 'tb-o')}${tabSvg(TAB_IC[t[0]][1], 'tb-s')}${dot[t[0]] ? '<i class="tb-dot"></i>' : ''}</span><small>${t[2]}</small>`;
       if (b.dataset.html !== html) { b.innerHTML = html; b.dataset.html = html; }   // not rebuilt when nothing changed: the pill animates instead of jumping
       b.classList.toggle('on', on);
       if (tabOn === t[0] && back) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
