@@ -1123,7 +1123,11 @@ body.ied-on { overflow: hidden; }
   background-size: 250% 100% !important; animation: ai-sh 1.2s linear infinite; }
 @keyframes ai-sh { from { background-position: 120% 0; } to { background-position: -120% 0; } }
 .ai-done { box-shadow: 0 0 0 2px #7c4dff !important; transition: box-shadow .6s ease; }
-.svc-ed .ai-bar, .faq-ed .ai-bar { grid-column: 1 / -1; }
+.ai-page { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; padding: 10px 10px 10px 14px; border-radius: 16px;
+  background: linear-gradient(135deg, color-mix(in srgb, #7c4dff 10%, transparent), color-mix(in srgb, #ff7043 8%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #7c4dff 18%, transparent); }
+.ai-page > div:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; } .ai-page .small { font-size: 12px; line-height: 1.3; }
+.ai-page .ai-bar { margin: 0; flex: none; }
 @media (prefers-reduced-motion: reduce) { .ai-busy { animation: none; } }
 body.has-tbar { padding-bottom: calc(var(--tabh) + 24px); }
 body.has-tbar .back { bottom: var(--tabh); }
@@ -3618,7 +3622,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
     ({ today: admToday, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, settings: admSettings })[adm.tab]();
     if (adm.tab === 'settings') admIndex();
-    aiWatch(); aiDeco(document);
+    aiWatch(); aiDeco(document); aiPage(document);
   }
   /* desktop: the settings' contents beside them — a click opens that section and brings it into view (hidden on a phone) */
   function admIndex() {
@@ -4511,7 +4515,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
      "Подобри" over the owner's own text. The server knows the field (where it is shown, its form) and the studio
      (services, prices, address); the fields around it go along (the service's name, the card's price…). "Върни" undoes. ── */
   const AI_SEL = [['#t-about', 'about'], ['#t-terms', 'terms'], ['#nt-text', 'notice'], ['#pd-body', 'promo'], ['#kd-text', 'card'],
-    ['.svc-ed [data-f="about"]', 'svcAbout'], ['.svc-ed [data-f="text"]', 'svcText'], ['.svc-ed [data-f="effects"]', 'svcEffects'], ['.faq-ed [data-a]', 'faq']];
+  ];   // a service's page (one-liner, description, effects, FAQ) has one editor for all of it: aiPage
   function aiNear(el) {
     const out = [];
     const add = (label, value) => { if (value && String(value).trim()) out.push({ label, value: String(value).trim().slice(0, 300) }); };
@@ -4541,7 +4545,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (el.dataset.ai || el.readOnly) return;
       el.dataset.ai = field;
       const bar = document.createElement('div'); bar.className = 'ai-bar';
-      bar.innerHTML = `<button type="button" class="ai-btn"><svg class="i" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l1.9 5.1 5.1 1.9-5.1 1.9L12 16.5l-1.9-5.1L5 9.5l5.1-1.9z"/><path d="M18.5 14l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" opacity=".7"/></svg><span></span></button><button type="button" class="ai-undo hidden">Върни</button>`;
+      bar.innerHTML = `<button type="button" class="ai-btn">${AI_SPARK}<span></span></button><button type="button" class="ai-undo hidden">Върни</button>`;
       const lab = el.closest('label');
       if (lab) {   // on the label's own line, at the right; the label points at its field, so a tap on the button stays the button's
         if (!el.id) el.id = 'ai-f' + (++aiN);
@@ -4567,11 +4571,54 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       undo.onclick = () => { if (el._aiPrev == null) return; put(el._aiPrev); el._aiPrev = null; undo.classList.add('hidden'); };
     }));
   }
+  /* the service's page as one text: one button over all its parts, so they read as one and do not repeat each other */
+  const AI_SPARK = '<svg class="i" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l1.9 5.1 5.1 1.9-5.1 1.9L12 16.5l-1.9-5.1L5 9.5l5.1-1.9z"/><path d="M18.5 14l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" opacity=".7"/></svg>';
+  function aiPage(root) {
+    if (!adm || !root || !root.querySelectorAll) return;
+    root.querySelectorAll('.svc-ed details.svc-pg').forEach((pg) => {
+      if (pg.dataset.ai) return;
+      pg.dataset.ai = '1';
+      const svc = pg.closest('.svc-ed');
+      const bar = document.createElement('div'); bar.className = 'ai-page';
+      bar.innerHTML = `<div><b>AI редактор</b><span class="small muted">Всички текстове на страницата наведнъж</span></div>
+        <div class="ai-bar"><button type="button" class="ai-undo hidden">Върни</button><button type="button" class="ai-btn">${AI_SPARK}<span></span></button></div>`;
+      pg.querySelector('summary').after(bar);
+      const btn = bar.querySelector('.ai-btn'), undo = bar.querySelector('.ai-undo'), lbl = btn.querySelector('span');
+      const F = (f) => svc.querySelector(`[data-f="${f}"]`);
+      const rows = () => [...pg.querySelectorAll('.faq-ed')];
+      const read = () => ({ about: F('about').value, text: F('text').value, effects: F('effects').value,
+        faq: rows().map((r) => ({ q: r.querySelector('[data-q]').value, a: r.querySelector('[data-a]').value })) });
+      const empty = () => { const p = read(); return !p.about.trim() && !p.text.trim() && !p.effects.trim() && !p.faq.some((x) => (x.q + x.a).trim()); };
+      const label = () => { lbl.textContent = empty() ? 'Напиши страницата' : 'Подобри страницата'; };
+      const put = (el, v) => { if (el.value === v) return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+      const write = (p) => { put(F('about'), p.about); put(F('text'), p.text); put(F('effects'), p.effects);
+        rows().forEach((r, i) => { if (!p.faq[i]) return; put(r.querySelector('[data-q]'), p.faq[i].q); put(r.querySelector('[data-a]'), p.faq[i].a); }); };
+      const fields = () => [F('about'), F('text'), F('effects'), ...rows().flatMap((r) => [r.querySelector('[data-q]'), r.querySelector('[data-a]')])];
+      label(); pg.addEventListener('input', label);
+      btn.onclick = async () => {
+        if (btn.disabled) return;
+        haptic(); btn.disabled = true; const was = empty(); lbl.textContent = was ? 'Пиша…' : 'Подобрявам…';
+        fields().forEach((el) => el.classList.add('ai-busy'));
+        const v = (f) => F(f).value;
+        const near = [{ label: 'Service name', value: v('name') }, { label: 'Duration, min', value: v('min') },
+          { label: 'Price', value: v('price') && `${v('price')} ${adm.state.settings.currency || 'EUR'}` }].filter((x) => String(x.value).trim());
+        const before = read();
+        const r = await aapi('POST', 'admin/ai-text', { field: 'svcPage', page: before, near }).catch(() => ({ status: 0 }));
+        btn.disabled = false; fields().forEach((el) => el.classList.remove('ai-busy'));
+        if (r.status === 200 && r.d && r.d.page) {
+          pg._aiPrev = before; write({ ...before, ...r.d.page, faq: r.d.page.faq || [] }); undo.classList.remove('hidden'); haptic('ok');
+          fields().forEach((el) => { el.classList.add('ai-done'); setTimeout(() => el.classList.remove('ai-done'), 900); });
+        } else toast(r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Много заявки — опитайте след малко.' : 'AI не отговори. Опитайте пак.');
+        label();
+      };
+      undo.onclick = () => { if (!pg._aiPrev) return; write(pg._aiPrev); pg._aiPrev = null; undo.classList.add('hidden'); label(); };
+    });
+  }
   let aiObs = null, aiN = 0;
   function aiWatch() {   // the admin's screens and its sheets (cards, offers) are drawn later: decorate what appears
     if (aiObs) return;
     let q = false;
-    aiObs = new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; aiDeco(document); }); });
+    aiObs = new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; aiDeco(document); aiPage(document); }); });
     aiObs.observe(document.body, { childList: true, subtree: true });
   }
   function admHints(root) {

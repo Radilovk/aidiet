@@ -18771,6 +18771,7 @@ export default {
           if (!(await budgetOk(env, 'free'))) throw new Error('budget');
           // 'text': the admin's text helper — plain Bulgarian prose, not JSON
           if (kind === 'text') return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 4000, false, 'low', 0.5);
+          if (kind === 'page') return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 6000, true, 'low', 0.5);   // the whole service page, JSON
           return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 3000, true, kind === 'proof' ? 'low' : 'medium', kind === 'proof' ? 0.1 : 0.4);
         } }));
     if (studioResp) return studioResp;

@@ -10,7 +10,7 @@
  * change, Google's busy times 5 min in KV), and only "Запази" checks Google and the database live.
  */
 import { normalizeSettings, publicSettings } from './settings.js';
-import { AI_FIELDS, aiTextPrompt, cleanAiText } from './ai-text.js';
+import { AI_FIELDS, aiTextPrompt, cleanAiText, aiPagePrompt, cleanAiPage } from './ai-text.js';
 import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, tzOffset } from './slots.js';
 import { pushTo, pushReady, apnsReady, fcmReady, pushDevices, savePushToken, forgetPushTokens, wakeIos } from './push.js';
 export { fcmSetup } from './push.js';
@@ -1360,9 +1360,13 @@ async function backfillCalendar(env, studio, st) {
 
 /* the admin's text helper: "Подобри" (the owner's text) or "Напиши" (a draft) for one field — see ai-text.js */
 async function handleAiText(studio, b) {
-  if (!AI_FIELDS[b.field]) return err('field');
+  if (!AI_FIELDS[b.field] && b.field !== 'svcPage') return err('field');
   if (!aiHook) return err('ai', 503);
   try {
+    if (b.field === 'svcPage') {
+      const page = cleanAiPage(await aiHook(aiPagePrompt(studio.settings, b), 'page'), b.page);
+      return page ? json({ page }) : err('ai', 502);
+    }
     const text = cleanAiText(b.field, await aiHook(aiTextPrompt(studio.settings, b), 'text'));
     return text ? json({ text }) : err('ai', 502);
   } catch (e) {

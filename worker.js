@@ -13257,12 +13257,23 @@ var AI_FIELDS = {
   }
 };
 var clip = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
-function aiTextPrompt(settings, b) {
-  const f = AI_FIELDS[b.field];
+function businessBlock(settings, near, skipAbout) {
   const s2 = settings || {};
   const cur = s2.currency || "EUR";
   const services = (s2.services || []).slice(0, 12).map((x) => `- ${clip(x.name, 60)} \xB7 ${x.minutes || ""} min \xB7 ${x.price ? x.price + " " + cur : "price not set"}${x.about ? " \xB7 " + clip(x.about, 120) : ""}`).join("\n");
-  const near = (Array.isArray(b.near) ? b.near : []).slice(0, 12).map((p) => `- ${clip(p && p.label, 60)}: ${clip(p && p.value, 300)}`).filter((l) => !/: $/.test(l)).join("\n");
+  const around = (Array.isArray(near) ? near : []).slice(0, 12).map((p) => `- ${clip(p && p.label, 60)}: ${clip(p && p.value, 300)}`).filter((l) => !/: $/.test(l)).join("\n");
+  return `THE BUSINESS
+- Studio: ${clip(s2.brand && s2.brand.name, 80)}${s2.brand && s2.brand.tagline ? " \u2014 " + clip(s2.brand.tagline, 160) : ""}
+- Address: ${clip(s2.address, 200) || "not given"}
+- Services:
+${services || "- none yet"}
+${s2.texts && s2.texts.about && !skipAbout ? `- About the studio: ${clip(s2.texts.about, 600)}
+` : ""}${around ? `THE SURROUNDING FIELDS (the same form, what this text belongs to)
+${around}
+` : ""}`;
+}
+function aiTextPrompt(settings, b) {
+  const f = AI_FIELDS[b.field];
   const text3 = String(b.text || "").slice(0, f.max * 2).trim();
   const task = text3 ? "Rewrite the owner's text below so it reads well: grammatically flawless Bulgarian, correct punctuation and typography (\u201E\u2026\u201C quotes, \u2013 dash, non-breaking units like \u201E20 \u043C\u0438\u043D\u201C), well ordered, representative and warm. Keep every fact, number, name, price, date and promise exactly; do not add facts, prices, guarantees or medical claims that are not given. If it is already good, change little." : "Write a first draft for this field from the business context below. Use only facts given here (names, durations, prices, address); where a fact is missing, write around it \u2014 never invent numbers, prices, dates or medical claims.";
   return `You are the copywriter of a fitness / wellness studio. Output language: Bulgarian (formal "\u0412\u0438\u0435" to the client, capitalised in direct address only where natural).
@@ -13274,16 +13285,7 @@ THE FIELD
 - Form: ${f.form}
 - Hard limit: ${f.max} characters${f.strict ? "\n- These are rules the client accepts: precise, unambiguous, no marketing language." : ""}
 
-THE BUSINESS
-- Studio: ${clip(s2.brand && s2.brand.name, 80)}${s2.brand && s2.brand.tagline ? " \u2014 " + clip(s2.brand.tagline, 160) : ""}
-- Address: ${clip(s2.address, 200) || "not given"}
-- Services:
-${services || "- none yet"}
-${s2.texts && s2.texts.about && b.field !== "about" ? `- About the studio: ${clip(s2.texts.about, 600)}
-` : ""}${near ? `THE SURROUNDING FIELDS (the same form, what this text belongs to)
-${near}
-` : ""}
-STYLE: modern, calm and confident, like a premium app in 2026; short sentences; no clich\xE9s (\u201E\u0443\u043D\u0438\u043A\u0430\u043B\u0435\u043D\u201C, \u201E\u043D\u0435\u0432\u0435\u0440\u043E\u044F\u0442\u0435\u043D\u201C), no exclamation marks in a row, no hashtags, no markdown (no **, #, bullets unless the form asks for lines). Gender-neutral wording toward the client.
+${businessBlock(settings, b.near, b.field === "about")}STYLE: modern, calm and confident, like a premium app in 2026; short sentences; no clich\xE9s (\u201E\u0443\u043D\u0438\u043A\u0430\u043B\u0435\u043D\u201C, \u201E\u043D\u0435\u0432\u0435\u0440\u043E\u044F\u0442\u0435\u043D\u201C), no exclamation marks in a row, no hashtags, no markdown (no **, #, bullets unless the form asks for lines). Gender-neutral wording toward the client.
 
 ${text3 ? `THE OWNER'S TEXT
 """
@@ -13305,6 +13307,39 @@ function cleanAiText(field, out) {
     t = (end > f.max * 0.6 ? cut.slice(0, end + 1) : cut).trim();
   }
   return t;
+}
+function aiPagePrompt(settings, b) {
+  const p = b.page || {};
+  const faq = (Array.isArray(p.faq) ? p.faq : []).slice(0, 12).map((x) => ({ q: clip(x && x.q, 200), a: String(x && x.a || "").slice(0, 1200) }));
+  const empty = !p.about && !p.text && !p.effects && !faq.some((x) => x.q || x.a);
+  return `You are the copywriter of a fitness / wellness studio. Output language: Bulgarian (formal "\u0412\u0438\u0435").
+TASK: ${empty ? "Write a first draft of this service's page from the business context. Use only the facts given; never invent numbers, prices, dates or medical claims." : "Edit this service's page as ONE text: grammatically flawless Bulgarian, correct punctuation and typography (\u201E\u2026\u201C, \u2013, \u201E20 \u043C\u0438\u043D\u201C), well ordered, representative and warm. The parts must not repeat each other and must speak in one voice. Keep every fact, number, price and promise; add none. Where a part is empty, write it from the other parts and the context. If something is already good, change little."}
+
+THE PAGE \u2014 shown in the app and on the studio web page, opened from the service picker:
+- "about": one line under the service name in the picker \u2014 its single strongest benefit; under 90 characters if possible, max 160, no full stop
+- "text": the description \u2014 what happens, how it works, how long, for whom, what to expect, what to bring; 2\u20135 short paragraphs separated by a blank line, max 4000
+- "effects": the benefits, one per line, 3\u20137 lines of 2\u20137 words, no bullets, no full stops (shown each with a tick)
+- "faq": the frequently asked questions, the SAME number and order as given; improve each question's wording and answer it (answer first, then 1\u20132 sentences)
+
+${businessBlock(settings, b.near)}STYLE: modern, calm, confident, like a premium app in 2026; short sentences; no clich\xE9s, no hashtags, no markdown.
+
+THE PAGE NOW (JSON)
+${JSON.stringify({ about: clip(p.about, 160), text: String(p.text || "").slice(0, 4e3), effects: String(p.effects || "").slice(0, 2e3), faq })}
+
+Answer with JSON only: {"about": "...", "text": "...", "effects": "line\\nline", "faq": [{"q": "...", "a": "..."}]}`;
+}
+function cleanAiPage(out, before) {
+  let o;
+  try {
+    o = typeof out === "string" ? JSON.parse(String(out).replace(/^```(?:json)?\s*|\s*```$/g, "")) : out;
+  } catch (_) {
+    return null;
+  }
+  if (!o || typeof o !== "object") return null;
+  const n = Array.isArray(before && before.faq) ? before.faq.length : 0;
+  const faq = (Array.isArray(o.faq) ? o.faq : []).slice(0, n).map((x) => ({ q: cleanAiText("svcAbout", x && x.q).slice(0, 200) || "", a: cleanAiText("faq", x && x.a) }));
+  const res = { about: cleanAiText("svcAbout", o.about), text: cleanAiText("svcText", o.text), effects: cleanAiText("svcEffects", o.effects), faq };
+  return res.about || res.text || res.effects ? res : null;
 }
 
 // studio-platform/slots.js
@@ -16142,9 +16177,13 @@ async function backfillCalendar(env, studio, st) {
   return added;
 }
 async function handleAiText(studio, b) {
-  if (!AI_FIELDS[b.field]) return err("field");
+  if (!AI_FIELDS[b.field] && b.field !== "svcPage") return err("field");
   if (!aiHook) return err("ai", 503);
   try {
+    if (b.field === "svcPage") {
+      const page = cleanAiPage(await aiHook(aiPagePrompt(studio.settings, b), "page"), b.page);
+      return page ? json({ page }) : err("ai", 502);
+    }
     const text3 = cleanAiText(b.field, await aiHook(aiTextPrompt(studio.settings, b), "text"));
     return text3 ? json({ text: text3 }) : err("ai", 502);
   } catch (e) {
@@ -107826,6 +107865,7 @@ var worker_entry_default = {
       ai: async (prompt, kind) => {
         if (!await budgetOk(env, "free")) throw new Error("budget");
         if (kind === "text") return callGemini2(env, prompt, STUDIO_NUTRI_MODEL, 4e3, false, "low", 0.5);
+        if (kind === "page") return callGemini2(env, prompt, STUDIO_NUTRI_MODEL, 6e3, true, "low", 0.5);
         return callGemini2(env, prompt, STUDIO_NUTRI_MODEL, 3e3, true, kind === "proof" ? "low" : "medium", kind === "proof" ? 0.1 : 0.4);
       }
     });
