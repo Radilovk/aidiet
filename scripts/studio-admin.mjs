@@ -20,7 +20,7 @@
  * also Zone:Read + Workers Routes/Custom Domains:Edit on the zone).
  */
 import { execFileSync } from 'node:child_process';
-import { pbkdf2Sync, randomBytes, randomInt } from 'node:crypto';
+import { pbkdf2Sync, randomBytes, randomInt, createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -192,6 +192,40 @@ try {
     if (tables.includes('promos')) summary.push(`Активни оферти: ${one(`SELECT COUNT(*) AS n FROM promos WHERE studio_id = '${id}' AND active = 1 AND ends_ms > ${now}`).n || 0}`);
     const st = JSON.parse(one(`SELECT settings FROM studios WHERE id = '${id}'`).settings || '{}');
     summary.push(`Настройки: acuity ${st.acuity ? 'да' : 'не'} · pinLogin ${st.pinLogin ? 'да' : 'не'} · guestBrowse ${st.guestBrowse ? 'да' : 'не'} · emailLogin ${st.emailLogin === false ? 'не' : 'да'}`);
+  } else if (action === 'whois') {   // why a client does not see an hour: matched by hashes of her name's words (a2: "h1,h2"),
+    // and only facts are printed (the repo is public): profile, device, e-mail, her hours in the app and in Acuity
+    const id = String(a1 || '').trim();
+    const want = String(a2 || '').split(',').map((x) => x.trim()).filter((x) => /^[0-9a-f]{12}$/.test(x));
+    if (!/^[a-z0-9-]{2,30}$/.test(id) || !want.length) throw new Error('whois <studio> <hash,hash>');
+    const hw = (w) => createHash('sha256').update(w).digest('hex').slice(0, 12);
+    const words = (n) => new Set(String(n || '').toLowerCase().replace(/[^\p{L}\s-]/gu, ' ').split(/\s+/).filter(Boolean).map(hw));
+    const is = (n) => { const w = words(n); return want.every((h) => w.has(h)); };
+    const st = JSON.parse((sql(`SELECT settings FROM studios WHERE id = '${id}'`)[0] || {}).settings || '{}');
+    const tz = st.timezone || 'Europe/Sofia';
+    const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
+    const hm = (ms) => new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms));
+    const now = Date.now(), tomorrow = day(now + 864e5);
+    const clients = sql(`SELECT phone, name, email, token_hash FROM clients WHERE studio_id = '${id}'`).filter((c) => is(c.name));
+    summary.push(`Утре: ${tomorrow}. Профили с това име: ${clients.length}`);
+    const pk = (p) => String(p || '').replace(/\D/g, '').slice(-9);
+    for (const [i, c] of clients.entries()) {
+      const dev = JSON.parse(c.token_hash || '[]').length;
+      summary.push(`Профил ${i + 1}: вход от телефон ${dev ? 'да (' + dev + ')' : 'НЕ'} · имейл ${c.email ? 'да' : 'НЕ'}`);
+      const own = sql(`SELECT b.start_ms, b.status, b.source FROM bookings b WHERE b.studio_id = '${id}' AND b.phone = '${c.phone.replace(/'/g, '')}' AND b.start_ms > ${now - 864e5} ORDER BY b.start_ms LIMIT 10`);
+      summary.push(`  В приложението (напред): ${own.length ? own.map((b) => `${day(b.start_ms)} ${hm(b.start_ms)} ${b.status} (${b.source})`).join(' · ') : 'няма'}`);
+      if (st.acuity && c.email) {
+        try {
+          const r = await fetch(`https://aidiet.radilov-k.workers.dev/api/xbody/appointments?email=${encodeURIComponent(c.email)}&refresh=1`);
+          const d = await r.json();
+          const up = (d.upcoming || []).filter((a) => !a.canceled);
+          summary.push(`  В Acuity по нейния имейл (${r.status}): ${up.length ? up.map((a) => `${String(a.datetime).slice(0, 16).replace('T', ' ')} кал.${a.calendarID}`).join(' · ') : 'няма предстоящи'}`);
+          if (up.length) summary.push('  (приложението показва часа от Acuity само ако и телефонът в Acuity съвпада с този в профила)');
+        } catch (e) { summary.push('  Acuity: грешка ' + e.message); }
+      }
+    }
+    // the hours of tomorrow in the app under this name (another phone?)
+    const named = sql(`SELECT phone, name, start_ms, status FROM bookings WHERE studio_id = '${id}' AND start_ms BETWEEN ${now} AND ${now + 3 * 864e5}`).filter((b) => is(b.name));
+    summary.push(`Часове в приложението с това име (3 дни): ${named.length ? named.map((b) => `${day(b.start_ms)} ${hm(b.start_ms)} ${b.status}, телефон ${clients.some((c) => pk(c.phone) === pk(b.phone)) ? 'като в профила' : 'ДРУГ'}`).join(' · ') : 'няма'}`);
   } else if (action === 'list') {
     for (const s of sql('SELECT id, settings, version, created_at FROM studios ORDER BY created_at')) {
       summary.push(`${s.id} — ${(JSON.parse(s.settings || '{}').brand || {}).name || ''} · v${s.version} · https://${s.id}.${ROOT}`);
