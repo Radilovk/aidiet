@@ -954,7 +954,7 @@ async function handleMine(env, studio, b) {
 /** the client's Acuity hours (XBODY Burgas), in the shape of the app's own; [] when Acuity is off or does not answer */
 async function acuityHours(studio, client) {
   const st = studio.settings;
-  if (!st.acuity || !acuityClient || !client.email) return [];
+  if (!st.acuity || !acuityClient || (!client.email && !client.phone)) return [];   // matched by e-mail OR phone (worker.entry.js)
   let list = null;
   try { list = await acuityClient.list(client.email, client.phone, acuOf(studio)); } catch (e) { console.warn('[studio] acuity hours failed:', e.message); }
   const now = Date.now();
@@ -971,7 +971,7 @@ async function acuityHours(studio, client) {
 
 /** cancel / move of an Acuity hour (id "a<acuity id>"): the client proved by this device's token, the change in Acuity */
 async function acuityChange(env, studio, b, client, ms) {
-  if (!studio.settings.acuity || !acuityClient || !client.email) return err('not_found', 404);
+  if (!studio.settings.acuity || !acuityClient || (!client.email && !client.phone)) return err('not_found', 404);
   const id = String(b.id).slice(1);
   let r;
   if (ms) {
@@ -1174,6 +1174,11 @@ async function handleHello(env, studio, b) {
   const client = await getClient(env, studio.id, who.phone);
   if (client && (await tokenOk(client, who.token))) return json({ ok: true });
   const pinOn = studio.settings.pinLogin;
+  // a client from before the PIN (a device, no PIN of their own): the old way, a code by e-mail / Viber — never locked out
+  if (pinOn && client && JSON.parse(client.token_hash || '[]').length && !((await getPin(env, studio.id, who.phone)) || {}).pin_hash && !PIN_RE.test(String(b.pin || ''))) {
+    const via = loginChannels(env, studio, client);
+    if (via.length) return json({ known: true, via, noPin: true });
+  }
   if (pinOn && client) {   // "Вход с ПИН": a known phone signs in with its PIN on any device
     const pin = String(b.pin || '');
     if (PIN_RE.test(pin)) {
@@ -1241,7 +1246,9 @@ async function handleVerifyFinish(env, studio, b) {
     return err('pin');
   }
   await env.page_content.delete(key);
-  return json({ ok: true, token: await issueToken(env, studio.id, phone), phone, name: client.name, email: client.email });
+  // a PIN studio, a client without one yet: the app offers to choose it now (for the next device)
+  const noPin = studio.settings.pinLogin && !((await getPin(env, studio.id, phone)) || {}).pin_hash;
+  return json({ ok: true, token: await issueToken(env, studio.id, phone), phone, name: client.name, email: client.email, noPin: noPin || undefined });
 }
 
 /* ── admin (7 taps on the logo → the 5-digit code) ── */

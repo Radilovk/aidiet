@@ -3844,6 +3844,7 @@
 
             async function fetchFromServer(contact, force) {
                 const params = new URLSearchParams({ email: contact.email });
+                if (contact.phone) params.set('phone', contact.phone);   // a mistyped e-mail: the hours with this phone are found too
                 if (force) {
                     params.set('refresh', '1');
                 }

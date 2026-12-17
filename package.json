@@ -14,6 +14,7 @@
     "test:worker": "node scripts/verify-worker.mjs",
     "test:deepseek": "node scripts/test-deepseek.mjs",
     "test:studio": "node scripts/test-studio-platform.mjs",
+    "test:xbody-acuity": "node scripts/test-xbody-studio-acuity.mjs",
     "test:studio-ui": "node scripts/test-studio-ui.mjs",
     "test:admin-auth": "node scripts/test-admin-auth.mjs",
     "test:plan-adequacy": "node scripts/plan-adequacy/run-offline.mjs",

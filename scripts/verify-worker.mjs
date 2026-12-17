@@ -294,6 +294,11 @@ check('платформа за студиа', () => {
   if (!r.ok) throw new Error(r.out.split('\n').slice(-12).join('\n'));
 });
 
+check('XBODY: часовете от Acuity по имейл или телефон', () => {
+  const r = run('node', ['scripts/test-xbody-studio-acuity.mjs']);
+  if (!r.ok) throw new Error(r.out.split('\n').slice(-12).join('\n'));
+});
+
 console.log('');
 if (failures.length) {
   console.error(`❌ ${failures.length} проверки се провалиха: ${failures.join(', ')}`);
