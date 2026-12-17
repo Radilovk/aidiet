@@ -172,6 +172,21 @@ try {
     }
   } else if (action === 'domain') {
     await domain(String(a1 || '').toLowerCase());
+  } else if (action === 'health') {   // a quick check of one studio's data: counts only (the repo is public — no names, phones, e-mails)
+    const id = String(a1 || '').trim();
+    if (!/^[a-z0-9-]{2,30}$/.test(id)) throw new Error('studio id');
+    const now = Date.now();
+    const tables = sql("SELECT name FROM sqlite_master WHERE type = 'table'").map((r) => r.name);
+    const need = ['studios', 'clients', 'bookings', 'booking_meta', 'codes', 'promos', 'promo_seen', 'promo_optin', 'client_cards', 'card_uses', 'client_activity', 'push_tokens', 'client_pins'];
+    summary.push(`Таблици: ${need.map((t) => `${t} ${tables.includes(t) ? '✓' : '✗ ЛИПСВА'}`).join(' · ')}`);
+    const one = (q) => (sql(q)[0] || {});
+    const b = one(`SELECT COUNT(*) AS ahead, SUM(CASE WHEN created_at > ${now - 864e5} THEN 1 ELSE 0 END) AS new24, SUM(CASE WHEN source = 'admin' THEN 1 ELSE 0 END) AS byAdmin FROM bookings WHERE studio_id = '${id}' AND status = 'booked' AND start_ms > ${now}`);
+    summary.push(`Часове напред (записани): ${b.ahead || 0} · направени последните 24 ч: ${b.new24 || 0} · от админа: ${b.byAdmin || 0}`);
+    const c = one(`SELECT COUNT(*) AS n, SUM(CASE WHEN email <> '' THEN 1 ELSE 0 END) AS mail, SUM(CASE WHEN token_hash <> '' THEN 1 ELSE 0 END) AS tok FROM clients WHERE studio_id = '${id}'`);
+    summary.push(`Клиенти: ${c.n || 0} · с имейл: ${c.mail || 0} · с вход от телефон: ${c.tok || 0}`);
+    if (tables.includes('promos')) summary.push(`Активни оферти: ${one(`SELECT COUNT(*) AS n FROM promos WHERE studio_id = '${id}' AND active = 1 AND ends_ms > ${now}`).n || 0}`);
+    const st = JSON.parse(one(`SELECT settings FROM studios WHERE id = '${id}'`).settings || '{}');
+    summary.push(`Настройки: acuity ${st.acuity ? 'да' : 'не'} · pinLogin ${st.pinLogin ? 'да' : 'не'} · guestBrowse ${st.guestBrowse ? 'да' : 'не'} · emailLogin ${st.emailLogin === false ? 'не' : 'да'}`);
   } else if (action === 'list') {
     for (const s of sql('SELECT id, settings, version, created_at FROM studios ORDER BY created_at')) {
       summary.push(`${s.id} — ${(JSON.parse(s.settings || '{}').brand || {}).name || ''} · v${s.version} · https://${s.id}.${ROOT}`);

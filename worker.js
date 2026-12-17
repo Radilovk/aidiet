@@ -16000,7 +16000,11 @@ async function handleMine(env, studio, b) {
     noAsk: st.cards.length ? await cardSkips(env, studio, client.phone) : [],
     // the services the client said "no card" for
     // the gifts and offers too, when asked: one request (one token check) on opening instead of two — `inbox` stays for the rest
-    ...b.inbox ? { inbox: await clientInbox(env, studio, client.phone) } : {}
+    // a failure there never takes the hours with it: without `inbox` the app asks for it on its own later
+    ...b.inbox ? await clientInbox(env, studio, client.phone).then((inbox) => ({ inbox }), (e) => {
+      console.error("[studio] inbox with mine failed:", e && e.message);
+      return {};
+    }) : {}
   });
 }
 async function acuityHours(studio, client) {
