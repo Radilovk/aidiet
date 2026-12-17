@@ -195,7 +195,8 @@ try {
   } else if (action === 'whois') {   // why a client does not see an hour: matched by hashes of her name's words (a2: "h1,h2"),
     // and only facts are printed (the repo is public): profile, device, e-mail, her hours in the app and in Acuity
     const id = String(a1 || '').trim();
-    const want = String(a2 || '').split(',').map((x) => x.trim()).filter((x) => /^[0-9a-f]{12}$/.test(x));
+    const [namePart, emailH, phoneH] = String(a2 || '').split(';');   // "name word hashes;e-mail hash;phone hash" (the last two optional)
+    const want = String(namePart || '').split(',').map((x) => x.trim()).filter((x) => /^[0-9a-f]{12}$/.test(x));
     if (!/^[a-z0-9-]{2,30}$/.test(id) || !want.length) throw new Error('whois <studio> <hash,hash>');
     const hw = (w) => createHash('sha256').update(w).digest('hex').slice(0, 12);
     const words = (n) => new Set(String(n || '').toLowerCase().replace(/[^\p{L}\s-]/gu, ' ').split(/\s+/).filter(Boolean).map(hw));
@@ -211,6 +212,8 @@ try {
     for (const [i, c] of clients.entries()) {
       const dev = JSON.parse(c.token_hash || '[]').length;
       summary.push(`Профил ${i + 1}: вход от телефон ${dev ? 'да (' + dev + ')' : 'НЕ'} · имейл ${c.email ? 'да' : 'НЕ'}`);
+      if (emailH) summary.push(`  Имейлът в профила ${hw(String(c.email || '').trim().toLowerCase()) === emailH.trim() ? 'СЪВПАДА' : 'НЕ съвпада'} с даден (домейн в профила: ${String(c.email || '').split('@')[1] || '—'})`);
+      if (phoneH) summary.push(`  Телефонът в профила ${hw(pk(c.phone)) === phoneH.trim() ? 'СЪВПАДА' : 'НЕ съвпада'} с дадения`);
       const own = sql(`SELECT b.start_ms, b.status, b.source FROM bookings b WHERE b.studio_id = '${id}' AND b.phone = '${c.phone.replace(/'/g, '')}' AND b.start_ms > ${now - 864e5} ORDER BY b.start_ms LIMIT 10`);
       summary.push(`  В приложението (напред): ${own.length ? own.map((b) => `${day(b.start_ms)} ${hm(b.start_ms)} ${b.status} (${b.source})`).join(' · ') : 'няма'}`);
       if (st.acuity && c.email) {
