@@ -43,10 +43,15 @@ const call = async (method, path, body, headers = {}) => {
 };
 await call('POST', 'master/studio', { id: 'fit', name: 'XBODY Фит', pin: '13579' }, { 'X-Master-Key': 'm'.repeat(20) });
 const tok = (await call('POST', 'admin/login', { studio: 'fit', pin: '13579' })).token;
+// a zone where it is daytime now: late evening in Sofia leaves no hour today, and the activity is the day's
+const DAY_TZ = ['Europe/Sofia', 'Asia/Tokyo', 'America/Los_Angeles', 'Pacific/Auckland'].find((tz) => {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  return h >= 2 && h < 20;
+});
 const day = [['00:00', '23:30']];   // open all day: the first free hour is always within the next 45 minutes
 await call('POST', 'admin/settings', { studio: 'fit', settings: { brand: { name: 'XBODY Фит', color: '#d32f2f' }, address: 'ул. Пробна 1', price: 25,
   slot: { minutes: 30 }, hours: { mon: day, tue: day, wed: day, thu: day, fri: day, sat: day, sun: day },
-  rules: { minNoticeMin: 15, daysAhead: 14, maxPerDay: 3, maxUpcoming: 6, freeCancelHours: 24 }, guarantee: 'none' } }, { Authorization: 'Bearer ' + tok });
+  rules: { minNoticeMin: 15, daysAhead: 14, maxPerDay: 3, maxUpcoming: 6, freeCancelHours: 24 }, guarantee: 'none', timezone: DAY_TZ } }, { Authorization: 'Bearer ' + tok });
 
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, timeout: 60000 });
 let fails = 0;
@@ -213,7 +218,7 @@ await step('admin: the line under the hour (steps / the week, sleep, the pulse a
   await page.keyboard.type('13579');
   await page.waitForSelector('#adm .stats');
   const hourDay = db.prepare("SELECT start_ms FROM bookings WHERE studio_id='fit' AND status='booked' ORDER BY start_ms").get().start_ms;
-  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(hourDay);
+  const ymd = new Intl.DateTimeFormat('en-CA', { timeZone: DAY_TZ }).format(hourDay);
   await page.click(`.days [data-day="${ymd}"]`);
   await page.waitForSelector('.act-line');
   const t = (await page.innerText('.act-line')).replace(/\u00a0/g, ' ');

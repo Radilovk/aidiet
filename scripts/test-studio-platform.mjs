@@ -99,6 +99,11 @@ async function api(method, path, body, headers = {}) {
 }
 
 let passed = 0;
+// the activity tests need an hour later today: a studio's zone where it is daytime now (late evening in Sofia has none left)
+const DAY_TZ = ['Europe/Sofia', 'Asia/Tokyo', 'America/Los_Angeles', 'Pacific/Auckland'].find((tz) => {
+  const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: tz, hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  return h >= 2 && h < 20;
+});
 async function t(name, fn) { await fn(); passed++; console.log('✓', name); }
 
 /* ── pure: time zones and slots ── */
@@ -1074,10 +1079,10 @@ await t('activity for the trainer: a day summary from the phone, cleaned, at mos
   await api('POST', 'master/studio', { id: 'act', name: 'Акт', pin: '44444' }, M);
   const tok = (await api('POST', 'admin/login', { studio: 'act', pin: '44444' })).d.token;
   const h = [['00:00', '23:59']];
-  await api('POST', 'admin/settings', { studio: 'act', settings: { brand: { name: 'Акт' }, guarantee: 'none', slot: { minutes: 30 },
+  await api('POST', 'admin/settings', { studio: 'act', settings: { brand: { name: 'Акт' }, guarantee: 'none', slot: { minutes: 30 }, timezone: DAY_TZ,
     hours: { mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h }, rules: { minNoticeMin: 0, daysAhead: 30, maxPerDay: 4, maxUpcoming: 8 } } }, H(tok));
   assert.equal((await api('GET', 'config?studio=act')).d.activity, true);   // on by default
-  const z = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)).replace(', ', ' ');
+  const z = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: DAY_TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)).replace(', ', ' ');
   let at = Math.ceil((Date.now() + 2 * 3600e3) / 1800e3) * 1800e3;   // an hour later today-ish (the next half hour in 2 h)
   while ((z(at).slice(0, 10) !== z(Date.now()).slice(0, 10) || z(at).slice(11) >= '23:30') && at - 1800e3 > Date.now() + 300e3) at -= 1800e3;   // today, ending by 23:59   // the last slot ends by 23:59
   const E = { studio: 'act', phone: '0877 500 001', name: 'Ема', terms: true };
@@ -1164,9 +1169,9 @@ await t('activity → the studio\'s tablet (XEMS code): the saved summary goes t
   await api('POST', 'master/studio', { id: 'actx', name: 'АктX', pin: '44445' }, M);
   const tok = (await api('POST', 'admin/login', { studio: 'actx', pin: '44445' })).d.token;
   const h = [['00:00', '23:59']];
-  await api('POST', 'admin/settings', { studio: 'actx', settings: { brand: { name: 'АктX' }, guarantee: 'none', slot: { minutes: 30 }, xems: 'xbody',
+  await api('POST', 'admin/settings', { studio: 'actx', settings: { brand: { name: 'АктX' }, guarantee: 'none', slot: { minutes: 30 }, timezone: DAY_TZ, xems: 'xbody',
     hours: { mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h }, rules: { minNoticeMin: 0, daysAhead: 30, maxPerDay: 4, maxUpcoming: 8 } } }, H(tok));
-  const z = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)).replace(', ', ' ');
+  const z = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: DAY_TZ, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(ms)).replace(', ', ' ');
   let at = Math.ceil((Date.now() + 2 * 3600e3) / 1800e3) * 1800e3;
   while ((z(at).slice(0, 10) !== z(Date.now()).slice(0, 10) || z(at).slice(11) >= '23:30') && at - 1800e3 > Date.now() + 300e3) at -= 1800e3;   // today, ending by 23:59
   const bk = await api('POST', 'book', { studio: 'actx', phone: '0877 500 002', name: 'Ива Петрова', email: 'Iva@Example.com', terms: true, times: [z(at)] });
