@@ -1077,6 +1077,58 @@ body.ied-on { overflow: hidden; }
 .tbar button:focus-visible { outline: none; } .tbar button:focus-visible .tb-ic { box-shadow: 0 0 0 2px var(--brand); }
 .tb-dot { position: absolute; top: 3px; right: 14px; width: 9px; height: 9px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 2px var(--bg); }
 @media (prefers-reduced-motion: reduce) { .tb-ic::before, .tb-ic .i, .tbar small { transition: none; } .tbar button.on .tb-ic .i { animation: none; } }
+/* the admin on a desktop (≥1024 px): the tabs become a side menu, the page widens, Settings get a contents list that stays in view */
+@media (min-width: 1024px) {
+  .adm { padding-left: 248px; padding-bottom: 40px; }
+  .adm .wrap { max-width: 1040px; padding: 0 32px; }
+  .adm-top .wrap { padding: 14px 32px; } .adm-top h2 { font-size: 19px; }
+  .adm .tabs { top: 0; right: auto; width: 248px; flex-direction: column; justify-content: flex-start; gap: 4px; padding: calc(76px + env(safe-area-inset-top)) 14px 20px;
+    border-top: 0; border-right: 1px solid var(--line); }
+  .adm .tabs::before { content: 'Управление'; display: block; margin: 0 12px 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .adm .tabs button { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 12px; font-size: 15px; text-align: left;
+    transition: background .18s ease, color .18s ease; }
+  .adm .tabs button b { width: 24px; height: 24px; margin: 0; } .adm .tabs button b::before { display: none; }
+  .adm .tabs button:hover { background: color-mix(in srgb, var(--text) 5%, transparent); color: var(--text); }
+  .adm .tabs button.on { background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); }
+  .adm .tabs button:focus-visible { outline: 2px solid var(--brand); outline-offset: -2px; }
+  .adm .savebar { left: 280px; right: 32px; bottom: 24px; max-width: 760px; }
+  .adm.dirty { padding-bottom: 120px; } .adm.dirty ~ .toast { bottom: 96px; }
+  .adm .stats { grid-template-columns: repeat(3, 1fr); }
+  .adm-set { display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 32px; align-items: start; }
+  .adm-idx { display: block !important; position: sticky; top: 84px; font-size: 14px; }
+  .adm-idx b { display: block; margin: 14px 0 4px; font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .adm-idx b:first-child { margin-top: 8px; }
+  .adm-idx a { display: block; padding: 6px 10px; border-radius: 8px; color: var(--text); text-decoration: none; cursor: pointer; }
+  .adm-idx a:hover { background: color-mix(in srgb, var(--text) 5%, transparent); } .adm-idx a.on { color: var(--brand); font-weight: 650; background: color-mix(in srgb, var(--brand) 10%, transparent); }
+  .adm button, .adm summary, .adm .btn { cursor: pointer; }
+  .adm summary:hover { color: var(--brand); }
+  .adm .btn[data-a=add], .adm .btn[data-a=close-day] { display: inline-flex; width: auto; padding: 0 24px; margin: 10px 8px 0 0; vertical-align: top; }
+  .adm #a-body > .btn:first-child { display: inline-flex; width: auto; padding: 0 24px; }
+}
+/* a desktop with a mouse: sheets open as a window in the middle, not from the bottom edge */
+@media (min-width: 1024px) and (hover: hover) and (pointer: fine) {
+  .back { align-items: center; padding: 32px; }
+  .sheet { max-height: 86vh; border-radius: 24px !important; padding-bottom: 22px; box-shadow: 0 24px 70px rgba(0,0,0,.28) !important; }
+  .sheet::before { display: none; }
+}
+.adm-idx { display: none; } .adm details.sec { scroll-margin-top: 80px; }
+.ai-bar { display: flex; justify-content: flex-end; gap: 6px; margin: 0 0 6px; }
+.ai-lab { position: relative; } .ai-lt { display: block; min-height: 22px; padding-right: 118px; } .ai-lab > .ai-bar { position: absolute; top: -5px; right: 0; margin: 0; }
+.ai-btn, .ai-undo { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 11px; border: 0; border-radius: 14px; font: inherit; font-size: 12.5px; font-weight: 650; cursor: pointer;
+  -webkit-tap-highlight-color: transparent; transition: transform .15s ease, opacity .2s ease; }
+.ai-btn { color: #fff; background: linear-gradient(135deg, #7c4dff, #d81b60 55%, #ff7043); box-shadow: 0 4px 14px rgba(124, 77, 255, .28); }
+.ai-btn .i { width: 15px; height: 15px; } .ai-btn:active, .ai-undo:active { transform: scale(.94); } .ai-btn:disabled { opacity: .75; cursor: progress; }
+.ai-undo { color: var(--text); background: color-mix(in srgb, var(--text) 8%, transparent); }
+.ai-busy { background-image: linear-gradient(100deg, transparent 30%, color-mix(in srgb, #7c4dff 14%, transparent) 50%, transparent 70%) !important;
+  background-size: 250% 100% !important; animation: ai-sh 1.2s linear infinite; }
+@keyframes ai-sh { from { background-position: 120% 0; } to { background-position: -120% 0; } }
+.ai-done { box-shadow: 0 0 0 2px #7c4dff !important; transition: box-shadow .6s ease; }
+.ai-page { display: flex; align-items: center; gap: 10px; margin: 10px 0 4px; padding: 10px 10px 10px 14px; border-radius: 16px;
+  background: linear-gradient(135deg, color-mix(in srgb, #7c4dff 10%, transparent), color-mix(in srgb, #ff7043 8%, transparent));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #7c4dff 18%, transparent); }
+.ai-page > div:first-child { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 14px; } .ai-page .small { font-size: 12px; line-height: 1.3; }
+.ai-page .ai-bar { margin: 0; flex: none; }
+@media (prefers-reduced-motion: reduce) { .ai-busy { animation: none; } }
 body.has-tbar { padding-bottom: calc(var(--tabh) + 24px); }
 body.has-tbar .back { bottom: var(--tabh); }
 body.has-tbar .sheet { max-height: calc(100vh - var(--tabh) - 24px); }
@@ -1164,6 +1216,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   <p class="err" id="onb-err"></p>
   <button class="btn" id="onb-go" type="button">Продължи</button>
   <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="onb-login" type="button">Вече имам профил — влез с код</button></p>
+  <p class="small hidden" style="text-align:center;margin-top:4px"><button class="link" id="onb-skip" type="button" style="color:var(--muted)">Не сега — само разглеждам</button></p>
 </div></section>
 <div class="ptr" id="ptr" aria-hidden="true"></div>
 <nav class="tbar hidden" id="tbar" aria-label="Меню"><button type="button" data-tab="hours"></button><button type="button" data-tab="plan"></button><button type="button" data-tab="analysis"></button><button type="button" data-tab="profile"></button></nav>
@@ -1923,6 +1976,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       ${me.name && me.phone ? `<p class="who">${esc([me.name, me.phone].join(' · '))}</p>` : ''}
       ${me.name && me.phone ? '' : `<label class="f">Име и фамилия<input id="b-name" autocomplete="name" value="${esc(me.name || '')}"></label>
       <label class="f">Телефон<input id="b-phone" type="tel" autocomplete="tel" value="${esc(me.phone || '')}" placeholder="0888 123 456"></label>`}
+      ${cfg.guestBrowse && !me.token && !me.email && !cfg.pinLogin ? `<label class="f">Имейл<input id="b-email" type="email" autocomplete="email" value=""></label>` : ''}
+      ${cfg.guestBrowse && !me.token && !(me.name && me.phone) && (cfg.pinLogin || loginOn()) ? '<p class="small" style="margin:6px 0 0"><button class="link" data-go="have">Вече имам профил — вход</button></p>' : ''}
       ${cfg.pinLogin && !me.token && !newPin ? `<label class="f">ПИН за вход (4 цифри — измислете го)<input id="b-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>` : ''}
       ${cardLine()}
       ${codeLine()}
@@ -1957,6 +2012,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (!go) return;
     const what = go.dataset.go;
     if (what === 'terms') { e.preventDefault(); showTerms(); return; }
+    if (what === 'have') { keepWho(); openLogin({ phone: me.phone }); return; }
     if (what === 'code-open') { $('code-row').classList.add('hidden'); $('code-box').classList.remove('hidden'); $('code-in').focus(); return; }
     if (what === 'code-off') { keepWho(); me.code = null; save('me', me); openBook(); return; }
     if (what === 'code-apply') {
@@ -1976,6 +2032,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const err = $('b-err');
       if (me.name.length < 2) { err.textContent = 'Въведете име.'; return; }
       if (me.phone.replace(/\D/g, '').length < 9) { err.textContent = 'Въведете телефон.'; return; }
+      if ($('b-email')) {   // a guest's first booking: the e-mail is the way back in on another phone (as on the first-open form)
+        if (!me.email) { err.textContent = cfg.acuity ? 'Въведете имейла, с който сте записвали часове досега — по него виждаме и тях.' : 'Въведете имейл — с него влизате от друг телефон.'; return; }
+        if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(me.email)) { err.textContent = 'Проверете имейла.'; return; }
+      }
       if ($('b-pin')) { if (!/^\d{4}$/.test($('b-pin').value.trim())) { err.textContent = 'Измислете ПИН от 4 цифри.'; return; } newPin = $('b-pin').value.trim(); }
       if ($('b-terms') && !$('b-terms').checked) { err.textContent = 'Моля, прочетете и приемете правилата и условията.'; return; }
       if ($('b-terms')) { me.terms = true; me.termsV = termsVer(); tickedNow = true; }
@@ -2642,7 +2702,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       return;
     }
     closeSheet();
-    maybeOnboard();
+    maybeOnboard(true);
     toast('Първо Вашите данни — после картата.');
   }
   /* the line under the service: my card for it, or the studio's cards for it */
@@ -2915,9 +2975,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
 
   /* ── first open: the data once, as in XBody. Shown while there is no booking history on this phone and no data yet. ── */
-  function maybeOnboard() {
+  function maybeOnboard(asked) {   // asked: the client opened it (Профил → „Създай профил“, a card) — shown even for a guest
     const adminDoor = !APP && (location.pathname.replace(/\/+$/, '') === '/admin' || new URLSearchParams(location.search).has('admin'));
-    if (!cfg || adminDoor || adm || me.token || (me.name && me.phone && me.termsV === termsVer())) { $('onb').classList.add('hidden'); return; }
+    if (!cfg || adminDoor || adm || me.token || (me.name && me.phone && me.termsV === termsVer()) || (cfg.guestBrowse && !asked)) { $('onb').classList.add('hidden'); return; }
+    $('onb-skip').parentNode.classList.toggle('hidden', !cfg.guestBrowse);   // opened by the client: they may go back to browsing
     $('onb-h').textContent = `Запази час в ${cfg.brand.name}`;
     brandLogo($('onb-logo'));
     $('onb-name').value = me.name || ''; $('onb-phone').value = me.phone || ''; $('onb-email').value = me.email || '';
@@ -2951,6 +3012,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     hello(true);
   };
   $('onb-login').onclick = () => openLogin({});
+  $('onb-skip').onclick = () => $('onb').classList.add('hidden');
 
   /* ── the rules (Правила и условия): built from the studio's own settings, so what the client accepts is exactly what applies.
         The same text is what the booking sends with the tick (the server keeps it with the time of acceptance). ── */
@@ -3055,6 +3117,15 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function openMe() {
     const p = remPrefs(), h = cfg.rules.reminderHours, ln = APP && nativeLN();
     tabOn = 'profile';
+    if (!me.token && !(me.name && me.phone)) {   // a guest: nothing to show yet — the profile is made with the first booking, or here
+      const el = sheet(`<h3>Профил</h3><div class="pr-empty">${ic('user')}<p>Разглеждате като гост. Профил е нужен само за записване — името и телефона ще попитаме тогава.</p></div>
+        <button class="btn" data-go="mk">Създай профил</button>
+        <button class="btn sec" data-go="in">Вече имам профил — вход</button>`, (e) => {
+        const g = e.target.closest('[data-go]'); if (!g) return;
+        if (g.dataset.go === 'mk') { closeSheet(); maybeOnboard(true); } else openLogin({});
+      });
+      return el;
+    }
     sheet(`<h3>Лични данни и известия</h3>
       ${me.token ? `<label class="f">Име и фамилия<input id="md-name" value="${esc(me.name || '')}" autocomplete="name"></label>
       <label class="f">Имейл<input id="md-email" type="email" value="${esc(me.email || '')}" autocomplete="email"></label>
@@ -3569,6 +3640,29 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('adm').querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === adm.tab));
     $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
     ({ today: admToday, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, settings: admSettings })[adm.tab]();
+    if (adm.tab === 'settings') admIndex();
+    aiWatch(); aiDeco(document); aiPage(document);
+  }
+  /* desktop: the settings' contents beside them — a click opens that section and brings it into view (hidden on a phone) */
+  function admIndex() {
+    const body = $('a-body');
+    if (!body || body.querySelector('.adm-set')) return;
+    const main = document.createElement('div'); main.className = 'adm-main';
+    while (body.firstChild) main.appendChild(body.firstChild);
+    const idx = document.createElement('nav'); idx.className = 'adm-idx'; idx.setAttribute('aria-label', 'Съдържание на настройките');
+    const secs = [];
+    main.querySelectorAll(':scope > .adm-grp, :scope > details.sec').forEach((el) => {
+      if (el.matches('.adm-grp')) { const b = document.createElement('b'); b.textContent = el.textContent; idx.appendChild(b); return; }
+      const sm = el.querySelector('summary'); if (!sm) return;
+      const a = document.createElement('a'); a.tabIndex = 0; a.textContent = sm.textContent.trim();
+      const go = () => { main.querySelectorAll(':scope > details.sec[open]').forEach((d) => { if (d !== el) d.open = false; }); el.open = true;
+        idx.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+      a.onclick = go; a.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } };
+      el.addEventListener('toggle', () => { if (el.open) idx.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); });
+      idx.appendChild(a); secs.push(el);
+    });
+    const wrapEl = document.createElement('div'); wrapEl.className = 'adm-set';
+    wrapEl.append(main, idx); body.appendChild(wrapEl);
   }
 
   /* — the schedule: today first, the next 2 weeks, actions on each hour — */
@@ -4205,6 +4299,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       </div></details>
       <details class="sec"><summary>Вход и приложение</summary><div>
         <label class="tick"><input type="checkbox" id="s-pin" ${s.pinLogin ? 'checked' : ''}><span>Вход с телефон и ПИН<small class="muted" style="display:block">Клиентът си избира 4-цифрен ПИН при регистрацията и влиза с него от всеки телефон — без кодове по Viber или имейл. Забравен ПИН: Клиенти → „Нулирай ПИН“.</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-guest" ${s.guestBrowse ? 'checked' : ''}><span>Разглеждане без профил<small class="muted" style="display:block">Страницата и приложението се отварят направо — услуги, цени, свободни часове. Име, телефон и съгласие с правилата се искат чак при първото записване.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Активност за треньора<small class="muted" style="display:block">В приложението за Android клиентът може да свърже Health Connect: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
         <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
@@ -4381,7 +4476,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         xems: $('t-xems').value.trim().toLowerCase(),
         links: [...body.querySelectorAll('#lk-list .lk-ed')].map((r) => ({ title: r.querySelector('[data-f=t]').value.trim(), url: socUrl(r.querySelector('[data-f=u]').value, '') })).filter((l) => l.title && l.url),
         google: { calendarId: $('g-id').value.trim() },
-        pinLogin: $('s-pin').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, activity: $('s-act').checked,
+        pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, activity: $('s-act').checked,
         calendars: edCals(),
         services: [...body.querySelectorAll('#svc-list .svc-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value,
           minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')),
@@ -4436,6 +4531,116 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return `<div class="lk-ed"><input data-f="t" value="${esc(l.title || '')}" placeholder="Заглавие, напр. Чести въпроси" maxlength="40"><input data-f="u" value="${esc(l.url || '')}" inputmode="url" autocapitalize="none" placeholder="адрес (връзка)"><button class="link" type="button" data-lk-rm aria-label="Махни">×</button></div>`;
   }
   /* a long explanation goes behind (i): a short label stays, the text opens on a tap (QUALITY_RULES: explanations behind (i)) */
+  /* ── the AI text helper over the admin's longer texts: "Напиши" on an empty field (a draft from the studio's data),
+     "Подобри" over the owner's own text. The server knows the field (where it is shown, its form) and the studio
+     (services, prices, address); the fields around it go along (the service's name, the card's price…). "Върни" undoes. ── */
+  const AI_SEL = [['#t-about', 'about'], ['#t-terms', 'terms'], ['#nt-text', 'notice'], ['#pd-body', 'promo'], ['#kd-text', 'card'],
+  ];   // a service's page (one-liner, description, effects, FAQ) has one editor for all of it: aiPage
+  function aiNear(el) {
+    const out = [];
+    const add = (label, value) => { if (value && String(value).trim()) out.push({ label, value: String(value).trim().slice(0, 300) }); };
+    const svc = el.closest('.svc-ed');
+    if (svc) {
+      const v = (f) => (svc.querySelector(`[data-f="${f}"]`) || {}).value || '';
+      add('Service name', v('name')); add('Duration, min', v('min')); add('Price', v('price') && `${v('price')} ${(adm.state.settings.currency || 'EUR')}`);
+      if (el.dataset.f !== 'about') add('One-line summary', v('about'));
+      if (el.dataset.f !== 'text') add('Description', v('text'));
+      return out;
+    }
+    const faq = el.closest('.faq-ed');
+    if (faq) { add('The question', (faq.querySelector('[data-q]') || {}).value); return out; }
+    const box = el.closest('.sheet, details.sec') || document;
+    const kind = box.querySelector('.pk[aria-pressed="true"]'); if (kind) add('Kind of message', kind.textContent);
+    box.querySelectorAll('label.f').forEach((l) => {
+      const f = l.querySelector('input:not([type=file]):not([type=checkbox]), select, textarea');
+      if (!f || f === el || f.type === 'password') return;
+      const val = f.tagName === 'SELECT' ? (f.selectedOptions[0] || {}).textContent : f.value;
+      add((l.firstChild && l.firstChild.textContent || '').trim(), val);
+    });
+    return out.slice(0, 12);
+  }
+  function aiDeco(root) {
+    if (!adm || !root || !root.querySelectorAll) return;
+    AI_SEL.forEach(([sel, field]) => root.querySelectorAll(sel).forEach((el) => {
+      if (el.dataset.ai || el.readOnly) return;
+      el.dataset.ai = field;
+      const bar = document.createElement('div'); bar.className = 'ai-bar';
+      bar.innerHTML = `<button type="button" class="ai-btn">${AI_SPARK}<span></span></button><button type="button" class="ai-undo hidden">Върни</button>`;
+      const lab = el.closest('label');
+      if (lab) {   // on the label's own line, at the right; the label points at its field, so a tap on the button stays the button's
+        if (!el.id) el.id = 'ai-f' + (++aiN);
+        lab.htmlFor = el.id; lab.classList.add('ai-lab');
+        if (lab.firstChild && lab.firstChild.nodeType === 3) { const t = document.createElement('span'); t.className = 'ai-lt'; lab.insertBefore(t, lab.firstChild); t.appendChild(t.nextSibling); }
+        lab.insertBefore(bar, lab.firstChild.nextSibling);
+      } else el.parentNode.insertBefore(bar, el);
+      const btn = bar.querySelector('.ai-btn'), undo = bar.querySelector('.ai-undo'), lbl = btn.querySelector('span');
+      const label = () => { lbl.textContent = el.value.trim() ? 'Подобри' : 'Напиши'; };
+      label(); el.addEventListener('input', label);
+      const put = (v) => { el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+      btn.onclick = async () => {
+        if (btn.disabled) return;
+        haptic(); btn.disabled = true; el.classList.add('ai-busy'); lbl.textContent = el.value.trim() ? 'Подобрявам…' : 'Пиша…';
+        const r = await aapi('POST', 'admin/ai-text', { field, text: el.value, near: aiNear(el) }).catch(() => ({ status: 0 }));
+        btn.disabled = false; el.classList.remove('ai-busy');
+        if (r.status === 200 && r.d && r.d.text) {
+          el._aiPrev = el.value; put(r.d.text); undo.classList.remove('hidden'); haptic('ok');
+          el.classList.add('ai-done'); setTimeout(() => el.classList.remove('ai-done'), 900);
+        } else toast(r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Много заявки — опитайте след малко.' : 'AI не отговори. Опитайте пак.');
+        label();
+      };
+      undo.onclick = () => { if (el._aiPrev == null) return; put(el._aiPrev); el._aiPrev = null; undo.classList.add('hidden'); };
+    }));
+  }
+  /* the service's page as one text: one button over all its parts, so they read as one and do not repeat each other */
+  const AI_SPARK = '<svg class="i" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.5l1.9 5.1 5.1 1.9-5.1 1.9L12 16.5l-1.9-5.1L5 9.5l5.1-1.9z"/><path d="M18.5 14l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z" opacity=".7"/></svg>';
+  function aiPage(root) {
+    if (!adm || !root || !root.querySelectorAll) return;
+    root.querySelectorAll('.svc-ed details.svc-pg').forEach((pg) => {
+      if (pg.dataset.ai) return;
+      pg.dataset.ai = '1';
+      const svc = pg.closest('.svc-ed');
+      const bar = document.createElement('div'); bar.className = 'ai-page';
+      bar.innerHTML = `<div><b>AI редактор</b><span class="small muted">Всички текстове на страницата наведнъж</span></div>
+        <div class="ai-bar"><button type="button" class="ai-undo hidden">Върни</button><button type="button" class="ai-btn">${AI_SPARK}<span></span></button></div>`;
+      pg.querySelector('summary').after(bar);
+      const btn = bar.querySelector('.ai-btn'), undo = bar.querySelector('.ai-undo'), lbl = btn.querySelector('span');
+      const F = (f) => svc.querySelector(`[data-f="${f}"]`);
+      const rows = () => [...pg.querySelectorAll('.faq-ed')];
+      const read = () => ({ about: F('about').value, text: F('text').value, effects: F('effects').value,
+        faq: rows().map((r) => ({ q: r.querySelector('[data-q]').value, a: r.querySelector('[data-a]').value })) });
+      const empty = () => { const p = read(); return !p.about.trim() && !p.text.trim() && !p.effects.trim() && !p.faq.some((x) => (x.q + x.a).trim()); };
+      const label = () => { lbl.textContent = empty() ? 'Напиши страницата' : 'Подобри страницата'; };
+      const put = (el, v) => { if (el.value === v) return; el.value = v; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); };
+      const write = (p) => { put(F('about'), p.about); put(F('text'), p.text); put(F('effects'), p.effects);
+        rows().forEach((r, i) => { if (!p.faq[i]) return; put(r.querySelector('[data-q]'), p.faq[i].q); put(r.querySelector('[data-a]'), p.faq[i].a); }); };
+      const fields = () => [F('about'), F('text'), F('effects'), ...rows().flatMap((r) => [r.querySelector('[data-q]'), r.querySelector('[data-a]')])];
+      label(); pg.addEventListener('input', label);
+      btn.onclick = async () => {
+        if (btn.disabled) return;
+        haptic(); btn.disabled = true; const was = empty(); lbl.textContent = was ? 'Пиша…' : 'Подобрявам…';
+        fields().forEach((el) => el.classList.add('ai-busy'));
+        const v = (f) => F(f).value;
+        const near = [{ label: 'Service name', value: v('name') }, { label: 'Duration, min', value: v('min') },
+          { label: 'Price', value: v('price') && `${v('price')} ${adm.state.settings.currency || 'EUR'}` }].filter((x) => String(x.value).trim());
+        const before = read();
+        const r = await aapi('POST', 'admin/ai-text', { field: 'svcPage', page: before, near }).catch(() => ({ status: 0 }));
+        btn.disabled = false; fields().forEach((el) => el.classList.remove('ai-busy'));
+        if (r.status === 200 && r.d && r.d.page) {
+          pg._aiPrev = before; write({ ...before, ...r.d.page, faq: r.d.page.faq || [] }); undo.classList.remove('hidden'); haptic('ok');
+          fields().forEach((el) => { el.classList.add('ai-done'); setTimeout(() => el.classList.remove('ai-done'), 900); });
+        } else toast(r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Много заявки — опитайте след малко.' : 'AI не отговори. Опитайте пак.');
+        label();
+      };
+      undo.onclick = () => { if (!pg._aiPrev) return; write(pg._aiPrev); pg._aiPrev = null; undo.classList.add('hidden'); label(); };
+    });
+  }
+  let aiObs = null, aiN = 0;
+  function aiWatch() {   // the admin's screens and its sheets (cards, offers) are drawn later: decorate what appears
+    if (aiObs) return;
+    let q = false;
+    aiObs = new MutationObserver(() => { if (q) return; q = true; requestAnimationFrame(() => { q = false; aiDeco(document); aiPage(document); }); });
+    aiObs.observe(document.body, { childList: true, subtree: true });
+  }
   function admHints(root) {
     root.querySelectorAll('details.sec p.small.muted').forEach((p) => {
       if (p.textContent.trim().length < 70 || p.closest('.hint')) return;

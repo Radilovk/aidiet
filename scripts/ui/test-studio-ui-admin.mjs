@@ -43,11 +43,20 @@ page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 await page.route('https://aidiet.radilov-k.workers.dev/**', async (route) => {
   const rq = route.request();
-  const r = await handleStudioApi(new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: ['GET', 'HEAD'].includes(rq.method()) ? undefined : rq.postData() }), env, { waitUntil() {} });
+  const r = await handleStudioApi(new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: ['GET', 'HEAD'].includes(rq.method()) ? undefined : rq.postData() }), env, { waitUntil() {} }, { ai: fakeAi });
   const headers = {}; r.headers.forEach((v, k) => { headers[k] = v; });
   await route.fulfill({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()) });
 });
 let fails = 0;
+// the AI helper's model, faked: keeps the prompt, answers with a fixed text
+let aiPrompt = '';
+async function fakeAi(prompt, kind) {
+  aiPrompt = prompt;
+  if (kind === 'page') return JSON.stringify({ about: 'Цялото тяло за 20 мин.', text: '**EMS тренировката** трае 20 минути.\n\n\n\nПодходяща е за всеки.', effects: '- Сила.\n- Стойка', faq: [{ q: 'Боли ли?', a: 'Не — усещането е като масаж.' }, { q: 'Колко често?', a: 'Два пъти седмично.' }, { q: 'extra', a: 'extra' }] });
+  if (kind === 'text') return '**За нас**: студио в центъра.';
+  throw new Error('kind ' + kind);
+}
+
 const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, e.message.split('\n')[0]); await page.screenshot({ path: `${OUT}/fail-${name.replace(/\W+/g, '_')}.png` }); } };
 
 
@@ -162,6 +171,34 @@ await step('banner: removed and saved', async () => {
   await page.click('#bn-list [data-bn-rm]');
   await saveAll();
   if ((stored().banners || []).length) throw new Error('banner still there');
+});
+await step('AI editor: the whole service page in one go — parts filled, cleaned, «Върни» undoes', async () => {
+  if (!(await page.evaluate(() => document.querySelector('#svc-list').closest('details').open))) await page.click('summary:has-text("Услуги")');
+  const row = page.locator('#svc-list .svc-ed[data-id=ems]');
+  if (!(await row.locator('details.svc-pg').evaluate((d) => d.open))) await row.locator('summary:has-text("Страница на услугата")').click();
+  if (await row.locator('.svc-pg label .ai-btn').count()) throw new Error('a button per field is still there');
+  const before = await row.locator('[data-f="text"]').inputValue();
+  const btn = row.locator('.ai-page .ai-btn');
+  if (!/Подобри страницата/.test(await btn.textContent())) throw new Error('label: ' + await btn.textContent());
+  await btn.click();
+  await page.waitForFunction(() => document.querySelector('.svc-ed[data-id=ems] [data-f="about"]').value === 'Цялото тяло за 20 мин');
+  const v = await row.locator('[data-f="text"]').inputValue(), ef = await row.locator('[data-f="effects"]').inputValue();
+  if (v.includes('**') || /\n{3}/.test(v)) throw new Error('not cleaned: ' + JSON.stringify(v));
+  if (ef !== 'Сила\nСтойка') throw new Error('effects: ' + JSON.stringify(ef));
+  if ((await row.locator('.faq-ed [data-a]').first().inputValue()) !== 'Не — усещането е като масаж.') throw new Error('faq not written');
+  if (!/EMS/.test(aiPrompt) || !/THE PAGE NOW/.test(aiPrompt)) throw new Error('prompt lacks the page or the service');
+  if (!(await page.locator('#adm.dirty').count())) throw new Error('no Save bar after the AI text');
+  await row.locator('.ai-page .ai-undo').click();
+  if ((await row.locator('[data-f="text"]').inputValue()) !== before) throw new Error('undo did not restore');
+});
+await step('AI helper: one field («За нас») — «Подобри», cleaned', async () => {
+  await page.click('summary:has-text("Начален екран")').catch(() => {});
+  const ta = page.locator('#t-about'); await ta.scrollIntoViewIfNeeded();
+  await ta.fill('ние сме студио');
+  await page.locator('.ai-lab:has(#t-about) .ai-btn').click();
+  await page.waitForFunction(() => document.querySelector('#t-about').value.includes('центъра'));
+  if ((await ta.inputValue()).includes('**')) throw new Error('markdown left');
+  if (!/About us/.test(aiPrompt)) throw new Error('the field is not named to the model');
 });
 console.log('page errors:', errors.length ? errors : 'none');
 await browser.close();

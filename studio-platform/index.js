@@ -10,6 +10,7 @@
  * change, Google's busy times 5 min in KV), and only "Запази" checks Google and the database live.
  */
 import { normalizeSettings, publicSettings } from './settings.js';
+import { AI_FIELDS, aiTextPrompt, cleanAiText, aiPagePrompt, cleanAiPage } from './ai-text.js';
 import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, tzOffset } from './slots.js';
 import { pushTo, pushReady, apnsReady, fcmReady, pushDevices, savePushToken, forgetPushTokens, wakeIos } from './push.js';
 export { fcmSetup } from './push.js';
@@ -1357,6 +1358,22 @@ async function backfillCalendar(env, studio, st) {
   return added;
 }
 
+/* the admin's text helper: "Подобри" (the owner's text) or "Напиши" (a draft) for one field — see ai-text.js */
+async function handleAiText(studio, b) {
+  if (!AI_FIELDS[b.field] && b.field !== 'svcPage') return err('field');
+  if (!aiHook) return err('ai', 503);
+  try {
+    if (b.field === 'svcPage') {
+      const page = cleanAiPage(await aiHook(aiPagePrompt(studio.settings, b), 'page'), b.page);
+      return page ? json({ page }) : err('ai', 502);
+    }
+    const text = cleanAiText(b.field, await aiHook(aiTextPrompt(studio.settings, b), 'text'));
+    return text ? json({ text }) : err('ai', 502);
+  } catch (e) {
+    console.warn('[studio] ai-text failed:', e && e.message);
+    return err(e && e.message === 'budget' ? 'budget' : 'ai', 503);
+  }
+}
 async function handleAdmin(env, ctx, studio, request, path, b, url) {
   if (path === 'state') return adminState(env, studio);
   if (path === 'settings') {
@@ -1715,6 +1732,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       const sub = path.slice(6);
       if (sub === 'login' && request.method === 'POST') return (await limit('STUDIO_LOGIN')) || (await handleLogin(env, studio, body));
       if (!(await adminStudio(env, request, studio))) return err('unauthorized', 401);
+      if (sub === 'ai-text' && request.method === 'POST') return (await limit('STUDIO_AI')) || (await handleAiText(studio, body));
       return await handleAdmin(env, ctx, studio, request, sub, body, url);
     }
     if (request.method !== 'POST') return err('not_found', 404);

@@ -1404,7 +1404,8 @@ const RATE_LIMIT = {
   WEEKLY_QUESTIONS: { maxRequests: 6, windowSec: 3600 },
   WEEKLY_ADAPT: { maxRequests: 3, windowSec: 3600 },
   STUDIO_BOOK: { maxRequests: 10, windowSec: 600 },    // studio platform: card guarantee + booking
-  STUDIO_MANAGE: { maxRequests: 30, windowSec: 600 },  // studio platform: my hours, cancel, move, a code
+  STUDIO_MANAGE: { maxRequests: 30, windowSec: 600 },
+  STUDIO_AI: { maxRequests: 40, windowSec: 3600 },       // studio admin: "Подобри" / "Напиши" over a text field (Gemini)  // studio platform: my hours, cancel, move, a code
   STUDIO_VERIFY: { maxRequests: 5, windowSec: 3600 },  // studio platform: a Viber login code
   STUDIO_LOGIN: { maxRequests: 10, windowSec: 900 },   // studio platform: the admin's 5-digit code
   HANDOFF: { maxRequests: 10, windowSec: 600 },        // модул → Nutriin: нова пратка
@@ -18768,6 +18769,9 @@ export default {
         // The answer is cached for 30 days per kind of person, so the two calls are rare.
         ai: async (prompt, kind) => {
           if (!(await budgetOk(env, 'free'))) throw new Error('budget');
+          // 'text': the admin's text helper — plain Bulgarian prose, not JSON
+          if (kind === 'text') return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 4000, false, 'low', 0.5);
+          if (kind === 'page') return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 6000, true, 'low', 0.5);   // the whole service page, JSON
           return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 3000, true, kind === 'proof' ? 'low' : 'medium', kind === 'proof' ? 0.1 : 0.4);
         } }));
     if (studioResp) return studioResp;
