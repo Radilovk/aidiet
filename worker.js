@@ -15259,6 +15259,55 @@ function hourLabel(st, ms2) {
   const d = /* @__PURE__ */ new Date(p.ymd + "T12:00:00Z");
   return `${WD[d.getUTCDay()]}, ${d.getUTCDate()} ${MON[d.getUTCMonth()]}, ${p.hm}`;
 }
+var b64bytes = (b64) => {
+  const t = atob(b64), u = new Uint8Array(t.length);
+  for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i);
+  return u;
+};
+var sniffType = (u) => u[0] === 137 && u[1] === 80 ? "image/png" : u[0] === 255 && u[1] === 216 ? "image/jpeg" : u[0] === 82 && u[1] === 73 && u[8] === 87 ? "image/webp" : "";
+async function readPicture(env, key) {
+  if (!env.page_content) return null;
+  const raw = await env.page_content.get(key, "arrayBuffer");
+  if (raw == null) return null;
+  if (typeof raw === "string") {
+    const v = JSON.parse(raw);
+    return { type: v.type, bytes: b64bytes(v.b64), crop: v.crop };
+  }
+  const u = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
+  if (u[0] === 123) {
+    const v = JSON.parse(new TextDecoder().decode(u));
+    return { type: v.type, bytes: b64bytes(v.b64), crop: v.crop };
+  }
+  const type = sniffType(u);
+  return type ? { type, bytes: u } : null;
+}
+async function servePicture(env, ctx, request, url, path3, id) {
+  const q = (k) => String(url.searchParams.get(k) || "");
+  let key = "";
+  if (path3 === "logo") key = `studio:logo:${id}`;
+  else if (path3 === "card-photo") {
+    if (/^[a-z0-9-]{1,24}$/.test(q("card"))) key = `studio:cardimg:${id}:${q("card")}`;
+  } else if (["banner", "svc"].includes(q("kind")) && /^[a-z0-9-]{1,24}$/.test(q("id")) && /^[0-2]$/.test(q("n") || "0")) key = `studio:img:${id}:${q("kind")}:${q("id")}:${q("n") || "0"}`;
+  if (!key) return new Response("", { status: 404, headers: CORS });
+  if (path3 === "image" && q("o") === "1") {
+    const v2 = await readPicture(env, key + ":o");
+    if (!v2) return new Response("", { status: 404, headers: CORS });
+    let bin = "";
+    for (let i = 0; i < v2.bytes.length; i += 32768) bin += String.fromCharCode.apply(null, v2.bytes.subarray(i, i + 32768));
+    return new Response(JSON.stringify({ dataUrl: `data:${v2.type};base64,${btoa(bin)}`, crop: v2.crop || null }), { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  }
+  const cache2 = q("v") && typeof caches !== "undefined" ? caches.default : null;
+  if (cache2) {
+    const hit = await cache2.match(request).catch(() => null);
+    if (hit) return hit;
+  }
+  const v = path3 === "image" && q("t") === "1" && await readPicture(env, key + ":t") || await readPicture(env, key);
+  if (!v) return new Response("", { status: 404, headers: CORS });
+  const res = new Response(v.bytes, { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": v.type, "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" } });
+  if (cache2 && ctx && ctx.waitUntil) ctx.waitUntil(cache2.put(request, res.clone()).catch(() => {
+  }));
+  return res;
+}
 async function handleInbox(env, studio, b) {
   const client = await ownClient(env, studio, b);
   if (!client) return err("token", 401);
@@ -15585,8 +15634,10 @@ async function handleMine(env, studio, b) {
     hours,
     cards: await cardsOf(env, studio, client.phone),
     // also when the studio no longer sells that card: it is still the client's
-    noAsk: st.cards.length ? await cardSkips(env, studio, client.phone) : []
+    noAsk: st.cards.length ? await cardSkips(env, studio, client.phone) : [],
     // the services the client said "no card" for
+    // the gifts and offers too, when asked: one request (one token check) on opening instead of two — `inbox` stays for the rest
+    ...b.inbox ? { inbox: await clientInbox(env, studio, client.phone) } : {}
   });
 }
 async function acuityHours(studio, client) {
@@ -16201,13 +16252,27 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
     const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ""));
     const kind = String(b.kind || ""), id = String(b.id || ""), n = kind === "svc" ? Math.round(Number(b.n)) : 0;
     if (!m || m[2].length > 76e4 || !["banner", "svc"].includes(kind) || !/^[a-z0-9-]{1,24}$/.test(id) || !(n >= 0 && n < 3)) return err("photo");
-    await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}`, JSON.stringify({ type: m[1], b64: m[2] }));
+    const bytes = b64bytes(m[2]);
+    if (sniffType(bytes) !== m[1]) return err("photo");
+    await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}`, bytes);
+    const th = /^data:image\/jpeg;base64,([A-Za-z0-9+/=]+)$/.exec(String(b.thumb || ""));
+    if (th && th[1].length <= 8e4) {
+      const tb = b64bytes(th[1]);
+      if (sniffType(tb) === "image/jpeg") await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}:t`, tb);
+    } else await env.page_content.delete(`studio:img:${studio.id}:${kind}:${id}:${n}:t`);
     const o = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.orig || ""));
     if (o && o[2].length <= 9e5) {
       const c = b.crop && typeof b.crop === "object" ? b.crop : {};
       const num3 = (x, lo, hi) => Math.min(hi, Math.max(lo, Number(x) || 0));
       const crop = { s: num3(c.s, 0.05, 20), x: num3(c.x, -5, 5), y: num3(c.y, -5, 5), rot: [0, 90, 180, 270].includes(Number(c.rot)) ? Number(c.rot) : 0, enh: Boolean(c.enh) };
       await env.page_content.put(`studio:img:${studio.id}:${kind}:${id}:${n}:o`, JSON.stringify({ type: o[1], b64: o[2], crop }));
+    } else if (b.keepOrig && b.crop && typeof b.crop === "object") {
+      const okey = `studio:img:${studio.id}:${kind}:${id}:${n}:o`, cur = await env.page_content.get(okey);
+      if (cur) {
+        const c = b.crop, num3 = (x, lo, hi) => Math.min(hi, Math.max(lo, Number(x) || 0)), v0 = JSON.parse(cur);
+        v0.crop = { s: num3(c.s, 0.05, 20), x: num3(c.x, -5, 5), y: num3(c.y, -5, 5), rot: [0, 90, 180, 270].includes(Number(c.rot)) ? Number(c.rot) : 0, enh: Boolean(c.enh) };
+        await env.page_content.put(okey, JSON.stringify(v0));
+      }
     }
     const v = Date.now() % 1e9;
     const st = studio.settings;
@@ -16318,33 +16383,11 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
     if (request.method === "GET" && path3 === "nutriin") return await handleNutriinLinks(env);
     if (request.method === "POST" && path3 === "pin-login") return await limit2("STUDIO_VERIFY") || await handlePinLogin(env, body);
     const id = slugFrom(env, url, body);
+    if (request.method === "GET" && (path3 === "logo" || path3 === "image" || path3 === "card-photo")) return id ? await servePicture(env, ctx, request, url, path3, id) : err("studio", 404);
     const studio = id ? await loadStudio(env, id) : null;
     if (!studio) return err("studio", 404);
     if (request.method === "GET" && path3 === "config") {
-      return json({ ...publicSettings(studio.settings, studio.version, hasStripe(studio)), emailLogin: emailOn(env) }, 200, { "Cache-Control": "public, max-age=60" });
-    }
-    if (request.method === "GET" && path3 === "logo") {
-      const v = env.page_content ? JSON.parse(await env.page_content.get(`studio:logo:${studio.id}`) || "null") : null;
-      if (!v) return new Response("", { status: 404, headers: CORS });
-      const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
-      return new Response(bytes, { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": v.type, "Cache-Control": "public, max-age=31536000, immutable" } });
-    }
-    if (request.method === "GET" && path3 === "image") {
-      const kind = String(url.searchParams.get("kind") || ""), k = String(url.searchParams.get("id") || ""), n = String(url.searchParams.get("n") || "0");
-      const ok = ["banner", "svc"].includes(kind) && /^[a-z0-9-]{1,24}$/.test(k) && /^[0-2]$/.test(n);
-      const orig = url.searchParams.get("o") === "1";
-      const v = ok && env.page_content ? JSON.parse(await env.page_content.get(`studio:img:${studio.id}:${kind}:${k}:${n}${orig ? ":o" : ""}`) || "null") : null;
-      if (!v) return new Response("", { status: 404, headers: CORS });
-      if (orig) return new Response(JSON.stringify({ dataUrl: `data:${v.type};base64,${v.b64}`, crop: v.crop || null }), { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": "application/json", "Cache-Control": "no-store" } });
-      const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
-      return new Response(bytes, { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": v.type, "Cache-Control": "public, max-age=31536000, immutable" } });
-    }
-    if (request.method === "GET" && path3 === "card-photo") {
-      const k = String(url.searchParams.get("card") || "");
-      const v = /^[a-z0-9-]{1,24}$/.test(k) && env.page_content ? JSON.parse(await env.page_content.get(`studio:cardimg:${studio.id}:${k}`) || "null") : null;
-      if (!v) return new Response("", { status: 404, headers: CORS });
-      const bytes = Uint8Array.from(atob(v.b64), (c) => c.charCodeAt(0));
-      return new Response(bytes, { headers: { "Access-Control-Allow-Origin": "*", "Content-Type": v.type, "Cache-Control": "public, max-age=31536000, immutable" } });
+      return json({ ...publicSettings(studio.settings, studio.version, hasStripe(studio)), emailLogin: emailOn(env) }, 200, { "Cache-Control": "public, max-age=60, stale-while-revalidate=86400" });
     }
     if (request.method === "GET" && path3 === "availability") return await handleAvailability(env, ctx, studio, url);
     if (request.method === "POST" && path3 === "nutrition") return await limit2("STUDIO_MANAGE") || await handleNutrition(env, studio, body);

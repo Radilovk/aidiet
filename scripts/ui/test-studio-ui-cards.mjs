@@ -60,12 +60,14 @@ async function newPage(scheme) {
   return page;
 }
 let page = await newPage('light');
-const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, e.message.split('\n')[0]); await page.screenshot({ path: `${OUT}/fail-${name.replace(/\W+/g, '_')}.png` }); } };
+const step = async (name, fn) => { try { await fn(); console.log('✓', name); } catch (e) { fails++; console.log('✗', name, e.message.split('\n')[0], '|', [...new Set(e.message.split('\n').filter((l) => /waiting for locator|intercepts|not visible|not stable|outside/.test(l)).map((l) => l.replace(/\x1b\[\d+m/g, '').trim()))].slice(0, 4).join(' / ')); await page.screenshot({ path: `${OUT}/fail-${name.replace(/\W+/g, '_')}.png` }); } };
 const sheetText = () => page.locator('.sheet').innerText();
 let day = '', emsTime = '';
 const pickDay = async () => {   // the 3rd day with free hours (the same day for every service)
+  await page.waitForSelector('.day.has');   // the month of a newly picked service is loaded first (CI is slow: 0 days counted → the next month)
   let days = page.locator('.day.has');
-  if ((await days.count()) < 4) { await page.click('#next'); await page.waitForTimeout(700); days = page.locator('.day.has'); }
+  if (!day && (await days.count()) < 4) { await page.click('#next'); await page.waitForTimeout(700); days = page.locator('.day.has'); }
+  if (day && !(await page.locator(`[data-day="${day}"]`).count())) { await page.click('#prev'); await page.waitForSelector(`[data-day="${day}"]`); }
   if (!day) day = await days.nth(Math.min(2, (await days.count()) - 1)).getAttribute('data-day');
   await page.click(`[data-day="${day}"]`);
   await page.waitForSelector('[data-slot]');
