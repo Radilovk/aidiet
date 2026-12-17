@@ -3391,6 +3391,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
 
   async function startAdmin(token) {
     adm = { token, tab: 'today', day: todayYmd(), bookings: [], clients: null, state: null };
+    $('onb').classList.add('hidden');   // entered from the first-open form (7 taps on its logo): the form must not cover the admin
     let root = $('adm');
     if (!root) {
       root = document.createElement('div');
