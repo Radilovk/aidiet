@@ -115,6 +115,9 @@ await step('admin: clients list', async () => {
   await page.click('[data-tab=clients]');
   await page.waitForSelector('text=Мария');
   await page.waitForSelector('text=Иван Петров');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#c-csv')]);   // the list as a table for Excel / Sheets
+  const csv = readFileSync(await dl.path(), 'utf8');
+  if (!csv.startsWith('\ufeff"Име";"Телефон"') || !csv.includes('"Мария"')) throw new Error('csv: ' + csv.slice(0, 120));
 });
 await step('admin: new code', async () => {
   await page.click('[data-tab=codes]');
