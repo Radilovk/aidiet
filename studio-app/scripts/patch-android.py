@@ -2,7 +2,7 @@
 """Android project of the studio app (run in studio-app/ after `npx cap add android`; idempotent).
 
   - a small white calendar glyph for the notification (ic_stat_studio — Android masks the icon to one color)
-  - SCHEDULE_EXACT_ALARM (1.6+, the plugin brings it): the user's own switch "Аларми и напомняния" — without it Android
+  - SCHEDULE_EXACT_ALARM (1.7+, declared here: Capacitor 8's plugin no longer brings it, so 1.6 lacked it): the user's own switch "Аларми и напомняния" — without it Android
     held the reminder 10 minutes before the hour (and the background read) back by several minutes, and the switch stayed
     grey. Android 14+ gives it off: the app offers the switch once (studio.html renderFullScreenRow). Not USE_EXACT_ALARM
     (Google Play keeps that for alarm-clock and calendar apps).
@@ -136,7 +136,11 @@ remove = '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM
 fsi = '<uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />'
 if 'USE_FULL_SCREEN_INTENT' not in text:
     text = text.replace('</manifest>', f'    {fsi}\n</manifest>', 1)
-text = text.replace(f'    {remove}\n', '').replace(remove, '')   # 1.5 and before removed it; it stays now
+text = text.replace(f'    {remove}\n', '').replace(remove, '')   # 1.5 and before removed it
+# Capacitor 8's local-notifications no longer declares it (1.6 shipped without it: the switch stayed grey) — declare it here
+exact = '<uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />'
+if exact not in text:
+    text = text.replace('</manifest>', f'    {exact}\n</manifest>', 1)
 manifest.write_text(text, encoding="utf-8")
 
 # Apple Health's twin on Android — Health Connect (@capgo/capacitor-health), read only, for „Активност за треньора":
@@ -194,4 +198,4 @@ if code:
 if name:
     g = re.sub(r'versionName\s+"[^"]*"', f'versionName "{name}"', g, count=1)
 gradle.write_text(g, encoding="utf-8")
-print("android: push (FCM)" if gs.exists() else "android: NO push", "· full-screen reminders, launch screen without a title bar, notification icon, studio sound, no exact-alarm permission, version", code or "-", name or "-")
+print("android: push (FCM)" if gs.exists() else "android: NO push", "· full-screen reminders, launch screen without a title bar, notification icon, studio sound, exact alarms (user switch), version", code or "-", name or "-")
