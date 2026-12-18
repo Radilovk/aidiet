@@ -21,7 +21,7 @@ on:
         description: 'create | reset-pin | domain | list | ensure-db | preset | flag | stripe-env'
         required: true
         type: choice
-        options: [create, reset-pin, domain, list, health, ensure-db, preset, flag, stripe-env]
+        options: [create, reset-pin, domain, list, health, whois, ensure-db, preset, flag, stripe-env]
       id:
         description: 'id на студиото = поддомейн (малки латински букви, цифри, тире), напр. burgas'
         required: false
@@ -67,6 +67,7 @@ jobs:
             create)    node scripts/studio-admin.mjs ensure-db > /dev/null && node scripts/studio-admin.mjs create "$SID" "$SNAME" "$SPHONE" ;;
             reset-pin) node scripts/studio-admin.mjs reset-pin "$SID" "$SPHONE" ;;
             flag)      node scripts/studio-admin.mjs flag "$SID" "$SNAME" ;;
+            whois)     node scripts/studio-admin.mjs whois "$SID" "$SNAME" ;;
             *)         node scripts/studio-admin.mjs "$ACTION" "$SID" ;;
           esac | tee -a "$GITHUB_STEP_SUMMARY"
           exit ${PIPESTATUS[0]}

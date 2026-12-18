@@ -18465,8 +18465,7 @@ async function xbodyOwnAppointment(env, b) {
   }).catch(() => null);
   if (!resp || (!resp.ok && resp.status !== 404)) return { error: jsonResponse({ error: 'Няма връзка със системата за записване.' }, 502) };
   const appt = resp.ok ? await resp.json().catch(() => null) : null;
-  const mine = appt && String(appt.calendarID || '') === b.calendar &&
-    String(appt.email || '').trim().toLowerCase() === b.email && xbodyPhoneKey(appt.phone) === xbodyPhoneKey(b.phone);
+  const mine = appt && String(appt.calendarID || '') === b.calendar && xbodyIsTheirs(appt, b.email, b.phone);   // e-mail OR phone
   if (!mine) return { error: jsonResponse({ error: 'not_found' }, 404) };
   if (appt.canceled) {   // canceled elsewhere (Acuity's page, the studio): the client's cached list is stale
     await dropXbodyApptCache(env, b.email);
@@ -18498,7 +18497,7 @@ async function xbodyAfterChange(env, email, times) {
   }
 }
 
-async function handleXbodyCancel(request, env) {
+export async function handleXbodyCancel(request, env) {
   if (!env.ACUITY_USER_ID || !env.ACUITY_API_KEY) return jsonResponse({ error: 'Acuity API не е конфигуриран.' }, 503);
   const b = await xbodyReadManage(request, false);
   if (b.error) return b.error;
@@ -18529,49 +18528,89 @@ async function handleXbodyReschedule(request, env) {
   return jsonResponse({ ok: true, id: Number(b.id), time: (r.data && r.data.datetime) || b.time });
 }
 
-/** XBODY Burgas in the studio app (studio-platform): one client's Acuity hours, matched by e-mail AND phone (the same
- *  rule as cancel / reschedule here), cached 60 s per client; cancel / move go through the handlers above. */
-function xbodyStudioClient(env) {
+/** an XBODY calendar's coming hours (from yesterday), read once a minute for everybody: the phone match (a client
+ *  who mistyped the e-mail is still found by the phone) needs the calendar's list, not one read per client */
+async function xbodyComing(env, cal) {
+  const key = `xbody:scoming:${cal}`;
+  if (env.page_content) { const c = await env.page_content.get(key).catch(() => null); if (c) return JSON.parse(c); }
+  const u = new URL('https://acuityscheduling.com/api/v1/appointments');
+  u.searchParams.set('calendarID', cal);
+  u.searchParams.set('minDate', new Date(Date.now() - 86400000).toISOString().slice(0, 10));
+  u.searchParams.set('max', '500');
+  u.searchParams.set('excludeForms', 'true');
+  const resp = await fetch(u.toString(), { headers: { Authorization: `Basic ${btoa(`${env.ACUITY_USER_ID}:${env.ACUITY_API_KEY}`)}` } });
+  if (!resp.ok) throw new Error('acuity coming ' + resp.status);
+  const all = await resp.json();
+  const list = (Array.isArray(all) ? all : []).map((a) => ({ ...xbodyApptItem(a), email: a.email || '', phone: a.phone || '' }));
+  if (env.page_content) await env.page_content.put(key, JSON.stringify(list), { expirationTtl: 60 }).catch(() => {});
+  return list;
+}
+/** an hour is the client's when its e-mail OR its phone is theirs (a client mistypes one of the two, never both) */
+function xbodyIsTheirs(a, email, phone) {
+  email = String(email || '').trim().toLowerCase();
+  return Boolean(a) && ((email.includes('@') && String(a.email || '').trim().toLowerCase() === email) ||
+    (xbodyPhoneKey(phone).length >= 6 && xbodyPhoneKey(a.phone) === xbodyPhoneKey(phone)));
+}
+
+/** XBODY Burgas in the studio app (studio-platform): one client's Acuity hours. The client is signed in on their own
+ *  phone (a device token), so an hour is theirs when its e-mail OR its phone is the profile's: a client mistypes one of
+ *  the two, never both. Two reads, cached 60 s: by e-mail (the history) and the calendar's coming hours (by phone).
+ *  Cancel / move: the hour is read and checked the same way, then goes through the handlers above with its own
+ *  e-mail and phone (xbody.html's public cancel keeps e-mail AND phone: anyone can type a phone there). */
+export function xbodyStudioClient(env) {
   if (!env.ACUITY_USER_ID || !env.ACUITY_API_KEY) return null;
   const auth = btoa(`${env.ACUITY_USER_ID}:${env.ACUITY_API_KEY}`);
   const keyOf = (email, phone, cal) => `xbody:sappt:${cal}:${String(email).toLowerCase()}:${xbodyPhoneKey(phone)}`;
-  const call = async (handler, body) => {
+  const okEmail = (e) => String(e || '').includes('@');
+  const okPhone = (p) => xbodyPhoneKey(p).length >= 6;
+  const theirs = (a, email, phone, cal) => a && String(a.calendarID || '') === cal && xbodyIsTheirs(a, email, phone);
+  const get = async (params) => {
+    const u = new URL('https://acuityscheduling.com/api/v1/appointments');
+    for (const [k, v] of Object.entries(params)) u.searchParams.set(k, v);
+    const resp = await fetch(u.toString(), { headers: { Authorization: `Basic ${auth}` } });
+    if (!resp.ok) throw new Error('acuity appointments ' + resp.status);
+    const all = await resp.json();
+    return Array.isArray(all) ? all : [];
+  };
+  const call = async (handler, body, email, phone) => {
     if (!body.calendar) return { error: 'not_found', status: 404 };
-    const r = await handler(new Request('https://studio.local/api/xbody/manage', { method: 'POST', body: JSON.stringify(body) }), env);
+    // the hour as Acuity has it: theirs by e-mail or phone → the handler gets the hour's own e-mail and phone
+    const resp = await fetch(`https://acuityscheduling.com/api/v1/appointments/${encodeURIComponent(body.id)}`, { headers: { Authorization: `Basic ${auth}` } }).catch(() => null);
+    if (!resp) return { error: 'taken', status: 409 };
+    const appt = resp.ok ? await resp.json().catch(() => null) : null;
+    if (!theirs(appt, String(email || '').trim().toLowerCase(), phone, body.calendar)) return { error: 'not_found', status: 404 };
+    const r = await handler(new Request('https://studio.local/api/xbody/manage', { method: 'POST',
+      body: JSON.stringify({ ...body, email: String(appt.email || '').trim().toLowerCase(), phone: appt.phone }) }), env);
     const d = await r.json().catch(() => ({}));
-    if (env.page_content) await env.page_content.delete(keyOf(body.email, body.phone, body.calendar)).catch(() => {});
+    if (env.page_content) {
+      await env.page_content.delete(keyOf(email, phone, body.calendar)).catch(() => {});
+      await env.page_content.delete(`xbody:scoming:${body.calendar}`).catch(() => {});
+    }
     return r.status === 200 ? { ok: true } : { error: d.error === 'too_late' || d.error === 'already_canceled' ? 'too_late' : d.error === 'not_found' ? 'not_found' : 'taken', status: r.status === 404 ? 404 : 409 };
   };
   return {
     async list(email, phone, acu) {
       email = String(email || '').trim().toLowerCase();
-      const pk = xbodyPhoneKey(phone);
       const booking = xbodyAcuityOf(acu);
-      if (!booking || !email.includes('@') || pk.length < 6) return [];
-      const key = keyOf(email, phone, booking.calendarID);
+      if (!booking || (!okEmail(email) && !okPhone(phone))) return [];
+      const cal = booking.calendarID;
+      const key = keyOf(email, phone, cal);
       if (env.page_content) {
         const c = await env.page_content.get(key).catch(() => null);
         if (c) return JSON.parse(c);
       }
-      const u = new URL('https://acuityscheduling.com/api/v1/appointments');
-      u.searchParams.set('email', email);
-      u.searchParams.set('calendarID', booking.calendarID);
-      u.searchParams.set('minDate', new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10));
-      u.searchParams.set('showall', 'true');
-      u.searchParams.set('max', '60');
-      u.searchParams.set('excludeForms', 'true');
-      const resp = await fetch(u.toString(), { headers: { Authorization: `Basic ${auth}` } });
-      if (!resp.ok) throw new Error('acuity appointments ' + resp.status);
-      const all = await resp.json();
-      const out = (Array.isArray(all) ? all : []).filter((a) => a && String(a.calendarID || '') === booking.calendarID &&
-        String(a.email || '').trim().toLowerCase() === email && xbodyPhoneKey(a.phone) === pk)
+      const byEmail = okEmail(email) ? await get({ email, calendarID: cal, minDate: new Date(Date.now() - 60 * 86400000).toISOString().slice(0, 10),
+        showall: 'true', max: '60', excludeForms: 'true' }) : [];
+      const byPhone = okPhone(phone) ? (await xbodyComing(env, cal)).filter((a) => xbodyPhoneKey(a.phone) === xbodyPhoneKey(phone)) : [];
+      const seen = new Set();
+      const out = [...byEmail, ...byPhone].filter((a) => theirs(a, email, phone, cal) && !seen.has(a.id) && seen.add(a.id))
         .map((a) => ({ id: a.id, datetime: a.datetime, canceled: Boolean(a.canceled),
           canCancel: a.canClientCancel !== false, canMove: a.canClientReschedule !== false }));
       if (env.page_content) await env.page_content.put(key, JSON.stringify(out), { expirationTtl: 60 }).catch(() => {});
       return out;
     },
-    cancel: (email, phone, id, acu) => call(handleXbodyCancel, { email, phone, id, calendar: (xbodyAcuityOf(acu) || {}).calendarID }),
-    move: (email, phone, id, time, acu) => call(handleXbodyReschedule, { email, phone, id, time, calendar: (xbodyAcuityOf(acu) || {}).calendarID }),
+    cancel: (email, phone, id, acu) => call(handleXbodyCancel, { id, calendar: (xbodyAcuityOf(acu) || {}).calendarID }, email, phone),
+    move: (email, phone, id, time, acu) => call(handleXbodyReschedule, { id, time, calendar: (xbodyAcuityOf(acu) || {}).calendarID }, email, phone),
   };
 }
 
@@ -18595,7 +18634,7 @@ function xbodyApptItem(appt) {
   };
 }
 
-async function handleXbodyAppointments(request, env) {
+export async function handleXbodyAppointments(request, env) {
   const userId = env.ACUITY_USER_ID;
   const apiKey = env.ACUITY_API_KEY;
   if (!userId || !apiKey) {
@@ -18608,6 +18647,7 @@ async function handleXbodyAppointments(request, env) {
     return jsonResponse({ error: 'Липсва валиден имейл.' }, 400);
   }
 
+  const phone = String(url.searchParams.get('phone') || '').slice(0, 40);
   const forceRefresh = url.searchParams.get('refresh') === '1';
   const cacheKey = `xbody:appt:${email}`;
 
@@ -18619,7 +18659,8 @@ async function handleXbodyAppointments(request, env) {
         if (!payload.version) {
           payload.version = computeXbodyApptVersion(payload.upcoming, payload.past);
         }
-        return jsonResponse(payload, 200, { cacheControl: 'private, no-store' });   // a cancel must show at once
+        // kept for another phone (or none): read again, the phone's own hours may differ
+        if ((payload.phoneKey || '') === xbodyPhoneKey(phone)) return jsonResponse(payload, 200, { cacheControl: 'private, no-store' });   // a cancel must show at once
       }
     } catch (err) {
       console.warn('[xbody-appointments] KV cache read failed:', err.message);
@@ -18654,6 +18695,14 @@ async function handleXbodyAppointments(request, env) {
   if (!Array.isArray(appointments)) {
     return jsonResponse({ error: 'Неочакван отговор от Acuity.' }, 502);
   }
+  // the e-mail mistyped once: the coming hours with this phone are theirs too (XBODY Burgas' calendar)
+  if (xbodyPhoneKey(phone).length >= 6) {
+    try {
+      for (const a of await xbodyComing(env, XBODY_ACUITY_BOOKING.calendarID)) {
+        if (xbodyPhoneKey(a.phone) === xbodyPhoneKey(phone) && !appointments.some((x) => String(x.id) === String(a.id))) appointments.push(a);
+      }
+    } catch (err) { console.warn('[xbody-appointments] by phone failed:', err.message); }
+  }
 
   const now = Date.now();
   const upcoming = [];
@@ -18675,6 +18724,7 @@ async function handleXbodyAppointments(request, env) {
   const payload = {
     upcoming,
     past,
+    phoneKey: xbodyPhoneKey(phone),
     fetchedAt: Date.now(),
     version: computeXbodyApptVersion(upcoming, past)
   };

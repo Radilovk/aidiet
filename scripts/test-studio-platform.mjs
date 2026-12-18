@@ -1296,4 +1296,32 @@ await t('Растеж: each client by their own rhythm, the groups, what to do t
   assert.deepEqual((await api('GET', 'admin/growth?studio=twocal', null, H(tok))).d.at, r.d.at);
 });
 
+await t('PIN turned on later: an old client without a PIN signs in the old way (a code), is offered a PIN, is never locked out; a new client needs one', async () => {
+  env.RESEND_API_KEY = 're_test';
+  try {
+    const M = { 'X-Master-Key': 'm'.repeat(20) };
+    await api('POST', 'master/studio', { id: 'pinold', name: 'Стар', pin: '55555' }, M);
+    const tok = (await api('POST', 'admin/login', { studio: 'pinold', pin: '55555' })).d.token;
+    const set = async (pinLogin) => api('POST', 'admin/settings', { studio: 'pinold', settings: { brand: { name: 'Стар' }, guarantee: 'none', pinLogin } }, H(tok));
+    await set(false);
+    const old = { studio: 'pinold', phone: '0877 600 001', name: 'Стара Клиентка', email: 'stara@example.com', terms: true };
+    const t1 = (await api('POST', 'hello', old)).d.token;
+    assert.ok(t1);
+    await set(true);
+    assert.equal((await api('POST', 'hello', { ...old, token: t1 })).d.ok, true);   // her phone stays signed in
+    const h = await api('POST', 'hello', old);                                       // a new phone: the old way, a code
+    assert.equal(h.d.known, true); assert.deepEqual(h.d.via, ['email']); assert.equal(h.d.noPin, true);
+    assert.equal((await api('POST', 'pin-login', { phone: old.phone, pin: '1234' })).status, 401);   // a stranger's guess: no
+    mails.length = 0;
+    await api('POST', 'verify/start', { studio: 'pinold', email: old.email });
+    const v = await api('POST', 'verify/finish', { studio: 'pinold', email: old.email, pin: mails[0].subject.match(/\d{4}/)[0] });
+    assert.ok(v.d.token); assert.equal(v.d.noPin, true);                              // in, and asked to choose a PIN
+    assert.equal((await api('POST', 'pin', { studio: 'pinold', phone: old.phone, token: v.d.token, pin: '4321' })).status, 200);
+    assert.equal((await api('POST', 'pin-login', { phone: old.phone, pin: '4321' })).status, 200);   // from now on the PIN too
+    const nu = { studio: 'pinold', phone: '0877 600 002', name: 'Нова Клиентка', email: 'nova@example.com', terms: true };
+    assert.equal((await api('POST', 'hello', nu)).status, 403);                      // a new client: the PIN is asked
+    assert.ok((await api('POST', 'hello', { ...nu, pin: '2468' })).d.token);
+  } finally { delete env.RESEND_API_KEY; }
+});
+
 console.log(`\n${passed} проверки минаха`);

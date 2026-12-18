@@ -3020,7 +3020,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('onb-terms').checked = false;
     $('onb-pin-row').classList.toggle('hidden', !cfg.pinLogin);
     $('onb-pin').value = '';
-    $('onb-email').parentNode.firstChild.textContent = cfg.pinLogin ? 'Имейл (по желание)' : 'Имейл';
+    $('onb-email').parentNode.firstChild.textContent = cfg.pinLogin && !cfg.acuity ? 'Имейл (по желание)' : 'Имейл';   // Acuity: the hours there are found by it
     $('onb-login').textContent = cfg.pinLogin ? 'Вече имам профил — вход с ПИН' : 'Вече имам профил — влез с код';
     $('onb-login').parentNode.classList.toggle('hidden', !(cfg.pinLogin || loginOn()));
     $('onb').classList.remove('hidden');
@@ -3035,7 +3035,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     // the e-mail is the only way back in on another phone (the login code goes there)
     const pin = $('onb-pin').value.trim();
     if (cfg && cfg.pinLogin && !/^\d{4}$/.test(pin)) return err('Измислете ПИН от 4 цифри — с него влизате от друг телефон.');
-    if (!email && !(cfg && cfg.pinLogin)) return err(cfg && cfg.acuity ? 'Въведете имейла, с който сте записвали часове досега — по него виждаме и тях.' : 'Въведете имейл — на него идва кодът за вход от друг телефон.');
+    if (!email && !(cfg && cfg.pinLogin && !cfg.acuity)) return err(cfg && cfg.acuity ? 'Въведете имейла, с който сте записвали часове досега — по него виждаме и тях.' : 'Въведете имейл — на него идва кодът за вход от друг телефон.');
     if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return err('Проверете имейла.');
     if (!$('onb-terms').checked) return err('Моля, приемете правилата и условията.');
     err('');
@@ -3471,14 +3471,14 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (r.d.known) {
       renderMine();
       // a profile with this phone already exists (another device): the code, offered once per open
-      if ((fromOnboarding || !me.loginAsked) && r.d.via && r.d.via.length) { me.loginAsked = true; save('me', me); openLogin({ phone: me.phone, via: r.d.via, known: true, bad: r.d.bad }); }
+      if ((fromOnboarding || !me.loginAsked) && r.d.via && r.d.via.length) { me.loginAsked = true; save('me', me); openLogin({ phone: me.phone, via: r.d.via, known: true, bad: r.d.bad, code: Boolean(r.d.noPin) }); }
     }
   }
 
   /* ── another device: a 4-digit code by Viber and/or e-mail ── */
   $('old-client').onclick = () => openLogin({ phone: me.phone });
   function openLogin(o) {
-    if (cfg && cfg.pinLogin) { openPinLogin(o); return; }
+    if (cfg && cfg.pinLogin && !o.code) { openPinLogin(o); return; }   // o.code: a client from before the PIN — the old way
     const byMail = !(cfg && cfg.viber) && cfg && cfg.emailLogin;
     const label = { viber: 'по Viber', email: 'на имейла' };
     const viaText = (via) => (via && via.length ? via.map((v) => label[v]).join(' и ') : (cfg && cfg.viber ? 'по Viber' : 'на имейла'));
@@ -3528,6 +3528,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       await refreshMine();
       renderCal();
       toast('Влязохте');
+      if (r.d.noPin) setTimeout(openPinChange, 700);   // a PIN studio: choose one now, for the next phone (Затвори = later)
     });
   }
 
@@ -3544,9 +3545,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <p class="small muted">${o.known ? 'Този телефон вече има профил в студиото. ' : ''}Въведете ПИН-а, който избрахте при регистрацията. Ако сте го забравили, студиото ще го нулира и ще изберете нов.</p>
       <label class="f">Телефон<input id="v-phone" type="tel" value="${esc(o.phone || me.phone || '')}" placeholder="0888 123 456"></label>
       <label class="f">ПИН<input id="v-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
-      <p class="err" id="v-err">${o.bad ? 'Грешен ПИН.' : ''}</p><button class="btn" data-go="pin">Влез</button><button class="btn sec" data-close>Затвори</button>`, async (e) => {
+      <p class="err" id="v-err">${o.bad ? 'Грешен ПИН.' : ''}</p><button class="btn" data-go="pin">Влез</button><button class="btn sec" data-close>Затвори</button>
+      ${loginOn() ? `<p class="small" style="text-align:center;margin-top:10px"><button class="link" data-go="code">Нямате ПИН? Вход с код ${cfg.viber ? 'по Viber' : 'на имейла'}</button></p>` : ''}`, async (e) => {
       const go = e.target.closest('[data-go]');
       if (!go) return;
+      if (go.dataset.go === 'code') { const phone = $('v-phone').value.trim(); closeSheet(); openLogin({ phone, code: true }); return; }
       const phone = $('v-phone').value.trim();
       const pin = $('v-pin').value.trim();
       if (phone.replace(/\D/g, '').length < 9 || !/^\d{4}$/.test(pin)) { $('v-err').textContent = 'Въведете телефон и ПИН от 4 цифри.'; return; }
