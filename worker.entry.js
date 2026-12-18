@@ -17777,6 +17777,7 @@ export async function verifyAcuitySignature(body, signature, apiKey) {
  * the browser; Acuity is asked only on a miss: 1 call for the free dates + 1 per free date.
  * A slightly old answer is harmless: Acuity itself checks the hour again on its form.
  */
+const XBODY_NO_MOVE_MS = 24 * 3600 * 1000;   // XBODY Burgas: an hour is not moved online in its last 24 hours (the app and the site)
 const XBODY_ACUITY_BOOKING = { appointmentTypeID: '34691465', calendarID: '4715375', timezone: 'Europe/Sofia' };
 /* the Acuity account's studios the studio app may mirror (calendar → its appointment type); nothing else is read or
    changed. XBODY Burgas (the default) and XBODY Sofia (Yavorov, Peter Delyan 22: calendar "Ivo", type "XBODY") */
@@ -18511,13 +18512,15 @@ export async function handleXbodyCancel(request, env) {
   return jsonResponse({ ok: true, id: Number(b.id) });
 }
 
-async function handleXbodyReschedule(request, env) {
+export async function handleXbodyReschedule(request, env) {
   if (!env.ACUITY_USER_ID || !env.ACUITY_API_KEY) return jsonResponse({ error: 'Acuity API не е конфигуриран.' }, 503);
   const b = await xbodyReadManage(request, true);
   if (b.error) return b.error;
   const own = await xbodyOwnAppointment(env, b);
   if (own.error) return own.error;
   if (own.appt.canClientReschedule === false) return jsonResponse({ error: 'too_late' }, 409);
+  // the studio's rule, whatever Acuity allows: no move in the last 24 hours before the hour
+  if (Date.parse(String(own.appt.datetime || '').replace(/([+-]\d{2})(\d{2})$/, '$1:$2')) - Date.now() < XBODY_NO_MOVE_MS) return jsonResponse({ error: 'too_late' }, 409);
   const r = await xbodyAcuityChange(`https://acuityscheduling.com/api/v1/appointments/${b.id}/reschedule`, own.auth, {
     datetime: b.time,
     calendarID: Number(b.calendar),
