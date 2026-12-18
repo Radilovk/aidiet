@@ -2774,7 +2774,7 @@
                 sheetOwn = o;
                 const item = o.item || {};
                 const can = manageable(item);
-                const canMove = can && item.canClientReschedule !== false;
+                const canMove = can && item.canClientReschedule !== false && Date.parse(o.iso) - Date.now() >= 24 * 3600 * 1000;   // not in the last 24 h
                 const canCancel = can && item.canClientCancel !== false;
                 const link = !can && item.confirmationPage;
                 sheet.innerHTML = '<div class="xb-sheet" role="dialog" aria-modal="true" aria-label="Вашият час">' +

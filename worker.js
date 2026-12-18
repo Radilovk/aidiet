@@ -16093,6 +16093,9 @@ async function handleMove(env, ctx, studio, b) {
     } catch (e) {
       return err("calendar", 503);
     }
+    const own = (await acuityHours(studio, client)).find((h) => h.id === String(b.id));
+    if (!own) return err("not_found", 404);
+    if (own.late) return err("too_late", 409);
     return acuityChange(env, studio, b, client, ms2);
   }
   const o = await ownBooking(env, studio, b);
@@ -107244,6 +107247,7 @@ async function verifyAcuitySignature(body, signature, apiKey) {
   for (let i = 0; i < expected.length; i++) diff |= expected.charCodeAt(i) ^ signature.charCodeAt(i);
   return diff === 0;
 }
+var XBODY_NO_MOVE_MS = 24 * 3600 * 1e3;
 var XBODY_ACUITY_BOOKING = { appointmentTypeID: "34691465", calendarID: "4715375", timezone: "Europe/Sofia" };
 var XBODY_ACUITY_CALENDARS = { "4715375": "34691465", "1336749": "3605529" };
 function xbodyAcuityOf(acu) {
@@ -107883,6 +107887,7 @@ async function handleXbodyReschedule(request, env) {
   const own = await xbodyOwnAppointment(env, b);
   if (own.error) return own.error;
   if (own.appt.canClientReschedule === false) return jsonResponse2({ error: "too_late" }, 409);
+  if (Date.parse(String(own.appt.datetime || "").replace(/([+-]\d{2})(\d{2})$/, "$1:$2")) - Date.now() < XBODY_NO_MOVE_MS) return jsonResponse2({ error: "too_late" }, 409);
   const r = await xbodyAcuityChange(`https://acuityscheduling.com/api/v1/appointments/${b.id}/reschedule`, own.auth, {
     datetime: b.time,
     calendarID: Number(b.calendar),
@@ -108769,6 +108774,7 @@ export {
   worker_entry_default as default,
   handleXbodyAppointments,
   handleXbodyCancel,
+  handleXbodyReschedule,
   verifyAcuitySignature,
   xbodyStudioClient,
   xbodyViberPhone,

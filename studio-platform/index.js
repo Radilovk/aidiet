@@ -1036,6 +1036,10 @@ async function handleMove(env, ctx, studio, b) {
       if (st.google.calendarId) busy = busy.concat(await busyTimes(env, st.google.calendarId, ms - 864e5, ms + 864e5, st.timezone));
       if (!isFree(st, ms, busy)) return err('taken', 409);
     } catch (e) { return err('calendar', 503); }
+    // the studio's rule: no move in the last hours before the hour (freeCancelHours), whatever Acuity allows
+    const own = (await acuityHours(studio, client)).find((h) => h.id === String(b.id));
+    if (!own) return err('not_found', 404);
+    if (own.late) return err('too_late', 409);
     return acuityChange(env, studio, b, client, ms);
   }
   const o = await ownBooking(env, studio, b);

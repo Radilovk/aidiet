@@ -506,6 +506,13 @@ await t('acuity: the client\'s Acuity hours show in "my hours" (by e-mail + phon
     assert.equal(mv.d.ok, true, JSON.stringify(mv.d));
     assert.deepEqual(calls, [['cancel', '901'], ['move', '901', `${day}T09:30:00+02:00`]]);
     assert.equal((await api('POST', 'move', { ...c, token, id: 'a901', time: `${day} 08:45` })).d.error, 'taken');   // taken in Acuity
+    // under 24 h to the hour: not moved, whatever Acuity allows (the studio's rule)
+    const soon = new Date(Date.now() + 5 * 3600e3 + 2 * 3600e3).toISOString().slice(0, 16) + ':00+0200';
+    appts.push({ id: 902, datetime: soon, canceled: false, canCancel: true, canMove: true });
+    calls.length = 0;
+    assert.equal((await api('POST', 'move', { ...c, token, id: 'a902', time: `${day} 09:30` })).d.error, 'too_late');
+    assert.equal(calls.length, 0);
+    appts.pop();
     // no e-mail on the profile: nothing from Acuity; the device adds it in "Моите данни"
     const c2 = { studio: 'acu', name: 'Без Имейл', phone: '0888 000 223', terms: true };
     const t2 = (await api('POST', 'hello', c2)).d.token;

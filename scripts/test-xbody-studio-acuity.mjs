@@ -3,7 +3,7 @@
  * (a client mistypes one, never both); cancel goes to Acuity with the hour's own e-mail and phone. Acuity is faked.
  */
 import { strict as assert } from 'node:assert';
-const { xbodyStudioClient, handleXbodyAppointments, handleXbodyCancel } = await import('../worker.entry.js');
+const { xbodyStudioClient, handleXbodyAppointments, handleXbodyCancel, handleXbodyReschedule } = await import('../worker.entry.js');
 
 const CAL = '4715375';
 const appts = [
@@ -50,4 +50,9 @@ assert.deepEqual((await site('email=nobody%40abv.bg&phone=0888999000')).upcoming
 const cancel = async (b) => (await handleXbodyCancel(new Request('https://w/api/xbody/cancel', { method: 'POST', body: JSON.stringify(b) }), env)).status;
 assert.equal(await cancel({ email: 'm_chenkova@anv.bg', phone: '0887749287', id: '1' }), 200);   // the phone is hers
 assert.equal(await cancel({ email: 'x@anv.bg', phone: '0888999000', id: '1' }), 404);            // neither
+// no move in the last 24 hours, even when Acuity would allow it
+const iso = (ms) => { const d = new Date(ms + 2 * 3600e3); return d.toISOString().slice(0, 19) + '+0200'; };
+appts.push({ id: 9, calendarID: 4715375, email: 'm_chenkova@abv.bg', phone: '+359887749287', datetime: iso(Date.now() + 5 * 3600e3), canClientReschedule: true, canClientCancel: true });
+const move = async (id, to) => (await (await handleXbodyReschedule(new Request('https://w/api/xbody/reschedule', { method: 'POST', body: JSON.stringify({ email: 'm_chenkova@abv.bg', phone: '0887749287', id, time: to }) }), env)).json());
+assert.equal((await move('9', iso(Date.now() + 3 * 864e5))).error, 'too_late');
 console.log('✅ XBODY в приложението: часовете от Acuity по имейл ИЛИ телефон; отказ само на своите');
