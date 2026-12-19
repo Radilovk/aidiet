@@ -105,6 +105,7 @@ await step('app first screen: no studio is ever listed; a stranger is sent to th
   db.exec("UPDATE studios SET settings = json_set(settings, '$.listed', json('true'))");   // even a studio that shows itself: not here
   await page.waitForSelector('#pick-card:not(.hidden) #fd-go');
   await page.screenshot({ path: `${OUT}/app-0-find.png` });
+  if (!(await page.isVisible('#pick-code')) || !(await page.isVisible('#pick-go'))) throw new Error('the studio code (App Review: "demo" → Отвори) must be in sight on the first screen');
   await page.fill('#fd-name', 'Непознат Човек'); await page.fill('#fd-phone', '0899 000 111'); await page.fill('#fd-email', 'nobody@example.com');
   await page.click('#fd-go');
   await page.waitForSelector('#fd-none:not(.hidden)');
@@ -112,7 +113,6 @@ await step('app first screen: no studio is ever listed; a stranger is sent to th
   eq(await page.locator('[data-pick], [data-fd]').count(), 0, 'a studio listed');
   await page.screenshot({ path: `${OUT}/app-0-none.png` });
   await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/app-0-none-dark.png` }); await page.emulateMedia({ colorScheme: 'light' });
-  await page.click('#fd-none summary');
   await page.fill('#pick-code', 'nope'); await page.click('#pick-go');
   await page.waitForSelector('text=Няма такова студио.');
   await page.fill('#pick-code', 'plovdiv'); await page.click('#pick-go');

@@ -52,6 +52,7 @@ a { color: var(--brand); }
 .mine li:first-child { border-top: 0; }
 .mine .when { flex: 1; }
 .mine .when small { display: block; color: var(--muted); font-size: 12px; }
+.fd-or { display: flex; align-items: center; gap: 10px; margin: 16px 0 2px; color: var(--muted); font-size: 13px; } .fd-or::before, .fd-or::after { content: ''; flex: 1; height: 1px; background: var(--line); }
 .fd-none-ic { display: grid; place-items: center; width: 64px; height: 64px; margin: 4px auto 0; border-radius: 18px; background: var(--soft); color: var(--muted); } .fd-none-ic svg { width: 34px; height: 34px; }
 .adm-tint { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--soft); cursor: pointer; }
 .adm-tint i { width: 18px; height: 18px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
@@ -1279,9 +1280,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <h3 style="text-align:center;margin:6px 0 6px">Няма регистрация с тези данни</h3>
       <p class="small" style="text-align:center;margin:0 0 12px">Моля, създайте регистрацията си в уебсайта на вашето студио или сканирайте QR кода в студиото с камерата на телефона.</p>
       <button class="btn sec" id="fd-again" type="button">Опитай с други данни</button>
-      <details class="hint" style="margin-top:10px"><summary><span>Имам код от студиото</span></summary>
-        <label class="f">Код на студиото<input id="pick-code" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
-        <p class="err" id="pick-err"></p><button class="btn sec" id="pick-go" type="button">Отвори</button></details>
+    </div>
+    <div id="fd-code">   <!-- always in sight: a studio's code (and the App Review demo, "demo") opens it straight away -->
+      <p class="fd-or"><span>или</span></p>
+      <label class="f">Имам код от студиото<input id="pick-code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="код на студиото"></label>
+      <p class="err" id="pick-err"></p><button class="btn sec" id="pick-go" type="button">Отвори</button>
     </div>
   </section>
 
@@ -1663,7 +1666,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('cal-card').classList.add('hidden');
     $('pick-card').classList.remove('hidden');
     $('switch-wrap').classList.add('hidden');
-    const part = (id) => ['fd-form', 'fd-pin', 'fd-many', 'fd-none'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
+    const part = (id) => { ['fd-form', 'fd-pin', 'fd-many', 'fd-none'].forEach((x) => $(x).classList.toggle('hidden', x !== id)); $('fd-code').classList.toggle('hidden', id === 'fd-pin' || id === 'fd-many'); };
     let who = null, hit = null;
     const open = (st) => {   // their studio's own first screen, the data filled in (as if typed there) — the sign-in stays the studio's
       try { localStorage.setItem(`st:${st.id}:me`, JSON.stringify({ name: who.name, phone: who.phone, email: who.email })); } catch (_) {}

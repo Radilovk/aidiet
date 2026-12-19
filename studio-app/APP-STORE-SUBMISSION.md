@@ -81,7 +81,7 @@ Actions → „Студиа“ → `create`, id `demo`, име `Demo Studio`. П
 7 пъти върху логото → код) в Настройки:
 - Часове: **всеки ден** 09:00–18:00; „До колко дни напред“ **60**; „Часове на ден“ **10**; „Предстоящи общо“ **20**.
 - Гаранция: **Без гаранция**; Stripe **не** се свързва (иначе иска карта).
-- „Показвай студиото в списъка“: **включено** (останалите студиа са скрити и се намират само с код; демото трябва да е в списъка, за да го види ревюиращият). Цена и текстове — неутрални, без твърдения за здраве.
+- Списък на студиата в приложението няма (12.2026): ревюиращият отваря демото с кода `demo` — полето „Имам код от студиото“ е винаги на първия екран (тест в `test-studio-ui-app.mjs`). Бележката от стъпка 5 за текущото ревю („list … or type the code“) продължава да важи през кода. Цена и текстове — неутрални, без твърдения за здраве.
 Така ревюиращият винаги има свободни часове и не иска карта. **Не изтривай и не променяй демото, докато е в ревю.**
 
 ## 5. App Review Information → Notes (copy/paste, English)
@@ -91,7 +91,7 @@ a client picks a studio and books an appointment that takes place ON SITE at the
 made in person, Guideline 3.1.3(e); no In-App Purchase is used and nothing digital is sold).
 
 How to test (all labels are in Bulgarian):
-1. Open the app. Choose "Demo Studio" in the list (or type the code "demo" and tap "Отвори").
+1. Open the app. Under "Имам код от студиото" type the code "demo" and tap "Отвори".
 2. Tap any day marked with a dot, then tap one or more free hours (e.g. 10:00). A bar at the bottom appears: tap "Запази".
 3. Enter any name and phone number (e.g. "Test User", "0888123456"), tick the terms checkbox, tap "Запази ... час".
 4. The app asks to allow notifications (the app is fully usable if you decline). Allow them.
