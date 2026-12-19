@@ -17,6 +17,7 @@ export { fcmSetup } from './push.js';
 import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
 import { adminGrowth } from './growth.js';
+import { posState, posProduct, posStock, posShift, posSale, posStorno, posReport, posStockLog } from './pos.js';
 import { normalizeNutriInput, nutritionFor, basicNutri } from './nutrition.js';
 import { saveActivity, activityForBookings, activityOf, forgetActivity, toTablet } from './activity.js';
 import { cardsOf, pickCards, useCard, releaseCard, cardOfBookings, cardSkips, cardSkip, clientCardRequest, clientCardGuarantee, clientCardCancel, adminCards, adminCard, adminCardSell, forgetCards } from './cards.js';
@@ -1588,6 +1589,21 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     const r = await adminCardSell(env, studio, b, { normPhone, newId, upsertClient });
     return r.error ? err(r.error, r.status) : json({ ok: true, id: r.id, cards: await adminCards(env, studio) });
   }
+  // the desk (admin → Каса): goods, services and cards sold at the reception, the shift, the day's report (pos.js)
+  if (path.startsWith('pos')) {
+    const deps = {
+      newId, normPhone,
+      dayStart: (ms) => zonedMs(zonedParts(ms, studio.settings.timezone).ymd, '00:00', studio.settings.timezone),
+      sellCard: (e, s, x) => adminCardSell(e, s, x, { normPhone, newId, upsertClient }),
+      endCard: (e, s, id) => e.STUDIO_DB.prepare("UPDATE client_cards SET status = 'canceled', changed_at = ? WHERE id = ? AND studio_id = ?").bind(Date.now(), id, s.id).run(),
+    };
+    const fn = { pos: () => posState(env, studio, deps), 'pos/product': () => posProduct(env, studio, b, deps), 'pos/stock': () => posStock(env, studio, b),
+      'pos/shift': () => posShift(env, studio, b), 'pos/sale': () => posSale(env, studio, b, deps), 'pos/storno': () => posStorno(env, studio, b, deps),
+      'pos/report': () => posReport(env, studio, url), 'pos/stock-log': () => posStockLog(env, studio, url) }[path];
+    if (!fn) return err('not_found', 404);
+    const r = await fn();
+    return r.error ? err(r.error, r.status) : json(r);
+  }
   if (path === 'image') {   // { kind: 'banner' | 'svc', id, n, dataUrl } — a banner at the top, a photo of a service (like the logo; no SVG)
     const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ''));
     const kind = String(b.kind || ''), id = String(b.id || ''), n = kind === 'svc' ? Math.round(Number(b.n)) : 0;
@@ -1722,7 +1738,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
   const path = url.pathname.slice('/api/s/'.length);
   const limit = (name) => (opts.rateLimit ? opts.rateLimit(name) : null);
   try {
-    const body = request.method === 'GET' ? {} : await readBody(request, path === 'admin/image' ? 1800000 : path === 'admin/logo' || path === 'admin/card-photo' ? 800000 : path === 'admin/settings' ? 160000 : path === 'book' ? 20000 : 8192);   // settings: the services' own pages
+    const body = request.method === 'GET' ? {} : await readBody(request, path === 'admin/image' ? 1800000 : path === 'admin/logo' || path === 'admin/card-photo' ? 800000 : path === 'admin/settings' ? 160000 : path === 'book' || path === 'admin/pos/sale' ? 20000 : 8192);   // settings: the services' own pages
     if (!body) return err('body');
     if (path === 'master/studio' && request.method === 'POST') return await handleMaster(env, request, body);
 

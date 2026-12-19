@@ -1657,7 +1657,7 @@ var require_rewards_engine = __commonJS({
       function applyContent(c) {
         if (!DEFAULTS) DEFAULTS = JSON.stringify({ t: TIERS, s: STREAKS, o: OFFERS, x: TEXTS, w: WORDS, c: CHALLENGES });
         var d = JSON.parse(DEFAULTS);
-        var str3 = function(v, n) {
+        var str4 = function(v, n) {
           return typeof v === "string" && v.trim() ? v.trim().slice(0, n || 400) : null;
         };
         TIERS.forEach(function(t, i) {
@@ -1666,9 +1666,9 @@ var require_rewards_engine = __commonJS({
           });
           var o = c && c.tiers && c.tiers[t.id] || {};
           ["title", "moment", "text", "share", "image"].forEach(function(k) {
-            if (str3(o[k])) t[k] = str3(o[k]);
+            if (str4(o[k])) t[k] = str4(o[k]);
           });
-          if (str3(o.word)) t.word = cleanWord(o.word) || t.word;
+          if (str4(o.word)) t.word = cleanWord(o.word) || t.word;
         });
         STREAKS.forEach(function(s2, i) {
           ["moment", "text", "share"].forEach(function(k) {
@@ -1676,26 +1676,26 @@ var require_rewards_engine = __commonJS({
           });
           var o = c && c.streaks && c.streaks[s2.days] || {};
           ["moment", "text", "share"].forEach(function(k) {
-            if (str3(o[k])) s2[k] = str3(o[k]);
+            if (str4(o[k])) s2[k] = str4(o[k]);
           });
         });
         CHALLENGES.forEach(function(ch, i) {
           ch.title = d.c[i].title;
           ch.text = d.c[i].text;
           var o = c && c.challenges && c.challenges[ch.id] || {};
-          if (str3(o.title)) ch.title = str3(o.title);
-          if (str3(o.text)) ch.text = str3(o.text);
+          if (str4(o.title)) ch.title = str4(o.title);
+          if (str4(o.text)) ch.text = str4(o.text);
         });
-        var ow = c && c.words && str3(c.words.offer);
+        var ow = c && c.words && str4(c.words.offer);
         OFFERS.forEach(function(o, i) {
           o.word = ow ? cleanWord(ow) || d.o[i].word : d.o[i].word;
         });
-        WORDS.thanks = c && c.words && str3(c.words.thanks) ? cleanWord(c.words.thanks) || d.w.thanks : d.w.thanks;
+        WORDS.thanks = c && c.words && str4(c.words.thanks) ? cleanWord(c.words.thanks) || d.w.thanks : d.w.thanks;
         Object.keys(TEXTS).forEach(function(k) {
           TEXTS[k] = d.x[k];
         });
         Object.keys(c && c.texts || {}).forEach(function(k) {
-          if (k in TEXTS && str3(c.texts[k], 600)) TEXTS[k] = str3(c.texts[k], 600);
+          if (k in TEXTS && str4(c.texts[k], 600)) TEXTS[k] = str4(c.texts[k], 600);
         });
         Object.keys(IMAGES).forEach(function(k) {
           delete IMAGES[k];
@@ -14132,6 +14132,276 @@ async function forgetPromos(env, studioId, phone) {
   await env.STUDIO_DB.prepare("DELETE FROM promo_seen WHERE phone = ? AND promo_id IN (SELECT id FROM promos WHERE studio_id = ?)").bind(phone, studioId).run();
 }
 
+// studio-platform/pos.js
+var round2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+var str2 = (v, n) => String(v ?? "").trim().slice(0, n);
+var VAT = ["\u0410", "\u0411", "\u0412", "\u0413"];
+function productOut(r) {
+  return {
+    id: r.id,
+    kind: r.kind,
+    name: r.name,
+    grp: r.grp,
+    price: r.price,
+    vat: r.vat,
+    barcode: r.barcode,
+    stock: r.stock,
+    minStock: r.min_stock,
+    active: Boolean(r.active),
+    sort: r.sort,
+    low: r.kind === "good" && r.stock <= r.min_stock
+  };
+}
+async function openShift(env, studio) {
+  return env.STUDIO_DB.prepare("SELECT * FROM pos_shifts WHERE studio_id = ? AND closed_at IS NULL ORDER BY opened_at DESC LIMIT 1").bind(studio.id).first();
+}
+async function posState(env, studio, deps) {
+  const db = env.STUDIO_DB;
+  const products = ((await db.prepare("SELECT * FROM pos_products WHERE studio_id = ? ORDER BY active DESC, grp, sort, name LIMIT 1000").bind(studio.id).all()).results || []).map(productOut);
+  const shift = await openShift(env, studio);
+  const from = deps.dayStart(Date.now());
+  const sales = ((await db.prepare("SELECT * FROM pos_sales WHERE studio_id = ? AND at >= ? ORDER BY at DESC LIMIT 200").bind(studio.id, from).all()).results || []).map(saleOut);
+  const cards = (studio.settings.cards || []).filter((c) => c.active !== false).map((c) => ({ id: c.id, name: c.name, price: c.price, cashPrice: c.cashPrice, days: c.days }));
+  return { products, cards, shift: shift ? shiftOut(shift) : null, sales, price: studio.settings.price || 0 };
+}
+var shiftOut = (s2) => ({ id: s2.id, openedAt: s2.opened_at, openedBy: s2.opened_by, openCash: s2.open_cash, closedAt: s2.closed_at, closedBy: s2.closed_by, closeCash: s2.close_cash, expectedCash: s2.expected_cash });
+var saleOut = (r) => ({
+  id: r.id,
+  no: r.no,
+  unp: r.unp,
+  kind: r.kind,
+  stornoOf: r.storno_of,
+  reason: r.reason,
+  phone: r.phone,
+  name: r.name,
+  items: JSON.parse(r.items || "[]"),
+  total: r.total,
+  cash: r.cash,
+  card: r.card,
+  given: r.given,
+  change: round2(Math.max(0, r.given - r.cash)),
+  by: r.by_name,
+  fiscal: r.fiscal,
+  at: r.at,
+  stornoed: Boolean(r.stornoed)
+});
+async function posProduct(env, studio, b, deps) {
+  const name = str2(b.name, 80);
+  if (!name) return { error: "name", status: 400 };
+  const kind = b.kind === "service" ? "service" : "good";
+  const now = Date.now();
+  const f = {
+    kind,
+    name,
+    grp: str2(b.grp, 40),
+    price: round2(Math.max(0, b.price)),
+    vat: VAT.includes(b.vat) ? b.vat : "\u0411",
+    barcode: str2(b.barcode, 40).replace(/\s/g, ""),
+    min: round2(Math.max(0, b.minStock)),
+    active: b.active === false ? 0 : 1,
+    sort: Math.max(0, Math.min(9999, Math.round(Number(b.sort) || 0)))
+  };
+  if (f.barcode) {
+    const dup = await env.STUDIO_DB.prepare("SELECT id FROM pos_products WHERE studio_id = ? AND barcode = ? AND id <> ?").bind(studio.id, f.barcode, String(b.id || "")).first();
+    if (dup) return { error: "barcode", status: 409 };
+  }
+  if (b.id) {
+    const r = await env.STUDIO_DB.prepare(`UPDATE pos_products SET kind = ?, name = ?, grp = ?, price = ?, vat = ?, barcode = ?, min_stock = ?, active = ?, sort = ?, changed_at = ?
+      WHERE id = ? AND studio_id = ?`).bind(f.kind, f.name, f.grp, f.price, f.vat, f.barcode, f.min, f.active, f.sort, now, String(b.id), studio.id).run();
+    if (!r.meta || !r.meta.changes) return { error: "not_found", status: 404 };
+    return { ok: true, id: String(b.id) };
+  }
+  const id = deps.newId();
+  await env.STUDIO_DB.prepare(`INSERT INTO pos_products (id, studio_id, kind, name, grp, price, vat, barcode, stock, min_stock, active, sort, created_at, changed_at)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?)`).bind(id, studio.id, f.kind, f.name, f.grp, f.price, f.vat, f.barcode, f.min, f.active, f.sort, now, now).run();
+  const start = round2(b.stock);
+  if (kind === "good" && start) await stockMove(env, studio, id, start, "in", "\u041D\u0430\u0447\u0430\u043B\u043D\u0430 \u043D\u0430\u043B\u0438\u0447\u043D\u043E\u0441\u0442", "", str2(b.by, 40));
+  return { ok: true, id };
+}
+async function stockMove(env, studio, product, delta, kind, note, saleId, by) {
+  await env.STUDIO_DB.batch([
+    env.STUDIO_DB.prepare("UPDATE pos_products SET stock = stock + ?, changed_at = ? WHERE id = ? AND studio_id = ?").bind(delta, Date.now(), product, studio.id),
+    env.STUDIO_DB.prepare("INSERT INTO pos_stock (id, studio_id, product, delta, kind, note, sale_id, by_name, at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), studio.id, product, delta, kind, note, saleId, by, Date.now())
+  ]);
+}
+async function posStock(env, studio, b) {
+  const p = await env.STUDIO_DB.prepare("SELECT * FROM pos_products WHERE id = ? AND studio_id = ? AND kind = 'good'").bind(String(b.product || ""), studio.id).first();
+  if (!p) return { error: "not_found", status: 404 };
+  const qty = round2(b.qty);
+  const kind = ["in", "out", "count"].includes(b.kind) ? b.kind : "";
+  if (!kind || qty < 0 || kind !== "count" && !qty) return { error: "qty", status: 400 };
+  const delta = kind === "in" ? qty : kind === "out" ? -qty : round2(qty - p.stock);
+  if (!delta) return { ok: true, stock: p.stock };
+  await stockMove(env, studio, p.id, delta, kind, str2(b.note, 120), "", str2(b.by, 40));
+  return { ok: true, stock: round2(p.stock + delta) };
+}
+async function posShift(env, studio, b) {
+  const db = env.STUDIO_DB;
+  const by = str2(b.by, 40);
+  const cur = await openShift(env, studio);
+  if (b.action === "open") {
+    if (cur) return { error: "open", status: 409 };
+    const id = crypto.randomUUID();
+    await db.prepare("INSERT INTO pos_shifts (id, studio_id, opened_at, opened_by, open_cash) VALUES (?, ?, ?, ?, ?)").bind(id, studio.id, Date.now(), by, round2(Math.max(0, b.amount))).run();
+    return { ok: true, shift: shiftOut(await openShift(env, studio)) };
+  }
+  if (!cur) return { error: "no_shift", status: 409 };
+  if (b.action === "cash") {
+    const amount = round2(b.amount);
+    if (!amount) return { error: "amount", status: 400 };
+    await db.prepare("INSERT INTO pos_cash (id, studio_id, shift_id, amount, note, by_name, at) VALUES (?, ?, ?, ?, ?, ?, ?)").bind(crypto.randomUUID(), studio.id, cur.id, amount, str2(b.note, 120), by, Date.now()).run();
+    return { ok: true };
+  }
+  if (b.action === "close") {
+    const r = await shiftReport(env, studio, cur);
+    await db.prepare("UPDATE pos_shifts SET closed_at = ?, closed_by = ?, close_cash = ?, expected_cash = ? WHERE id = ?").bind(Date.now(), by, round2(Math.max(0, b.amount)), r.expectedCash, cur.id).run();
+    return { ok: true, report: { ...r, counted: round2(Math.max(0, b.amount)), diff: round2(Math.max(0, b.amount) - r.expectedCash) } };
+  }
+  return { error: "action", status: 400 };
+}
+async function posSale(env, studio, b, deps) {
+  const db = env.STUDIO_DB;
+  const by = str2(b.by, 40);
+  const list4 = Array.isArray(b.items) ? b.items.slice(0, 60) : [];
+  if (!list4.length) return { error: "empty", status: 400 };
+  const ids = [...new Set(list4.filter((x) => x.kind !== "card").map((x) => String(x.ref || "")))];
+  const prods = ids.length ? (await db.prepare(`SELECT * FROM pos_products WHERE studio_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(studio.id, ...ids).all()).results || [] : [];
+  const items2 = [];
+  for (const x of list4) {
+    const qty = x.kind === "card" ? 1 : round2(x.qty || 1);
+    if (!(qty > 0) || qty > 999) return { error: "qty", status: 400 };
+    if (x.kind === "card") {
+      const c = (studio.settings.cards || []).find((k) => k.id === String(x.ref || "") && k.active !== false);
+      if (!c) return { error: "card", status: 404 };
+      const listPrice = c.cashPrice || c.price;
+      items2.push({ kind: "card", ref: c.id, name: c.name, qty: 1, list: listPrice, price: x.price === void 0 || x.price === "" ? listPrice : round2(Math.max(0, x.price)), vat: "\u0411" });
+    } else {
+      const p = prods.find((r) => r.id === String(x.ref));
+      if (!p || !p.active) return { error: "product", status: 404 };
+      items2.push({ kind: p.kind, ref: p.id, name: p.name, qty, list: p.price, price: x.price === void 0 || x.price === "" ? p.price : round2(Math.max(0, x.price)), vat: p.vat });
+    }
+  }
+  const total = round2(items2.reduce((a, x) => a + x.price * x.qty, 0));
+  const cash = round2(Math.max(0, b.cash)), card = round2(Math.max(0, b.card));
+  if (round2(cash + card) !== total) return { error: "pay", status: 400 };
+  const given = round2(Math.max(cash, Number(b.given) || cash));
+  const phone = items2.some((x) => x.kind === "card") || b.phone ? deps.normPhone(b.phone) : "";
+  if (items2.some((x) => x.kind === "card") && !phone) return { error: "who", status: 400 };
+  let name = str2(b.name, 80);
+  if (phone) {
+    const c = await db.prepare("SELECT name FROM clients WHERE studio_id = ? AND phone = ?").bind(studio.id, phone).first();
+    if (!c && !name && items2.some((x) => x.kind === "card")) return { error: "who", status: 400 };
+    if (c) name = c.name || name;
+  }
+  let shift = await openShift(env, studio);
+  if (!shift) {
+    await db.prepare("INSERT INTO pos_shifts (id, studio_id, opened_at, opened_by, open_cash) VALUES (?, ?, ?, ?, 0)").bind(crypto.randomUUID(), studio.id, Date.now(), by).run();
+    shift = await openShift(env, studio);
+  }
+  for (const it of items2.filter((x) => x.kind === "card")) {
+    const r = await deps.sellCard(env, studio, { card: it.ref, phone, name, amount: it.price, how: card && !cash ? "card" : "cash" });
+    if (r.error) return r;
+    it.card = r.id;
+  }
+  const id = deps.newId(), now = Date.now();
+  const op = String(studio.settings.posOperator || "0001").replace(/\D/g, "").padStart(4, "0").slice(-4);
+  const dev = (String(studio.settings.posDevice || "").toUpperCase().replace(/[^A-Z0-9]/g, "") || "XB" + studio.id.replace(/[^a-z0-9]/gi, "").toUpperCase()).padEnd(8, "0").slice(0, 8);
+  await db.prepare(`INSERT INTO pos_sales (id, studio_id, no, unp, shift_id, kind, phone, name, items, total, cash, card, given, by_name, at)
+    SELECT ?, ?, n, ? || '-' || ? || '-' || substr('0000000' || n, -7), ?, 'sale', ?, ?, ?, ?, ?, ?, ?, ?, ?
+    FROM (SELECT COALESCE(MAX(no), 0) + 1 AS n FROM pos_sales WHERE studio_id = ?)`).bind(id, studio.id, dev, op, shift.id, phone, name, JSON.stringify(items2), total, cash, card, given, by, now, studio.id).run();
+  for (const it of items2.filter((x) => x.kind === "good")) await stockMove(env, studio, it.ref, -it.qty, "sale", "", id, by);
+  const row2 = await db.prepare("SELECT * FROM pos_sales WHERE id = ?").bind(id).first();
+  return { ok: true, sale: saleOut(row2) };
+}
+async function posStorno(env, studio, b, deps) {
+  const db = env.STUDIO_DB;
+  const s2 = await db.prepare("SELECT * FROM pos_sales WHERE id = ? AND studio_id = ? AND kind = 'sale'").bind(String(b.id || ""), studio.id).first();
+  if (!s2) return { error: "not_found", status: 404 };
+  if (s2.stornoed) return { error: "stornoed", status: 409 };
+  const reason = str2(b.reason, 120);
+  if (!reason) return { error: "reason", status: 400 };
+  const by = str2(b.by, 40);
+  const items2 = JSON.parse(s2.items || "[]");
+  for (const it of items2.filter((x) => x.kind === "card" && x.card)) {
+    const used = await db.prepare("SELECT COUNT(*) AS n FROM card_uses WHERE card = ?").bind(it.card).first();
+    if (used && used.n) return { error: "card_used", status: 409 };
+  }
+  for (const it of items2.filter((x) => x.kind === "card" && x.card)) await deps.endCard(env, studio, it.card);
+  let shift = await openShift(env, studio);
+  if (!shift) {
+    await db.prepare("INSERT INTO pos_shifts (id, studio_id, opened_at, opened_by, open_cash) VALUES (?, ?, ?, ?, 0)").bind(crypto.randomUUID(), studio.id, Date.now(), by).run();
+    shift = await openShift(env, studio);
+  }
+  const id = deps.newId(), now = Date.now();
+  const unpDev = s2.unp.split("-").slice(0, 2).join("-");
+  await db.batch([
+    db.prepare(`INSERT INTO pos_sales (id, studio_id, no, unp, shift_id, kind, storno_of, reason, phone, name, items, total, cash, card, given, by_name, at)
+      SELECT ?, ?, n, ? || '-' || substr('0000000' || n, -7), ?, 'storno', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+      FROM (SELECT COALESCE(MAX(no), 0) + 1 AS n FROM pos_sales WHERE studio_id = ?)`).bind(id, studio.id, unpDev, shift.id, s2.id, reason, s2.phone, s2.name, s2.items, -s2.total, -s2.cash, -s2.card, -s2.cash, by, now, studio.id),
+    db.prepare("UPDATE pos_sales SET stornoed = 1 WHERE id = ?").bind(s2.id)
+  ]);
+  for (const it of items2.filter((x) => x.kind === "good")) await stockMove(env, studio, it.ref, it.qty, "storno", reason, id, by);
+  return { ok: true, sale: saleOut(await db.prepare("SELECT * FROM pos_sales WHERE id = ?").bind(id).first()) };
+}
+function sums(sales, cashMoves) {
+  const t = { count: 0, total: 0, cash: 0, card: 0, stornos: 0, stornoSum: 0, discount: 0, byItem: {}, byOp: {}, byKind: { good: 0, service: 0, card: 0 } };
+  for (const s2 of sales) {
+    if (s2.kind === "sale") t.count++;
+    else {
+      t.stornos++;
+      t.stornoSum = round2(t.stornoSum - s2.total);
+    }
+    t.total = round2(t.total + s2.total);
+    t.cash = round2(t.cash + s2.cash);
+    t.card = round2(t.card + s2.card);
+    const sign = s2.kind === "storno" ? -1 : 1;
+    const op = s2.by || "\u2014";
+    t.byOp[op] = t.byOp[op] || { count: 0, total: 0 };
+    t.byOp[op].total = round2(t.byOp[op].total + s2.total);
+    if (s2.kind === "sale") t.byOp[op].count++;
+    for (const it of s2.items) {
+      const k = `${it.kind}:${it.ref}`;
+      t.byItem[k] = t.byItem[k] || { kind: it.kind, name: it.name, qty: 0, sum: 0 };
+      t.byItem[k].qty = round2(t.byItem[k].qty + sign * it.qty);
+      t.byItem[k].sum = round2(t.byItem[k].sum + sign * it.qty * it.price);
+      t.byKind[it.kind] = round2((t.byKind[it.kind] || 0) + sign * it.qty * it.price);
+      t.discount = round2(t.discount + sign * it.qty * Math.max(0, (it.list || 0) - it.price));
+    }
+  }
+  t.cashIn = round2(cashMoves.filter((m) => m.amount > 0).reduce((a, m) => a + m.amount, 0));
+  t.cashOut = round2(-cashMoves.filter((m) => m.amount < 0).reduce((a, m) => a + m.amount, 0));
+  t.byItem = Object.values(t.byItem).filter((x) => x.qty || x.sum).sort((a, b) => b.sum - a.sum);
+  t.byOp = Object.entries(t.byOp).map(([name, v]) => ({ name, ...v })).sort((a, b) => b.total - a.total);
+  return t;
+}
+async function shiftReport(env, studio, shift) {
+  const db = env.STUDIO_DB;
+  const sales = ((await db.prepare("SELECT * FROM pos_sales WHERE studio_id = ? AND shift_id = ? ORDER BY at").bind(studio.id, shift.id).all()).results || []).map(saleOut);
+  const moves = (await db.prepare("SELECT amount, note, by_name, at FROM pos_cash WHERE studio_id = ? AND shift_id = ? ORDER BY at").bind(studio.id, shift.id).all()).results || [];
+  const t = sums(sales, moves);
+  return { shift: shiftOut(shift), ...t, moves, expectedCash: round2((shift.open_cash || 0) + t.cash + t.cashIn - t.cashOut) };
+}
+async function posReport(env, studio, url) {
+  const db = env.STUDIO_DB;
+  const shiftId = url.searchParams.get("shift");
+  if (shiftId) {
+    const sh = await db.prepare("SELECT * FROM pos_shifts WHERE id = ? AND studio_id = ?").bind(shiftId, studio.id).first();
+    if (!sh) return { error: "not_found", status: 404 };
+    return shiftReport(env, studio, sh);
+  }
+  const from = Number(url.searchParams.get("from")) || 0, to = Number(url.searchParams.get("to")) || Date.now();
+  if (!from || to <= from || to - from > 400 * 864e5) return { error: "period", status: 400 };
+  const sales = ((await db.prepare("SELECT * FROM pos_sales WHERE studio_id = ? AND at >= ? AND at < ? ORDER BY at DESC LIMIT 5000").bind(studio.id, from, to).all()).results || []).map(saleOut);
+  const moves = (await db.prepare("SELECT amount, note, by_name, at FROM pos_cash WHERE studio_id = ? AND at >= ? AND at < ? ORDER BY at").bind(studio.id, from, to).all()).results || [];
+  const shifts = ((await db.prepare("SELECT * FROM pos_shifts WHERE studio_id = ? AND opened_at < ? AND (closed_at IS NULL OR closed_at >= ?) ORDER BY opened_at DESC LIMIT 100").bind(studio.id, to, from).all()).results || []).map(shiftOut);
+  const low = ((await db.prepare("SELECT * FROM pos_products WHERE studio_id = ? AND kind = 'good' AND active = 1 AND stock <= min_stock ORDER BY stock").bind(studio.id).all()).results || []).map(productOut);
+  return { from, to, ...sums(sales, moves), sales: sales.slice(0, 500), moves, shifts, low };
+}
+async function posStockLog(env, studio, url) {
+  const rows = (await env.STUDIO_DB.prepare("SELECT delta, kind, note, by_name, at FROM pos_stock WHERE studio_id = ? AND product = ? ORDER BY at DESC, rowid DESC LIMIT 200").bind(studio.id, String(url.searchParams.get("product") || "")).all()).results || [];
+  return { moves: rows.map((r) => ({ delta: r.delta, kind: r.kind, note: r.note, by: r.by_name, at: r.at })) };
+}
+
 // studio-platform/nutrition.js
 var NUTRI_VERSION = 13;
 var NUTRI_TTL_SEC = 30 * 24 * 3600;
@@ -14779,7 +15049,7 @@ async function forgetActivity(env, studio, phone) {
 
 // studio-platform/cards.js
 var svcName = (st, id) => (st.services.find((x) => x.id === id) || {}).name || "\u0427\u0430\u0441";
-var round2 = (n) => Math.round(n * 100) / 100;
+var round22 = (n) => Math.round(n * 100) / 100;
 function snapshot(st, card) {
   return {
     title: card.name,
@@ -14990,7 +15260,7 @@ async function adminCard(env, studio, b, deps) {
   const cur = studio.settings.currency.toLowerCase();
   if (b.action === "activate") {
     if (row2.status !== "requested") return { error: "state", status: 409 };
-    const paid = b.amount === void 0 || b.amount === "" ? row2.cash_price || row2.price : round2(Math.max(0, Number(b.amount) || 0));
+    const paid = b.amount === void 0 || b.amount === "" ? row2.cash_price || row2.price : round22(Math.max(0, Number(b.amount) || 0));
     await db.prepare("UPDATE client_cards SET status = 'active', paid = ?, paid_how = 'cash', activated_at = ?, valid_to = ?, changed_at = ? WHERE id = ?").bind(paid, now, activeFrom(row2, now), now, row2.id).run();
   } else if (b.action === "charge") {
     if (!(row2.status === "requested" || row2.status === "active") || row2.payment) return { error: "state", status: 409 };
@@ -15020,8 +15290,8 @@ async function adminCard(env, studio, b, deps) {
     ).bind(amount / 100, pi.id, now, activeFrom(row2, now), now, row2.id).run();
   } else if (b.action === "refund") {
     if (!row2.payment) return { error: "state", status: 409 };
-    const max = round2(row2.paid - row2.refunded);
-    const amount = b.amount === void 0 || b.amount === "" ? max : round2(Number(b.amount) || 0);
+    const max = round22(row2.paid - row2.refunded);
+    const amount = b.amount === void 0 || b.amount === "" ? max : round22(Number(b.amount) || 0);
     if (!(amount > 0 && amount <= max)) return { error: "amount", status: 400 };
     try {
       await deps.stripe(env, studio, "POST", "refunds", { payment_intent: row2.payment, amount: Math.round(amount * 100), "metadata[client_card]": row2.id });
@@ -15052,11 +15322,11 @@ async function adminCardSell(env, studio, b, deps) {
   const s2 = snapshot(studio.settings, card);
   const id = deps.newId();
   const now = Date.now();
-  const paid = b.amount === void 0 || b.amount === "" ? s2.cash_price || s2.price : round2(Math.max(0, Number(b.amount) || 0));
+  const paid = b.amount === void 0 || b.amount === "" ? s2.cash_price || s2.price : round22(Math.max(0, Number(b.amount) || 0));
   await env.STUDIO_DB.prepare(
     `INSERT INTO client_cards (id, studio_id, phone, name, card_id, title, items, extra, price, cash_price, days, pay, status,
        paid, paid_how, valid_to, created_at, activated_at, changed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'cash', 'active', ?, 'cash', ?, ?, ?, ?)`
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'cash', 'active', ?, ?, ?, ?, ?, ?)`
   ).bind(
     id,
     studio.id,
@@ -15070,6 +15340,7 @@ async function adminCardSell(env, studio, b, deps) {
     s2.cash_price,
     s2.days,
     paid,
+    b.how === "card" ? "card" : "cash",
     s2.days ? now + s2.days * 864e5 : null,
     now,
     now,
@@ -16638,6 +16909,28 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
     const r = await adminCardSell(env, studio, b, { normPhone, newId, upsertClient });
     return r.error ? err(r.error, r.status) : json({ ok: true, id: r.id, cards: await adminCards(env, studio) });
   }
+  if (path3.startsWith("pos")) {
+    const deps = {
+      newId,
+      normPhone,
+      dayStart: (ms2) => zonedMs(zonedParts(ms2, studio.settings.timezone).ymd, "00:00", studio.settings.timezone),
+      sellCard: (e, s2, x) => adminCardSell(e, s2, x, { normPhone, newId, upsertClient }),
+      endCard: (e, s2, id) => e.STUDIO_DB.prepare("UPDATE client_cards SET status = 'canceled', changed_at = ? WHERE id = ? AND studio_id = ?").bind(Date.now(), id, s2.id).run()
+    };
+    const fn = {
+      pos: () => posState(env, studio, deps),
+      "pos/product": () => posProduct(env, studio, b, deps),
+      "pos/stock": () => posStock(env, studio, b),
+      "pos/shift": () => posShift(env, studio, b),
+      "pos/sale": () => posSale(env, studio, b, deps),
+      "pos/storno": () => posStorno(env, studio, b, deps),
+      "pos/report": () => posReport(env, studio, url),
+      "pos/stock-log": () => posStockLog(env, studio, url)
+    }[path3];
+    if (!fn) return err("not_found", 404);
+    const r = await fn();
+    return r.error ? err(r.error, r.status) : json(r);
+  }
   if (path3 === "image") {
     const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ""));
     const kind = String(b.kind || ""), id = String(b.id || ""), n = kind === "svc" ? Math.round(Number(b.n)) : 0;
@@ -16767,7 +17060,7 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
   const path3 = url.pathname.slice("/api/s/".length);
   const limit2 = (name) => opts.rateLimit ? opts.rateLimit(name) : null;
   try {
-    const body = request.method === "GET" ? {} : await readBody(request, path3 === "admin/image" ? 18e5 : path3 === "admin/logo" || path3 === "admin/card-photo" ? 8e5 : path3 === "admin/settings" ? 16e4 : path3 === "book" ? 2e4 : 8192);
+    const body = request.method === "GET" ? {} : await readBody(request, path3 === "admin/image" ? 18e5 : path3 === "admin/logo" || path3 === "admin/card-photo" ? 8e5 : path3 === "admin/settings" ? 16e4 : path3 === "book" || path3 === "admin/pos/sale" ? 2e4 : 8192);
     if (!body) return err("body");
     if (path3 === "master/studio" && request.method === "POST") return await handleMaster(env, request, body);
     if (request.method === "GET" && path3 === "list") return await handleList(env);
@@ -67541,9 +67834,9 @@ function concatBytes(buffers) {
   return output;
 }
 var encodeUTF8_;
-function encodeUTF8(str3) {
+function encodeUTF8(str4) {
   let encoder;
-  return (encodeUTF8_ ?? (encoder = new globalThis.TextEncoder(), encodeUTF8_ = encoder.encode.bind(encoder)))(str3);
+  return (encodeUTF8_ ?? (encoder = new globalThis.TextEncoder(), encodeUTF8_ = encoder.encode.bind(encoder)))(str4);
 }
 var decodeUTF8_;
 function decodeUTF8(bytes) {
@@ -68523,15 +68816,15 @@ var hex_table = /* @__PURE__ */ (() => {
   return array;
 })();
 var limit = 1024;
-var encode = (str3, _defaultEncoder, charset, _kind, format) => {
-  if (str3.length === 0) {
-    return str3;
+var encode = (str4, _defaultEncoder, charset, _kind, format) => {
+  if (str4.length === 0) {
+    return str4;
   }
-  let string = str3;
-  if (typeof str3 === "symbol") {
-    string = Symbol.prototype.toString.call(str3);
-  } else if (typeof str3 !== "string") {
-    string = String(str3);
+  let string = str4;
+  if (typeof str4 === "symbol") {
+    string = Symbol.prototype.toString.call(str4);
+  } else if (typeof str4 !== "string") {
+    string = String(str4);
   }
   if (charset === "iso-8859-1") {
     return escape(string).replace(/%u[0-9a-f]{4}/gi, function($0) {
@@ -70063,8 +70356,8 @@ var ReportPageCursor = class extends AbstractPage {
 
 // node_modules/@anthropic-ai/sdk/internal/utils/path.mjs
 init_error();
-function encodeURIPath(str3) {
-  return str3.replace(/[^A-Za-z0-9\-._~!$&'()*+,;=:@]+/g, encodeURIComponent);
+function encodeURIPath(str4) {
+  return str4.replace(/[^A-Za-z0-9\-._~!$&'()*+,;=:@]+/g, encodeURIComponent);
 }
 var EMPTY = /* @__PURE__ */ Object.freeze(/* @__PURE__ */ Object.create(null));
 var createPathTagFunction = (pathEncoder = encodeURIPath) => function path3(statics, ...params) {
@@ -71664,13 +71957,13 @@ init_error();
 
 // node_modules/@anthropic-ai/sdk/internal/utils/base64.mjs
 init_error();
-var fromBase64 = (str3) => {
+var fromBase64 = (str4) => {
   if (typeof globalThis.Buffer !== "undefined") {
-    const buf = globalThis.Buffer.from(str3, "base64");
+    const buf = globalThis.Buffer.from(str4, "base64");
     return new Uint8Array(buf.buffer, buf.byteOffset, buf.byteLength);
   }
   if (typeof atob !== "undefined") {
-    const bstr = atob(str3);
+    const bstr = atob(str4);
     const buf = new Uint8Array(bstr.length);
     for (let i = 0; i < bstr.length; i++) {
       buf[i] = bstr.charCodeAt(i);
@@ -92350,8 +92643,8 @@ function assessDocumentWithClaude(env, { prompt, base64, mimeType, client }) {
 // handoff.js
 var HANDOFF_TTL_SEC = 30 * 24 * 60 * 60;
 var HANDOFF_MAX_BYTES = 48 * 1024;
-var str2 = (v, max = 200) => typeof v === "string" || typeof v === "number" ? String(v).trim().replace(/\s+/g, " ").slice(0, max) : "";
-var list3 = (v, max = 12, len = 160) => Array.isArray(v) ? v.map((x) => str2(x, len)).filter(Boolean).slice(0, max) : [];
+var str3 = (v, max = 200) => typeof v === "string" || typeof v === "number" ? String(v).trim().replace(/\s+/g, " ").slice(0, max) : "";
+var list3 = (v, max = 12, len = 160) => Array.isArray(v) ? v.map((x) => str3(x, len)).filter(Boolean).slice(0, max) : [];
 var numIn = (v, lo, hi) => {
   const n = Number(String(v ?? "").replace(",", "."));
   return Number.isFinite(n) && n >= lo && n <= hi ? n : null;
@@ -92362,14 +92655,14 @@ function normalizeEmoeat(p) {
   const level = (v) => ["\u0421\u043B\u0430\u0431\u043E", "\u041E\u0441\u0435\u0437\u0430\u0435\u043C\u043E", "\u0421\u0438\u043B\u043D\u043E"].includes(v) ? v : null;
   const profile = {
     intensity: level(p.intensity),
-    archetype: p.archetype && typeof p.archetype === "object" ? { name: str2(p.archetype.name, 60), description: str2(p.archetype.description, 300) } : null,
-    secondArchetype: str2(p.secondArchetype, 60) || null,
+    archetype: p.archetype && typeof p.archetype === "object" ? { name: str3(p.archetype.name, 60), description: str3(p.archetype.description, 300) } : null,
+    secondArchetype: str3(p.secondArchetype, 60) || null,
     drivers: list3(p.drivers, 3, 60),
-    behaviors: (Array.isArray(p.behaviors) ? p.behaviors : []).slice(0, 8).map((b) => ({ name: str2(b?.name, 60), level: level(b?.level) || "\u0421\u043B\u0430\u0431\u043E" })).filter((b) => b.name),
+    behaviors: (Array.isArray(p.behaviors) ? p.behaviors : []).slice(0, 8).map((b) => ({ name: str3(b?.name, 60), level: level(b?.level) || "\u0421\u043B\u0430\u0431\u043E" })).filter((b) => b.name),
     patterns: list3(p.patterns, 4, 80),
-    bodySignals: str2(p.bodySignals, 300),
-    realNeed: str2(p.realNeed, 200),
-    reliability: p.reliability && typeof p.reliability === "object" ? { level: str2(p.reliability.level, 20) } : null
+    bodySignals: str3(p.bodySignals, 300),
+    realNeed: str3(p.realNeed, 200),
+    reliability: p.reliability && typeof p.reliability === "object" ? { level: str3(p.reliability.level, 20) } : null
   };
   return profile.intensity || profile.archetype ? profile : null;
 }
@@ -92387,7 +92680,7 @@ function normalizeAiris(p) {
   const q = p.questionnaire && typeof p.questionnaire === "object" ? p.questionnaire : {};
   const a = p.analysis && typeof p.analysis === "object" ? p.analysis : {};
   const questionnaire = {
-    name: str2(q.name, 60),
+    name: str3(q.name, 60),
     age: numIn(q.age, 10, 110),
     gender: AIRIS_GENDER[q.gender] ? q.gender : null,
     weight: numIn(q.weight, 30, 300),
@@ -92400,34 +92693,34 @@ function normalizeAiris(p) {
     hydration: numIn(q.hydration, 0, 20),
     dietaryProfile: list3(q.dietaryProfile, 8, 60),
     dietaryHabits: list3(q.dietaryHabits, 8, 60),
-    foodIntolerances: str2(q.foodIntolerances, 300),
-    allergies: str2(q.allergies, 300),
-    medications: str2(q.medications, 400),
-    medicalConditions: str2(q.medicalConditions, 400),
-    complaints: str2(q.complaints, 600),
+    foodIntolerances: str3(q.foodIntolerances, 300),
+    allergies: str3(q.allergies, 300),
+    medications: str3(q.medications, 400),
+    medicalConditions: str3(q.medicalConditions, 400),
+    complaints: str3(q.complaints, 600),
     healthStatus: list3(q.healthStatus, 10, 60)
   };
   const analysis = {
-    constitution: str2(a.constitution, 200),
-    summary: str2(a.summary, 700),
+    constitution: str3(a.constitution, 200),
+    summary: str3(a.summary, 700),
     systems: (Array.isArray(a.systems) ? a.systems : []).slice(0, 10).map((s2) => ({
-      key: str2(s2?.key, 30),
-      label: str2(s2?.label, 60),
+      key: str3(s2?.key, 30),
+      label: str3(s2?.label, 60),
       score: numIn(s2?.score, 0, 100),
       priority: !!s2?.priority
     })).filter((s2) => s2.key),
     drivers: (Array.isArray(a.drivers) ? a.drivers : []).slice(0, 10).map((d) => ({
-      system: str2(d?.system, 30),
+      system: str3(d?.system, 30),
       strength: ["high", "medium", "low"].includes(d?.strength) ? d.strength : "low",
-      observation: str2(d?.observation, 240),
-      action: str2(d?.action, 240),
+      observation: str3(d?.observation, 240),
+      action: str3(d?.action, 240),
       source: ["questionnaire", "iris", "both"].includes(d?.source) ? d.source : "iris"
     })).filter((d) => d.action || d.observation),
     eatMore: list3(a.eatMore, 15, 80),
     eatLess: list3(a.eatLess, 15, 80),
-    supplements: (Array.isArray(a.supplements) ? a.supplements : []).slice(0, 8).map((s2) => ({ name: str2(s2?.name, 80), dosage: str2(s2?.dosage, 60) })).filter((s2) => s2.name),
+    supplements: (Array.isArray(a.supplements) ? a.supplements : []).slice(0, 8).map((s2) => ({ name: str3(s2?.name, 80), dosage: str3(s2?.dosage, 60) })).filter((s2) => s2.name),
     recommendedTests: list3(a.recommendedTests, 10, 120),
-    notices: (Array.isArray(a.notices) ? a.notices : []).slice(0, 6).map((n) => ({ level: n?.level === "critical" ? "critical" : "caution", title: str2(n?.title, 100), body: str2(n?.body, 300) })).filter((n) => n.title),
+    notices: (Array.isArray(a.notices) ? a.notices : []).slice(0, 6).map((n) => ({ level: n?.level === "critical" ? "critical" : "caution", title: str3(n?.title, 100), body: str3(n?.body, 300) })).filter((n) => n.title),
     eyeReferral: ["none", "routine", "soon", "urgent"].includes(a.eyeReferral) ? a.eyeReferral : "none"
   };
   if (!analysis.systems.length && !analysis.drivers.length && !analysis.summary) return null;
@@ -92443,31 +92736,31 @@ var SITE_SYMPTOMS = ["fatigue", "cravings", "poor_sleep", "joint_pain", "concent
 function normalizeSiteQuiz(raw) {
   const a = raw.answers && typeof raw.answers === "object" ? raw.answers : {};
   const answers2 = {
-    name: str2(a.name, 60),
-    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str2(a.email, 120)) ? str2(a.email, 120).toLowerCase() : "",
+    name: str3(a.name, 60),
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str3(a.email, 120)) ? str3(a.email, 120).toLowerCase() : "",
     sex: pick2(a.sex, ["female", "male"]),
     age_band: pick2(a.age_band, ["18-24", "25-34", "35-44", "45-54", "55-64", "65+"]),
     height_cm: numIn(a.height_cm, 100, 250),
     weight_kg: numIn(a.weight_kg, 30, 300),
     activity: pick2(a.activity, ["regular", "moderate", "rare"]),
     diet: pick2(a.diet, ["omnivore", "vegetarian", "vegan", "keto", "other"]),
-    diet_other: str2(a.diet_other, 120),
+    diet_other: str3(a.diet_other, 120),
     conditions: pickList2(a.conditions, SITE_CONDITIONS),
-    conditions_other: str2(a.conditions_other, 200),
+    conditions_other: str3(a.conditions_other, 200),
     medications: pickList2(a.medications, SITE_MEDS),
-    medications_other: str2(a.medications_other, 200),
+    medications_other: str3(a.medications_other, 200),
     allergies: pickList2(a.allergies, SITE_ALLERGIES),
-    allergies_other: str2(a.allergies_other, 200),
+    allergies_other: str3(a.allergies_other, 200),
     symptoms: pickList2(a.symptoms, SITE_SYMPTOMS),
-    symptoms_other: str2(a.symptoms_other, 200),
+    symptoms_other: str3(a.symptoms_other, 200),
     priority: pick2(a.priority, ["otshalvane", "longevity", "energy", "skin", "sleep", "cognition", "joints"]),
     weight_goal: pick2(a.weight_goal, ["1-5", "5-10", "10-20", "20+"]),
     stimulant_tolerance: pick2(a.stimulant_tolerance, ["ok", "sensitive", "avoid"])
   };
   const p = raw.protocol && typeof raw.protocol === "object" ? raw.protocol : {};
   const protocol = {
-    tier: str2(p.tier, 60),
-    products: (Array.isArray(p.products) ? p.products : []).slice(0, 10).map((x) => ({ name: str2(x?.name, 100), dose: str2(x?.dose, 80), timing: str2(x?.timing, 60) })).filter((x) => x.name)
+    tier: str3(p.tier, 60),
+    products: (Array.isArray(p.products) ? p.products : []).slice(0, 10).map((x) => ({ name: str3(x?.name, 100), dose: str3(x?.dose, 80), timing: str3(x?.timing, 60) })).filter((x) => x.name)
   };
   if (!answers2.sex && !answers2.weight_kg) return null;
   return { answers: answers2, protocol };
@@ -92480,8 +92773,8 @@ function normalizeXbStudio(raw) {
   const p = raw.profile && typeof raw.profile === "object" ? raw.profile : {};
   const year = (/* @__PURE__ */ new Date()).getUTCFullYear();
   const profile = {
-    name: str2(p.name, 60),
-    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str2(p.email, 120)) ? str2(p.email, 120).toLowerCase() : "",
+    name: str3(p.name, 60),
+    email: /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(str3(p.email, 120)) ? str3(p.email, 120).toLowerCase() : "",
     sex: pick2(p.sex, ["F", "M"]),
     by: numIn(p.by, year - 100, year - 12),
     h: numIn(p.h, 100, 230),
@@ -92494,7 +92787,7 @@ function normalizeXbStudio(raw) {
     focus: pickList2(p.focus, XB_FOCUS)
   };
   if (!profile.goals.length && !profile.w && !profile.sex) return null;
-  return { studio: str2(raw.studio, 80), profile };
+  return { studio: str3(raw.studio, 80), profile };
 }
 function normalizeHandoff(raw, now = /* @__PURE__ */ new Date()) {
   if (!raw || typeof raw !== "object") return null;
@@ -95636,8 +95929,8 @@ function generateUniqueId(prefix = "id") {
   return `${prefix}_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
 }
 function generateUserId(data) {
-  const str3 = `${data.name}_${data.age}_${data.email || Date.now()}`;
-  const bytes = new TextEncoder().encode(str3);
+  const str4 = `${data.name}_${data.age}_${data.email || Date.now()}`;
+  const bytes = new TextEncoder().encode(str4);
   let binary = "";
   for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
   return btoa(binary).replace(/[^a-zA-Z0-9]/g, "").substring(0, 32);
@@ -96790,8 +97083,8 @@ function formatDateBG(isoString) {
     return isoString;
   }
 }
-function escapeHtml(str3) {
-  return String(str3).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+function escapeHtml(str4) {
+  return String(str4).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 var DEFAULT_EMAIL_TEMPLATE = {
   subject: "\u0422\u0432\u043E\u044F\u0442 \u043F\u0435\u0440\u0441\u043E\u043D\u0430\u043B\u0435\u043D \u0445\u0440\u0430\u043D\u0438\u0442\u0435\u043B\u0435\u043D \u043F\u043B\u0430\u043D \u0435 \u0433\u043E\u0442\u043E\u0432! \u{1F957}",
@@ -99938,8 +100231,8 @@ var DEFAULT_FOOD_BLACKLIST = [
   { item: "goose", mode: "substitute", substitute: "chicken" },
   { item: "venison", mode: "substitute", substitute: "beef" }
 ];
-function escapeRegex(str3) {
-  return str3.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+function escapeRegex(str4) {
+  return str4.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 function applyFoodSubstitutions(meal, fixes) {
   const applied = [];
@@ -102655,8 +102948,8 @@ async function finalizeAISessionLogs(env, sessionId) {
     console.error("[Cache API] Failed to finalize session logs:", error);
   }
 }
-function utf8ToBase64(str3) {
-  const bytes = new TextEncoder().encode(str3);
+function utf8ToBase64(str4) {
+  const bytes = new TextEncoder().encode(str4);
   let binary = "";
   const chunkSize = 8192;
   for (let i = 0; i < bytes.length; i += chunkSize) {
@@ -107017,10 +107310,10 @@ function computeXbodyApptVersion(upcoming, past) {
     parts.push(String(item2.id) + ":" + (item2.datetime || "") + ":" + (item2.canceled ? "1" : "0"));
   }
   parts.sort();
-  const str3 = parts.join("|");
+  const str4 = parts.join("|");
   let hash = 0;
-  for (let i = 0; i < str3.length; i++) {
-    hash = (hash << 5) - hash + str3.charCodeAt(i) | 0;
+  for (let i = 0; i < str4.length; i++) {
+    hash = (hash << 5) - hash + str4.charCodeAt(i) | 0;
   }
   return "v" + (hash >>> 0).toString(36);
 }

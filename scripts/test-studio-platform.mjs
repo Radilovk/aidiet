@@ -1303,6 +1303,63 @@ await t('Растеж: each client by their own rhythm, the groups, what to do t
   assert.deepEqual((await api('GET', 'admin/growth?studio=twocal', null, H(tok))).d.at, r.d.at);
 });
 
+await t('Каса: goods, a service, a card in one basket; split pay; УНП in a row; stock down; storno puts it back; a used card is not taken back; shift and day report', async () => {
+  const tok = (await api('POST', 'admin/login', { studio: 'twocal', pin: '33333' })).d.token;
+  const A = (m, p, b) => api(m, p, b && { studio: 'twocal', by: 'Ани', ...b }, H(tok));
+  const G = (p) => api('GET', `${p}${p.includes('?') ? '&' : '?'}studio=twocal`, null, H(tok));
+  assert.equal((await api('GET', 'admin/pos?studio=twocal')).status, 401);   // admin only
+  const water = (await A('POST', 'admin/pos/product', { kind: 'good', name: 'Вода 0.5', grp: 'Напитки', price: 2, barcode: '3800000000011', stock: 10, minStock: 3 })).d.id;
+  const visit = (await A('POST', 'admin/pos/product', { kind: 'service', name: 'Единично посещение', price: 30 })).d.id;
+  assert.equal((await A('POST', 'admin/pos/product', { name: 'Друга', barcode: '3800000000011' })).status, 409);   // one barcode, one product
+  let st = (await G('admin/pos')).d;
+  assert.equal(st.products.find((p) => p.id === water).stock, 10); assert.equal(st.shift, null);
+  assert.deepEqual(st.cards.map((c) => c.id), ['ems2', 'mix']);
+  assert.equal((await A('POST', 'admin/pos/shift', { action: 'open', amount: 100 })).d.shift.openCash, 100);
+  // the basket: 3 waters, a visit at a discount, a card for a new client; 50 cash (given 60) + the rest by card
+  const items = [{ kind: 'good', ref: water, qty: 3 }, { kind: 'service', ref: visit, price: 25 }, { kind: 'card', ref: 'ems2' }];
+  assert.equal((await A('POST', 'admin/pos/sale', { items, cash: 50, card: 0 })).d.error, 'pay');      // not the total
+  assert.equal((await A('POST', 'admin/pos/sale', { items, cash: 50, card: 26 })).d.error, 'who');    // a card needs its client
+  const s1 = (await A('POST', 'admin/pos/sale', { items, cash: 50, card: 26, given: 60, phone: '0877 700 001', name: 'Петя' })).d.sale;
+  assert.equal(s1.total, 76); assert.equal(s1.change, 10); assert.equal(s1.no, 1); assert.equal(s1.by, 'Ани');
+  assert.match(s1.unp, /^XBTWOCAL-0001-0000001$/);
+  const cardId = s1.items.find((x) => x.kind === 'card').card;
+  assert.equal(db.prepare('SELECT status FROM client_cards WHERE id = ?').get(cardId).status, 'active');
+  assert.equal(db.prepare("SELECT name FROM clients WHERE studio_id = 'twocal' AND phone = '+359877700001'").get().name, 'Петя');
+  const s2 = (await A('POST', 'admin/pos/sale', { items: [{ kind: 'good', ref: water }], cash: 2, card: 0 })).d.sale;
+  assert.equal(s2.no, 2); assert.match(s2.unp, /-0000002$/);
+  st = (await G('admin/pos')).d;
+  assert.equal(st.products.find((p) => p.id === water).stock, 6); assert.equal(st.sales.length, 2);
+  // stock: a delivery, a stocktake, a write-off — each in the product's log
+  assert.equal((await A('POST', 'admin/pos/stock', { product: water, kind: 'in', qty: 12 })).d.stock, 18);
+  assert.equal((await A('POST', 'admin/pos/stock', { product: water, kind: 'count', qty: 17 })).d.stock, 17);
+  assert.equal((await A('POST', 'admin/pos/stock', { product: visit, kind: 'in', qty: 1 })).status, 404);   // a service has no stock
+  assert.deepEqual((await G(`admin/pos/stock-log?product=${water}`)).d.moves.map((m) => m.kind), ['count', 'in', 'sale', 'sale', 'in']);
+  // storno: needs a reason; the goods back; the card ended — unless it was used already
+  assert.equal((await A('POST', 'admin/pos/storno', { id: s1.id })).d.error, 'reason');
+  db.prepare("INSERT INTO card_uses (booking_id, studio_id, card) VALUES ('bk-pos', 'twocal', ?)").run(cardId);
+  assert.equal((await A('POST', 'admin/pos/storno', { id: s1.id, reason: 'грешка' })).d.error, 'card_used');
+  db.prepare("DELETE FROM card_uses WHERE booking_id = 'bk-pos'").run();
+  const so = (await A('POST', 'admin/pos/storno', { id: s1.id, reason: 'грешка' })).d.sale;
+  assert.equal(so.kind, 'storno'); assert.equal(so.total, -76); assert.equal(so.no, 3); assert.equal(so.stornoOf, s1.id);
+  assert.equal(db.prepare('SELECT status FROM client_cards WHERE id = ?').get(cardId).status, 'canceled');
+  assert.equal((await A('POST', 'admin/pos/storno', { id: s1.id, reason: 'пак' })).status, 409);   // once
+  assert.equal((await G('admin/pos')).d.products.find((p) => p.id === water).stock, 20);
+  // cash out, close: what should be in the drawer against the count
+  await A('POST', 'admin/pos/shift', { action: 'cash', amount: -20, note: 'куриер' });
+  const cl = (await A('POST', 'admin/pos/shift', { action: 'close', amount: 80 })).d.report;
+  assert.equal(cl.expectedCash, 82); assert.equal(cl.diff, -2); assert.equal(cl.total, 2); assert.equal(cl.stornos, 1);   // 100 + 50 + 2 − 50 − 20
+  // the day: by payment, by item, by operator, the discount
+  const rep = (await G(`admin/pos/report?from=${Date.now() - 864e5}&to=${Date.now() + 1000}`)).d;
+  assert.equal(rep.count, 2); assert.equal(rep.total, 2); assert.equal(rep.cash, 2); assert.equal(rep.card, 0); assert.equal(rep.stornoSum, 76);
+  assert.equal(rep.byItem.find((x) => x.name === 'Вода 0.5').qty, 1); assert.equal(rep.byOp[0].name, 'Ани'); assert.equal(rep.discount, 0);
+  assert.equal(rep.sales.length, 3); assert.equal(rep.cashOut, 20); assert.equal(rep.shifts.length, 1);
+  assert.equal((await G('admin/pos/report?from=1&to=2')).d.error, undefined);
+  assert.equal((await G(`admin/pos/report?from=${Date.now() - 500 * 864e5}`)).status, 400);
+  // a sale with no shift open opens one (counted from 0)
+  await A('POST', 'admin/pos/sale', { items: [{ kind: 'service', ref: visit }], cash: 0, card: 30 });
+  assert.equal((await G('admin/pos')).d.shift.openCash, 0);
+});
+
 await t('PIN turned on later: an old client without a PIN signs in the old way (a code), is offered a PIN, is never locked out; a new client needs one', async () => {
   env.RESEND_API_KEY = 're_test';
   try {

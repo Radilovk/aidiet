@@ -120,7 +120,7 @@ await step('admin: clients list', async () => {
   if (!csv.startsWith('\ufeff"Име";"Телефон"') || !csv.includes('"Мария"')) throw new Error('csv: ' + csv.slice(0, 120));
 });
 await step('admin: new code', async () => {
-  await page.click('[data-tab=codes]');
+  await page.click('[data-tab=promos]'); await page.click('[data-prseg=codes]');   // Кодове: inside Оферти
   await page.click('#k-new');
   await page.fill('#k-label', 'Пакет 10'); await page.fill('#k-per', '10');
   await page.click('.sheet [data-go=save]');

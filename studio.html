@@ -52,6 +52,60 @@ a { color: var(--brand); }
 .mine li:first-child { border-top: 0; }
 .mine .when { flex: 1; }
 .mine .when small { display: block; color: var(--muted); font-size: 12px; }
+.pos-seg, .pr-seg { margin: 0 0 12px; }
+.pos-shift { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; margin: 0 0 12px; }
+.pos-shift > div { flex: 1; min-width: 0; } .pos-shift b { display: block; font-size: 14px; } .pos-shift small { font-size: 12px; }
+.pos-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); opacity: .5; } .pos-shift.on .pos-dot { background: var(--ok); opacity: 1; box-shadow: 0 0 0 4px color-mix(in srgb, var(--ok) 18%, transparent); }
+.linkb { border: 0; background: none; padding: 0; font: inherit; color: var(--brand); cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.pos-who-b { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 1px dashed var(--slot-line); border-radius: 14px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.pos-who-b .i { width: 20px; height: 20px; color: var(--muted); }
+.pos-who-c { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--brand) 9%, var(--card)); }
+.pos-who-c > div { flex: 1; min-width: 0; } .pos-who-c b, .pos-who-c small { display: block; }
+.pos-find { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 0 12px; border-radius: 14px; background: var(--soft); }
+.pos-find .i { width: 18px; height: 18px; color: var(--muted); flex: none; } .pos-find input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; font: inherit; font-size: 16px; color: var(--text); outline: none; }
+.pos-grps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; } .pos-grps .xchip { flex: none; }
+.pos-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding-bottom: 90px; }
+.pos-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 104px; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: transform .12s; }
+.pos-tile:active, .pos-tile.pop { transform: scale(.95); } .pos-tile b { font-size: 13.5px; line-height: 1.2; flex: 1; overflow-wrap: anywhere; } .pos-tile .pt-p { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pos-tile small { position: absolute; top: 9px; right: 10px; font-size: 11px; color: var(--muted); } .pos-tile small.low { color: var(--bad); font-weight: 700; }
+.pt-ic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); } .pt-ic .i { width: 17px; height: 17px; }
+.k-service .pt-ic, .pt-ic.k-service { background: color-mix(in srgb, #7cb342 16%, transparent); color: #558b2f; } .k-card .pt-ic { background: color-mix(in srgb, #1e88e5 14%, transparent); color: #1e88e5; }
+.pos-bar { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); display: none; align-items: center; gap: 12px; margin: 0 -4px; padding: 10px 12px; border-radius: 18px; background: var(--card); box-shadow: 0 -2px 18px rgba(0,0,0,.14); }
+.pos-bar.on { display: flex; } .pos-bar > div { flex: 1; } .pos-bar b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; } .pos-bar small { color: var(--muted); font-size: 12px; } .pos-bar .btn { width: auto; margin: 0; padding: 0 20px; }
+.pb { display: grid; gap: 6px; margin: 6px 0 12px; }
+.pb-h { display: grid; grid-template-columns: 1fr 108px 84px 32px; gap: 8px; font-size: 12px; color: var(--muted); } .pb-h span:nth-child(3) { text-align: right; padding-right: 8px; }
+.pb-l { display: grid; grid-template-columns: 1fr 108px 84px 32px; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pb-n b { display: block; font-size: 14px; } .pb-n small { font-size: 12px; }
+.pb-q { display: flex; align-items: center; justify-content: center; gap: 6px; font-variant-numeric: tabular-nums; } .pb-q span { min-width: 18px; text-align: center; font-weight: 700; }
+.pb-q button, .pb-x { display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 10px; background: var(--soft); color: var(--text); cursor: pointer; } .pb-x { background: none; color: var(--muted); }
+.pb-q .i, .pb-x .i { width: 16px; height: 16px; }
+.pb-p { width: 100%; min-height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; font-size: 15px; text-align: right; }
+.pos-total { display: flex; justify-content: space-between; align-items: baseline; margin: 4px 0 12px; } .pos-total b { font-size: 28px; font-variant-numeric: tabular-nums; }
+.pos-change { font-size: 15px; margin: 8px 0; } .pos-change b { font-size: 20px; font-variant-numeric: tabular-nums; } .pos-change.big { text-align: center; } .pos-change.big b { font-size: 30px; color: var(--ok); }
+.pos-ok { display: grid; place-items: center; width: 56px; height: 56px; margin: 4px auto 0; border-radius: 50%; background: color-mix(in srgb, var(--ok) 15%, transparent); color: var(--ok); } .pos-ok .i { width: 30px; height: 30px; }
+.pos-rc, .pos-z { display: grid; gap: 6px; margin: 10px 0; padding: 12px 14px; border-radius: 14px; background: var(--soft); font-size: 14px; }
+.pos-rc > div:not(.small), .pos-z > div { display: flex; justify-content: space-between; gap: 10px; } .pos-rc b, .pos-z b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pos-rc .t, .pos-z .t { border-top: 1px solid var(--line); padding-top: 6px; font-weight: 700; } .pos-z .t b { font-size: 18px; }
+.pos-diff { text-align: center; font-weight: 700; margin: 0 0 6px; } .pos-diff .ok, b.ok { color: var(--ok); } .pos-diff .bad, b.bad { color: var(--bad); } .pos-diff .warn { color: var(--warn); }
+.pos-goods { padding: 4px 14px; } .pg-r { display: grid; grid-template-columns: 30px 1fr auto auto; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); } .pg-r:first-child { border-top: 0; }
+.pg-n { min-width: 0; } .pg-n b, .pg-n small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-s { min-width: 52px; min-height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; cursor: pointer; }
+.pg-s small { font-weight: 400; color: var(--muted); margin-left: 2px; } .pg-s.low { color: var(--bad); border-color: color-mix(in srgb, var(--bad) 45%, transparent); }
+.pos-stock-now { margin: -4px 0 10px; color: var(--muted); } .pos-stock-now b { font-size: 22px; color: var(--text); }
+.pos-log, .pos-tbl { display: grid; font-size: 13.5px; } .pos-log > div, .pos-tbl > div { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; padding: 7px 0; border-top: 1px solid var(--line); }
+.pos-tbl > div { grid-template-columns: 1fr auto auto; } .pos-log > div:first-child, .pos-tbl > div:first-child { border-top: 0; } .pos-log span:first-child { color: var(--muted); white-space: nowrap; } .pos-tbl b, .pos-log b { font-variant-numeric: tabular-nums; text-align: right; }
+.pos-dates { margin: 4px 0 8px; } .pos-dates .f { margin: 0; min-width: 0; } .pos-dates input { min-width: 0; padding: 10px 12px; font-size: 15px; }
+.pos-kinds { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 8px 0 14px; font-size: 13px; } .pos-kinds i { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; }
+.pos-low { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; margin: 0 0 12px; border-radius: 12px; background: color-mix(in srgb, var(--warn) 12%, transparent); font-size: 13px; } .pos-low .i { flex: none; width: 17px; height: 17px; color: var(--warn); }
+.pos-sales-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 16px; } .pos-sales-h .sec-title { margin: 0; } .pos-sales-h .xchips { margin: 0; }
+.pos-sales { padding: 2px 6px; } .ps-r { display: grid; grid-template-columns: 48px 1fr auto; gap: 10px; align-items: center; width: 100%; padding: 10px 6px; border: 0; border-top: 1px solid var(--line); background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ps-r:first-child { border-top: 0; } .ps-r small { display: block; font-size: 11.5px; } .ps-t { font-variant-numeric: tabular-nums; font-size: 13px; } .ps-t small { color: var(--muted); }
+.ps-n { min-width: 0; } .ps-n b { display: block; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ps-p { text-align: right; } .ps-p b { font-variant-numeric: tabular-nums; }
+.ps-r.st .ps-p b { color: var(--bad); } .ps-r.off .ps-n b { text-decoration: line-through; opacity: .6; }
+.pos-sto { margin: 10px 0; padding: 10px 12px; border-radius: 14px; border: 1px solid color-mix(in srgb, var(--bad) 30%, transparent); } .pos-sto summary { cursor: pointer; color: var(--bad); font-weight: 600; }
+.pos-sto .btn { background: var(--bad); color: #fff; }
+.sheet .pc { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
+@media (min-width: 1024px) { .pos-tiles { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); } .pos-kpi { grid-template-columns: repeat(4, 1fr); } .pos-bar { max-width: 560px; margin-left: auto; bottom: 16px; } }
 .g-hero { margin: 4px 0 12px; } .g-hero h3 { margin: 0 0 2px; font-size: 24px; }
 .g-pulse { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 18px; }
 .g-k { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 1px; }
@@ -1310,6 +1364,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     wand: '<path d="M4 20L15 9"/><path d="M14 4l1 2 2 1-2 1-1 2-1-2-2-1 2-1zM19 11l.7 1.3L21 13l-1.3.7L19 15l-.7-1.3L17 13l1.3-.7z"/>',
     nav: '<path d="M4 11l16-7-7 16-2-7z"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+    search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+    till: '<rect x="3.5" y="11" width="17" height="9" rx="2"/><path d="M6.5 11V4.5h8V11M14.5 7h3.5v4M7.5 15h2M11 15h2M14.5 15h2"/>',
     chart: '<path d="M4 19h16"/><path d="M6 15l4-4 3 3 5-6"/><path d="M15 8h3v3"/>',
     fire: '<path d="M12 21c-4 0-6.5-2.6-6.5-6.2 0-3.4 2.6-5.3 3.6-8.3.6 1.8 1.6 2.9 2.8 3.4.3-2.5 1.4-4.6 3.1-6.4.2 3 3.5 5.4 3.5 10.3C18.5 18.4 16 21 12 21z"/>',
     egg: '<path d="M12 3c3.3 0 6 5.2 6 9.5S15.3 21 12 21s-6-4.2-6-8.5S8.7 3 12 3z"/>',
@@ -3643,8 +3699,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     root.innerHTML = `<div class="adm-top"><div class="wrap"><div class="logo" style="width:36px;height:36px;border-radius:10px;font-size:16px" id="a-logo"></div>
       <h2>${esc(cfg.brand.name)} · admin</h2><button class="btn mini sec" id="a-out">Изход</button></div></div>
       <div class="wrap" id="a-body"><p class="muted">Зареждане…</p></div>
-      <nav class="tabs"><button data-tab="today"><b>${ic('cal')}</b>График</button><button data-tab="clients"><b>${ic('users')}</b>Клиенти</button>
-      <button data-tab="codes"><b>${ic('ticket')}</b>Кодове</button><button data-tab="cards"><b>${ic('card')}</b>Карти</button><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="growth"><b>${ic('chart')}</b>Растеж</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
+      <nav class="tabs"><button data-tab="today"><b>${ic('cal')}</b>График</button><button data-tab="pos"><b>${ic('till')}</b>Каса</button><button data-tab="clients"><b>${ic('users')}</b>Клиенти</button>
+      <button data-tab="cards"><b>${ic('card')}</b>Карти</button><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="growth"><b>${ic('chart')}</b>Растеж</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
     brandLogo($('a-logo'));
     root.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
@@ -3675,9 +3731,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   function renderAdmin() {
     if (!adm) return;
-    $('adm').querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === adm.tab));
+    $('adm').querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === (adm.tab === 'codes' ? 'promos' : adm.tab)));   // Кодове: inside Оферти
     $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
-    ({ today: admToday, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, growth: admGrowth, settings: admSettings })[adm.tab]();
+    ({ today: admToday, pos: admPos, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, growth: admGrowth, settings: admSettings })[adm.tab]();
     if (adm.tab === 'settings') admIndex();
     aiWatch(); aiDeco(document); aiPage(document);
   }
@@ -3920,6 +3976,14 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
 
   /* — codes — */
+  /* Оферти: the messages and the codes, one tab (a segment at the top) */
+  function promoSeg() {
+    const body = $('a-body'); if (!body || body.querySelector(':scope > .pr-seg')) return;
+    const d = document.createElement('div'); d.className = 'seg pr-seg';
+    d.innerHTML = [['promos', 'Съобщения'], ['codes', 'Кодове']].map(([k, n]) => `<button type="button" data-prseg="${k}" aria-pressed="${adm.tab === k}">${n}</button>`).join('');
+    d.onclick = (e) => { const b = e.target.closest('[data-prseg]'); if (b && b.dataset.prseg !== adm.tab) { adm.tab = b.dataset.prseg; renderAdmin(); } };
+    body.prepend(d);
+  }
   function admCodes() {
     const codes = adm.state.codes || [];
     const now = Date.now();
@@ -3929,6 +3993,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <div class="small muted">${c.uses_left == null ? 'без лимит' : 'остават ' + c.uses_left}${c.per_client != null ? ' · до ' + c.per_client + ' на клиент' : ''}${c.valid_to ? ' · до ' + endDate(c.valid_to) : ''}</div>
         <div class="acts"><button class="btn mini sec" data-k="${esc(c.code)}">Промени</button></div></div></div>`;
     }).join('') : '<p class="empty">Няма кодове. С код клиентът записва без карта (ако гаранцията е „карта или код“).</p>'}</div>`;
+    promoSeg();
     $('k-new').onclick = () => codeSheet(null);
     $('a-body').querySelectorAll('[data-k]').forEach((b) => { b.onclick = () => codeSheet(codes.find((c) => c.code === b.dataset.k)); });
   }
@@ -4140,6 +4205,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
           <span class="pr-stats"><span>${ic('users')}${esc(audLabel(p))}</span><span>${ic('check')}видели ${p.seenN}</span>${p.action !== 'none' ? `<span>${ic(p.action === 'code' ? 'gift' : 'cal')}${p.action === 'code' ? 'взели' : 'записали'} ${p.usedN}</span>` : ''}${p.push ? `<span>${ic('bell')}${p.pushed}</span>` : ''}</span></span>
           ${p.live ? `<button class="btn mini sec" data-stop="${esc(p.id)}">Спри</button>` : '<span></span>'}</div>`; }).join('')}</div>`
         : `<div class="pr-empty">${ic('gift')}<p>Още няма съобщения. Подарък за рожден ден, отстъпка за пакет, нов уред — клиентите го виждат, щом отворят приложението.</p></div>`}`;
+    promoSeg();
     $('pr-new').onclick = () => promoSheet();
     $('a-body').querySelectorAll('[data-stop]').forEach((b) => { b.onclick = async () => {
       if (!confirm('Да спра ли съобщението? Клиентите повече няма да го виждат.')) return;
@@ -4213,6 +4279,398 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       closeSheet();
       promoSheet({ kind: draft[0], title: draft[1], body: draft[2], phones: seg.list.map((x) => x.phone) });
     });
+  }
+  /* ── Каса: what the reception sells besides the hours — goods (in stock), services (a single visit…) and the studio's
+     cards, in one basket; cash, card or both; each sale its own number (УНП), never deleted — a storno; the shift with
+     the drawer's count; the day's report. The fiscal printer and the card terminal join later (pos.js). ── */
+  const pm = (n) => { try { return new Intl.NumberFormat('bg-BG', { style: 'currency', currency: (cfg && cfg.currency) || 'EUR' }).format(n || 0); } catch (_) { return `${(n || 0).toFixed(2)} ${cfg.currency}`; } };
+  const r2 = (n) => Math.round((Number(n) || 0) * 100) / 100;
+  const hmOf = (ms) => zonedParts(ms, tz()).hm;
+  const dOf = (ms) => { const y = zonedParts(ms, tz()).ymd; return `${y.slice(8)}.${y.slice(5, 7)}`; };
+  const posOp = () => { try { return localStorage.getItem('xb-pos-op') || ''; } catch (_) { return ''; } };
+  const POS_ERR = { pay: 'Сумата в брой и с карта трябва да е колкото общата.', who: 'Картата е на клиент — въведете телефон (и име за нов клиент).', product: 'Артикулът е спрян или изтрит.',
+    card: 'Картата вече не се предлага.', empty: 'Кошницата е празна.', qty: 'Невалидно количество.', reason: 'Напишете причината.', card_used: 'Картата вече е ползвана — сторно не може. Откажете я от „Карти“.',
+    stornoed: 'Продажбата вече е сторнирана.', barcode: 'Този баркод вече е на друг артикул.', name: 'Напишете име.', open: 'Смяната вече е отворена.', no_shift: 'Няма отворена смяна.', amount: 'Въведете сума.' };
+  const posErr = (r) => toast(r.status === 0 ? 'Няма връзка.' : POS_ERR[r.d && r.d.error] || 'Не стана. Опитайте пак.');
+  async function posLoad() { const r = await aapi('GET', 'admin/pos'); if (r.status === 200) { adm.pos = r.d; adm.posAt = Date.now(); } return r.status === 200; }
+  async function admPos() {
+    const body = $('a-body');
+    adm.posSeg = adm.posSeg || 'sell';
+    adm.basket = adm.basket || [];
+    if (!adm.pos || Date.now() - adm.posAt > 60000) { body.innerHTML = '<p class="muted">Зареждане…</p>'; if (!(await posLoad())) { body.innerHTML = '<p class="err">Не успях да заредя касата. Опитайте пак.</p>'; return; } }
+    if (adm.tab !== 'pos') return;
+    const sh = adm.pos.shift;
+    body.innerHTML = `<div class="seg pos-seg">${[['sell', 'Продажба'], ['goods', 'Стоки'], ['report', 'Отчет']].map(([k, n]) => `<button type="button" data-pseg="${k}" aria-pressed="${adm.posSeg === k}">${n}</button>`).join('')}</div>
+      <div class="pos-shift${sh ? ' on' : ''}"><span class="pos-dot"></span><div><b>${sh ? `Смяна от ${hmOf(sh.openedAt)}${sh.openedBy ? ' · ' + esc(sh.openedBy) : ''}` : 'Смяната не е отворена'}</b>
+        <small class="muted">Оператор: <button type="button" class="linkb" data-pgo="op">${esc(posOp() || 'въведете име')}</button></small></div>
+        ${sh ? `<button class="btn mini sec" data-pgo="cash">Служебно</button><button class="btn mini sec" data-pgo="close">Затвори</button>` : '<button class="btn mini" data-pgo="open">Отвори смяна</button>'}</div>
+      <div id="pos-body"></div>`;
+    body.onclick = (e) => {
+      const s = e.target.closest('[data-pseg]');
+      if (s) { adm.posSeg = s.dataset.pseg; body.querySelectorAll('[data-pseg]').forEach((b) => b.setAttribute('aria-pressed', b === s)); posPart(); return; }
+      const g = e.target.closest('[data-pgo]');
+      const fn = g && { op: posOpSheet, open: () => posShiftSheet('open'), cash: () => posShiftSheet('cash'), close: () => posShiftSheet('close') }[g.dataset.pgo];
+      if (fn) fn();
+    };
+    body.oninput = null;
+    posPart();
+  }
+  function posPart() { ({ sell: posSell, goods: posGoods, report: posReport })[adm.posSeg](); }
+  function posOpSheet(after) {
+    sheet(`<h3>Кой е на касата</h3><p class="small muted">Името стои на всяка продажба и в отчета. Пази се на това устройство.</p>
+      <label class="f">Име<input id="po-name" maxlength="40" value="${esc(posOp())}" autocomplete="name"></label>
+      <div class="acts"><button class="btn" data-go="ok">Запази</button><button class="btn quiet" data-close>Затвори</button></div>`, (e) => {
+      if (!e.target.closest('[data-go]')) return;
+      const n = $('po-name').value.trim(); if (!n) return;
+      try { localStorage.setItem('xb-pos-op', n); } catch (_) {}
+      closeSheet(); if (typeof after === 'function') after(); else admPos();
+    });
+    setTimeout(() => { const i = $('po-name'); if (i) i.focus(); }, 60);
+  }
+  /* the shift: open with the drawer's sum; cash in / out; close — the count against what should be there */
+  async function posShiftSheet(kind) {
+    if (!posOp()) { posOpSheet(() => posShiftSheet(kind)); return; }
+    if (kind === 'open') {
+      sheet(`<h3>Отваряне на смяна</h3><label class="f">Начална сума в касата<input id="ps-amt" type="number" inputmode="decimal" min="0" step="0.01" value="0"></label>
+        <div class="acts"><button class="btn" data-go="ok">Отвори</button><button class="btn quiet" data-close>Затвори</button></div>`, async (e) => {
+        if (!e.target.closest('[data-go]')) return;
+        const r = await aapi('POST', 'admin/pos/shift', { action: 'open', amount: Number($('ps-amt').value) || 0, by: posOp() });
+        if (r.status !== 200) { posErr(r); return; }
+        closeSheet(); await posLoad(); admPos(); toast('Смяната е отворена');
+      });
+      return;
+    }
+    if (kind === 'cash') {
+      let dir = 1;
+      sheet(`<h3>Служебно въвеждане / извеждане</h3><div class="seg" id="ps-dir"><button type="button" data-dir="1" aria-pressed="true">Въвеждане</button><button type="button" data-dir="-1" aria-pressed="false">Извеждане</button></div>
+        <label class="f">Сума<input id="ps-amt" type="number" inputmode="decimal" min="0" step="0.01"></label>
+        <label class="f">Бележка<input id="ps-note" maxlength="120" placeholder="напр. дребни пари, плащане на куриер"></label>
+        <div class="acts"><button class="btn" data-go="ok">Запиши</button><button class="btn quiet" data-close>Затвори</button></div>`, async (e) => {
+        const d = e.target.closest('[data-dir]');
+        if (d) { dir = Number(d.dataset.dir); $('ps-dir').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === d)); return; }
+        if (!e.target.closest('[data-go]')) return;
+        const a = Math.abs(Number($('ps-amt').value) || 0); if (!a) return;
+        const r = await aapi('POST', 'admin/pos/shift', { action: 'cash', amount: dir * a, note: $('ps-note').value, by: posOp() });
+        if (r.status !== 200) { posErr(r); return; }
+        closeSheet(); toast('Записано');
+      });
+      return;
+    }
+    const r = await aapi('GET', `admin/pos/report?shift=${encodeURIComponent(adm.pos.shift.id)}`);
+    if (r.status !== 200) { posErr(r); return; }
+    const x = r.d;
+    const diffHtml = (v) => { const c = r2((Number(v) || 0) - x.expectedCash); return `<span class="${c === 0 ? 'ok' : c < 0 ? 'bad' : 'warn'}">${c === 0 ? 'точно' : (c > 0 ? 'повече с ' : 'липсват ') + pm(Math.abs(c))}</span>`; };
+    sheet(`<h3>Затваряне на смяната</h3>
+      <div class="pos-z">${[['Начална сума', x.shift.openCash], ['Продажби в брой', x.cash], ['Служебно въведени', x.cashIn], ['Служебно изведени', -x.cashOut]].map(([n, v]) => `<div><span>${n}</span><b>${pm(v)}</b></div>`).join('')}
+        <div class="t"><span>Трябва да има в касата</span><b>${pm(x.expectedCash)}</b></div>
+        <div><span>С карта</span><b>${pm(x.card)}</b></div><div><span>Продажби · сторно</span><b>${x.count} · ${x.stornos}</b></div><div><span>Оборот</span><b>${pm(x.total)}</b></div></div>
+      <label class="f">Преброени пари в касата<input id="ps-amt" type="number" inputmode="decimal" min="0" step="0.01" value="${x.expectedCash}"></label>
+      <p class="pos-diff" id="ps-diff">${diffHtml(x.expectedCash)}</p>
+      <div class="acts"><button class="btn" data-go="ok">Затвори смяната</button><button class="btn quiet" data-close>Отказ</button></div>`, async (e) => {
+      if (!e.target.closest('[data-go]')) return;
+      const q = await aapi('POST', 'admin/pos/shift', { action: 'close', amount: Number($('ps-amt').value) || 0, by: posOp() });
+      if (q.status !== 200) { posErr(q); return; }
+      closeSheet(); await posLoad(); admPos(); toast('Смяната е затворена');
+    });
+    $('ps-amt').oninput = () => { $('ps-diff').innerHTML = diffHtml($('ps-amt').value); };
+  }
+
+  /* — the sale: the client (optional; a card needs one), the tiles by group, a barcode, the basket, the payment — */
+  function posSell() {
+    const p = adm.pos, el = $('pos-body');
+    const groups = [...new Set(p.products.filter((x) => x.active && x.grp).map((x) => x.grp))];
+    adm.posGrp = adm.posGrp || 'all';
+    const tiles = () => {
+      const q = (adm.posQ || '').toLowerCase();
+      const cards = p.cards.map((c) => ({ kind: 'card', id: c.id, name: c.name, price: c.cashPrice || c.price, grp: 'Карти' }));
+      const all = [...cards, ...p.products.filter((x) => x.active)];
+      const pick = all.filter((x) => (adm.posGrp === 'all' || (adm.posGrp === 'card' ? x.kind === 'card' : adm.posGrp === 'service' ? x.kind === 'service' : x.grp === adm.posGrp))
+        && (!q || x.name.toLowerCase().includes(q) || (x.barcode || '').includes(q)));
+      return pick.length ? pick.map((x) => `<button type="button" class="pos-tile k-${x.kind}" data-add="${x.kind}:${esc(x.id)}"><span class="pt-ic">${ic(x.kind === 'card' ? 'card' : x.kind === 'service' ? 'bolt' : 'tag')}</span>
+        <b>${esc(x.name)}</b><span class="pt-p">${pm(x.price)}</span>${x.kind === 'good' ? `<small class="${x.low ? 'low' : ''}">${x.stock} бр.</small>` : ''}</button>`).join('')
+        : `<p class="small muted">${all.length ? 'Няма такъв артикул.' : 'Още няма стоки и услуги. Добавете ги от „Стоки“ — картите идват от „Настройки → Карти“.'}</p>`;
+    };
+    el.innerHTML = `<div class="pos-who" id="pos-who"></div>
+      <div class="pos-find"><span>${ic('search')}</span><input id="pos-q" placeholder="Търси или сканирай баркод" autocomplete="off" enterkeyhint="go" value="${esc(adm.posQ || '')}"></div>
+      <div class="xchips pos-grps">${[['all', 'Всички'], ...(p.cards.length ? [['card', 'Карти']] : []), ...(p.products.some((x) => x.kind === 'service' && x.active) ? [['service', 'Услуги']] : []), ...groups.map((g) => [g, g])]
+        .map(([k, n]) => `<button type="button" class="xchip" data-grp="${esc(k)}" aria-pressed="${adm.posGrp === k}">${esc(n)}</button>`).join('')}</div>
+      <div class="pos-tiles" id="pos-tiles">${tiles()}</div>
+      <div class="pos-bar" id="pos-bar"></div>`;
+    posWho(); posBar();
+    const q = $('pos-q');
+    q.oninput = () => { adm.posQ = q.value; $('pos-tiles').innerHTML = tiles(); };
+    q.onkeydown = (e) => {   // a scanner types the code and Enter: the product into the basket
+      if (e.key !== 'Enter') return;
+      const v = q.value.trim(); if (!v) return;
+      const hit = p.products.find((x) => x.active && x.barcode && x.barcode === v) || (() => { const m = p.products.filter((x) => x.active && x.name.toLowerCase().includes(v.toLowerCase())); return m.length === 1 ? m[0] : null; })();
+      if (hit) { posAdd(hit.kind, hit.id); q.value = ''; adm.posQ = ''; $('pos-tiles').innerHTML = tiles(); } else toast('Няма артикул с този код.');
+    };
+    el.onclick = (e) => {
+      const a = e.target.closest('[data-add]'); if (a) { const [k, ...id] = a.dataset.add.split(':'); posAdd(k, id.join(':')); a.classList.remove('pop'); void a.offsetWidth; a.classList.add('pop'); return; }
+      const g = e.target.closest('[data-grp]'); if (g) { adm.posGrp = g.dataset.grp; el.querySelectorAll('[data-grp]').forEach((b) => b.setAttribute('aria-pressed', b === g)); $('pos-tiles').innerHTML = tiles(); return; }
+      if (e.target.closest('[data-pgo=who]')) { posWhoSheet(); return; }
+      if (e.target.closest('[data-pgo=nowho]')) { adm.posWho = null; posWho(); return; }
+      if (e.target.closest('[data-pgo=pay]')) { if (posOp()) posPay(); else posOpSheet(() => posPay()); }
+    };
+  }
+  function posAdd(kind, id) {
+    haptic();
+    const p = adm.pos;
+    const src = kind === 'card' ? p.cards.find((c) => c.id === id) : p.products.find((x) => x.id === id);
+    if (!src) return;
+    const line = adm.basket.find((l) => l.kind === kind && l.ref === id && kind !== 'card');
+    if (line) line.qty++;
+    else adm.basket.push({ kind, ref: id, name: src.name, qty: 1, list: kind === 'card' ? (src.cashPrice || src.price) : src.price, price: kind === 'card' ? (src.cashPrice || src.price) : src.price });
+    posBar();
+  }
+  const basketTotal = () => r2(adm.basket.reduce((a, l) => a + l.price * l.qty, 0));
+  function posBar() {
+    const b = $('pos-bar'); if (!b) return;
+    const n = adm.basket.reduce((a, l) => a + l.qty, 0);
+    b.classList.toggle('on', n > 0);
+    b.innerHTML = n ? `<div><b>${pm(basketTotal())}</b><small>${n} ${n === 1 ? 'артикул' : 'артикула'}</small></div><button class="btn" data-pgo="pay">${ic('card')}Плащане</button>` : '';
+  }
+  function posWho() {
+    const w = adm.posWho, el = $('pos-who'); if (!el) return;
+    if (!w) { el.innerHTML = `<button type="button" class="pos-who-b" data-pgo="who">${ic('user')}<span>Клиент <small class="muted">— по желание; за карта е задължително</small></span></button>`; return; }
+    const cards = (adm.posCards || []).filter((c) => c.phone === w.phone && c.status === 'active');
+    el.innerHTML = `<div class="pos-who-c"><span class="pt-ic">${ic('user')}</span><div><b>${esc(w.name || 'Нов клиент')}</b><small class="muted">${esc(w.phone)}${cards.length ? ' · ' + cards.map((c) => `${esc(c.title)}: остават ${c.left}`).join(', ') : ''}</small></div>
+      <button type="button" class="btn mini quiet" data-pgo="nowho" aria-label="Без клиент">${ic('x')}</button></div>`;
+  }
+  async function posWhoSheet() {
+    if (!adm.clients) { const r = await aapi('GET', 'admin/clients'); adm.clients = (r.d && r.d.clients) || []; }
+    if (!adm.posCards) { const r = await aapi('GET', 'admin/cards'); adm.posCards = (r.d && r.d.cards) || []; }
+    const list = (q) => { const s = q.toLowerCase(), d = q.replace(/\D/g, '');
+      const m = adm.clients.filter((c) => (c.name || '').toLowerCase().includes(s) || (d.length >= 3 && c.phone.replace(/\D/g, '').includes(d.replace(/^0/, '')))).slice(0, 40);
+      return m.map((c) => `<button type="button" class="pc" data-ph="${esc(c.phone)}"><span><b>${esc(c.name || '—')}</b>${esc(c.phone)}</span></button>`).join('') || (q ? '<p class="xhint">Няма такъв клиент — попълнете телефон и име за нов.</p>' : ''); };
+    sheet(`<h3>Клиент</h3><label class="f"><input id="pw-q" placeholder="Име или телефон" autocomplete="off"></label><div class="pc-list" id="pw-list">${list('')}</div>
+      <p class="sec-title">Нов клиент</p><div class="row"><label class="f">Телефон<input id="pw-ph" type="tel" inputmode="tel"></label><label class="f">Име<input id="pw-nm" maxlength="80"></label></div>
+      <div class="acts"><button class="btn" data-go="new">Избери</button><button class="btn quiet" data-close>Затвори</button></div>`, (e) => {
+      const c = e.target.closest('[data-ph]');
+      if (c) { const k = adm.clients.find((x) => x.phone === c.dataset.ph); adm.posWho = { phone: k.phone, name: k.name }; closeSheet(); posWho(); return; }
+      if (!e.target.closest('[data-go=new]')) return;
+      const ph = $('pw-ph').value.trim(), nm = $('pw-nm').value.trim();
+      if (ph.replace(/\D/g, '').length < 8 || !nm) { toast('Телефон и име'); return; }
+      adm.posWho = { phone: ph, name: nm, isNew: true }; closeSheet(); posWho();
+    });
+    const q = $('pw-q'); q.focus();
+    q.oninput = () => { $('pw-list').innerHTML = list(q.value.trim()); if (/^[\d +]+$/.test(q.value.trim())) $('pw-ph').value = q.value.trim(); };
+  }
+  /* the basket and the payment: quantities, a lower price (a discount), cash with the change, card, or both */
+  function posPay() {
+    const d = { how: 'cash', given: '', split: '' };
+    const linesHtml = () => adm.basket.map((l, i) => `<div class="pb-l"><div class="pb-n"><b>${esc(l.name)}</b>${l.price < l.list ? `<small class="muted"><s>${pm(l.list)}</s> −${Math.round((1 - l.price / l.list) * 100)}%</small>` : ''}</div>
+      ${l.kind === 'card' ? '<span class="pb-q">1</span>' : `<div class="pb-q"><button type="button" data-q="${i}:-1" aria-label="по-малко">${ic('minus')}</button><span>${l.qty}</span><button type="button" data-q="${i}:1" aria-label="повече">${ic('plus')}</button></div>`}
+      <input class="pb-p" type="number" inputmode="decimal" min="0" step="0.01" data-pr="${i}" value="${l.price}" aria-label="цена">
+      <button type="button" class="pb-x" data-rm="${i}" aria-label="махни">${ic('x')}</button></div>`).join('');
+    const payHtml = () => {
+      const t = basketTotal(), g = Number(d.given) || 0, sp = r2(Math.min(t, Number(d.split) || 0));
+      return `<div class="pos-total"><span>Общо</span><b>${pm(t)}</b></div>
+        <div class="seg" id="pp-how">${[['cash', 'В брой'], ['card', 'Карта'], ['split', 'Разделено']].map(([k, n]) => `<button type="button" data-how="${k}" aria-pressed="${d.how === k}">${n}</button>`).join('')}</div>
+        ${d.how === 'cash' ? `<label class="f">Дадени<input id="pp-given" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(d.given)}" placeholder="${t}"></label>
+          <div class="xchips">${[...new Set([t, ...[5, 10, 20, 50, 100].filter((x) => x > t).slice(0, 3)])].map((v) => `<button type="button" class="xchip" data-given="${v}">${pm(v)}</button>`).join('')}</div>
+          <p class="pos-change">Ресто <b>${pm(g > t ? r2(g - t) : 0)}</b></p>`
+          : d.how === 'split' ? `<label class="f">В брой<input id="pp-split" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(d.split)}"></label><p class="pos-change">С карта <b>${pm(r2(t - sp))}</b></p>`
+          : '<p class="small muted">Платете на терминала — после потвърдете тук.</p>'}`;
+    };
+    const draw = () => { if (!adm.basket.length) { closeSheet(); posBar(); return; } morph($('pp-lines'), linesHtml()); morph($('pp-pay'), payHtml()); posBar(); };
+    const w = adm.posWho;
+    sheet(`<h3>Плащане</h3>${w ? `<p class="small muted" style="margin-top:-4px">${ic('user')} ${esc(w.name || '')} · ${esc(w.phone)}</p>` : ''}
+      <div class="pb-h"><span></span><span>Брой</span><span>Цена за бр.</span><span></span></div><div class="pb" id="pp-lines">${linesHtml()}</div><div id="pp-pay">${payHtml()}</div>
+      <div class="acts"><button class="btn" data-go="pay">Потвърди плащането</button><button class="btn quiet" data-go="clear">Изчисти кошницата</button></div>`, async (e) => {
+      const q = e.target.closest('[data-q]');
+      if (q) { const [i, s] = q.dataset.q.split(':').map(Number); adm.basket[i].qty = Math.max(0, adm.basket[i].qty + s); if (!adm.basket[i].qty) adm.basket.splice(i, 1); draw(); return; }
+      const rm = e.target.closest('[data-rm]'); if (rm) { adm.basket.splice(Number(rm.dataset.rm), 1); draw(); return; }
+      const h = e.target.closest('[data-how]'); if (h) { d.how = h.dataset.how; morph($('pp-pay'), payHtml()); return; }
+      const gv = e.target.closest('[data-given]'); if (gv) { d.given = gv.dataset.given; morph($('pp-pay'), payHtml()); return; }
+      const go = e.target.closest('[data-go]'); if (!go) return;
+      if (go.dataset.go === 'clear') { adm.basket = []; closeSheet(); posBar(); return; }
+      if (!posOp()) { posOpSheet(() => posPay()); return; }
+      const t = basketTotal();
+      if (d.how === 'cash' && d.given !== '' && Number(d.given) < t) { toast('Дадената сума е по-малка от общата.'); return; }
+      const cash = d.how === 'cash' ? t : d.how === 'card' ? 0 : r2(Math.min(t, Number(d.split) || 0));
+      go.disabled = true;
+      const r = await aapi('POST', 'admin/pos/sale', { items: adm.basket.map((l) => ({ kind: l.kind, ref: l.ref, qty: l.qty, price: l.price })),
+        cash, card: r2(t - cash), given: d.how === 'cash' ? Number(d.given) || t : cash, phone: w ? w.phone : '', name: w ? w.name : '', by: posOp() });
+      go.disabled = false;
+      if (r.status !== 200) { posErr(r); return; }
+      adm.basket = []; adm.posWho = null; adm.posCards = null; if (w && w.isNew) adm.clients = null;
+      await posLoad();
+      posDone(r.d.sale);
+    });
+    $('pp-lines').addEventListener('change', (e) => { const i = e.target.dataset.pr; if (i == null) return; adm.basket[Number(i)].price = r2(Math.max(0, Number(e.target.value) || 0)); draw(); });
+    $('pp-pay').addEventListener('input', (e) => {
+      if (e.target.id === 'pp-given') { d.given = e.target.value; const t = basketTotal(), g = Number(d.given) || 0; $('pp-pay').querySelector('.pos-change b').textContent = pm(g > t ? r2(g - t) : 0); }
+      if (e.target.id === 'pp-split') { d.split = e.target.value; $('pp-pay').querySelector('.pos-change b').textContent = pm(r2(basketTotal() - Math.min(basketTotal(), Number(d.split) || 0))); }
+    });
+  }
+  function posDone(s) {
+    haptic('success');
+    sheet(`<div class="pos-ok">${ic('check')}</div><h3 style="text-align:center">Платено · ${pm(s.total)}</h3>
+      ${s.change ? `<p class="pos-change big">Ресто <b>${pm(s.change)}</b></p>` : ''}
+      ${posReceipt(s)}
+      <div class="acts"><button class="btn" data-close>Нова продажба</button></div>`, () => {});
+    admPos();
+  }
+  function posReceipt(s) {
+    return `<div class="pos-rc"><div class="small muted">№ ${s.no} · ${dOf(s.at)} ${hmOf(s.at)} · ${esc(s.by || '')}</div>
+      ${s.items.map((it) => `<div><span>${esc(it.name)}${it.qty !== 1 ? ` × ${it.qty}` : ''}</span><b>${pm(it.price * it.qty * (s.kind === 'storno' ? -1 : 1))}</b></div>`).join('')}
+      <div class="t"><span>${s.cash && s.card ? `В брой ${pm(s.cash)} · карта ${pm(s.card)}` : s.card ? 'С карта' : 'В брой'}</span><b>${pm(s.total)}</b></div>
+      ${s.name || s.phone ? `<div class="small muted">${esc(s.name || '')} ${esc(s.phone || '')}</div>` : ''}
+      <div class="small muted">УНП ${esc(s.unp)}</div>${s.reason ? `<div class="small muted">Сторно: ${esc(s.reason)}</div>` : ''}</div>`;
+  }
+
+  /* — goods and services: price, group, VAT group, barcode; the stock — a delivery, a stocktake, a write-off, its log — */
+  function posGoods() {
+    const p = adm.pos, el = $('pos-body');
+    adm.posGf = adm.posGf || 'all';
+    const f = adm.posGf;
+    const list = p.products.filter((x) => (f === 'all' ? x.active : f === 'low' ? x.active && x.low : f === 'service' ? x.kind === 'service' && x.active : !x.active));
+    const lowN = p.products.filter((x) => x.active && x.low).length;
+    el.innerHTML = `<button class="btn" data-pgo="new">${ic('plus')}Нова стока или услуга</button>
+      <div class="xchips" style="margin-top:12px">${[['all', 'Всички'], ['low', `Ниска наличност${lowN ? ' · ' + lowN : ''}`], ['service', 'Услуги'], ['off', 'Спрени']].map(([k, n]) => `<button type="button" class="xchip" data-gf="${k}" aria-pressed="${f === k}">${n}</button>`).join('')}</div>
+      <div class="card pos-goods">${list.length ? list.map((x) => `<div class="pg-r"><span class="pt-ic k-${x.kind}">${ic(x.kind === 'service' ? 'bolt' : 'tag')}</span>
+        <div class="pg-n"><b>${esc(x.name)}</b><small class="muted">${esc(x.grp || (x.kind === 'service' ? 'Услуга' : 'Стока'))} · ${pm(x.price)}${x.barcode ? ' · ' + esc(x.barcode) : ''}</small></div>
+        ${x.kind === 'good' ? `<button type="button" class="pg-s${x.low ? ' low' : ''}" data-st="${esc(x.id)}">${x.stock}<small>бр.</small></button>` : '<span></span>'}
+        <button type="button" class="btn mini sec" data-ed="${esc(x.id)}">Промени</button></div>`).join('') : `<p class="empty">${f === 'low' ? 'Всичко е налично.' : 'Няма артикули тук.'}</p>`}</div>`;
+    el.onclick = (e) => {
+      const g = e.target.closest('[data-gf]'); if (g) { adm.posGf = g.dataset.gf; posGoods(); return; }
+      if (e.target.closest('[data-pgo=new]')) { posProductSheet(null); return; }
+      const ed = e.target.closest('[data-ed]'); if (ed) { posProductSheet(p.products.find((x) => x.id === ed.dataset.ed)); return; }
+      const st = e.target.closest('[data-st]'); if (st) posStockSheet(p.products.find((x) => x.id === st.dataset.st));
+    };
+  }
+  function posProductSheet(x) {
+    let kind = x ? x.kind : 'good';
+    const groups = [...new Set(adm.pos.products.map((y) => y.grp).filter(Boolean))];
+    sheet(`<h3>${x ? esc(x.name) : 'Нов артикул'}</h3>
+      <div class="seg" id="pp-kind"><button type="button" data-k="good" aria-pressed="${kind === 'good'}">Стока</button><button type="button" data-k="service" aria-pressed="${kind === 'service'}">Услуга</button></div>
+      <label class="f">Име<input id="pp-name" maxlength="80" value="${esc(x ? x.name : '')}" placeholder="напр. Вода 0,5 л · Единично посещение"></label>
+      <div class="row"><label class="f">Цена<input id="pp-price" type="number" inputmode="decimal" min="0" step="0.01" value="${x ? x.price : ''}"></label>
+      <label class="f">Група<input id="pp-grp" maxlength="40" list="pp-grps" value="${esc(x ? x.grp : '')}" placeholder="напр. Напитки"></label></div>
+      <datalist id="pp-grps">${groups.map((g) => `<option value="${esc(g)}">`).join('')}</datalist>
+      <div class="row"><label class="f">ДДС група<select id="pp-vat">${['А', 'Б', 'В', 'Г'].map((v) => `<option ${(x ? x.vat : 'Б') === v ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label class="f pp-good">Баркод<input id="pp-bar" maxlength="40" inputmode="numeric" value="${esc(x ? x.barcode : '')}" placeholder="сканирайте"></label></div>
+      <details class="hint"><summary>${ic('info')}<span>ДДС група</span></summary><p class="small muted">За касовия апарат: А — освободени, Б — 20% (повечето стоки и услуги), В — горива, Г — 9%. Питайте счетоводителя, ако не сте сигурни.</p></details>
+      <div class="row pp-good">${x ? '' : '<label class="f">Начална наличност<input id="pp-stock" type="number" inputmode="decimal" min="0" step="1" value="0"></label>'}
+      <label class="f">Сигнал под<input id="pp-min" type="number" inputmode="decimal" min="0" step="1" value="${x ? x.minStock : 0}"></label></div>
+      <label class="tick"><input type="checkbox" id="pp-on" ${!x || x.active ? 'checked' : ''}><span>Продава се</span></label>
+      <div class="acts"><button class="btn" data-go="save">Запази</button><button class="btn quiet" data-close>Затвори</button></div>`, async (e) => {
+      const k = e.target.closest('[data-k]');
+      if (k) { kind = k.dataset.k; $('pp-kind').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === k)); document.querySelectorAll('.sheet .pp-good').forEach((g) => { g.hidden = kind !== 'good'; }); return; }
+      if (!e.target.closest('[data-go]')) return;
+      const r = await aapi('POST', 'admin/pos/product', { id: x ? x.id : undefined, kind, name: $('pp-name').value, price: Number($('pp-price').value) || 0, grp: $('pp-grp').value,
+        vat: $('pp-vat').value, barcode: kind === 'good' ? $('pp-bar').value : '', minStock: kind === 'good' ? Number($('pp-min').value) || 0 : 0,
+        stock: !x && kind === 'good' ? Number($('pp-stock').value) || 0 : undefined, active: $('pp-on').checked, by: posOp() });
+      if (r.status !== 200) { posErr(r); return; }
+      closeSheet(); await posLoad(); posGoods(); toast('Запазено ✓');
+    });
+    document.querySelectorAll('.sheet .pp-good').forEach((g) => { g.hidden = kind !== 'good'; });
+  }
+  async function posStockSheet(x) {
+    let kind = 'in';
+    const KIND = { in: 'Доставка', count: 'Ревизия', out: 'Отписване', sale: 'Продажба', storno: 'Сторно' };
+    const r = await aapi('GET', `admin/pos/stock-log?product=${encodeURIComponent(x.id)}`);
+    const moves = (r.d && r.d.moves) || [];
+    const hint = () => ({ in: 'Колко бройки пристигнаха.', count: 'Колко бройки има в момента (преброени).', out: 'Колко бройки се махат — изтекъл срок, повредени, за студиото.' })[kind];
+    sheet(`<h3>${esc(x.name)}</h3><p class="pos-stock-now"><b>${x.stock}</b> бр. налични${x.minStock ? ` · сигнал под ${x.minStock}` : ''}</p>
+      <div class="seg" id="sk-kind">${['in', 'count', 'out'].map((k) => `<button type="button" data-k="${k}" aria-pressed="${k === kind}">${KIND[k]}</button>`).join('')}</div>
+      <label class="f"><span id="sk-hint">${hint()}</span><input id="sk-qty" type="number" inputmode="decimal" min="0" step="1"></label>
+      <label class="f">Бележка<input id="sk-note" maxlength="120" placeholder="напр. фактура №, доставчик"></label>
+      <div class="acts"><button class="btn" data-go="ok">Запиши</button><button class="btn quiet" data-close>Затвори</button></div>
+      ${moves.length ? `<p class="sec-title">Движение</p><div class="pos-log">${moves.map((m) => `<div><span>${dOf(m.at)} ${hmOf(m.at)}</span><span>${KIND[m.kind] || m.kind}${m.note ? ' · ' + esc(m.note) : ''}${m.by ? ' · ' + esc(m.by) : ''}</span><b class="${m.delta < 0 ? 'bad' : 'ok'}">${m.delta > 0 ? '+' : ''}${m.delta}</b></div>`).join('')}</div>` : ''}`, async (e) => {
+      const k = e.target.closest('[data-k]');
+      if (k) { kind = k.dataset.k; $('sk-kind').querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b === k)); $('sk-hint').textContent = hint(); return; }
+      if (!e.target.closest('[data-go]')) return;
+      const v = $('sk-qty').value; if (v === '') return;
+      const q = await aapi('POST', 'admin/pos/stock', { product: x.id, kind, qty: Number(v), note: $('sk-note').value, by: posOp() });
+      if (q.status !== 200) { posErr(q); return; }
+      closeSheet(); await posLoad(); posGoods(); toast(`Наличност: ${q.d.stock} бр.`);
+    });
+  }
+
+  /* — the report: a day, a week, a month; by payment, by item, by operator; the shifts; each sale; to Excel — */
+  function posRange(k) {
+    const z = tz(), today = todayYmd(), day = (ymd, n) => new Date(Date.parse(`${ymd}T12:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+    const dow = (new Date(`${today}T12:00:00Z`).getUTCDay() + 6) % 7;
+    const [y, m] = today.split('-').map(Number);
+    const mStart = (yy, mm) => `${yy}-${String(mm).padStart(2, '0')}-01`;
+    const r = { today: [today, day(today, 1)], yday: [day(today, -1), today], week: [day(today, -dow), day(today, 1)],
+      month: [mStart(y, m), day(today, 1)], last: [mStart(m === 1 ? y - 1 : y, m === 1 ? 12 : m - 1), mStart(y, m)] }[k];
+    return [zonedMs(r[0], '00:00', z), zonedMs(r[1], '00:00', z)];
+  }
+  async function posReport() {
+    const el = $('pos-body');
+    adm.posRk = adm.posRk || 'today'; adm.posPf = adm.posPf || 'all';
+    const [from, to] = adm.posRk === 'custom' ? adm.posRange : posRange(adm.posRk);
+    el.innerHTML = `<div class="xchips">${[['today', 'Днес'], ['yday', 'Вчера'], ['week', 'Тази седмица'], ['month', 'Този месец'], ['last', 'Миналия месец']].map(([k, n]) => `<button type="button" class="xchip" data-rk="${k}" aria-pressed="${adm.posRk === k}">${n}</button>`).join('')}</div>
+      <div class="row pos-dates"><label class="f">От<input type="date" id="pr-from" value="${zonedParts(from, tz()).ymd}"></label><label class="f">До<input type="date" id="pr-to" value="${zonedParts(to - 1, tz()).ymd}"></label></div>
+      <div id="pr-out"><p class="muted">Зареждане…</p></div>`;
+    const dates = () => { const a = $('pr-from').value, b = $('pr-to').value; if (!a || !b || b < a) return;
+      adm.posRk = 'custom'; adm.posRange = [zonedMs(a, '00:00', tz()), zonedMs(new Date(Date.parse(`${b}T12:00:00Z`) + 864e5).toISOString().slice(0, 10), '00:00', tz())]; posReport(); };
+    $('pr-from').onchange = dates; $('pr-to').onchange = dates;
+    const r = await aapi('GET', `admin/pos/report?from=${from}&to=${to}`);
+    if (adm.tab !== 'pos' || adm.posSeg !== 'report' || !$('pr-out')) return;
+    if (r.status !== 200) { $('pr-out').innerHTML = '<p class="err">Не успях да заредя отчета.</p>'; return; }
+    const x = r.d; adm.posRep = x;
+    const pf = adm.posPf;
+    const sales = x.sales.filter((s) => pf === 'all' || (pf === 'cash' ? s.cash : s.card));
+    const kinds = [['good', 'Стоки', 'var(--brand)'], ['service', 'Услуги', '#7cb342'], ['card', 'Карти', '#1e88e5']].filter(([k]) => x.byKind[k] > 0);
+    const kSum = kinds.reduce((a, [k]) => a + x.byKind[k], 0);
+    $('pr-out').innerHTML = `<div class="g-pulse pos-kpi">
+        <div class="g-k"><b>${pm(x.total)}</b><span>оборот</span><small>${x.count} ${x.count === 1 ? 'продажба' : 'продажби'}</small></div>
+        <div class="g-k"><b>${pm(x.cash)}</b><span>в брой</span><small>${x.cashIn || x.cashOut ? `служебно +${pm(x.cashIn)} / −${pm(x.cashOut)}` : '&nbsp;'}</small></div>
+        <div class="g-k"><b>${pm(x.card)}</b><span>с карта</span><small>&nbsp;</small></div>
+        <div class="g-k"><b>${x.stornos}</b><span>сторно</span><small>${x.stornos ? pm(x.stornoSum) : '&nbsp;'}${x.discount ? ` · отстъпки ${pm(x.discount)}` : ''}</small></div>
+      </div>
+      ${kinds.length ? `<div class="g-bar" aria-hidden="true">${kinds.map(([k, , c]) => `<i style="flex:${x.byKind[k]};background:${c}"></i>`).join('')}</div>
+        <div class="pos-kinds">${kinds.map(([k, n, c]) => `<span><i style="background:${c}"></i>${n} <b>${pm(x.byKind[k])}</b> <small class="muted">${Math.round((x.byKind[k] / kSum) * 100)}%</small></span>`).join('')}</div>` : ''}
+      ${x.low.length ? `<div class="pos-low">${ic('info')}<span>Ниска наличност: ${x.low.slice(0, 6).map((p) => `${esc(p.name)} (${p.stock})`).join(', ')}${x.low.length > 6 ? '…' : ''}</span></div>` : ''}
+      ${x.byItem.length ? `<details class="sec" open><summary>По артикули</summary><div class="pos-tbl">${x.byItem.map((i) => `<div><span>${esc(i.name)}</span><span class="muted">${i.qty} бр.</span><b>${pm(i.sum)}</b></div>`).join('')}</div></details>` : ''}
+      ${x.byOp.length > 1 || (x.byOp[0] && x.byOp[0].name !== '—') ? `<details class="sec"><summary>По оператори</summary><div class="pos-tbl">${x.byOp.map((o) => `<div><span>${esc(o.name)}</span><span class="muted">${o.count} прод.</span><b>${pm(o.total)}</b></div>`).join('')}</div></details>` : ''}
+      ${x.shifts.length ? `<details class="sec"><summary>Смени</summary><div class="pos-tbl">${x.shifts.map((s) => `<div><span>${dOf(s.openedAt)} ${hmOf(s.openedAt)}–${s.closedAt ? hmOf(s.closedAt) : 'отворена'}${s.openedBy ? ' · ' + esc(s.openedBy) : ''}</span>
+        <span class="muted">${s.closedAt ? `преброени ${pm(s.closeCash)}` : ''}</span><b class="${s.closedAt ? (r2(s.closeCash - s.expectedCash) === 0 ? 'ok' : 'bad') : ''}">${s.closedAt ? (r2(s.closeCash - s.expectedCash) === 0 ? 'точно' : (s.closeCash > s.expectedCash ? '+' : '−') + pm(Math.abs(r2(s.closeCash - s.expectedCash)))) : ''}</b></div>`).join('')}</div></details>` : ''}
+      <div class="pos-sales-h"><p class="sec-title">Продажби</p><div class="xchips">${[['all', 'Всички'], ['cash', 'В брой'], ['card', 'Карта']].map(([k, n]) => `<button type="button" class="xchip" data-pf="${k}" aria-pressed="${pf === k}">${n}</button>`).join('')}</div></div>
+      <div class="card pos-sales">${sales.length ? sales.map((s) => `<button type="button" class="ps-r${s.kind === 'storno' ? ' st' : ''}${s.stornoed ? ' off' : ''}" data-sale="${esc(s.id)}">
+        <span class="ps-t">${adm.posRk === 'today' || adm.posRk === 'yday' ? '' : dOf(s.at) + ' '}${hmOf(s.at)}<small>№ ${s.no}</small></span>
+        <span class="ps-n"><b>${esc(s.items.map((i) => i.name + (i.qty !== 1 ? ' ×' + i.qty : '')).join(', '))}</b><small class="muted">${s.kind === 'storno' ? 'Сторно · ' : ''}${esc(s.name || 'без клиент')} · ${esc(s.by || '—')}</small></span>
+        <span class="ps-p"><b>${pm(s.total)}</b><small class="muted">${s.cash && s.card ? 'брой + карта' : s.card ? 'карта' : 'в брой'}</small></span></button>`).join('') : '<p class="empty">Няма продажби за периода.</p>'}</div>
+      ${x.sales.length ? `<button class="btn sec" data-pgo="csv">${ic('doc')}Свали за Excel</button>` : ''}`;
+    el.onclick = (e) => {
+      const k = e.target.closest('[data-rk]'); if (k) { adm.posRk = k.dataset.rk; posReport(); return; }
+      const f = e.target.closest('[data-pf]'); if (f) { adm.posPf = f.dataset.pf; posReport(); return; }
+      const s = e.target.closest('[data-sale]'); if (s) { posSaleSheet(x.sales.find((y) => y.id === s.dataset.sale)); return; }
+      if (e.target.closest('[data-pgo=csv]')) posCsv(x, from, to);
+    };
+  }
+  function posSaleSheet(s) {
+    const can = s.kind === 'sale' && !s.stornoed;
+    sheet(`<h3>${s.kind === 'storno' ? 'Сторно' : 'Продажба'} № ${s.no}</h3>${posReceipt(s)}
+      ${s.stornoed ? '<p class="small muted">Сторнирана.</p>' : ''}
+      ${can ? `<details class="pos-sto"><summary>Сторно на продажбата</summary><p class="small muted">Цялата продажба се връща: стоките — обратно в наличност, картата — отказана (ако не е ползвана). Записът остава.</p>
+        <label class="f">Причина<input id="so-why" maxlength="120" placeholder="напр. грешен артикул, върната стока"></label><button class="btn bad" data-go="sto">Сторнирай · ${pm(s.total)}</button></details>` : ''}
+      <div class="acts"><button class="btn quiet" data-close>Затвори</button></div>`, async (e) => {
+      if (!e.target.closest('[data-go=sto]')) return;
+      const why = $('so-why').value.trim(); if (!why) { toast('Напишете причината.'); return; }
+      if (!posOp()) { posOpSheet(); return; }
+      const r = await aapi('POST', 'admin/pos/storno', { id: s.id, reason: why, by: posOp() });
+      if (r.status !== 200) { posErr(r); return; }
+      closeSheet(); await posLoad(); posReport(); toast('Сторнирано');
+    });
+  }
+  function posCsv(x, from, to) {   // ; and a BOM: Excel in Bulgarian opens it as a table, with the Cyrillic
+    const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+    const n = (v) => String(r2(v)).replace('.', ',');
+    const rows = [['Дата', 'Час', '№', 'УНП', 'Вид', 'Артикули', 'Клиент', 'Телефон', 'Оператор', 'В брой', 'Карта', 'Общо', 'Причина']];
+    x.sales.slice().reverse().forEach((s) => rows.push([zonedParts(s.at, tz()).ymd, hmOf(s.at), s.no, s.unp, s.kind === 'storno' ? 'Сторно' : 'Продажба',
+      s.items.map((i) => `${i.name} x${i.qty} ${n(i.price)}`).join(' | '), s.name, s.phone, s.by, n(s.cash), n(s.card), n(s.total), s.reason || '']));
+    rows.push([]); rows.push(['Артикул', 'Брой', 'Сума']); x.byItem.forEach((i) => rows.push([i.name, n(i.qty), n(i.sum)]));
+    rows.push([]); rows.push(['Общо', '', '', '', '', '', '', '', '', n(x.cash), n(x.card), n(x.total)]);
+    const csv = '\ufeff' + rows.map((r) => r.map((v, i) => (typeof v === 'string' && !/^-?\d+(,\d+)?$/.test(v) ? q(v) : v)).join(';')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `kasa-${zonedParts(from, tz()).ymd}_${zonedParts(to - 1, tz()).ymd}.csv`;
+    document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
   async function promoSheet(pre = {}) {   // pre: { kind, title, body, phones } — from Растеж, the group and a draft ready
     if (!adm.clients) { const r = await aapi('GET', 'admin/clients'); adm.clients = (r.d && r.d.clients) || []; }
