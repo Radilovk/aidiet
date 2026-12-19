@@ -1123,6 +1123,41 @@ async function handleForget(env, ctx, studio, b) {
   return json({ ok: true, released: upcoming.length });
 }
 
+/**
+ * POST /api/s/find { name, phone, email } — the app's first screen (owner, 2026-12): no list of studios, the client says
+ * who they are and the app opens their own studio. A client of ours: two of the three must agree (a typo in one is fine,
+ * a stranger's phone alone shows nothing). A client the studio knows only from Acuity (XBODY's site): their e-mail or phone
+ * has hours there. The answer is only the client's own studios — and then each studio's own sign-in, as it always was.
+ */
+async function handleFind(env, b) {
+  const phone = normPhone(b.phone);
+  const email = String(b.email || '').trim().toLowerCase().slice(0, 120);
+  const name = String(b.name || '').trim().toLowerCase().slice(0, 80);
+  if (!phone || name.length < 2) return err('who');
+  const words = (x) => String(x || '').toLowerCase().split(/[\s.,-]+/).filter((w) => w.length >= 3);
+  const nameOk = (x) => { const a = words(x), c = words(name); return a.some((w) => c.some((v) => v.startsWith(w.slice(0, 4)) || w.startsWith(v.slice(0, 4)))); };
+  const rows = (await env.STUDIO_DB.prepare("SELECT studio_id, phone, name, email FROM clients WHERE phone = ? OR (? <> '' AND lower(email) = ?) LIMIT 50")
+    .bind(phone, email, email).all()).results || [];
+  const found = new Map();
+  for (const r of rows) {
+    const score = (r.phone === phone ? 1 : 0) + (email && String(r.email || '').toLowerCase() === email ? 1 : 0) + (nameOk(r.name) ? 1 : 0);
+    if (score < 2 || found.has(r.studio_id)) continue;
+    const studio = await loadStudio(env, r.studio_id);
+    if (!studio) continue;
+    const pin = Boolean(studio.settings.pinLogin && (await getPin(env, studio.id, r.phone).catch(() => null) || {}).pin_hash);
+    found.set(studio.id, { id: studio.id, name: studio.settings.brand.name, color: studio.settings.brand.color, logo: studio.settings.brand.logo || 0, pin, phone: r.phone });
+  }
+  if (!found.size && acuityClient) {   // known to the studio only from its Acuity calendar (booked on the site)
+    const all = (await env.STUDIO_DB.prepare('SELECT id FROM studios ORDER BY created_at LIMIT 500').all()).results || [];
+    for (const r of all) {
+      const studio = await loadStudio(env, r.id);
+      if (!studio || !studio.settings.acuity) continue;
+      if ((await acuityHours(studio, { phone, email })).length) found.set(studio.id, { id: studio.id, name: studio.settings.brand.name, color: studio.settings.brand.color, logo: studio.settings.brand.logo || 0, pin: false });
+    }
+  }
+  return json({ found: [...found.values()].slice(0, 5).map(({ phone: _p, ...x }) => x) });
+}
+
 /** GET /api/s/list — the studios that show themselves in the app (name, place, color, logo), cached at the edge */
 async function handleList(env) {
   const rows = (await env.STUDIO_DB.prepare('SELECT id, settings FROM studios ORDER BY created_at LIMIT 500').all()).results || [];
@@ -1782,6 +1817,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
     if (path === 'master/studio' && request.method === 'POST') return await handleMaster(env, request, body);
 
     if (request.method === 'GET' && path === 'list') return await handleList(env);
+    if (request.method === 'POST' && path === 'find') return (await limit('STUDIO_VERIFY')) || (await handleFind(env, body));
     if (request.method === 'GET' && path === 'nutriin') return await handleNutriinLinks(env);
     if (request.method === 'POST' && path === 'pin-login') return (await limit('STUDIO_VERIFY')) || (await handlePinLogin(env, body));
 

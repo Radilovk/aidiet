@@ -320,7 +320,8 @@ await step('Каса: a product from Стоки, a sale (basket, cash, change), 
   if (!(await page.isVisible('[data-tab=promos].on'))) throw new Error('Оферти on');
 });
 await step('График → „Плати“ → Каса with the hour → paid; Клиенти → „Покупки и каса“', async () => {
-  const at = Date.now() - 60 * 60e3;
+  const { zonedMs: zm, zonedParts: zp } = await import('../../studio-platform/slots.js');
+  const at = Math.max(Date.now() - 60 * 60e3, zm(zp(Date.now(), 'Europe/Sofia').ymd, '00:00', 'Europe/Sofia') + 60e3);   // today in Sofia, whatever the hour
   db.prepare("INSERT OR IGNORE INTO clients (studio_id, phone, name, created_at) VALUES ('burgas', '+359888777666', 'Стела Тодорова', ?)").run(at);
   db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, source, created_at, changed_at) VALUES ('bk-pay', 'burgas', ?, ?, 'booked', '+359888777666', 'Стела Тодорова', 'admin', ?, ?)").run(at, at + 20 * 60e3, at, at);
   db.prepare("INSERT INTO booking_meta (booking_id, studio_id, service, service_name, price) VALUES ('bk-pay', 'burgas', 'ems', 'EMS тренировка', 25)").run();

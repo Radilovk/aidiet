@@ -1460,4 +1460,26 @@ await t('PIN turned on later: an old client without a PIN signs in the old way (
   } finally { delete env.RESEND_API_KEY; }
 });
 
+await t('the app\'s first screen (find): no list; two of name / phone / e-mail; a PIN studio asks the PIN; an Acuity-only client is found; a stranger gets nothing', async () => {
+  const F = (b) => api('POST', 'find', b);
+  assert.equal((await F({ name: '', phone: '0877 800 001' })).status, 400);
+  // Влади is a client of „kasa“ (the desk tests): phone + name, a wrong e-mail — still him
+  let f = (await F({ name: 'Влади Петров', phone: '0877 800 001', email: 'typo@example.com' })).d.found;
+  assert.deepEqual(f.map((x) => x.id), ['kasa']); assert.equal(f[0].pin, false); assert.equal(f[0].phone, undefined);   // nothing but the studio
+  // his phone with another name and e-mail: nobody
+  assert.deepEqual((await F({ name: 'Някой Друг', phone: '0877 800 001', email: 'x@example.com' })).d.found, []);
+  // a PIN studio's client with a PIN: pin true (the app asks the client's code)
+  f = (await F({ name: 'Нова Клиентка', phone: '0877 600 002', email: 'nova@example.com' })).d.found;
+  assert.equal(f.length, 1); assert.equal(f[0].id, 'pinold'); assert.equal(f[0].pin, true);
+  // known only from Acuity (booked on the site): found by its hours there
+  acuityClientMock = { list: async (email, phone) => (email === 'site@example.com' || phone === '+359888000999' ? [{ id: 1, datetime: '2026-12-30T10:00:00+0200' }] : []) };
+  try {
+    f = (await F({ name: 'Сайт Клиент', phone: '0888 000 999', email: 'other@example.com' })).d.found;
+    assert.ok(f.some((x) => x.id === 'acu'));
+    assert.deepEqual((await F({ name: 'Сайт Клиент', phone: '0888 000 998', email: 'nope@example.com' })).d.found, []);
+  } finally { acuityClientMock = null; }
+  // the list of studios is not part of the app any more; the page never asks for it
+  assert.ok(!readFileSync(new URL('../studio.html', import.meta.url), 'utf8').includes("api('GET', 'list')"));
+});
+
 console.log(`\n${passed} проверки минаха`);

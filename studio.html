@@ -52,6 +52,7 @@ a { color: var(--brand); }
 .mine li:first-child { border-top: 0; }
 .mine .when { flex: 1; }
 .mine .when small { display: block; color: var(--muted); font-size: 12px; }
+.fd-none-ic { display: grid; place-items: center; width: 64px; height: 64px; margin: 4px auto 0; border-radius: 18px; background: var(--soft); color: var(--muted); } .fd-none-ic svg { width: 34px; height: 34px; }
 .adm-tint { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--soft); cursor: pointer; }
 .adm-tint i { width: 18px; height: 18px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
 .tint-list { display: grid; gap: 6px; margin: 8px 0; } .tint { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; text-align: left; }
@@ -1252,18 +1253,33 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   <div id="offline" class="alert hidden">Няма връзка. Показаните часове може да не са актуални.</div>
 
   <section class="card hidden" id="pick-card">
-    <p class="sec-title" id="pick-title">Студиа</p>
-    <div id="pick-list" style="margin-top:8px"></div>
-    <label class="f"><span id="pick-hint">Или въведете кода на студиото</span><input id="pick-code" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="напр. burgas"></label>
-    <p class="err" id="pick-err"></p>
-    <button class="btn sec" id="pick-go">Отвори</button>
-    <div id="pick-pin" style="margin-top:18px;padding-top:14px;border-top:1px solid var(--line)">
-      <p class="sec-title">Вече имате профил в студио?</p>
-      <p class="small muted">Влезте с телефона и ПИН-а, с които се регистрирахте — отваря се направо вашето студио.</p>
-      <label class="f">Телефон<input id="pp-phone" type="tel" autocomplete="tel" placeholder="0888 123 456"></label>
-      <label class="f">ПИН (4 цифри)<input id="pp-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
-      <p class="err" id="pp-err"></p>
-      <button class="btn" id="pp-go">Влез</button>
+    <div id="fd-form">
+      <p class="sec-title">Вход</p>
+      <p class="small muted" style="margin:0 0 4px">Въведете данните, с които сте регистрирани във вашето студио.</p>
+      <label class="f">Име и фамилия<input id="fd-name" autocomplete="name"></label>
+      <label class="f">Телефон<input id="fd-phone" type="tel" autocomplete="tel" placeholder="0888 123 456"></label>
+      <label class="f">Имейл<input id="fd-email" type="email" autocomplete="email"></label>
+      <p class="err" id="fd-err"></p>
+      <button class="btn" id="fd-go" type="button">Продължи</button>
+    </div>
+    <div id="fd-pin" class="hidden">
+      <p class="sec-title" id="fd-pin-t">Клиентски код</p>
+      <p class="small muted" style="margin:0 0 4px">ПИН-ът от 4 цифри, който избрахте при регистрацията.</p>
+      <label class="f">ПИН<input id="fd-pin-v" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
+      <p class="err" id="fd-pin-err"></p>
+      <button class="btn" id="fd-pin-go" type="button">Влез</button>
+      <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="fd-pin-code" type="button">Не помня ПИН-а — вход с код на имейла</button></p>
+      <p class="small" style="text-align:center;margin-top:4px"><button class="link" id="fd-back" type="button" style="color:var(--muted)">Назад</button></p>
+    </div>
+    <div id="fd-many" class="hidden"><p class="sec-title">Изберете студио</p><p class="small muted" style="margin:0 0 8px">Регистрирани сте в повече от едно.</p><div id="fd-list"></div></div>
+    <div id="fd-none" class="hidden">
+      <div class="fd-none-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></div>
+      <h3 style="text-align:center;margin:6px 0 6px">Няма регистрация с тези данни</h3>
+      <p class="small" style="text-align:center;margin:0 0 12px">Моля, създайте регистрацията си в уебсайта на вашето студио или сканирайте QR кода в студиото с камерата на телефона.</p>
+      <button class="btn sec" id="fd-again" type="button">Опитай с други данни</button>
+      <details class="hint" style="margin-top:10px"><summary><span>Имам код от студиото</span></summary>
+        <label class="f">Код на студиото<input id="pick-code" autocomplete="off" autocapitalize="none" spellcheck="false"></label>
+        <p class="err" id="pick-err"></p><button class="btn sec" id="pick-go" type="button">Отвори</button></details>
     </div>
   </section>
 
@@ -1636,15 +1652,56 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     try { localStorage.setItem(CUR_KEY, id); } catch (_) {}
     location.href = location.pathname + '?s=' + encodeURIComponent(id);
   }
+  /* the app's first screen (owner, 2026-12): no list of our studios — the client says who they are, the app opens their
+     own studio and its own sign-in (a PIN where the studio has one, else its first screen with the data filled in) */
   async function showPicker() {
-    $('s-name').textContent = 'Изберете студио';
+    $('s-name').textContent = 'Добре дошли';
     $('s-tag').textContent = '';
     $('logo').textContent = 'XB';
     $('cal-card').classList.add('hidden');
     $('pick-card').classList.remove('hidden');
     $('switch-wrap').classList.add('hidden');
-    $('pick-list').onclick = (e) => { const b = e.target.closest('[data-pick]'); if (b) chooseStudio(b.dataset.pick); };
-    // ready at once (the list may still be loading): a typed code always opens
+    const part = (id) => ['fd-form', 'fd-pin', 'fd-many', 'fd-none'].forEach((x) => $(x).classList.toggle('hidden', x !== id));
+    let who = null, hit = null;
+    const open = (st) => {   // their studio's own first screen, the data filled in (as if typed there) — the sign-in stays the studio's
+      try { localStorage.setItem(`st:${st.id}:me`, JSON.stringify({ name: who.name, phone: who.phone, email: who.email })); } catch (_) {}
+      chooseStudio(st.id);
+    };
+    const pick = (st) => { hit = st; if (st.pin) { part('fd-pin'); $('fd-pin-t').textContent = `Клиентски код · ${st.name}`; $('fd-pin-v').value = ''; $('fd-pin-err').textContent = ''; setTimeout(() => $('fd-pin-v').focus(), 50); } else open(st); };
+    $('fd-go').onclick = async () => {
+      const name = $('fd-name').value.trim(), phone = $('fd-phone').value.trim(), email = $('fd-email').value.trim();
+      const er = (m) => { $('fd-err').textContent = m; };
+      if (name.length < 2) return er('Въведете име и фамилия.');
+      if (phone.replace(/\D/g, '').length < 9) return er('Въведете телефон.');
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return er('Въведете имейл.');
+      er(''); busy($('fd-go'), '…');
+      const r = await api('POST', 'find', { name, phone, email }).catch(() => ({ status: 0 }));
+      unbusy($('fd-go'));
+      if (r.status !== 200) return er(r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Твърде много опити — опитайте след малко.' : 'Проверете данните.');
+      who = { name, phone, email };
+      const f = r.d.found || [];
+      if (!f.length) { part('fd-none'); return; }
+      if (f.length === 1) { pick(f[0]); return; }
+      $('fd-list').innerHTML = f.map((x, i) => `<button class="btn sec" data-fd="${i}" style="justify-content:flex-start;text-align:left"><span class="logo" style="width:38px;height:38px;border-radius:10px;font-size:16px;background:${esc(x.color)}">${esc((x.name || '?').trim().charAt(0).toUpperCase())}</span><span><b>${esc(x.name)}</b></span></button>`).join('');
+      $('fd-list').onclick = (e) => { const b = e.target.closest('[data-fd]'); if (b) pick(f[Number(b.dataset.fd)]); };
+      part('fd-many');
+    };
+    ['fd-name', 'fd-phone', 'fd-email'].forEach((x) => { $(x).onkeydown = (e) => { if (e.key === 'Enter') $('fd-go').click(); }; });
+    $('fd-pin-go').onclick = async () => {
+      const pin = $('fd-pin-v').value.trim();
+      if (!/^\d{4}$/.test(pin)) { $('fd-pin-err').textContent = 'ПИН-ът е 4 цифри.'; return; }
+      busy($('fd-pin-go'), '…');
+      const r = await api('POST', 'pin-login', { phone: who.phone, pin, studio: hit.id }).catch(() => ({ status: 0 }));
+      unbusy($('fd-pin-go'));
+      if (r.status !== 200 || !r.d.studio) { $('fd-pin-err').textContent = r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Твърде много опити — опитайте след 15 минути.' : 'Грешен ПИН.'; return; }
+      try { localStorage.setItem(`st:${r.d.studio}:me`, JSON.stringify({ phone: r.d.phone, name: r.d.name, email: r.d.email, token: r.d.token, pinIn: true })); } catch (_) {}
+      chooseStudio(r.d.studio);
+    };
+    $('fd-pin-v').onkeydown = (e) => { if (e.key === 'Enter') $('fd-pin-go').click(); };
+    $('fd-pin-code').onclick = () => open(hit);   // the studio's own way back in: a code by e-mail
+    $('fd-back').onclick = () => part('fd-form');
+    $('fd-again').onclick = () => part('fd-form');
+    // a code the studio gave (a message, a QR): opens that studio — nothing else is shown
     $('pick-go').onclick = async () => {
       const id = $('pick-code').value.trim().toLowerCase();
       if (!/^[a-z0-9-]{2,40}$/.test(id)) { $('pick-err').textContent = 'Кодът е само латински букви, цифри и тире.'; return; }
@@ -1653,33 +1710,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (c.status !== 200) { $('pick-err').textContent = 'Няма такова студио.'; return; }
       chooseStudio(id);
     };
-    $('pick-code').onkeydown = (e) => { if (e.key === 'Enter') $('pick-go').click(); };
-    // a client of a "Вход с ПИН" studio: phone + PIN open their studio straight away (nothing to choose)
-    $('pp-go').onclick = async () => {
-      const phone = $('pp-phone').value.trim();
-      const pin = $('pp-pin').value.trim();
-      if (phone.replace(/\D/g, '').length < 9 || !/^\d{4}$/.test(pin)) { $('pp-err').textContent = 'Въведете телефон и ПИН от 4 цифри.'; return; }
-      busy($('pp-go'), '…');
-      const r = await api('POST', 'pin-login', { phone, pin }).catch(() => ({ status: 0 }));
-      unbusy($('pp-go'));
-      if (r.status !== 200 || !r.d.studio) {
-        $('pp-err').textContent = r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Твърде много опити — опитайте след 15 минути.' : 'Грешен телефон или ПИН.';
-        return;
-      }
-      try { localStorage.setItem(`st:${r.d.studio}:me`, JSON.stringify({ phone: r.d.phone, name: r.d.name, email: r.d.email, token: r.d.token, pinIn: true })); } catch (_) {}
-      chooseStudio(r.d.studio);
-    };
-    const r = await api('GET', 'list').catch(() => null);
-    const list = (r && r.status === 200 && r.d.studios) || [];
-    if (!list.length && r) {   // invite-only studios: nothing to choose from, only the code the client got from their studio
-      $('s-name').textContent = 'Добре дошли';
-      $('pick-title').textContent = 'Код на студиото';
-      $('pick-hint').textContent = 'Даден ви е от студиото — в съобщение или QR код.';
-    }
-    $('pick-list').innerHTML = list.length ? list.map((x) => `<button class="btn sec" data-pick="${esc(x.id)}" style="justify-content:flex-start;text-align:left">
-      <span class="logo" style="width:38px;height:38px;border-radius:10px;font-size:16px;background:${esc(x.color)}">${esc((x.name || '?').trim().charAt(0).toUpperCase())}</span>
-      <span><b>${esc(x.name)}</b><br><small class="muted">${esc(x.address || x.tagline || '')}</small></span></button>`).join('')
-      : (r ? '' : '<p class="muted small">Няма връзка.</p>');
+    part('fd-form');
   }
   $('switch').onclick = () => { try { localStorage.removeItem(CUR_KEY); } catch (_) {} location.href = location.pathname; };
   if (SUB) $('switch-wrap').classList.add('hidden');

@@ -101,41 +101,43 @@ const step = async (name, fn) => { try { await fn(); console.log('✓', name); }
 const eq = (a, b, m) => { if (a !== b) throw new Error(`${m}: ${a} ≠ ${b}`); };
 
 await page.goto(PAGE);
-await step('invite-only studios: no list, only the code field; the right code opens that studio alone', async () => {
-  await page.waitForSelector('#pick-card:not(.hidden)');
-  await page.waitForFunction(() => document.getElementById('pick-title').textContent.includes('Код'));
-  if (await page.locator('[data-pick]').count()) throw new Error('a private studio is listed');
-  await page.screenshot({ path: `${OUT}/app-0-code-only.png` });
-  await page.fill('#pick-code', 'burgas'); await page.click('#pick-go');
-  await page.waitForURL(/[?&]s=burgas/);
-  await page.waitForLoadState('load');
-  await page.waitForSelector('#s-name:has-text("XBODY Бургас")');
-  await page.evaluate(() => localStorage.removeItem('studio:current'));
-  db.exec("UPDATE studios SET settings = json_set(settings, '$.listed', json('true'))");   // now both studios show themselves
-});
-await page.goto(PAGE);
-await step('app, no studio: the picker lists the studios; a click opens one', async () => {
-  await page.waitForSelector('#pick-card:not(.hidden) [data-pick]');
-  eq(await page.locator('[data-pick]').count(), 2, 'studios');
-  await page.screenshot({ path: `${OUT}/app-1-picker.png` });
-  await page.click('[data-pick=burgas]');
-  await page.waitForURL(/[?&]s=burgas/);   // the choice reloads the page; the next step must not race that load
-  await page.waitForLoadState('load');
-  await page.waitForSelector('#cal-card.folded #cal-open');   // folded at first (under the first screen)
-  eq(await page.locator('#grid').isVisible(), false, 'the calendar folded');
-  eq(await page.evaluate(() => localStorage.getItem('studio:current')), 'burgas', 'remembered');
-});
-await step('a wrong studio code is refused', async () => {
-  await page.evaluate(() => localStorage.removeItem('studio:current'));
-  await page.goto(PAGE);
-  await page.waitForSelector('#pick-code');
+await step('app first screen: no studio is ever listed; a stranger is sent to the studio\'s site / QR; a code from the studio still opens it', async () => {
+  db.exec("UPDATE studios SET settings = json_set(settings, '$.listed', json('true'))");   // even a studio that shows itself: not here
+  await page.waitForSelector('#pick-card:not(.hidden) #fd-go');
+  await page.screenshot({ path: `${OUT}/app-0-find.png` });
+  await page.fill('#fd-name', 'Непознат Човек'); await page.fill('#fd-phone', '0899 000 111'); await page.fill('#fd-email', 'nobody@example.com');
+  await page.click('#fd-go');
+  await page.waitForSelector('#fd-none:not(.hidden)');
+  if (!(await page.innerText('#fd-none')).includes('уебсайта на вашето студио')) throw new Error('the message');
+  eq(await page.locator('[data-pick], [data-fd]').count(), 0, 'a studio listed');
+  await page.screenshot({ path: `${OUT}/app-0-none.png` });
+  await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/app-0-none-dark.png` }); await page.emulateMedia({ colorScheme: 'light' });
+  await page.click('#fd-none summary');
   await page.fill('#pick-code', 'nope'); await page.click('#pick-go');
   await page.waitForSelector('text=Няма такова студио.');
   await page.fill('#pick-code', 'plovdiv'); await page.click('#pick-go');
-  await page.waitForURL(/[?&]s=plovdiv/);   // the choice reloads the page (?s=…), which remembers it: wait, or it overwrites ours below
-  await page.waitForLoadState('load');
+  await page.waitForURL(/[?&]s=plovdiv/); await page.waitForLoadState('load');
   await page.waitForSelector('#s-name:has-text("EMS Пловдив")');
-  await page.evaluate(() => localStorage.setItem('studio:current', 'burgas'));
+});
+await step('app first screen: a client of ours (one of the three may be mistyped) → their own studio, its own first screen filled in', async () => {
+  await call('POST', 'hello', { studio: 'burgas', name: 'Мария Иванова', phone: '0888 121 212', email: 'maria.iv@example.com', terms: true });
+  await page.evaluate(() => localStorage.clear());
+  await page.goto(PAGE);
+  await page.waitForSelector('#pick-card:not(.hidden) #fd-go');
+  await page.fill('#fd-name', 'Мария Иванова'); await page.fill('#fd-phone', '0888121212'); await page.fill('#fd-email', 'maria.iv@exampel.com');   // a typo in the e-mail
+  await page.click('#fd-go');
+  await page.waitForURL(/[?&]s=burgas/); await page.waitForLoadState('load');
+  await page.waitForSelector('#s-name:has-text("XBODY Бургас")');
+  eq(await page.evaluate(() => localStorage.getItem('studio:current')), 'burgas', 'remembered');
+  await page.waitForSelector('#onb:not(.hidden)');
+  eq(await page.inputValue('#onb-phone'), '0888121212', 'the phone filled in');
+  await page.screenshot({ path: `${OUT}/app-1-found.png` });
+  // only the name and the phone of somebody else: nothing shown
+  await page.evaluate(() => localStorage.clear()); await page.goto(PAGE); await page.waitForSelector('#fd-go');
+  await page.fill('#fd-name', 'Друг Човек'); await page.fill('#fd-phone', '0888 121 212'); await page.fill('#fd-email', 'x@example.com');
+  await page.click('#fd-go'); await page.waitForSelector('#fd-none:not(.hidden)');
+  db.exec("DELETE FROM clients WHERE phone = '+359888121212'");   // the later steps count Бургас's clients from zero
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('studio:current', 'burgas'); });
   await page.goto(PAGE);   // opens the last one without any address
   await page.waitForSelector('#s-name:has-text("XBODY Бургас")');
 });
@@ -487,10 +489,14 @@ await step('ПИН студио: регистрация с ПИН, после п
   await call('POST', 'hello', { studio: 'ergoline', name: 'Елена', phone: '0888 414 104', terms: true, pin: '4321' });
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('__ln', JSON.stringify({ perm: 'granted', pending: [], asked: 1, log: [] })); });
   await page.goto(PAGE);
-  await page.waitForSelector('#pick-card:not(.hidden) #pp-go');
-  await page.fill('#pp-phone', '0888 414 104'); await page.fill('#pp-pin', '1111'); await page.click('#pp-go');
-  await page.waitForSelector('text=Грешен телефон или ПИН.');
-  await page.fill('#pp-pin', '4321'); await page.click('#pp-go');
+  await page.waitForSelector('#pick-card:not(.hidden) #fd-go');
+  await page.fill('#fd-name', 'Елена'); await page.fill('#fd-phone', '0888 414 104'); await page.fill('#fd-email', 'elena@example.com');
+  await page.click('#fd-go');
+  await page.waitForSelector('#fd-pin:not(.hidden)');   // registered with a PIN: the client's code is asked
+  await page.screenshot({ path: `${OUT}/app-pin-ask.png` });
+  await page.fill('#fd-pin-v', '1111'); await page.click('#fd-pin-go');
+  await page.waitForSelector('text=Грешен ПИН.');
+  await page.fill('#fd-pin-v', '4321'); await page.click('#fd-pin-go');
   await page.waitForURL(/[?&]s=ergoline/); await page.waitForLoadState('load');
   await page.waitForSelector('#s-name:has-text("Xbody Studio Ergoline")');
   await page.waitForSelector('#cal-card.folded #svc-pick:not(.hidden) ~ #cal-open');   // folded: the service and the button
