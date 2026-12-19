@@ -309,7 +309,7 @@ await t('admin: a client who called (no card), overlap refused, clients list', a
   assert.ok(c.some((x) => x.name === 'По телефона' && x.ahead === 1));
 });
 
-await t('defaults: no Viber, reminder 4 h before; the list of studios shows only listed ones', async () => {
+await t('defaults: no Viber, reminder 4 h before; no public list of studios at all (even a "listed" one)', async () => {
   const sofia = (await api('GET', 'config?studio=sofia')).d;
   assert.equal(sofia.listed, false);   // invite-only by default: a studio is found with its code, not in a public list
   assert.equal((await api('GET', 'list')).d.studios.filter((x) => x.id === 'sofia').length, 0);
@@ -319,8 +319,8 @@ await t('defaults: no Viber, reminder 4 h before; the list of studios shows only
   assert.equal(sofia.notice, null);
   const tok2 = (await api('POST', 'master/studio', { id: 'hidden', name: 'Скрито', pin: '11122' }, { 'X-Master-Key': 'm'.repeat(20) })).d.id;
   db.exec("UPDATE studios SET settings = json_set(settings, '$.listed', json('false')) WHERE id = 'hidden'");
-  const list = (await api('GET', 'list')).d.studios.map((x) => x.id);
-  assert.ok(list.includes('burgas') && list.includes('sofia') && !list.includes(tok2));
+  void tok2;
+  assert.deepEqual((await api('GET', 'list')).d.studios, []);   // owner, 2026-12: nobody sees our studios without a link of ours
 });
 
 await t('studio notice: shown while live, gone after its end', async () => {
@@ -1480,6 +1480,7 @@ await t('the app\'s first screen (find): no list; two of name / phone / e-mail; 
   } finally { acuityClientMock = null; }
   // the list of studios is not part of the app any more; the page never asks for it
   assert.ok(!readFileSync(new URL('../studio.html', import.meta.url), 'utf8').includes("api('GET', 'list')"));
+  assert.ok(!readFileSync(new URL('../xb-studio.html', import.meta.url), 'utf8').includes('/api/s/list'));   // nor the public page
 });
 
 console.log(`\n${passed} проверки минаха`);

@@ -1158,15 +1158,10 @@ async function handleFind(env, b) {
   return json({ found: [...found.values()].slice(0, 5).map(({ phone: _p, ...x }) => x) });
 }
 
-/** GET /api/s/list — the studios that show themselves in the app (name, place, color, logo), cached at the edge */
-async function handleList(env) {
-  const rows = (await env.STUDIO_DB.prepare('SELECT id, settings FROM studios ORDER BY created_at LIMIT 500').all()).results || [];
-  const studios = [];
-  for (const r of rows) {
-    const st = normalizeSettings(JSON.parse(r.settings || '{}'));
-    if (st.listed) studios.push({ id: r.id, name: st.brand.name, tagline: st.brand.tagline, address: st.address, color: st.brand.color, logo: st.brand.logo });
-  }
-  return json({ studios }, 200, { 'Cache-Control': 'public, max-age=300' });
+/** GET /api/s/list — answered empty for good (owner, 2026-12): nobody sees our studios without a link of ours; the old
+    apps that still ask show their code field (a studio's code or link opens it) */
+async function handleList() {
+  return json({ studios: [] }, 200, { 'Cache-Control': 'public, max-age=300' });
 }
 
 /* ── the client's profile across devices ──
@@ -1816,7 +1811,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
     if (!body) return err('body');
     if (path === 'master/studio' && request.method === 'POST') return await handleMaster(env, request, body);
 
-    if (request.method === 'GET' && path === 'list') return await handleList(env);
+    if (request.method === 'GET' && path === 'list') return await handleList();
     if (request.method === 'POST' && path === 'find') return (await limit('STUDIO_VERIFY')) || (await handleFind(env, body));
     if (request.method === 'GET' && path === 'nutriin') return await handleNutriinLinks(env);
     if (request.method === 'POST' && path === 'pin-login') return (await limit('STUDIO_VERIFY')) || (await handlePinLogin(env, body));

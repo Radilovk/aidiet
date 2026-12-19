@@ -16586,14 +16586,8 @@ async function handleFind(env, b) {
   }
   return json({ found: [...found.values()].slice(0, 5).map(({ phone: _p, ...x }) => x) });
 }
-async function handleList(env) {
-  const rows = (await env.STUDIO_DB.prepare("SELECT id, settings FROM studios ORDER BY created_at LIMIT 500").all()).results || [];
-  const studios = [];
-  for (const r of rows) {
-    const st = normalizeSettings(JSON.parse(r.settings || "{}"));
-    if (st.listed) studios.push({ id: r.id, name: st.brand.name, tagline: st.brand.tagline, address: st.address, color: st.brand.color, logo: st.brand.logo });
-  }
-  return json({ studios }, 200, { "Cache-Control": "public, max-age=300" });
+async function handleList() {
+  return json({ studios: [] }, 200, { "Cache-Control": "public, max-age=300" });
 }
 function emailOn(env) {
   return Boolean(env.RESEND_API_KEY);
@@ -17253,7 +17247,7 @@ async function handleStudioApi(request, env, ctx, opts = {}) {
     const body = request.method === "GET" ? {} : await readBody(request, path3 === "admin/image" ? 18e5 : path3 === "admin/logo" || path3 === "admin/card-photo" ? 8e5 : path3 === "admin/settings" ? 16e4 : path3 === "book" || path3 === "admin/pos/sale" ? 2e4 : 8192);
     if (!body) return err("body");
     if (path3 === "master/studio" && request.method === "POST") return await handleMaster(env, request, body);
-    if (request.method === "GET" && path3 === "list") return await handleList(env);
+    if (request.method === "GET" && path3 === "list") return await handleList();
     if (request.method === "POST" && path3 === "find") return await limit2("STUDIO_VERIFY") || await handleFind(env, body);
     if (request.method === "GET" && path3 === "nutriin") return await handleNutriinLinks(env);
     if (request.method === "POST" && path3 === "pin-login") return await limit2("STUDIO_VERIFY") || await handlePinLogin(env, body);
