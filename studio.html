@@ -60,17 +60,18 @@ a { color: var(--brand); }
 .pos-who-b { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 14px; border: 1px dashed var(--slot-line); border-radius: 14px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
 .pos-who-b .i { width: 20px; height: 20px; color: var(--muted); }
 .pos-who-c { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 14px; background: color-mix(in srgb, var(--brand) 9%, var(--card)); }
-.pos-who-c > div { flex: 1; min-width: 0; } .pos-who-c b, .pos-who-c small { display: block; }
+.pos-who-c > div { flex: 1; min-width: 0; }
+.pos-hours { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 8px 0 0; } .pos-hours small { width: 100%; font-size: 12px; } .pos-hours .xchip { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; font-size: 13px; } .pos-hours .i { width: 15px; height: 15px; } .pos-who-c b, .pos-who-c small { display: block; }
 .pos-find { display: flex; align-items: center; gap: 8px; margin: 10px 0; padding: 0 12px; border-radius: 14px; background: var(--soft); }
 .pos-find .i { width: 18px; height: 18px; color: var(--muted); flex: none; } .pos-find input { flex: 1; min-width: 0; min-height: 44px; border: 0; background: none; font: inherit; font-size: 16px; color: var(--text); outline: none; }
 .pos-grps { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-bottom: 10px; } .pos-grps .xchip { flex: none; }
 .pos-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; padding-bottom: 90px; }
 .pos-tile { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-height: 104px; padding: 10px; border: 1px solid var(--line); border-radius: 16px; background: var(--card); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: transform .12s; }
-.pos-tile:active, .pos-tile.pop { transform: scale(.95); } .pos-tile b { font-size: 13.5px; line-height: 1.2; flex: 1; overflow-wrap: anywhere; } .pos-tile .pt-p { font-weight: 700; font-variant-numeric: tabular-nums; }
+.pos-tile:active, .pos-tile.pop { transform: scale(.95); } .pos-tile b { font-size: 13.5px; line-height: 1.2; flex: 1; overflow-wrap: break-word; hyphens: auto; -webkit-hyphens: auto; } .pos-tile .pt-p { font-weight: 700; font-variant-numeric: tabular-nums; }
 .pos-tile small { position: absolute; top: 9px; right: 10px; font-size: 11px; color: var(--muted); } .pos-tile small.low { color: var(--bad); font-weight: 700; }
 .pt-ic { display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 9px; background: color-mix(in srgb, var(--brand) 12%, transparent); color: var(--brand); } .pt-ic .i { width: 17px; height: 17px; }
 .k-service .pt-ic, .pt-ic.k-service { background: color-mix(in srgb, #7cb342 16%, transparent); color: #558b2f; } .k-card .pt-ic { background: color-mix(in srgb, #1e88e5 14%, transparent); color: #1e88e5; }
-.pos-bar { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); display: none; align-items: center; gap: 12px; margin: 0 -4px; padding: 10px 12px; border-radius: 18px; background: var(--card); box-shadow: 0 -2px 18px rgba(0,0,0,.14); }
+.pos-bar { position: sticky; bottom: calc(84px + env(safe-area-inset-bottom)); display: none; align-items: center; gap: 12px; margin: 0 -4px; padding: 10px 12px; border-radius: 18px; background: var(--card-solid, var(--card)); box-shadow: 0 -2px 18px rgba(0,0,0,.14); }
 .pos-bar.on { display: flex; } .pos-bar > div { flex: 1; } .pos-bar b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; } .pos-bar small { color: var(--muted); font-size: 12px; } .pos-bar .btn { width: auto; margin: 0; padding: 0 20px; }
 .pb { display: grid; gap: 6px; margin: 6px 0 12px; }
 .pb-h { display: grid; grid-template-columns: 1fr 108px 84px 32px; gap: 8px; font-size: 12px; color: var(--muted); } .pb-h span:nth-child(3) { text-align: right; padding-right: 8px; }
@@ -3849,12 +3850,21 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     el.innerHTML = days.length ? `<ul class="act-days">${days.map((d) => `<li><b>${esc(dayLabel(d.day).replace(/,.*/, ''))} ${+d.day.slice(8)}.${d.day.slice(5, 7)}</b><span>${esc([d.steps != null ? nfmt(d.steps) + ' крачки' : '', d.sleep ? 'сън ' + dec(d.sleep) + ' ч' : '', d.rhr ? 'пулс ' + d.rhr : '', d.hrv ? 'HRV ' + d.hrv : ''].filter(Boolean).join(' · ') || '—')}</span></li>`).join('')}</ul>` : '<p class="muted small">Няма други дни.</p>';
   }
 
+  // a booked hour to pay at the desk: at a price, not on a card, not paid yet, from today or the last 30 days
+  const payable = (b) => b.status === 'booked' && b.price > 0 && !b.card && !b.paid && b.start_ms < zonedMs(todayYmd(), '00:00', tz()) + 864e5 && b.start_ms > Date.now() - 30 * 864e5;
+  /* from График / Клиенти to the desk: the client and the hour (if any) already in the basket */
+  async function toPos(phone, name, booking) {
+    adm.tab = 'pos'; adm.posSeg = 'sell';
+    adm.basket = booking ? [{ kind: 'visit', ref: booking.id, name: `${booking.service_name || 'Посещение'} · ${dOf(booking.start_ms)} ${hmOf(booking.start_ms)}`, qty: 1, list: booking.price, price: booking.price }] : (adm.basket || []);
+    renderAdmin();
+    await posSetWho({ phone, name });
+  }
   function bkRow(b) {
     const p = zonedParts(b.start_ms, tz());
     const past = b.start_ms < Date.now();
     const st = b.status === 'canceled' ? `<span class="chip bad">отказан${b.late_cancel ? ' късно' : ''}</span>` : b.status === 'noshow' ? '<span class="chip bad">не дойде</span>' : past ? '<span class="chip ok">проведен</span>' : '';
     const calName = b.cal && !adm.cal ? (admCals().find((c) => c.id === b.cal) || {}).name : '';
-    const tags = [calName ? `<span class="chip cal">${esc(calName)}</span>` : '', b.service_name ? `<span class="chip">${esc(b.service_name)}</span>` : '', b.card ? `<span class="chip">${ic('ticket')}${esc(b.card)}</span>` : '', b.code ? `<span class="chip">🎟 ${esc(b.code)}</span>` : '', b.card_last4 ? `<span class="chip">💳 ${esc(b.card_last4)}</span>` : '', b.source === 'admin' ? '<span class="chip">ръчно</span>' : ''].join(' ');
+    const tags = [calName ? `<span class="chip cal">${esc(calName)}</span>` : '', b.service_name ? `<span class="chip">${esc(b.service_name)}</span>` : '', b.card ? `<span class="chip">${ic('ticket')}${esc(b.card)}</span>` : '', b.paid ? `<span class="chip ok">${ic('check')}платено</span>` : '', b.code ? `<span class="chip">🎟 ${esc(b.code)}</span>` : '', b.card_last4 ? `<span class="chip">💳 ${esc(b.card_last4)}</span>` : '', b.source === 'admin' ? '<span class="chip">ръчно</span>' : ''].join(' ');
     const phone = esc(b.phone);
     const chargeable = b.card_pm && (b.status === 'noshow' || (b.status === 'canceled' && b.late_cancel));
     return `<div class="bk${b.status === 'canceled' ? ' off' : ''}"><div class="t">${p.hm}</div><div class="who"><b>${esc(b.name || '—')}</b> ${st}<br>
@@ -3862,7 +3872,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <div class="acts">${b.status === 'booked' && past ? `<button class="btn mini sec" data-b="noshow" data-id="${b.id}">Не дойде</button>` : ''}
       ${b.status === 'booked' && !past ? `<button class="btn mini sec" data-b="cancel" data-id="${b.id}">Откажи</button>` : ''}
       ${b.status === 'noshow' ? `<button class="btn mini sec" data-b="restore" data-id="${b.id}">Дойде</button>` : ''}
-      ${chargeable ? `<button class="btn mini" data-b="charge" data-id="${b.id}">Таксувай</button>` : ''}</div></div></div>`;
+      ${chargeable ? `<button class="btn mini" data-b="charge" data-id="${b.id}">Таксувай</button>` : ''}
+      ${payable(b) ? `<button class="btn mini" data-b="pay" data-id="${b.id}">${ic('till')}Плати · ${esc(money(b.price))}</button>` : ''}</div></div></div>`;
   }
   async function todayClick(e) {
     const d = e.target.closest('[data-day]');
@@ -3885,11 +3896,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     }
     if (!bt) return;
     const b = adm.bookings.find((x) => x.id === bt.dataset.id);
+    if (bt.dataset.b === 'pay') { toPos(b.phone, b.name, b); return; }
     if (bt.dataset.b === 'charge') {
       const amount = prompt('Сума за таксуване (' + (cfg.currency || 'EUR') + ')', String(cfg.price || ''));
       if (!amount) return;
       busy(bt, '…');
-      const r = await aapi('POST', 'admin/charge', { id: b.id, amount: Number(String(amount).replace(',', '.')) });
+      const r = await aapi('POST', 'admin/charge', { id: b.id, amount: Number(String(amount).replace(',', '.')), by: posOp() });
       unbusy(bt);
       toast(r.d.ok ? 'Таксувано ✓' : r.d.status === 'requires_action' ? 'Банката иска потвърждение от клиента — таксувай от Stripe.' : 'Таксуването не мина: ' + (r.d.detail || r.d.error || ''), 5000);
       return;
@@ -3933,12 +3945,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
 
   /* — clients: search, call, Viber — */
-  async function admClients() {
-    if (!adm.clients) {
-      $('a-body').innerHTML = '<p class="muted">Зареждане…</p>';
-      const r = await aapi('GET', 'admin/clients');
-      adm.clients = (r.d && r.d.clients) || [];
-    }
+  async function admClients() {   // fresh each time the tab opens: new clients come from the app, the desk, the site
+    if (!adm.clients) $('a-body').innerHTML = '<p class="muted">Зареждане…</p>';
+    const r = await aapi('GET', 'admin/clients');
+    if (r.status === 200) adm.clients = r.d.clients || [];
+    adm.clients = adm.clients || [];
+    if (adm.tab !== 'clients') return;
     $('a-body').innerHTML = `<label class="f"><input id="c-q" placeholder="Търси по име или телефон" autocomplete="off"></label><div class="card" id="c-list"></div>
       <div class="row" style="align-items:center;justify-content:space-between"><p class="small muted" style="margin:0">Общо: ${adm.clients.length}</p>${adm.clients.length ? '<button class="btn sec mini" id="c-csv" type="button" style="flex:none">Свали като таблица (CSV)</button>' : ''}</div>`;
     if ($('c-csv')) $('c-csv').onclick = () => {   // the list for Excel / Google Sheets: UTF-8 with a BOM, «;» between columns
@@ -3961,9 +3973,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       $('c-list').innerHTML = list.slice(0, 200).map((c) => `<div class="bk"><div class="who"><b>${esc(c.name || '—')}</b>
         ${c.missed ? `<span class="chip bad">${c.missed} неявяв.</span>` : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(c.phone)}">Viber</a>` : ''}
         <div class="small muted">${c.done === 1 ? '1 проведен' : c.done + ' проведени'} · ${c.ahead === 1 ? '1 предстоящ' : c.ahead + ' предстоящи'}${c.card_last4 ? ' · 💳 ' + esc(c.card_last4) : ''}${c.code ? ' · 🎟 ' + esc(c.code) : ''}${adm.state.settings.pinLogin ? (c.pin ? ' · ПИН ✓' : ' · без ПИН') : ''}</div>
-        ${adm.state.settings.pinLogin && c.pin ? `<div class="acts"><button class="btn mini sec" data-pinreset="${esc(c.phone)}">Нулирай ПИН</button></div>` : ''}</div></div>`).join('') || '<p class="empty">Няма клиенти.</p>';
+        <div class="acts"><button class="btn mini sec" data-cpos="${esc(c.phone)}">${ic('till')}Покупки и каса</button>${adm.state.settings.pinLogin && c.pin ? `<button class="btn mini sec" data-pinreset="${esc(c.phone)}">Нулирай ПИН</button>` : ''}</div></div></div>`).join('') || '<p class="empty">Няма клиенти.</p>';
     };
     $('c-list').onclick = async (e) => {
+      const cp = e.target.closest('[data-cpos]');
+      if (cp) { clientPosSheet(adm.clients.find((c) => c.phone === cp.dataset.cpos)); return; }
       const b = e.target.closest('[data-pinreset]');
       if (!b || !confirm('Да нулирам ли ПИН-а? При следващия вход с този телефон клиентът избира нов.')) return;
       busy(b, '…');
@@ -3973,6 +3987,22 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     };
     $('c-q').oninput = draw;
     draw();
+  }
+
+  /* a client's money with the studio: cards, hours not yet paid, what they bought — and to the desk with them */
+  async function clientPosSheet(c) {
+    sheet(`<h3>${esc(c.name || '—')}</h3><p class="small muted" style="margin-top:-4px">${esc(c.phone)}</p><div id="cp-body"><p class="muted">Зареждане…</p></div>
+      <div class="acts"><button class="btn" data-go="pos">${ic('till')}Към касата</button><button class="btn quiet" data-close>Затвори</button></div>`, (e) => {
+      if (e.target.closest('[data-go=pos]')) { closeSheet(); toPos(c.phone, c.name); }
+    });
+    const r = await aapi('GET', `admin/pos/client?phone=${encodeURIComponent(c.phone)}`);
+    const el = $('cp-body'); if (!el) return;
+    if (r.status !== 200) { el.innerHTML = '<p class="err">Не успях да заредя.</p>'; return; }
+    const x = r.d;
+    el.innerHTML = `<div class="pos-z"><div><span>Похарчено</span><b>${pm(x.spent)}</b></div><div><span>Покупки</span><b>${x.sales.filter((s) => s.kind === 'sale').length}</b></div></div>
+      ${x.cards.length ? `<p class="sec-title">Карти</p><div class="pos-tbl">${x.cards.map((k) => `<div><span>${esc(k.title)}</span><span class="muted">${k.status === 'requested' ? 'заявена' : `остават ${k.left}`}</span><b>${k.validTo ? 'до ' + esc(endDate(k.validTo)) : ''}</b></div>`).join('')}</div>` : ''}
+      ${x.hours.length ? `<p class="sec-title">Неплатени часове</p><div class="pos-tbl">${x.hours.map((h) => `<div><span>${esc(h.service)}</span><span class="muted">${dOf(h.at)} ${hmOf(h.at)}</span><b>${pm(h.price)}</b></div>`).join('')}</div>` : ''}
+      <p class="sec-title">Покупки</p>${x.sales.length ? `<div class="pos-tbl">${x.sales.map((s) => `<div><span>${esc(s.items.map((i) => i.name).join(', '))}</span><span class="muted">${dOf(s.at)}${s.kind === 'storno' ? ' · сторно' : ''}</span><b>${pm(s.total)}</b></div>`).join('')}</div>` : '<p class="small muted">Още няма.</p>'}`;
   }
 
   /* — codes — */
@@ -4092,7 +4122,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       body.days = Math.round(Number(v));
     } else if (what === 'cancel' && !confirm(c.status === 'requested' ? 'Да откажа ли заявката?' : 'Да анулирам ли картата? Записаните от нея бъдещи часове остават, но на единична цена.')) return;
     busy(b, '…');
-    const r = await aapi('POST', 'admin/card', body);
+    const r = await aapi('POST', 'admin/card', { ...body, by: posOp() });   // who took the money: in the desk's report
     if (r.status === 200) { adm.cards = r.d.cards || []; drawCards(); toast({ activate: 'Активирана ✓', charge: 'Изтеглено ✓ · картата е активна', refund: 'Върнато ✓', extend: 'Удължена ✓', cancel: 'Готово' }[what]); return; }
     unbusy(b);
     const er = r.d && r.d.error;
@@ -4101,18 +4131,22 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   function sellSheet() {
     const kinds = (adm.state.settings.cards || []);
-    sheet(`<h3>Продай карта на място</h3><p class="small muted">Платена в брой — активна веднага.</p>
+    let how = 'cash';
+    sheet(`<h3>Продай карта на място</h3><p class="small muted">Активна веднага. Плащането влиза в отчета на касата.</p>
+      <div class="seg" id="s-how"><button type="button" data-how="cash" aria-pressed="true">В брой</button><button type="button" data-how="card" aria-pressed="false">С карта (терминал)</button></div>
       <label class="f">Карта<select id="s-kind">${kinds.map((k) => `<option value="${esc(k.id)}">${esc(k.name)} · ${esc(money(k.cashPrice || k.price))}</option>`).join('')}</select></label>
       <label class="f">Телефон<input id="s-phone" type="tel" placeholder="0888 123 456"></label>
       <label class="f">Име (за нов клиент)<input id="s-name"></label>
       <label class="f">Платена сума<input id="s-amount" type="number" min="0" step="0.01" inputmode="decimal"></label>
       <p class="err" id="s-err"></p><button class="btn" data-go="sell">Продай</button><button class="btn sec" data-close>Затвори</button>`, async (e) => {
+      const hw = e.target.closest('[data-how]');
+      if (hw) { how = hw.dataset.how; $('s-how').querySelectorAll('button').forEach((x) => x.setAttribute('aria-pressed', x === hw)); return; }
       const go = e.target.closest('[data-go]');
       if (!go) return;
       busy(go, '…');
-      const r = await aapi('POST', 'admin/card-sell', { card: $('s-kind').value, phone: $('s-phone').value, name: $('s-name').value, amount: $('s-amount').value });
+      const r = await aapi('POST', 'admin/card-sell', { card: $('s-kind').value, phone: $('s-phone').value, name: $('s-name').value, amount: $('s-amount').value, how, by: posOp() });
       if (r.status !== 200) { unbusy(go); $('s-err').textContent = r.d && r.d.error === 'who' ? 'Въведете телефон (и име за нов клиент).' : 'Не успя.'; return; }
-      closeSheet(); adm.cards = r.d.cards || []; drawCards(); toast('Продадена ✓');
+      closeSheet(); adm.cards = r.d.cards || []; adm.pos = null; drawCards(); toast('Продадена ✓');
     });
     const amt = () => { const k = kinds.find((x) => x.id === $('s-kind').value); $('s-amount').value = k ? (k.cashPrice || k.price) : ''; };
     $('s-kind').onchange = amt; amt();
@@ -4290,7 +4324,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const posOp = () => { try { return localStorage.getItem('xb-pos-op') || ''; } catch (_) { return ''; } };
   const POS_ERR = { pay: 'Сумата в брой и с карта трябва да е колкото общата.', who: 'Картата е на клиент — въведете телефон (и име за нов клиент).', product: 'Артикулът е спрян или изтрит.',
     card: 'Картата вече не се предлага.', empty: 'Кошницата е празна.', qty: 'Невалидно количество.', reason: 'Напишете причината.', card_used: 'Картата вече е ползвана — сторно не може. Откажете я от „Карти“.',
-    stornoed: 'Продажбата вече е сторнирана.', barcode: 'Този баркод вече е на друг артикул.', name: 'Напишете име.', open: 'Смяната вече е отворена.', no_shift: 'Няма отворена смяна.', amount: 'Въведете сума.' };
+    stornoed: 'Продажбата вече е сторнирана.', barcode: 'Този баркод вече е на друг артикул.', name: 'Напишете име.', open: 'Смяната вече е отворена.', no_shift: 'Няма отворена смяна.', amount: 'Въведете сума.',
+    paid: 'Този час вече е платен.', visit: 'Часът е отказан или изтрит.', online: 'Платено онлайн — върнете парите от „Карти“ (Stripe).' };
   const posErr = (r) => toast(r.status === 0 ? 'Няма връзка.' : POS_ERR[r.d && r.d.error] || 'Не стана. Опитайте пак.');
   async function posLoad() { const r = await aapi('GET', 'admin/pos'); if (r.status === 200) { adm.pos = r.d; adm.posAt = Date.now(); } return r.status === 200; }
   async function admPos() {
@@ -4383,16 +4418,17 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const tiles = () => {
       const q = (adm.posQ || '').toLowerCase();
       const cards = p.cards.map((c) => ({ kind: 'card', id: c.id, name: c.name, price: c.cashPrice || c.price, grp: 'Карти' }));
-      const all = [...cards, ...p.products.filter((x) => x.active)];
-      const pick = all.filter((x) => (adm.posGrp === 'all' || (adm.posGrp === 'card' ? x.kind === 'card' : adm.posGrp === 'service' ? x.kind === 'service' : x.grp === adm.posGrp))
+      const svcs = (p.services || []).map((x) => ({ kind: 'svc', id: x.id, name: x.name, price: x.price }));   // the studio's own services: a walk-in visit
+      const all = [...svcs, ...cards, ...p.products.filter((x) => x.active)];
+      const pick = all.filter((x) => (adm.posGrp === 'all' || (adm.posGrp === 'card' ? x.kind === 'card' : adm.posGrp === 'service' ? x.kind === 'service' || x.kind === 'svc' : x.grp === adm.posGrp))
         && (!q || x.name.toLowerCase().includes(q) || (x.barcode || '').includes(q)));
-      return pick.length ? pick.map((x) => `<button type="button" class="pos-tile k-${x.kind}" data-add="${x.kind}:${esc(x.id)}"><span class="pt-ic">${ic(x.kind === 'card' ? 'card' : x.kind === 'service' ? 'bolt' : 'tag')}</span>
+      return pick.length ? pick.map((x) => `<button type="button" class="pos-tile k-${x.kind === 'svc' ? 'service' : x.kind}" data-add="${x.kind}:${esc(x.id)}"><span class="pt-ic">${ic(x.kind === 'card' ? 'card' : x.kind === 'service' || x.kind === 'svc' ? 'bolt' : 'tag')}</span>
         <b>${esc(x.name)}</b><span class="pt-p">${pm(x.price)}</span>${x.kind === 'good' ? `<small class="${x.low ? 'low' : ''}">${x.stock} бр.</small>` : ''}</button>`).join('')
         : `<p class="small muted">${all.length ? 'Няма такъв артикул.' : 'Още няма стоки и услуги. Добавете ги от „Стоки“ — картите идват от „Настройки → Карти“.'}</p>`;
     };
     el.innerHTML = `<div class="pos-who" id="pos-who"></div>
       <div class="pos-find"><span>${ic('search')}</span><input id="pos-q" placeholder="Търси или сканирай баркод" autocomplete="off" enterkeyhint="go" value="${esc(adm.posQ || '')}"></div>
-      <div class="xchips pos-grps">${[['all', 'Всички'], ...(p.cards.length ? [['card', 'Карти']] : []), ...(p.products.some((x) => x.kind === 'service' && x.active) ? [['service', 'Услуги']] : []), ...groups.map((g) => [g, g])]
+      <div class="xchips pos-grps">${[['all', 'Всички'], ...(p.cards.length ? [['card', 'Карти']] : []), ...((p.services || []).length || p.products.some((x) => x.kind === 'service' && x.active) ? [['service', 'Услуги']] : []), ...groups.map((g) => [g, g])]
         .map(([k, n]) => `<button type="button" class="xchip" data-grp="${esc(k)}" aria-pressed="${adm.posGrp === k}">${esc(n)}</button>`).join('')}</div>
       <div class="pos-tiles" id="pos-tiles">${tiles()}</div>
       <div class="pos-bar" id="pos-bar"></div>`;
@@ -4406,7 +4442,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (hit) { posAdd(hit.kind, hit.id); q.value = ''; adm.posQ = ''; $('pos-tiles').innerHTML = tiles(); } else toast('Няма артикул с този код.');
     };
     el.onclick = (e) => {
-      const a = e.target.closest('[data-add]'); if (a) { const [k, ...id] = a.dataset.add.split(':'); posAdd(k, id.join(':')); a.classList.remove('pop'); void a.offsetWidth; a.classList.add('pop'); return; }
+      const a = e.target.closest('[data-add]'); if (a) { const [k, ...id] = a.dataset.add.split(':'); posAdd(k, id.join(':')); if (k === 'visit') posWho(); a.classList.remove('pop'); void a.offsetWidth; a.classList.add('pop'); return; }
       const g = e.target.closest('[data-grp]'); if (g) { adm.posGrp = g.dataset.grp; el.querySelectorAll('[data-grp]').forEach((b) => b.setAttribute('aria-pressed', b === g)); $('pos-tiles').innerHTML = tiles(); return; }
       if (e.target.closest('[data-pgo=who]')) { posWhoSheet(); return; }
       if (e.target.closest('[data-pgo=nowho]')) { adm.posWho = null; posWho(); return; }
@@ -4416,9 +4452,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function posAdd(kind, id) {
     haptic();
     const p = adm.pos;
-    const src = kind === 'card' ? p.cards.find((c) => c.id === id) : p.products.find((x) => x.id === id);
+    const src = kind === 'card' ? p.cards.find((c) => c.id === id) : kind === 'svc' ? (p.services || []).find((x) => x.id === id)
+      : kind === 'visit' ? ((adm.posWho && adm.posWho.hours) || []).map((h) => ({ name: `${h.service} · ${dOf(h.at)} ${hmOf(h.at)}`, price: h.price, id: h.id })).find((h) => h.id === id)
+      : p.products.find((x) => x.id === id);
     if (!src) return;
-    const line = adm.basket.find((l) => l.kind === kind && l.ref === id && kind !== 'card');
+    if (kind === 'visit' && adm.basket.some((l) => l.kind === 'visit' && l.ref === id)) return;   // an hour once
+    const line = adm.basket.find((l) => l.kind === kind && l.ref === id && kind !== 'card' && kind !== 'visit');
     if (line) line.qty++;
     else adm.basket.push({ kind, ref: id, name: src.name, qty: 1, list: kind === 'card' ? (src.cashPrice || src.price) : src.price, price: kind === 'card' ? (src.cashPrice || src.price) : src.price });
     posBar();
@@ -4433,13 +4472,22 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function posWho() {
     const w = adm.posWho, el = $('pos-who'); if (!el) return;
     if (!w) { el.innerHTML = `<button type="button" class="pos-who-b" data-pgo="who">${ic('user')}<span>Клиент <small class="muted">— по желание; за карта е задължително</small></span></button>`; return; }
-    const cards = (adm.posCards || []).filter((c) => c.phone === w.phone && c.status === 'active');
-    el.innerHTML = `<div class="pos-who-c"><span class="pt-ic">${ic('user')}</span><div><b>${esc(w.name || 'Нов клиент')}</b><small class="muted">${esc(w.phone)}${cards.length ? ' · ' + cards.map((c) => `${esc(c.title)}: остават ${c.left}`).join(', ') : ''}</small></div>
-      <button type="button" class="btn mini quiet" data-pgo="nowho" aria-label="Без клиент">${ic('x')}</button></div>`;
+    const cards = (w.cards || []).filter((c) => c.status === 'active');
+    const hours = (w.hours || []).filter((h) => !adm.basket.some((l) => l.kind === 'visit' && l.ref === h.id));
+    el.innerHTML = `<div class="pos-who-c"><span class="pt-ic">${ic('user')}</span><div><b>${esc(w.name || 'Нов клиент')}</b><small class="muted">${esc(w.phone)}${cards.length ? ' · ' + cards.map((c) => `${esc(c.title)}: остават ${c.left}`).join(', ') : ''}${w.sales && w.sales.length ? ` · покупки ${pm(w.spent)}` : ''}</small></div>
+      <button type="button" class="btn mini quiet" data-pgo="nowho" aria-label="Без клиент">${ic('x')}</button></div>
+      ${hours.length ? `<div class="pos-hours"><small class="muted">Неплатени часове</small>${hours.map((h) => `<button type="button" class="xchip" data-add="visit:${esc(h.id)}">${ic('cal')}${esc(h.service)} · ${dOf(h.at)} ${hmOf(h.at)} · ${pm(h.price)}</button>`).join('')}</div>` : ''}`;
+  }
+  /* the client at the desk: their hours not yet paid, their cards, what they bought (admin/pos/client) */
+  async function posSetWho(w) {
+    adm.posWho = w; posWho();
+    const r = await aapi('GET', `admin/pos/client?phone=${encodeURIComponent(w.phone)}`);
+    if (r.status !== 200 || adm.posWho !== w) return;
+    Object.assign(w, { hours: r.d.hours, cards: r.d.cards, sales: r.d.sales, spent: r.d.spent, name: w.name || r.d.name });
+    posWho();
   }
   async function posWhoSheet() {
     if (!adm.clients) { const r = await aapi('GET', 'admin/clients'); adm.clients = (r.d && r.d.clients) || []; }
-    if (!adm.posCards) { const r = await aapi('GET', 'admin/cards'); adm.posCards = (r.d && r.d.cards) || []; }
     const list = (q) => { const s = q.toLowerCase(), d = q.replace(/\D/g, '');
       const m = adm.clients.filter((c) => (c.name || '').toLowerCase().includes(s) || (d.length >= 3 && c.phone.replace(/\D/g, '').includes(d.replace(/^0/, '')))).slice(0, 40);
       return m.map((c) => `<button type="button" class="pc" data-ph="${esc(c.phone)}"><span><b>${esc(c.name || '—')}</b>${esc(c.phone)}</span></button>`).join('') || (q ? '<p class="xhint">Няма такъв клиент — попълнете телефон и име за нов.</p>' : ''); };
@@ -4447,11 +4495,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <p class="sec-title">Нов клиент</p><div class="row"><label class="f">Телефон<input id="pw-ph" type="tel" inputmode="tel"></label><label class="f">Име<input id="pw-nm" maxlength="80"></label></div>
       <div class="acts"><button class="btn" data-go="new">Избери</button><button class="btn quiet" data-close>Затвори</button></div>`, (e) => {
       const c = e.target.closest('[data-ph]');
-      if (c) { const k = adm.clients.find((x) => x.phone === c.dataset.ph); adm.posWho = { phone: k.phone, name: k.name }; closeSheet(); posWho(); return; }
+      if (c) { const k = adm.clients.find((x) => x.phone === c.dataset.ph); closeSheet(); posSetWho({ phone: k.phone, name: k.name }); return; }
       if (!e.target.closest('[data-go=new]')) return;
       const ph = $('pw-ph').value.trim(), nm = $('pw-nm').value.trim();
       if (ph.replace(/\D/g, '').length < 8 || !nm) { toast('Телефон и име'); return; }
-      adm.posWho = { phone: ph, name: nm, isNew: true }; closeSheet(); posWho();
+      closeSheet(); posSetWho({ phone: ph, name: nm, isNew: true });
     });
     const q = $('pw-q'); q.focus();
     q.oninput = () => { $('pw-list').innerHTML = list(q.value.trim()); if (/^[\d +]+$/.test(q.value.trim())) $('pw-ph').value = q.value.trim(); };
@@ -4460,7 +4508,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function posPay() {
     const d = { how: 'cash', given: '', split: '' };
     const linesHtml = () => adm.basket.map((l, i) => `<div class="pb-l"><div class="pb-n"><b>${esc(l.name)}</b>${l.price < l.list ? `<small class="muted"><s>${pm(l.list)}</s> −${Math.round((1 - l.price / l.list) * 100)}%</small>` : ''}</div>
-      ${l.kind === 'card' ? '<span class="pb-q">1</span>' : `<div class="pb-q"><button type="button" data-q="${i}:-1" aria-label="по-малко">${ic('minus')}</button><span>${l.qty}</span><button type="button" data-q="${i}:1" aria-label="повече">${ic('plus')}</button></div>`}
+      ${l.kind === 'card' || l.kind === 'visit' ? '<span class="pb-q">1</span>' : `<div class="pb-q"><button type="button" data-q="${i}:-1" aria-label="по-малко">${ic('minus')}</button><span>${l.qty}</span><button type="button" data-q="${i}:1" aria-label="повече">${ic('plus')}</button></div>`}
       <input class="pb-p" type="number" inputmode="decimal" min="0" step="0.01" data-pr="${i}" value="${l.price}" aria-label="цена">
       <button type="button" class="pb-x" data-rm="${i}" aria-label="махни">${ic('x')}</button></div>`).join('');
     const payHtml = () => {
@@ -4480,7 +4528,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <div class="acts"><button class="btn" data-go="pay">Потвърди плащането</button><button class="btn quiet" data-go="clear">Изчисти кошницата</button></div>`, async (e) => {
       const q = e.target.closest('[data-q]');
       if (q) { const [i, s] = q.dataset.q.split(':').map(Number); adm.basket[i].qty = Math.max(0, adm.basket[i].qty + s); if (!adm.basket[i].qty) adm.basket.splice(i, 1); draw(); return; }
-      const rm = e.target.closest('[data-rm]'); if (rm) { adm.basket.splice(Number(rm.dataset.rm), 1); draw(); return; }
+      const rm = e.target.closest('[data-rm]'); if (rm) { adm.basket.splice(Number(rm.dataset.rm), 1); draw(); posWho(); return; }
       const h = e.target.closest('[data-how]'); if (h) { d.how = h.dataset.how; morph($('pp-pay'), payHtml()); return; }
       const gv = e.target.closest('[data-given]'); if (gv) { d.given = gv.dataset.given; morph($('pp-pay'), payHtml()); return; }
       const go = e.target.closest('[data-go]'); if (!go) return;
@@ -4494,7 +4542,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         cash, card: r2(t - cash), given: d.how === 'cash' ? Number(d.given) || t : cash, phone: w ? w.phone : '', name: w ? w.name : '', by: posOp() });
       go.disabled = false;
       if (r.status !== 200) { posErr(r); return; }
-      adm.basket = []; adm.posWho = null; adm.posCards = null; if (w && w.isNew) adm.clients = null;
+      adm.basket = []; adm.posWho = null; if (w && w.isNew) adm.clients = null;
+      if (r.d.sale.items.some((i) => i.kind === 'visit' || i.kind === 'card')) loadBookings();   // График: „Платено“, the card's hours
       await posLoad();
       posDone(r.d.sale);
     });
@@ -4516,7 +4565,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return `<div class="pos-rc"><div class="small muted">№ ${s.no} · ${dOf(s.at)} ${hmOf(s.at)} · ${esc(s.by || '')}</div>
       ${s.items.map((it) => `<div><span>${esc(it.name)}${it.qty !== 1 ? ` × ${it.qty}` : ''}</span><b>${pm(it.price * it.qty * (s.kind === 'storno' ? -1 : 1))}</b></div>`).join('')}
       <div class="t"><span>${s.cash && s.card ? `В брой ${pm(s.cash)} · карта ${pm(s.card)}` : s.card ? 'С карта' : 'В брой'}</span><b>${pm(s.total)}</b></div>
-      ${s.name || s.phone ? `<div class="small muted">${esc(s.name || '')} ${esc(s.phone || '')}</div>` : ''}
+      ${s.name || s.phone ? `<div class="small muted">${esc(s.name || '')} ${esc(/^deleted:/.test(s.phone) ? '' : s.phone || '')}</div>` : ''}
       <div class="small muted">УНП ${esc(s.unp)}</div>${s.reason ? `<div class="small muted">Сторно: ${esc(s.reason)}</div>` : ''}</div>`;
   }
 
@@ -4615,12 +4664,13 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const x = r.d; adm.posRep = x;
     const pf = adm.posPf;
     const sales = x.sales.filter((s) => pf === 'all' || (pf === 'cash' ? s.cash : s.card));
-    const kinds = [['good', 'Стоки', 'var(--brand)'], ['service', 'Услуги', '#7cb342'], ['card', 'Карти', '#1e88e5']].filter(([k]) => x.byKind[k] > 0);
+    x.byKind.visits = r2((x.byKind.visit || 0) + (x.byKind.svc || 0));   // a booked hour paid here + a walk-in visit
+    const kinds = [['visits', 'Посещения', '#7cb342'], ['card', 'Карти', '#1e88e5'], ['good', 'Стоки', 'var(--brand)'], ['service', 'Други услуги', '#8e24aa'], ['fee', 'Такси', '#ef6c00']].filter(([k]) => x.byKind[k] > 0);
     const kSum = kinds.reduce((a, [k]) => a + x.byKind[k], 0);
     $('pr-out').innerHTML = `<div class="g-pulse pos-kpi">
         <div class="g-k"><b>${pm(x.total)}</b><span>оборот</span><small>${x.count} ${x.count === 1 ? 'продажба' : 'продажби'}</small></div>
         <div class="g-k"><b>${pm(x.cash)}</b><span>в брой</span><small>${x.cashIn || x.cashOut ? `служебно +${pm(x.cashIn)} / −${pm(x.cashOut)}` : '&nbsp;'}</small></div>
-        <div class="g-k"><b>${pm(x.card)}</b><span>с карта</span><small>&nbsp;</small></div>
+        <div class="g-k"><b>${pm(x.card)}</b><span>с карта</span><small>${x.online ? `от тях онлайн (Stripe) ${pm(x.online)}` : '&nbsp;'}</small></div>
         <div class="g-k"><b>${x.stornos}</b><span>сторно</span><small>${x.stornos ? pm(x.stornoSum) : '&nbsp;'}${x.discount ? ` · отстъпки ${pm(x.discount)}` : ''}</small></div>
       </div>
       ${kinds.length ? `<div class="g-bar" aria-hidden="true">${kinds.map(([k, , c]) => `<i style="flex:${x.byKind[k]};background:${c}"></i>`).join('')}</div>
@@ -4634,7 +4684,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <div class="card pos-sales">${sales.length ? sales.map((s) => `<button type="button" class="ps-r${s.kind === 'storno' ? ' st' : ''}${s.stornoed ? ' off' : ''}" data-sale="${esc(s.id)}">
         <span class="ps-t">${adm.posRk === 'today' || adm.posRk === 'yday' ? '' : dOf(s.at) + ' '}${hmOf(s.at)}<small>№ ${s.no}</small></span>
         <span class="ps-n"><b>${esc(s.items.map((i) => i.name + (i.qty !== 1 ? ' ×' + i.qty : '')).join(', '))}</b><small class="muted">${s.kind === 'storno' ? 'Сторно · ' : ''}${esc(s.name || 'без клиент')} · ${esc(s.by || '—')}</small></span>
-        <span class="ps-p"><b>${pm(s.total)}</b><small class="muted">${s.cash && s.card ? 'брой + карта' : s.card ? 'карта' : 'в брой'}</small></span></button>`).join('') : '<p class="empty">Няма продажби за периода.</p>'}</div>
+        <span class="ps-p"><b>${pm(s.total)}</b><small class="muted">${s.cash && s.card ? 'брой + карта' : s.terminal === 'stripe' ? 'онлайн' : s.card ? 'карта' : 'в брой'}</small></span></button>`).join('') : '<p class="empty">Няма продажби за периода.</p>'}</div>
       ${x.sales.length ? `<button class="btn sec" data-pgo="csv">${ic('doc')}Свали за Excel</button>` : ''}`;
     el.onclick = (e) => {
       const k = e.target.closest('[data-rk]'); if (k) { adm.posRk = k.dataset.rk; posReport(); return; }
@@ -4644,9 +4694,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     };
   }
   function posSaleSheet(s) {
-    const can = s.kind === 'sale' && !s.stornoed;
+    const can = s.kind === 'sale' && !s.stornoed && s.terminal !== 'stripe';
     sheet(`<h3>${s.kind === 'storno' ? 'Сторно' : 'Продажба'} № ${s.no}</h3>${posReceipt(s)}
-      ${s.stornoed ? '<p class="small muted">Сторнирана.</p>' : ''}
+      ${s.stornoed ? '<p class="small muted">Сторнирана.</p>' : ''}${s.terminal === 'stripe' ? '<p class="small muted">Платено онлайн (Stripe). Връщане — от „Карти“.</p>' : ''}
       ${can ? `<details class="pos-sto"><summary>Сторно на продажбата</summary><p class="small muted">Цялата продажба се връща: стоките — обратно в наличност, картата — отказана (ако не е ползвана). Записът остава.</p>
         <label class="f">Причина<input id="so-why" maxlength="120" placeholder="напр. грешен артикул, върната стока"></label><button class="btn bad" data-go="sto">Сторнирай · ${pm(s.total)}</button></details>` : ''}
       <div class="acts"><button class="btn quiet" data-close>Затвори</button></div>`, async (e) => {
@@ -4661,9 +4711,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function posCsv(x, from, to) {   // ; and a BOM: Excel in Bulgarian opens it as a table, with the Cyrillic
     const q = (v) => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
     const n = (v) => String(r2(v)).replace('.', ',');
-    const rows = [['Дата', 'Час', '№', 'УНП', 'Вид', 'Артикули', 'Клиент', 'Телефон', 'Оператор', 'В брой', 'Карта', 'Общо', 'Причина']];
+    const rows = [['Дата', 'Час', '№', 'УНП', 'Вид', 'Артикули', 'Клиент', 'Телефон', 'Оператор', 'В брой', 'Карта', 'Общо', 'Причина', 'Онлайн']];
     x.sales.slice().reverse().forEach((s) => rows.push([zonedParts(s.at, tz()).ymd, hmOf(s.at), s.no, s.unp, s.kind === 'storno' ? 'Сторно' : 'Продажба',
-      s.items.map((i) => `${i.name} x${i.qty} ${n(i.price)}`).join(' | '), s.name, s.phone, s.by, n(s.cash), n(s.card), n(s.total), s.reason || '']));
+      s.items.map((i) => `${i.name} x${i.qty} ${n(i.price)}`).join(' | '), s.name, /^deleted:/.test(s.phone) ? '' : s.phone, s.by, n(s.cash), n(s.card), n(s.total), s.reason || '', s.terminal === 'stripe' ? 'Stripe' : '']));
     rows.push([]); rows.push(['Артикул', 'Брой', 'Сума']); x.byItem.forEach((i) => rows.push([i.name, n(i.qty), n(i.sum)]));
     rows.push([]); rows.push(['Общо', '', '', '', '', '', '', '', '', n(x.cash), n(x.card), n(x.total)]);
     const csv = '\ufeff' + rows.map((r) => r.map((v, i) => (typeof v === 'string' && !/^-?\d+(,\d+)?$/.test(v) ? q(v) : v)).join(';')).join('\r\n');

@@ -14162,7 +14162,8 @@ async function posState(env, studio, deps) {
   const from = deps.dayStart(Date.now());
   const sales = ((await db.prepare("SELECT * FROM pos_sales WHERE studio_id = ? AND at >= ? ORDER BY at DESC LIMIT 200").bind(studio.id, from).all()).results || []).map(saleOut);
   const cards = (studio.settings.cards || []).filter((c) => c.active !== false).map((c) => ({ id: c.id, name: c.name, price: c.price, cashPrice: c.cashPrice, days: c.days }));
-  return { products, cards, shift: shift ? shiftOut(shift) : null, sales, price: studio.settings.price || 0 };
+  const services = (studio.settings.services || []).map((x) => ({ id: x.id, name: x.name, price: x.price || studio.settings.price || 0 }));
+  return { products, cards, services, shift: shift ? shiftOut(shift) : null, sales, price: studio.settings.price || 0 };
 }
 var shiftOut = (s2) => ({ id: s2.id, openedAt: s2.opened_at, openedBy: s2.opened_by, openCash: s2.open_cash, closedAt: s2.closed_at, closedBy: s2.closed_by, closeCash: s2.close_cash, expectedCash: s2.expected_cash });
 var saleOut = (r) => ({
@@ -14182,6 +14183,7 @@ var saleOut = (r) => ({
   change: round2(Math.max(0, r.given - r.cash)),
   by: r.by_name,
   fiscal: r.fiscal,
+  terminal: r.terminal,
   at: r.at,
   stornoed: Boolean(r.stornoed)
 });
@@ -14235,6 +14237,47 @@ async function posStock(env, studio, b) {
   await stockMove(env, studio, p.id, delta, kind, str2(b.note, 120), "", str2(b.by, 40));
   return { ok: true, stock: round2(p.stock + delta) };
 }
+async function ensureShift(env, studio, by) {
+  const cur = await openShift(env, studio);
+  if (cur) return cur;
+  await env.STUDIO_DB.prepare("INSERT INTO pos_shifts (id, studio_id, opened_at, opened_by, open_cash) VALUES (?, ?, ?, ?, 0)").bind(crypto.randomUUID(), studio.id, Date.now(), by).run();
+  return openShift(env, studio);
+}
+async function insertSale(env, studio, x, deps) {
+  const id = deps.newId();
+  const op = String(studio.settings.posOperator || "0001").replace(/\D/g, "").padStart(4, "0").slice(-4);
+  const dev = (String(studio.settings.posDevice || "").toUpperCase().replace(/[^A-Z0-9]/g, "") || "XB" + studio.id.replace(/[^a-z0-9]/gi, "").toUpperCase()).padEnd(8, "0").slice(0, 8);
+  const unpDev = x.unpDev || `${dev}-${op}`;
+  await env.STUDIO_DB.prepare(`INSERT INTO pos_sales (id, studio_id, no, unp, shift_id, kind, storno_of, reason, phone, name, items, total, cash, card, given, by_name, terminal, at)
+    SELECT ?, ?, n, ? || '-' || substr('0000000' || n, -7), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+    FROM (SELECT COALESCE(MAX(no), 0) + 1 AS n FROM pos_sales WHERE studio_id = ?)`).bind(
+    id,
+    studio.id,
+    unpDev,
+    x.shift || "",
+    x.kind || "sale",
+    x.stornoOf || "",
+    x.reason || "",
+    x.phone || "",
+    x.name || "",
+    JSON.stringify(x.items),
+    x.total,
+    x.cash,
+    x.card,
+    x.given ?? x.cash,
+    x.by || "",
+    x.terminal || "",
+    Date.now(),
+    studio.id
+  ).run();
+  return env.STUDIO_DB.prepare("SELECT * FROM pos_sales WHERE id = ?").bind(id).first();
+}
+async function posRecord(env, studio, x, deps) {
+  const cash = round2(x.cash || 0), card = round2(x.card || 0);
+  const shift = cash ? await ensureShift(env, studio, x.by || "") : await openShift(env, studio);
+  const row2 = await insertSale(env, studio, { ...x, cash, card, total: round2(cash + card), shift: shift ? shift.id : "" }, deps);
+  return saleOut(row2);
+}
 async function posShift(env, studio, b) {
   const db = env.STUDIO_DB;
   const by = str2(b.by, 40);
@@ -14264,12 +14307,44 @@ async function posSale(env, studio, b, deps) {
   const by = str2(b.by, 40);
   const list4 = Array.isArray(b.items) ? b.items.slice(0, 60) : [];
   if (!list4.length) return { error: "empty", status: 400 };
-  const ids = [...new Set(list4.filter((x) => x.kind !== "card").map((x) => String(x.ref || "")))];
+  const ids = [...new Set(list4.filter((x) => x.kind === "good" || x.kind === "service").map((x) => String(x.ref || "")))];
+  const vids = [...new Set(list4.filter((x) => x.kind === "visit").map((x) => String(x.ref || "")))];
+  const visits = vids.length ? (await db.prepare(`SELECT b.id, b.phone, b.name, b.start_ms, b.status, m.service_name, m.price, p.sale_id AS paid
+    FROM bookings b LEFT JOIN booking_meta m ON m.booking_id = b.id LEFT JOIN pos_paid p ON p.booking_id = b.id
+    WHERE b.studio_id = ? AND b.id IN (${vids.map(() => "?").join(",")})`).bind(studio.id, ...vids).all()).results || [] : [];
   const prods = ids.length ? (await db.prepare(`SELECT * FROM pos_products WHERE studio_id = ? AND id IN (${ids.map(() => "?").join(",")})`).bind(studio.id, ...ids).all()).results || [] : [];
   const items2 = [];
   for (const x of list4) {
-    const qty = x.kind === "card" ? 1 : round2(x.qty || 1);
+    const qty = x.kind === "card" || x.kind === "visit" ? 1 : round2(x.qty || 1);
     if (!(qty > 0) || qty > 999) return { error: "qty", status: 400 };
+    if (x.kind === "visit") {
+      const v = visits.find((r) => r.id === String(x.ref));
+      if (!v || v.status === "canceled") return { error: "visit", status: 404 };
+      if (v.paid) return { error: "paid", status: 409 };
+      const p = zonedParts(v.start_ms, studio.settings.timezone);
+      const list0 = v.price || studio.settings.price || 0;
+      items2.push({
+        kind: "visit",
+        ref: v.id,
+        name: `${v.service_name || "\u041F\u043E\u0441\u0435\u0449\u0435\u043D\u0438\u0435"} \xB7 ${p.ymd.slice(8)}.${p.ymd.slice(5, 7)} ${p.hm}`,
+        qty: 1,
+        list: list0,
+        price: x.price === void 0 || x.price === "" ? list0 : round2(Math.max(0, x.price)),
+        vat: "\u0411"
+      });
+      if (!b.phone && v.phone) {
+        b.phone = v.phone;
+        b.name = b.name || v.name;
+      }
+      continue;
+    }
+    if (x.kind === "svc") {
+      const sv = (studio.settings.services || []).find((k) => k.id === String(x.ref || ""));
+      if (!sv) return { error: "product", status: 404 };
+      const list0 = sv.price || studio.settings.price || 0;
+      items2.push({ kind: "svc", ref: sv.id, name: sv.name, qty: round2(x.qty || 1), list: list0, price: x.price === void 0 || x.price === "" ? list0 : round2(Math.max(0, x.price)), vat: "\u0411" });
+      continue;
+    }
     if (x.kind === "card") {
       const c = (studio.settings.cards || []).find((k) => k.id === String(x.ref || "") && k.active !== false);
       if (!c) return { error: "card", status: 404 };
@@ -14293,24 +14368,17 @@ async function posSale(env, studio, b, deps) {
     if (!c && !name && items2.some((x) => x.kind === "card")) return { error: "who", status: 400 };
     if (c) name = c.name || name;
   }
-  let shift = await openShift(env, studio);
-  if (!shift) {
-    await db.prepare("INSERT INTO pos_shifts (id, studio_id, opened_at, opened_by, open_cash) VALUES (?, ?, ?, ?, 0)").bind(crypto.randomUUID(), studio.id, Date.now(), by).run();
-    shift = await openShift(env, studio);
-  }
+  const shift = await ensureShift(env, studio, by);
   for (const it of items2.filter((x) => x.kind === "card")) {
     const r = await deps.sellCard(env, studio, { card: it.ref, phone, name, amount: it.price, how: card && !cash ? "card" : "cash" });
     if (r.error) return r;
     it.card = r.id;
   }
-  const id = deps.newId(), now = Date.now();
-  const op = String(studio.settings.posOperator || "0001").replace(/\D/g, "").padStart(4, "0").slice(-4);
-  const dev = (String(studio.settings.posDevice || "").toUpperCase().replace(/[^A-Z0-9]/g, "") || "XB" + studio.id.replace(/[^a-z0-9]/gi, "").toUpperCase()).padEnd(8, "0").slice(0, 8);
-  await db.prepare(`INSERT INTO pos_sales (id, studio_id, no, unp, shift_id, kind, phone, name, items, total, cash, card, given, by_name, at)
-    SELECT ?, ?, n, ? || '-' || ? || '-' || substr('0000000' || n, -7), ?, 'sale', ?, ?, ?, ?, ?, ?, ?, ?, ?
-    FROM (SELECT COALESCE(MAX(no), 0) + 1 AS n FROM pos_sales WHERE studio_id = ?)`).bind(id, studio.id, dev, op, shift.id, phone, name, JSON.stringify(items2), total, cash, card, given, by, now, studio.id).run();
-  for (const it of items2.filter((x) => x.kind === "good")) await stockMove(env, studio, it.ref, -it.qty, "sale", "", id, by);
-  const row2 = await db.prepare("SELECT * FROM pos_sales WHERE id = ?").bind(id).first();
+  const row2 = await insertSale(env, studio, { shift: shift.id, phone, name, items: items2, total, cash, card, given, by }, deps);
+  for (const it of items2.filter((x) => x.kind === "good")) await stockMove(env, studio, it.ref, -it.qty, "sale", "", row2.id, by);
+  for (const it of items2.filter((x) => x.kind === "visit")) {
+    await db.prepare("INSERT OR IGNORE INTO pos_paid (booking_id, studio_id, sale_id) VALUES (?, ?, ?)").bind(it.ref, studio.id, row2.id).run();
+  }
   return { ok: true, sale: saleOut(row2) };
 }
 async function posStorno(env, studio, b, deps) {
@@ -14320,6 +14388,7 @@ async function posStorno(env, studio, b, deps) {
   if (s2.stornoed) return { error: "stornoed", status: 409 };
   const reason = str2(b.reason, 120);
   if (!reason) return { error: "reason", status: 400 };
+  if (s2.terminal === "stripe") return { error: "online", status: 409 };
   const by = str2(b.by, 40);
   const items2 = JSON.parse(s2.items || "[]");
   for (const it of items2.filter((x) => x.kind === "card" && x.card)) {
@@ -14327,24 +14396,32 @@ async function posStorno(env, studio, b, deps) {
     if (used && used.n) return { error: "card_used", status: 409 };
   }
   for (const it of items2.filter((x) => x.kind === "card" && x.card)) await deps.endCard(env, studio, it.card);
-  let shift = await openShift(env, studio);
-  if (!shift) {
-    await db.prepare("INSERT INTO pos_shifts (id, studio_id, opened_at, opened_by, open_cash) VALUES (?, ?, ?, ?, 0)").bind(crypto.randomUUID(), studio.id, Date.now(), by).run();
-    shift = await openShift(env, studio);
-  }
-  const id = deps.newId(), now = Date.now();
-  const unpDev = s2.unp.split("-").slice(0, 2).join("-");
+  const shift = s2.cash ? await ensureShift(env, studio, by) : await openShift(env, studio);
+  const row2 = await insertSale(env, studio, {
+    unpDev: s2.unp.split("-").slice(0, 2).join("-"),
+    shift: shift ? shift.id : "",
+    kind: "storno",
+    stornoOf: s2.id,
+    reason,
+    phone: s2.phone,
+    name: s2.name,
+    items: items2,
+    total: -s2.total,
+    cash: -s2.cash,
+    card: -s2.card,
+    given: -s2.cash,
+    by
+  }, deps);
   await db.batch([
-    db.prepare(`INSERT INTO pos_sales (id, studio_id, no, unp, shift_id, kind, storno_of, reason, phone, name, items, total, cash, card, given, by_name, at)
-      SELECT ?, ?, n, ? || '-' || substr('0000000' || n, -7), ?, 'storno', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-      FROM (SELECT COALESCE(MAX(no), 0) + 1 AS n FROM pos_sales WHERE studio_id = ?)`).bind(id, studio.id, unpDev, shift.id, s2.id, reason, s2.phone, s2.name, s2.items, -s2.total, -s2.cash, -s2.card, -s2.cash, by, now, studio.id),
-    db.prepare("UPDATE pos_sales SET stornoed = 1 WHERE id = ?").bind(s2.id)
+    db.prepare("UPDATE pos_sales SET stornoed = 1 WHERE id = ?").bind(s2.id),
+    db.prepare("DELETE FROM pos_paid WHERE sale_id = ?").bind(s2.id)
+    // the hour is unpaid again
   ]);
-  for (const it of items2.filter((x) => x.kind === "good")) await stockMove(env, studio, it.ref, it.qty, "storno", reason, id, by);
-  return { ok: true, sale: saleOut(await db.prepare("SELECT * FROM pos_sales WHERE id = ?").bind(id).first()) };
+  for (const it of items2.filter((x) => x.kind === "good")) await stockMove(env, studio, it.ref, it.qty, "storno", reason, row2.id, by);
+  return { ok: true, sale: saleOut(row2) };
 }
 function sums(sales, cashMoves) {
-  const t = { count: 0, total: 0, cash: 0, card: 0, stornos: 0, stornoSum: 0, discount: 0, byItem: {}, byOp: {}, byKind: { good: 0, service: 0, card: 0 } };
+  const t = { count: 0, total: 0, cash: 0, card: 0, online: 0, stornos: 0, stornoSum: 0, discount: 0, byItem: {}, byOp: {}, byKind: { good: 0, service: 0, card: 0, visit: 0, svc: 0, fee: 0 } };
   for (const s2 of sales) {
     if (s2.kind === "sale") t.count++;
     else {
@@ -14354,6 +14431,7 @@ function sums(sales, cashMoves) {
     t.total = round2(t.total + s2.total);
     t.cash = round2(t.cash + s2.cash);
     t.card = round2(t.card + s2.card);
+    if (s2.terminal === "stripe") t.online = round2(t.online + s2.card);
     const sign = s2.kind === "storno" ? -1 : 1;
     const op = s2.by || "\u2014";
     t.byOp[op] = t.byOp[op] || { count: 0, total: 0 };
@@ -14400,6 +14478,32 @@ async function posReport(env, studio, url) {
 async function posStockLog(env, studio, url) {
   const rows = (await env.STUDIO_DB.prepare("SELECT delta, kind, note, by_name, at FROM pos_stock WHERE studio_id = ? AND product = ? ORDER BY at DESC, rowid DESC LIMIT 200").bind(studio.id, String(url.searchParams.get("product") || "")).all()).results || [];
   return { moves: rows.map((r) => ({ delta: r.delta, kind: r.kind, note: r.note, by: r.by_name, at: r.at })) };
+}
+async function posClient(env, studio, url, deps) {
+  const phone = deps.normPhone(url.searchParams.get("phone"));
+  if (!phone) return { error: "who", status: 400 };
+  const db = env.STUDIO_DB, now = Date.now();
+  const client = await db.prepare("SELECT name FROM clients WHERE studio_id = ? AND phone = ?").bind(studio.id, phone).first();
+  const end = deps.dayStart(now) + 864e5;
+  const hours = ((await db.prepare(`SELECT b.id, b.start_ms, m.service_name, m.price FROM bookings b LEFT JOIN booking_meta m ON m.booking_id = b.id
+    WHERE b.studio_id = ? AND b.phone = ? AND b.status = 'booked' AND b.start_ms >= ? AND b.start_ms < ?
+      AND NOT EXISTS (SELECT 1 FROM card_uses u WHERE u.booking_id = b.id) AND NOT EXISTS (SELECT 1 FROM pos_paid p WHERE p.booking_id = b.id)
+    ORDER BY b.start_ms DESC LIMIT 20`).bind(studio.id, phone, now - 30 * 864e5, end).all()).results || []).map((h) => ({ id: h.id, at: h.start_ms, service: h.service_name || "\u041F\u043E\u0441\u0435\u0449\u0435\u043D\u0438\u0435", price: h.price || studio.settings.price || 0 })).filter((h) => h.price > 0);
+  const cards = (await deps.cardsOf(env, studio, phone)).filter((c) => c.status === "active" || c.status === "requested").map((c) => ({ id: c.id, title: c.title, status: c.status, left: c.left, validTo: c.validTo }));
+  const sales = ((await db.prepare("SELECT * FROM pos_sales WHERE studio_id = ? AND phone = ? ORDER BY at DESC LIMIT 30").bind(studio.id, phone).all()).results || []).map(saleOut);
+  return { phone, name: client ? client.name : "", known: Boolean(client), hours, cards, sales, spent: round2(sales.reduce((a, s2) => a + s2.total, 0)) };
+}
+async function posPaidOf(env, ids) {
+  const out = {};
+  for (let i = 0; i < ids.length; i += 90) {
+    const part = ids.slice(i, i + 90);
+    const rr = await env.STUDIO_DB.prepare(`SELECT booking_id FROM pos_paid WHERE booking_id IN (${part.map(() => "?").join(",")})`).bind(...part).all();
+    for (const x of rr.results || []) out[x.booking_id] = true;
+  }
+  return out;
+}
+async function forgetPos(env, studio, phone, anon) {
+  await env.STUDIO_DB.prepare("UPDATE pos_sales SET phone = ?, name = '' WHERE studio_id = ? AND phone = ?").bind(anon, studio.id, phone).run();
 }
 
 // studio-platform/nutrition.js
@@ -16432,6 +16536,7 @@ async function handleForget(env, ctx, studio, b) {
   const anon = `deleted:${newId()}`;
   await db.prepare("UPDATE bookings SET name = '', phone = ?, card_pm = '', card_last4 = '', stripe_customer = '' WHERE studio_id = ? AND phone = ?").bind(anon, studio.id, client.phone).run();
   await forgetCards(env, studio, client.phone, anon);
+  await forgetPos(env, studio, client.phone, anon);
   await forgetActivity(env, studio, client.phone);
   ctx.waitUntil(toTablet(studio, client, { forget: true }));
   await db.prepare("DELETE FROM clients WHERE studio_id = ? AND phone = ?").bind(studio.id, client.phone).run();
@@ -16693,6 +16798,32 @@ async function handleAiText(studio, b) {
     return err(e && e.message === "budget" ? "budget" : "ai", 503);
   }
 }
+function posDeps(studio) {
+  return {
+    newId,
+    normPhone,
+    cardsOf,
+    dayStart: (ms2) => zonedMs(zonedParts(ms2, studio.settings.timezone).ymd, "00:00", studio.settings.timezone),
+    sellCard: (e, s2, x) => adminCardSell(e, s2, x, { normPhone, newId, upsertClient }),
+    endCard: (e, s2, id) => e.STUDIO_DB.prepare("UPDATE client_cards SET status = 'canceled', changed_at = ? WHERE id = ? AND studio_id = ?").bind(Date.now(), id, s2.id).run()
+  };
+}
+async function cardToPos(env, studio, row2, x) {
+  const amount = Math.abs(x.amount);
+  const item2 = { kind: "card", ref: row2.card_id, name: row2.title, qty: 1, list: row2.cash_price || row2.price, price: amount, vat: "\u0411", card: row2.id };
+  const sign = x.refund ? -1 : 1;
+  await posRecord(env, studio, {
+    kind: x.refund ? "storno" : "sale",
+    reason: x.refund ? "\u0412\u044A\u0440\u043D\u0430\u0442\u0438 \u043F\u0430\u0440\u0438 \u043F\u043E \u043A\u0430\u0440\u0442\u0430 (Stripe)" : "",
+    phone: row2.phone,
+    name: row2.name,
+    items: [item2],
+    cash: x.how === "cash" ? sign * amount : 0,
+    card: x.how === "cash" ? 0 : sign * amount,
+    terminal: x.how === "stripe" ? "stripe" : "",
+    by: x.by || ""
+  }, posDeps(studio));
+}
 async function handleAdmin(env, ctx, studio, request, path3, b, url) {
   if (path3 === "state") return adminState(env, studio);
   if (path3 === "settings") {
@@ -16772,12 +16903,14 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
       }
     }
     const cards = await cardOfBookings(env, rows.map((r) => r.id));
+    const paid = await posPaidOf(env, rows.map((r) => r.id));
     const act = st.activity ? await activityForBookings(env, studio, rows.filter((r) => r.start_ms > Date.now() - 3 * 864e5 && r.status !== "canceled")) : {};
     return json({ bookings: rows.map((r) => ({
       ...r,
       ...meta[r.id] ? { service: meta[r.id].service, service_name: meta[r.id].service_name, price: meta[r.id].price } : {},
       ...st.calendars.length ? { cal: st.calendars.some((c) => c.id === cals[r.id]) ? cals[r.id] : mainCal(st) } : {},
       ...cards[r.id] ? { card: cards[r.id].title } : {},
+      ...paid[r.id] ? { paid: true } : {},
       ...act[r.id] ? { act: act[r.id] } : {}
     })) });
   }
@@ -16813,6 +16946,17 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
         description: `${studio.settings.brand.name} \u2014 ${bk.status === "noshow" ? "\u043D\u0435\u044F\u0432\u044F\u0432\u0430\u043D\u0435" : "\u043A\u044A\u0441\u0435\u043D \u043E\u0442\u043A\u0430\u0437"}`,
         "metadata[booking]": bk.id
       });
+      if (pi.status === "succeeded") {
+        await posRecord(env, studio, {
+          phone: bk.phone,
+          name: bk.name,
+          items: [{ kind: "fee", ref: bk.id, name: bk.status === "noshow" ? "\u0422\u0430\u043A\u0441\u0430 \u043D\u0435\u044F\u0432\u044F\u0432\u0430\u043D\u0435" : "\u0422\u0430\u043A\u0441\u0430 \u043A\u044A\u0441\u0435\u043D \u043E\u0442\u043A\u0430\u0437", qty: 1, list: amount / 100, price: amount / 100, vat: "\u0411" }],
+          cash: 0,
+          card: amount / 100,
+          terminal: "stripe",
+          by: String(b.by || "").trim().slice(0, 40)
+        }, posDeps(studio));
+      }
       return json({ ok: pi.status === "succeeded", status: pi.status });
     } catch (e) {
       return json({ error: "stripe", detail: e.message }, 402);
@@ -16902,21 +17046,29 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
   }
   if (path3 === "cards") return json({ cards: await adminCards(env, studio), stripe: hasStripe(studio) });
   if (path3 === "card") {
+    const cardRowOf = () => env.STUDIO_DB.prepare("SELECT * FROM client_cards WHERE id = ? AND studio_id = ?").bind(String(b.id || ""), studio.id).first();
+    const before = await cardRowOf();
     const r = await adminCard(env, studio, b, { stripe });
-    return r.error ? err(r.error, r.status) : json({ ok: true, cards: await adminCards(env, studio) });
+    if (r.error) return err(r.error, r.status);
+    const after = await cardRowOf();
+    const by = String(b.by || "").trim().slice(0, 40);
+    if (after && before) {
+      if (b.action === "activate" && after.paid > 0) await cardToPos(env, studio, after, { amount: after.paid, how: "cash", by });
+      if (b.action === "charge" && after.paid > 0) await cardToPos(env, studio, after, { amount: after.paid, how: "stripe", by });
+      if (b.action === "refund" && after.refunded > before.refunded) await cardToPos(env, studio, after, { amount: after.refunded - before.refunded, how: "stripe", refund: true, by });
+    }
+    return json({ ok: true, cards: await adminCards(env, studio) });
   }
   if (path3 === "card-sell") {
     const r = await adminCardSell(env, studio, b, { normPhone, newId, upsertClient });
+    if (!r.error) {
+      const row2 = await env.STUDIO_DB.prepare("SELECT * FROM client_cards WHERE id = ?").bind(r.id).first();
+      if (row2 && row2.paid > 0) await cardToPos(env, studio, row2, { amount: row2.paid, how: b.how === "card" ? "card" : "cash", by: String(b.by || "").trim().slice(0, 40) });
+    }
     return r.error ? err(r.error, r.status) : json({ ok: true, id: r.id, cards: await adminCards(env, studio) });
   }
   if (path3.startsWith("pos")) {
-    const deps = {
-      newId,
-      normPhone,
-      dayStart: (ms2) => zonedMs(zonedParts(ms2, studio.settings.timezone).ymd, "00:00", studio.settings.timezone),
-      sellCard: (e, s2, x) => adminCardSell(e, s2, x, { normPhone, newId, upsertClient }),
-      endCard: (e, s2, id) => e.STUDIO_DB.prepare("UPDATE client_cards SET status = 'canceled', changed_at = ? WHERE id = ? AND studio_id = ?").bind(Date.now(), id, s2.id).run()
-    };
+    const deps = posDeps(studio);
     const fn = {
       pos: () => posState(env, studio, deps),
       "pos/product": () => posProduct(env, studio, b, deps),
@@ -16925,7 +17077,8 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
       "pos/sale": () => posSale(env, studio, b, deps),
       "pos/storno": () => posStorno(env, studio, b, deps),
       "pos/report": () => posReport(env, studio, url),
-      "pos/stock-log": () => posStockLog(env, studio, url)
+      "pos/stock-log": () => posStockLog(env, studio, url),
+      "pos/client": () => posClient(env, studio, url, deps)
     }[path3];
     if (!fn) return err("not_found", 404);
     const r = await fn();

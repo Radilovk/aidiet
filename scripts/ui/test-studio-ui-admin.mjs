@@ -281,7 +281,7 @@ await step('Каса: a product from Стоки, a sale (basket, cash, change), 
   await page.click('[data-pseg=sell]');
   await page.waitForSelector('.pos-tile');
   await page.fill('#pos-q', '3800123'); await page.press('#pos-q', 'Enter');   // a scanner
-  await page.click('.pos-tile.k-good'); await page.click('.pos-tile.k-service');
+  await page.click('.pos-tile.k-good'); await page.click('.pos-tile >> text=Единично посещение');
   await page.waitForSelector('.pos-bar.on');
   if (!(await page.innerText('.pos-bar')).includes('29')) throw new Error('total 29: ' + await page.innerText('.pos-bar'));
   await page.screenshot({ path: `${OUT}/a-pos-sell.png` });
@@ -318,6 +318,37 @@ await step('Каса: a product from Стоки, a sale (basket, cash, change), 
   await page.waitForSelector('[data-prseg=codes]');
   await page.click('[data-prseg=codes]'); await page.waitForSelector('#k-new');
   if (!(await page.isVisible('[data-tab=promos].on'))) throw new Error('Оферти on');
+});
+await step('График → „Плати“ → Каса with the hour → paid; Клиенти → „Покупки и каса“', async () => {
+  const at = Date.now() - 60 * 60e3;
+  db.prepare("INSERT OR IGNORE INTO clients (studio_id, phone, name, created_at) VALUES ('burgas', '+359888777666', 'Стела Тодорова', ?)").run(at);
+  db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, source, created_at, changed_at) VALUES ('bk-pay', 'burgas', ?, ?, 'booked', '+359888777666', 'Стела Тодорова', 'admin', ?, ?)").run(at, at + 20 * 60e3, at, at);
+  db.prepare("INSERT INTO booking_meta (booking_id, studio_id, service, service_name, price) VALUES ('bk-pay', 'burgas', 'ems', 'EMS тренировка', 25)").run();
+  await page.evaluate(() => { const d = new Date(); return d; });
+  await page.click('[data-tab=today]');
+  await page.click('[data-a=refresh]');
+  await page.waitForSelector('[data-b=pay]');
+  await page.screenshot({ path: `${OUT}/a-today-pay.png` });
+  await page.click('[data-b=pay]');
+  await page.waitForSelector('.pos-bar.on');
+  await page.waitForFunction(() => /Стела/.test(document.getElementById('pos-who').innerText));
+  if (!(await page.innerText('.pos-bar')).includes('25')) throw new Error('the hour in the basket');
+  await page.screenshot({ path: `${OUT}/a-pos-hour.png` });
+  await page.click('[data-pgo=pay]'); await page.waitForSelector('.sheet .pb-l');
+  await page.click('.sheet [data-how=card]'); await page.click('.sheet [data-go=pay]');
+  await page.waitForSelector('.sheet .pos-ok'); await page.click('.sheet [data-close]');
+  await page.waitForSelector('.sheet', { state: 'detached' }).catch(() => {});
+  if (!db.prepare("SELECT sale_id FROM pos_paid WHERE booking_id = 'bk-pay'").get()) throw new Error('not paid');
+  await page.click('[data-tab=today]');
+  await page.waitForSelector('.bk .chip.ok >> text=платено');
+  if (await page.isVisible('[data-b=pay]')) throw new Error('still payable');
+  await page.click('[data-tab=clients]');
+  await page.fill('#c-q', 'Стела'); await page.click('[data-cpos]');
+  await page.waitForSelector('#cp-body .pos-tbl');
+  if (!(await page.innerText('#cp-body')).includes('EMS тренировка')) throw new Error('purchases');
+  await page.screenshot({ path: `${OUT}/a-client-pos.png` });
+  await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/a-client-pos-dark.png` }); await page.emulateMedia({ colorScheme: 'light' });
+  await page.click('.sheet [data-close]');
 });
 console.log('page errors:', errors.length ? errors : 'none');
 await browser.close();

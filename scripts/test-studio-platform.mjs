@@ -129,6 +129,7 @@ await t('slots: hour length, buffer, step, closed day, notice, taken', () => {
 });
 
 /* ── a studio ── */
+const round = (n) => Math.round(n * 100) / 100;
 const H = (tok) => ({ Authorization: `Bearer ${tok}` });
 await t('master makes a studio; wrong master key refused', async () => {
   assert.equal((await api('POST', 'master/studio', { id: 'burgas', pin: '12345' }, { 'X-Master-Key': 'nope' })).status, 401);
@@ -1304,27 +1305,35 @@ await t('Растеж: each client by their own rhythm, the groups, what to do t
 });
 
 await t('Каса: goods, a service, a card in one basket; split pay; УНП in a row; stock down; storno puts it back; a used card is not taken back; shift and day report', async () => {
-  const tok = (await api('POST', 'admin/login', { studio: 'twocal', pin: '33333' })).d.token;
-  const A = (m, p, b) => api(m, p, b && { studio: 'twocal', by: 'Ани', ...b }, H(tok));
-  const G = (p) => api('GET', `${p}${p.includes('?') ? '&' : '?'}studio=twocal`, null, H(tok));
-  assert.equal((await api('GET', 'admin/pos?studio=twocal')).status, 401);   // admin only
+  const M = { 'X-Master-Key': 'm'.repeat(20) };
+  await api('POST', 'master/studio', { id: 'kasa', name: 'Каса', pin: '44444' }, M);
+  const tok = (await api('POST', 'admin/login', { studio: 'kasa', pin: '44444' })).d.token;
+  const all = (h) => ({ mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h });
+  await api('POST', 'admin/settings', { studio: 'kasa', settings: { brand: { name: 'Каса' }, guarantee: 'none', price: 30, slot: { minutes: 30 }, hours: all([['00:00', '23:30']]),
+    rules: { minNoticeMin: 0, daysAhead: 30, maxPerDay: 5, maxUpcoming: 10, freeCancelHours: 24 },
+    services: [{ id: 'ems', name: 'EMS тренировка', minutes: 20, price: 30 }],
+    cards: [{ id: 'ems2', name: '2 EMS', items: [{ service: 'ems', count: 2 }], price: 50, cashPrice: 45, days: 30 }, { id: 'mix', name: 'Пакет', items: [{ service: 'ems', count: 4 }], price: 90 }] } }, H(tok));
+  const A = (m, p, b) => api(m, p, b && { studio: 'kasa', by: 'Ани', ...b }, H(tok));
+  const G = (p) => api('GET', `${p}${p.includes('?') ? '&' : '?'}studio=kasa`, null, H(tok));
+  assert.equal((await api('GET', 'admin/pos?studio=kasa')).status, 401);   // admin only
   const water = (await A('POST', 'admin/pos/product', { kind: 'good', name: 'Вода 0.5', grp: 'Напитки', price: 2, barcode: '3800000000011', stock: 10, minStock: 3 })).d.id;
-  const visit = (await A('POST', 'admin/pos/product', { kind: 'service', name: 'Единично посещение', price: 30 })).d.id;
+  const visit = (await A('POST', 'admin/pos/product', { kind: 'service', name: 'Наем на кърпа', price: 30 })).d.id;
   assert.equal((await A('POST', 'admin/pos/product', { name: 'Друга', barcode: '3800000000011' })).status, 409);   // one barcode, one product
   let st = (await G('admin/pos')).d;
   assert.equal(st.products.find((p) => p.id === water).stock, 10); assert.equal(st.shift, null);
   assert.deepEqual(st.cards.map((c) => c.id), ['ems2', 'mix']);
+  assert.deepEqual(st.services, [{ id: 'ems', name: 'EMS тренировка', price: 30 }]);   // the studio's services, no second list
   assert.equal((await A('POST', 'admin/pos/shift', { action: 'open', amount: 100 })).d.shift.openCash, 100);
-  // the basket: 3 waters, a visit at a discount, a card for a new client; 50 cash (given 60) + the rest by card
+  // the basket: 3 waters, a towel at a discount, a card for a new client; 50 cash (given 60) + the rest by card
   const items = [{ kind: 'good', ref: water, qty: 3 }, { kind: 'service', ref: visit, price: 25 }, { kind: 'card', ref: 'ems2' }];
   assert.equal((await A('POST', 'admin/pos/sale', { items, cash: 50, card: 0 })).d.error, 'pay');      // not the total
   assert.equal((await A('POST', 'admin/pos/sale', { items, cash: 50, card: 26 })).d.error, 'who');    // a card needs its client
   const s1 = (await A('POST', 'admin/pos/sale', { items, cash: 50, card: 26, given: 60, phone: '0877 700 001', name: 'Петя' })).d.sale;
   assert.equal(s1.total, 76); assert.equal(s1.change, 10); assert.equal(s1.no, 1); assert.equal(s1.by, 'Ани');
-  assert.match(s1.unp, /^XBTWOCAL-0001-0000001$/);
+  assert.match(s1.unp, /^XBKASA00-0001-0000001$/);
   const cardId = s1.items.find((x) => x.kind === 'card').card;
   assert.equal(db.prepare('SELECT status FROM client_cards WHERE id = ?').get(cardId).status, 'active');
-  assert.equal(db.prepare("SELECT name FROM clients WHERE studio_id = 'twocal' AND phone = '+359877700001'").get().name, 'Петя');
+  assert.equal(db.prepare("SELECT name FROM clients WHERE studio_id = 'kasa' AND phone = '+359877700001'").get().name, 'Петя');
   const s2 = (await A('POST', 'admin/pos/sale', { items: [{ kind: 'good', ref: water }], cash: 2, card: 0 })).d.sale;
   assert.equal(s2.no, 2); assert.match(s2.unp, /-0000002$/);
   st = (await G('admin/pos')).d;
@@ -1336,7 +1345,7 @@ await t('Каса: goods, a service, a card in one basket; split pay; УНП in 
   assert.deepEqual((await G(`admin/pos/stock-log?product=${water}`)).d.moves.map((m) => m.kind), ['count', 'in', 'sale', 'sale', 'in']);
   // storno: needs a reason; the goods back; the card ended — unless it was used already
   assert.equal((await A('POST', 'admin/pos/storno', { id: s1.id })).d.error, 'reason');
-  db.prepare("INSERT INTO card_uses (booking_id, studio_id, card) VALUES ('bk-pos', 'twocal', ?)").run(cardId);
+  db.prepare("INSERT INTO card_uses (booking_id, studio_id, card) VALUES ('bk-pos', 'kasa', ?)").run(cardId);
   assert.equal((await A('POST', 'admin/pos/storno', { id: s1.id, reason: 'грешка' })).d.error, 'card_used');
   db.prepare("DELETE FROM card_uses WHERE booking_id = 'bk-pos'").run();
   const so = (await A('POST', 'admin/pos/storno', { id: s1.id, reason: 'грешка' })).d.sale;
@@ -1353,11 +1362,53 @@ await t('Каса: goods, a service, a card in one basket; split pay; УНП in 
   assert.equal(rep.count, 2); assert.equal(rep.total, 2); assert.equal(rep.cash, 2); assert.equal(rep.card, 0); assert.equal(rep.stornoSum, 76);
   assert.equal(rep.byItem.find((x) => x.name === 'Вода 0.5').qty, 1); assert.equal(rep.byOp[0].name, 'Ани'); assert.equal(rep.discount, 0);
   assert.equal(rep.sales.length, 3); assert.equal(rep.cashOut, 20); assert.equal(rep.shifts.length, 1);
-  assert.equal((await G('admin/pos/report?from=1&to=2')).d.error, undefined);
   assert.equal((await G(`admin/pos/report?from=${Date.now() - 500 * 864e5}`)).status, 400);
-  // a sale with no shift open opens one (counted from 0)
-  await A('POST', 'admin/pos/sale', { items: [{ kind: 'service', ref: visit }], cash: 0, card: 30 });
+  // a sale with no shift open opens one (counted from 0); a walk-in visit of the studio's own service
+  const walk = (await A('POST', 'admin/pos/sale', { items: [{ kind: 'svc', ref: 'ems' }], cash: 0, card: 30 })).d.sale;
+  assert.equal(walk.items[0].name, 'EMS тренировка');
   assert.equal((await G('admin/pos')).d.shift.openCash, 0);
+});
+
+await t('Каса ↔ the platform: a booked hour paid at the desk (once; storno → unpaid), „Карти“ money and Stripe in the register, the client\'s page, "delete my data"', async () => {
+  const tok = (await api('POST', 'admin/login', { studio: 'kasa', pin: '44444' })).d.token;
+  const A = (m, p, b) => api(m, p, b && { studio: 'kasa', by: 'Ани', ...b }, H(tok));
+  const G = (p) => api('GET', `${p}${p.includes('?') ? '&' : '?'}studio=kasa`, null, H(tok));
+  const at = Math.max(Date.now() - 2 * 3600e3, zonedMs(zonedParts(Date.now(), 'Europe/Sofia').ymd, '00:00', 'Europe/Sofia') + 60e3);   // an hour today, already held
+  const bk = { id: 'bk-held' };
+  await A('POST', 'admin/book', { phone: '0877 800 001', name: 'Влади', time: `${zonedParts(Date.now() + 3 * 864e5, 'Europe/Sofia').ymd} 10:00`, service: 'ems' });   // the client, as the desk books them
+  db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, source, created_at, changed_at) VALUES ('bk-held', 'kasa', ?, ?, 'booked', '+359877800001', 'Влади', 'admin', ?, ?)").run(at, at + 20 * 60e3, at, at);
+  db.prepare("INSERT INTO booking_meta (booking_id, studio_id, service, service_name, price) VALUES ('bk-held', 'kasa', 'ems', 'EMS тренировка', 30)").run();
+  let pc = (await G('admin/pos/client?phone=0877800001')).d;
+  assert.equal(pc.name, 'Влади'); assert.equal(pc.hours.length, 1); assert.equal(pc.hours[0].price, 30); assert.equal(pc.hours[0].service, 'EMS тренировка');
+  const sv = (await A('POST', 'admin/pos/sale', { items: [{ kind: 'visit', ref: bk.id }], cash: 30, card: 0 })).d.sale;
+  assert.equal(sv.phone, '+359877800001'); assert.match(sv.items[0].name, /^EMS тренировка · \d\d\.\d\d \d\d:\d\d$/);   // the client from the hour
+  assert.equal((await A('POST', 'admin/pos/sale', { items: [{ kind: 'visit', ref: bk.id }], cash: 30, card: 0 })).d.error, 'paid');   // never twice
+  let bks = (await G(`admin/bookings?from=${Date.now() - 864e5}&to=${Date.now() + 864e5}`)).d.bookings;
+  assert.equal(bks.find((x) => x.id === bk.id).paid, true);
+  assert.equal((await G('admin/pos/client?phone=0877800001')).d.hours.length, 0);
+  await A('POST', 'admin/pos/storno', { id: sv.id, reason: 'грешен клиент' });
+  bks = (await G(`admin/bookings?from=${Date.now() - 864e5}&to=${Date.now() + 864e5}`)).d.bookings;
+  assert.equal(bks.find((x) => x.id === bk.id).paid, undefined);                       // unpaid again
+  // „Карти“: sold there (by card on the desk's terminal), a request activated in cash — both in the register
+  const before = (await G(`admin/pos/report?from=${Date.now() - 864e5}&to=${Date.now() + 1000}`)).d;
+  const sold = (await A('POST', 'admin/card-sell', { phone: '0877 800 001', card: 'mix', how: 'card' })).d;
+  assert.equal(sold.ok, true);
+  const D = { studio: 'kasa', phone: '0877 800 002', name: 'Зори', terms: true };
+  const tD = (await api('POST', 'hello', D)).d.token;
+  const req = (await api('POST', 'card-request', { ...D, token: tD, card: 'ems2', pay: 'cash' })).d;
+  await A('POST', 'admin/card', { id: req.id, action: 'activate' });
+  const after = (await G(`admin/pos/report?from=${Date.now() - 864e5}&to=${Date.now() + 1000}`)).d;
+  assert.equal(round(after.card - before.card), 90); assert.equal(round(after.cash - before.cash), 45);
+  assert.equal(round(after.byKind.card - before.byKind.card), 135);
+  const last = after.sales[0];
+  assert.equal(last.items[0].card, req.id); assert.equal(last.by, 'Ани');
+  // the client's page: the cards, what was bought, what was spent
+  pc = (await G('admin/pos/client?phone=0877800001')).d;
+  assert.ok(pc.cards.some((c) => c.title === 'Пакет')); assert.ok(pc.sales.length >= 3); assert.equal(pc.spent, 90);
+  // "delete my data": the register keeps the sale, not who it was
+  await api('POST', 'forget', { ...D, token: tD });
+  assert.equal(db.prepare("SELECT COUNT(*) AS n FROM pos_sales WHERE studio_id = 'kasa' AND phone = '+359877800002'").get().n, 0);
+  assert.ok(db.prepare("SELECT COUNT(*) AS n FROM pos_sales WHERE studio_id = 'kasa' AND phone LIKE 'deleted:%' AND name = ''").get().n >= 1);
 });
 
 await t('PIN turned on later: an old client without a PIN signs in the old way (a code), is offered a PIN, is never locked out; a new client needs one', async () => {

@@ -254,7 +254,7 @@ CREATE TABLE IF NOT EXISTS pos_sales (
   reason TEXT NOT NULL DEFAULT '',
   phone TEXT NOT NULL DEFAULT '',
   name TEXT NOT NULL DEFAULT '',
-  items TEXT NOT NULL,                 -- JSON [{ kind, ref, name, qty, price, list, vat, card? }]
+  items TEXT NOT NULL,                 -- JSON [{ kind: good|service|svc|visit|card|fee, ref, name, qty, price, list, vat, card? }]
   total REAL NOT NULL,
   cash REAL NOT NULL DEFAULT 0,
   card REAL NOT NULL DEFAULT 0,
@@ -277,3 +277,11 @@ CREATE TABLE IF NOT EXISTS pos_cash (
   by_name TEXT NOT NULL DEFAULT '',
   at INTEGER NOT NULL
 );
+
+-- a booked hour paid at the desk (График → „Плати“ → Каса): one sale per hour; a storno makes it unpaid again
+CREATE TABLE IF NOT EXISTS pos_paid (
+  booking_id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  sale_id TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pos_paid_sale ON pos_paid (sale_id);
