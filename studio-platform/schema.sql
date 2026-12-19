@@ -198,3 +198,90 @@ CREATE TABLE IF NOT EXISTS client_activity (
   PRIMARY KEY (studio_id, phone, day)
 );
 CREATE INDEX IF NOT EXISTS client_activity_at ON client_activity (studio_id, at);
+
+-- the desk (admin → Каса): what the studio sells besides the hours — its goods (with stock) and services (a single visit),
+-- the sales (each with its own number, УНП, never deleted: a mistake is a storno), the shifts and the cash in / out.
+-- Ready for a fiscal printer and a card terminal (fiscal / terminal columns), which are joined later.
+CREATE TABLE IF NOT EXISTS pos_products (
+  id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  kind TEXT NOT NULL DEFAULT 'good',   -- good (kept in stock) | service (a single visit, a massage…: no stock)
+  name TEXT NOT NULL,
+  grp TEXT NOT NULL DEFAULT '',        -- the group on the desk: Напитки, Добавки…
+  price REAL NOT NULL DEFAULT 0,
+  vat TEXT NOT NULL DEFAULT 'Б',       -- the fiscal printer's VAT group (А 0 %, Б 20 %, Г 9 %…)
+  barcode TEXT NOT NULL DEFAULT '',
+  stock REAL NOT NULL DEFAULT 0,
+  min_stock REAL NOT NULL DEFAULT 0,   -- below it: "малко наличност"
+  active INTEGER NOT NULL DEFAULT 1,
+  sort INTEGER NOT NULL DEFAULT 0,
+  created_at INTEGER NOT NULL,
+  changed_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pos_products_studio ON pos_products (studio_id, active);
+CREATE TABLE IF NOT EXISTS pos_stock (
+  id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  product TEXT NOT NULL,
+  delta REAL NOT NULL,                 -- + in, − out
+  kind TEXT NOT NULL,                  -- in (a delivery) | sale | storno | count (a stocktake) | out (written off)
+  note TEXT NOT NULL DEFAULT '',
+  sale_id TEXT NOT NULL DEFAULT '',
+  by_name TEXT NOT NULL DEFAULT '',
+  at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pos_stock_product ON pos_stock (studio_id, product, at);
+CREATE TABLE IF NOT EXISTS pos_shifts (
+  id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  opened_at INTEGER NOT NULL,
+  opened_by TEXT NOT NULL DEFAULT '',
+  open_cash REAL NOT NULL DEFAULT 0,   -- the cash in the drawer at the start
+  closed_at INTEGER,
+  closed_by TEXT NOT NULL DEFAULT '',
+  close_cash REAL,                     -- counted at the end
+  expected_cash REAL                   -- what should have been there
+);
+CREATE INDEX IF NOT EXISTS pos_shifts_studio ON pos_shifts (studio_id, opened_at);
+CREATE TABLE IF NOT EXISTS pos_sales (
+  id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  no INTEGER NOT NULL,                 -- the studio's own running number
+  unp TEXT NOT NULL,                   -- the sale's unique number (Наредба Н-18): device-operator-number
+  shift_id TEXT NOT NULL DEFAULT '',
+  kind TEXT NOT NULL DEFAULT 'sale',   -- sale | storno (its sums negative, storno_of = the sale)
+  storno_of TEXT NOT NULL DEFAULT '',
+  reason TEXT NOT NULL DEFAULT '',
+  phone TEXT NOT NULL DEFAULT '',
+  name TEXT NOT NULL DEFAULT '',
+  items TEXT NOT NULL,                 -- JSON [{ kind: good|service|svc|visit|card|fee, ref, name, qty, price, list, vat, card? }]
+  total REAL NOT NULL,
+  cash REAL NOT NULL DEFAULT 0,
+  card REAL NOT NULL DEFAULT 0,
+  given REAL NOT NULL DEFAULT 0,       -- the cash the client gave (the change = given − cash)
+  by_name TEXT NOT NULL DEFAULT '',
+  fiscal TEXT NOT NULL DEFAULT '',     -- '' (no printer) | pending | printed | failed
+  fiscal_no TEXT NOT NULL DEFAULT '',
+  terminal TEXT NOT NULL DEFAULT '',   -- the card terminal's answer, when one is joined
+  stornoed INTEGER NOT NULL DEFAULT 0,
+  at INTEGER NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS pos_sales_no ON pos_sales (studio_id, no);
+CREATE INDEX IF NOT EXISTS pos_sales_at ON pos_sales (studio_id, at);
+CREATE TABLE IF NOT EXISTS pos_cash (
+  id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  shift_id TEXT NOT NULL,
+  amount REAL NOT NULL,                -- + put in (служебно въвеждане), − taken out (служебно извеждане)
+  note TEXT NOT NULL DEFAULT '',
+  by_name TEXT NOT NULL DEFAULT '',
+  at INTEGER NOT NULL
+);
+
+-- a booked hour paid at the desk (График → „Плати“ → Каса): one sale per hour; a storno makes it unpaid again
+CREATE TABLE IF NOT EXISTS pos_paid (
+  booking_id TEXT PRIMARY KEY,
+  studio_id TEXT NOT NULL,
+  sale_id TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS pos_paid_sale ON pos_paid (sale_id);

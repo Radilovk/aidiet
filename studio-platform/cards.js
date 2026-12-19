@@ -295,9 +295,9 @@ export async function adminCardSell(env, studio, b, deps) {
   await env.STUDIO_DB.prepare(
     `INSERT INTO client_cards (id, studio_id, phone, name, card_id, title, items, extra, price, cash_price, days, pay, status,
        paid, paid_how, valid_to, created_at, activated_at, changed_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'cash', 'active', ?, 'cash', ?, ?, ?, ?)`,
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'cash', 'active', ?, ?, ?, ?, ?, ?)`,
   ).bind(id, studio.id, phone, (client && client.name) || name, card.id, s.title, JSON.stringify(s.items), s.extra, s.price, s.cash_price, s.days,
-    paid, s.days ? now + s.days * 864e5 : null, now, now, now).run();
+    paid, b.how === 'card' ? 'card' : 'cash', s.days ? now + s.days * 864e5 : null, now, now, now).run();
   return { ok: true, id };
 }
 

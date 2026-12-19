@@ -17,6 +17,7 @@ export { fcmSetup } from './push.js';
 import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
 import { adminGrowth } from './growth.js';
+import { posState, posProduct, posStock, posShift, posSale, posStorno, posReport, posStockLog, posRecord, posClient, posPaidOf, forgetPos } from './pos.js';
 import { normalizeNutriInput, nutritionFor, basicNutri } from './nutrition.js';
 import { saveActivity, activityForBookings, activityOf, forgetActivity, toTablet } from './activity.js';
 import { cardsOf, pickCards, useCard, releaseCard, cardOfBookings, cardSkips, cardSkip, clientCardRequest, clientCardGuarantee, clientCardCancel, adminCards, adminCard, adminCardSell, forgetCards } from './cards.js';
@@ -1104,6 +1105,7 @@ async function handleForget(env, ctx, studio, b) {
   await db.prepare("UPDATE bookings SET name = '', phone = ?, card_pm = '', card_last4 = '', stripe_customer = '' WHERE studio_id = ? AND phone = ?")
     .bind(anon, studio.id, client.phone).run();
   await forgetCards(env, studio, client.phone, anon);
+  await forgetPos(env, studio, client.phone, anon).catch((e) => console.warn('[studio] forget pos', e && e.message));
   await forgetActivity(env, studio, client.phone);
   ctx.waitUntil(toTablet(studio, client, { forget: true }));   // and on the studio's tablet
   await db.prepare('DELETE FROM clients WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
@@ -1121,15 +1123,45 @@ async function handleForget(env, ctx, studio, b) {
   return json({ ok: true, released: upcoming.length });
 }
 
-/** GET /api/s/list — the studios that show themselves in the app (name, place, color, logo), cached at the edge */
-async function handleList(env) {
-  const rows = (await env.STUDIO_DB.prepare('SELECT id, settings FROM studios ORDER BY created_at LIMIT 500').all()).results || [];
-  const studios = [];
+/**
+ * POST /api/s/find { name, phone, email } — the app's first screen (owner, 2026-12): no list of studios, the client says
+ * who they are and the app opens their own studio. A client of ours: two of the three must agree (a typo in one is fine,
+ * a stranger's phone alone shows nothing). A client the studio knows only from Acuity (XBODY's site): their e-mail or phone
+ * has hours there. The answer is only the client's own studios — and then each studio's own sign-in, as it always was.
+ */
+async function handleFind(env, b) {
+  const phone = normPhone(b.phone);
+  const email = String(b.email || '').trim().toLowerCase().slice(0, 120);
+  const name = String(b.name || '').trim().toLowerCase().slice(0, 80);
+  if (!phone || name.length < 2) return err('who');
+  const words = (x) => String(x || '').toLowerCase().split(/[\s.,-]+/).filter((w) => w.length >= 3);
+  const nameOk = (x) => { const a = words(x), c = words(name); return a.some((w) => c.some((v) => v.startsWith(w.slice(0, 4)) || w.startsWith(v.slice(0, 4)))); };
+  const rows = (await env.STUDIO_DB.prepare("SELECT studio_id, phone, name, email FROM clients WHERE phone = ? OR (? <> '' AND lower(email) = ?) LIMIT 50")
+    .bind(phone, email, email).all()).results || [];
+  const found = new Map();
   for (const r of rows) {
-    const st = normalizeSettings(JSON.parse(r.settings || '{}'));
-    if (st.listed) studios.push({ id: r.id, name: st.brand.name, tagline: st.brand.tagline, address: st.address, color: st.brand.color, logo: st.brand.logo });
+    const score = (r.phone === phone ? 1 : 0) + (email && String(r.email || '').toLowerCase() === email ? 1 : 0) + (nameOk(r.name) ? 1 : 0);
+    if (score < 2 || found.has(r.studio_id)) continue;
+    const studio = await loadStudio(env, r.studio_id);
+    if (!studio) continue;
+    const pin = Boolean(studio.settings.pinLogin && (await getPin(env, studio.id, r.phone).catch(() => null) || {}).pin_hash);
+    found.set(studio.id, { id: studio.id, name: studio.settings.brand.name, color: studio.settings.brand.color, logo: studio.settings.brand.logo || 0, pin, phone: r.phone });
   }
-  return json({ studios }, 200, { 'Cache-Control': 'public, max-age=300' });
+  if (!found.size && acuityClient) {   // known to the studio only from its Acuity calendar (booked on the site)
+    const all = (await env.STUDIO_DB.prepare('SELECT id FROM studios ORDER BY created_at LIMIT 500').all()).results || [];
+    for (const r of all) {
+      const studio = await loadStudio(env, r.id);
+      if (!studio || !studio.settings.acuity) continue;
+      if ((await acuityHours(studio, { phone, email })).length) found.set(studio.id, { id: studio.id, name: studio.settings.brand.name, color: studio.settings.brand.color, logo: studio.settings.brand.logo || 0, pin: false });
+    }
+  }
+  return json({ found: [...found.values()].slice(0, 5).map(({ phone: _p, ...x }) => x) });
+}
+
+/** GET /api/s/list — answered empty for good (owner, 2026-12): nobody sees our studios without a link of ours; the old
+    apps that still ask show their code field (a studio's code or link opens it) */
+async function handleList() {
+  return json({ studios: [] }, 200, { 'Cache-Control': 'public, max-age=300' });
 }
 
 /* ── the client's profile across devices ──
@@ -1387,6 +1419,28 @@ async function handleAiText(studio, b) {
     return err(e && e.message === 'budget' ? 'budget' : 'ai', 503);
   }
 }
+/** what the desk (pos.js) needs from the rest of the platform */
+function posDeps(studio) {
+  return {
+    newId, normPhone, cardsOf,
+    dayStart: (ms) => zonedMs(zonedParts(ms, studio.settings.timezone).ymd, '00:00', studio.settings.timezone),
+    sellCard: (e, s, x) => adminCardSell(e, s, x, { normPhone, newId, upsertClient }),
+    endCard: (e, s, id) => e.STUDIO_DB.prepare("UPDATE client_cards SET status = 'canceled', changed_at = ? WHERE id = ? AND studio_id = ?").bind(Date.now(), id, s.id).run(),
+  };
+}
+/** a card's money taken in „Карти“ → the register (the day's report), as one line of the card. Never in the way of the
+    card itself: a failure here is logged, the card's action stands (the desk is an addition, not a gate) */
+async function cardToPos(env, studio, row, x) {
+  try { await cardToPosRaw(env, studio, row, x); } catch (e) { console.warn('[studio] card → pos', e && e.message); }
+}
+async function cardToPosRaw(env, studio, row, x) {
+  const amount = Math.abs(x.amount);
+  const item = { kind: 'card', ref: row.card_id, name: row.title, qty: 1, list: row.cash_price || row.price, price: amount, vat: 'Б', card: row.id };
+  const sign = x.refund ? -1 : 1;
+  await posRecord(env, studio, { kind: x.refund ? 'storno' : 'sale', reason: x.refund ? 'Върнати пари по карта (Stripe)' : '', phone: row.phone, name: row.name, items: [item],
+    cash: x.how === 'cash' ? sign * amount : 0, card: x.how === 'cash' ? 0 : sign * amount, terminal: x.how === 'stripe' ? 'stripe' : '', by: x.by || '' }, posDeps(studio));
+}
+
 async function handleAdmin(env, ctx, studio, request, path, b, url) {
   if (path === 'state') return adminState(env, studio);
   if (path === 'settings') {
@@ -1455,12 +1509,14 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
       }
     }
     const cards = await cardOfBookings(env, rows.map((r) => r.id));   // also when the studio no longer sells that card
+    const paid = await posPaidOf(env, rows.map((r) => r.id)).catch(() => ({}));   // paid at the desk (the schedule shows without it)
     const act = st.activity ? await activityForBookings(env, studio, rows.filter((r) => r.start_ms > Date.now() - 3 * 864e5 && r.status !== 'canceled')) : {};
     return json({ bookings: rows.map((r) => ({
       ...r,
       ...(meta[r.id] ? { service: meta[r.id].service, service_name: meta[r.id].service_name, price: meta[r.id].price } : {}),
       ...(st.calendars.length ? { cal: st.calendars.some((c) => c.id === cals[r.id]) ? cals[r.id] : mainCal(st) } : {}),
       ...(cards[r.id] ? { card: cards[r.id].title } : {}),
+      ...(paid[r.id] ? { paid: true } : {}),
       ...(act[r.id] ? { act: act[r.id] } : {}),
     })) });
   }
@@ -1491,6 +1547,10 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
         off_session: 'true', confirm: 'true', description: `${studio.settings.brand.name} — ${bk.status === 'noshow' ? 'неявяване' : 'късен отказ'}`,
         'metadata[booking]': bk.id,
       });
+      if (pi.status === 'succeeded') {   // the fee into the register (never in the way of the charge)
+        await posRecord(env, studio, { phone: bk.phone, name: bk.name, items: [{ kind: 'fee', ref: bk.id, name: bk.status === 'noshow' ? 'Такса неявяване' : 'Такса късен отказ', qty: 1, list: amount / 100, price: amount / 100, vat: 'Б' }],
+          cash: 0, card: amount / 100, terminal: 'stripe', by: String(b.by || '').trim().slice(0, 40) }, posDeps(studio)).catch((e) => console.warn('[studio] fee → pos', e && e.message));
+      }
       return json({ ok: pi.status === 'succeeded', status: pi.status });
     } catch (e) {
       return json({ error: 'stripe', detail: e.message }, 402);
@@ -1581,12 +1641,37 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
   // cards and packages (admin → Карти): the clients' requests and cards; a card's photo
   if (path === 'cards') return json({ cards: await adminCards(env, studio), stripe: hasStripe(studio) });
   if (path === 'card') {
+    const cardRowOf = () => env.STUDIO_DB.prepare('SELECT * FROM client_cards WHERE id = ? AND studio_id = ?').bind(String(b.id || ''), studio.id).first();
+    const before = await cardRowOf().catch(() => null);
     const r = await adminCard(env, studio, b, { stripe });
-    return r.error ? err(r.error, r.status) : json({ ok: true, cards: await adminCards(env, studio) });
+    if (r.error) return err(r.error, r.status);
+    const after = await cardRowOf().catch(() => null);
+    // the money of the card into the register: paid in cash at the desk, taken from the card, given back
+    const by = String(b.by || '').trim().slice(0, 40);
+    if (after && before) {
+      if (b.action === 'activate' && after.paid > 0) await cardToPos(env, studio, after, { amount: after.paid, how: 'cash', by });
+      if (b.action === 'charge' && after.paid > 0) await cardToPos(env, studio, after, { amount: after.paid, how: 'stripe', by });
+      if (b.action === 'refund' && after.refunded > before.refunded) await cardToPos(env, studio, after, { amount: after.refunded - before.refunded, how: 'stripe', refund: true, by });
+    }
+    return json({ ok: true, cards: await adminCards(env, studio) });
   }
-  if (path === 'card-sell') {
+  if (path === 'card-sell') {   // { card, phone, name, amount, how: cash | card } — through the register too
     const r = await adminCardSell(env, studio, b, { normPhone, newId, upsertClient });
+    if (!r.error) {
+      const row = await env.STUDIO_DB.prepare('SELECT * FROM client_cards WHERE id = ?').bind(r.id).first().catch(() => null);
+      if (row && row.paid > 0) await cardToPos(env, studio, row, { amount: row.paid, how: b.how === 'card' ? 'card' : 'cash', by: String(b.by || '').trim().slice(0, 40) });
+    }
     return r.error ? err(r.error, r.status) : json({ ok: true, id: r.id, cards: await adminCards(env, studio) });
+  }
+  // the desk (admin → Каса): goods, services and cards sold at the reception, the shift, the day's report (pos.js)
+  if (path.startsWith('pos')) {
+    const deps = posDeps(studio);
+    const fn = { pos: () => posState(env, studio, deps), 'pos/product': () => posProduct(env, studio, b, deps), 'pos/stock': () => posStock(env, studio, b),
+      'pos/shift': () => posShift(env, studio, b), 'pos/sale': () => posSale(env, studio, b, deps), 'pos/storno': () => posStorno(env, studio, b, deps),
+      'pos/report': () => posReport(env, studio, url), 'pos/stock-log': () => posStockLog(env, studio, url), 'pos/client': () => posClient(env, studio, url, deps) }[path];
+    if (!fn) return err('not_found', 404);
+    const r = await fn();
+    return r.error ? err(r.error, r.status) : json(r);
   }
   if (path === 'image') {   // { kind: 'banner' | 'svc', id, n, dataUrl } — a banner at the top, a photo of a service (like the logo; no SVG)
     const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(b.dataUrl || ''));
@@ -1722,11 +1807,12 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
   const path = url.pathname.slice('/api/s/'.length);
   const limit = (name) => (opts.rateLimit ? opts.rateLimit(name) : null);
   try {
-    const body = request.method === 'GET' ? {} : await readBody(request, path === 'admin/image' ? 1800000 : path === 'admin/logo' || path === 'admin/card-photo' ? 800000 : path === 'admin/settings' ? 160000 : path === 'book' ? 20000 : 8192);   // settings: the services' own pages
+    const body = request.method === 'GET' ? {} : await readBody(request, path === 'admin/image' ? 1800000 : path === 'admin/logo' || path === 'admin/card-photo' ? 800000 : path === 'admin/settings' ? 160000 : path === 'book' || path === 'admin/pos/sale' ? 20000 : 8192);   // settings: the services' own pages
     if (!body) return err('body');
     if (path === 'master/studio' && request.method === 'POST') return await handleMaster(env, request, body);
 
-    if (request.method === 'GET' && path === 'list') return await handleList(env);
+    if (request.method === 'GET' && path === 'list') return await handleList();
+    if (request.method === 'POST' && path === 'find') return (await limit('STUDIO_VERIFY')) || (await handleFind(env, body));
     if (request.method === 'GET' && path === 'nutriin') return await handleNutriinLinks(env);
     if (request.method === 'POST' && path === 'pin-login') return (await limit('STUDIO_VERIFY')) || (await handlePinLogin(env, body));
 
