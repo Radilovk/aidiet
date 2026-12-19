@@ -1411,6 +1411,27 @@ await t('Каса ↔ the platform: a booked hour paid at the desk (once; storno
   assert.ok(db.prepare("SELECT COUNT(*) AS n FROM pos_sales WHERE studio_id = 'kasa' AND phone LIKE 'deleted:%' AND name = ''").get().n >= 1);
 });
 
+await t('the desk never stands in the way: with its tables missing (a deploy before the schema), cards, the schedule, the no-show fee and "delete my data" work as before', async () => {
+  const tok = (await api('POST', 'admin/login', { studio: 'kasa', pin: '44444' })).d.token;
+  const A = (m, p, b) => api(m, p, b && { studio: 'kasa', ...b }, H(tok));
+  const T = ['pos_sales', 'pos_paid', 'pos_shifts', 'pos_cash', 'pos_stock', 'pos_products'];
+  for (const x of T) db.exec(`ALTER TABLE ${x} RENAME TO ${x}_off`);
+  const warn = console.warn; console.warn = () => {};
+  try {
+    assert.equal((await A('POST', 'admin/card-sell', { phone: '0877 900 001', name: 'Без каса', card: 'ems2' })).d.ok, true);
+    const D = { studio: 'kasa', phone: '0877 900 002', name: 'Още', terms: true };
+    const tD = (await api('POST', 'hello', D)).d.token;
+    const req = (await api('POST', 'card-request', { ...D, token: tD, card: 'ems2', pay: 'cash' })).d;
+    assert.equal((await A('POST', 'admin/card', { id: req.id, action: 'activate' })).status, 200);
+    assert.equal(db.prepare('SELECT status FROM client_cards WHERE id = ?').get(req.id).status, 'active');
+    assert.equal((await api('GET', `admin/bookings?studio=kasa&from=${Date.now() - 864e5}&to=${Date.now() + 864e5 * 5}`, null, H(tok))).status, 200);
+    assert.equal((await api('POST', 'forget', { ...D, token: tD })).status, 200);
+  } finally {
+    console.warn = warn;
+    for (const x of T) db.exec(`ALTER TABLE ${x}_off RENAME TO ${x}`);
+  }
+});
+
 await t('PIN turned on later: an old client without a PIN signs in the old way (a code), is offered a PIN, is never locked out; a new client needs one', async () => {
   env.RESEND_API_KEY = 're_test';
   try {

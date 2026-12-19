@@ -16536,7 +16536,7 @@ async function handleForget(env, ctx, studio, b) {
   const anon = `deleted:${newId()}`;
   await db.prepare("UPDATE bookings SET name = '', phone = ?, card_pm = '', card_last4 = '', stripe_customer = '' WHERE studio_id = ? AND phone = ?").bind(anon, studio.id, client.phone).run();
   await forgetCards(env, studio, client.phone, anon);
-  await forgetPos(env, studio, client.phone, anon);
+  await forgetPos(env, studio, client.phone, anon).catch((e) => console.warn("[studio] forget pos", e && e.message));
   await forgetActivity(env, studio, client.phone);
   ctx.waitUntil(toTablet(studio, client, { forget: true }));
   await db.prepare("DELETE FROM clients WHERE studio_id = ? AND phone = ?").bind(studio.id, client.phone).run();
@@ -16809,6 +16809,13 @@ function posDeps(studio) {
   };
 }
 async function cardToPos(env, studio, row2, x) {
+  try {
+    await cardToPosRaw(env, studio, row2, x);
+  } catch (e) {
+    console.warn("[studio] card \u2192 pos", e && e.message);
+  }
+}
+async function cardToPosRaw(env, studio, row2, x) {
   const amount = Math.abs(x.amount);
   const item2 = { kind: "card", ref: row2.card_id, name: row2.title, qty: 1, list: row2.cash_price || row2.price, price: amount, vat: "\u0411", card: row2.id };
   const sign = x.refund ? -1 : 1;
@@ -16903,7 +16910,7 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
       }
     }
     const cards = await cardOfBookings(env, rows.map((r) => r.id));
-    const paid = await posPaidOf(env, rows.map((r) => r.id));
+    const paid = await posPaidOf(env, rows.map((r) => r.id)).catch(() => ({}));
     const act = st.activity ? await activityForBookings(env, studio, rows.filter((r) => r.start_ms > Date.now() - 3 * 864e5 && r.status !== "canceled")) : {};
     return json({ bookings: rows.map((r) => ({
       ...r,
@@ -16955,7 +16962,7 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
           card: amount / 100,
           terminal: "stripe",
           by: String(b.by || "").trim().slice(0, 40)
-        }, posDeps(studio));
+        }, posDeps(studio)).catch((e) => console.warn("[studio] fee \u2192 pos", e && e.message));
       }
       return json({ ok: pi.status === "succeeded", status: pi.status });
     } catch (e) {
@@ -17047,10 +17054,10 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
   if (path3 === "cards") return json({ cards: await adminCards(env, studio), stripe: hasStripe(studio) });
   if (path3 === "card") {
     const cardRowOf = () => env.STUDIO_DB.prepare("SELECT * FROM client_cards WHERE id = ? AND studio_id = ?").bind(String(b.id || ""), studio.id).first();
-    const before = await cardRowOf();
+    const before = await cardRowOf().catch(() => null);
     const r = await adminCard(env, studio, b, { stripe });
     if (r.error) return err(r.error, r.status);
-    const after = await cardRowOf();
+    const after = await cardRowOf().catch(() => null);
     const by = String(b.by || "").trim().slice(0, 40);
     if (after && before) {
       if (b.action === "activate" && after.paid > 0) await cardToPos(env, studio, after, { amount: after.paid, how: "cash", by });
@@ -17062,7 +17069,7 @@ async function handleAdmin(env, ctx, studio, request, path3, b, url) {
   if (path3 === "card-sell") {
     const r = await adminCardSell(env, studio, b, { normPhone, newId, upsertClient });
     if (!r.error) {
-      const row2 = await env.STUDIO_DB.prepare("SELECT * FROM client_cards WHERE id = ?").bind(r.id).first();
+      const row2 = await env.STUDIO_DB.prepare("SELECT * FROM client_cards WHERE id = ?").bind(r.id).first().catch(() => null);
       if (row2 && row2.paid > 0) await cardToPos(env, studio, row2, { amount: row2.paid, how: b.how === "card" ? "card" : "cash", by: String(b.by || "").trim().slice(0, 40) });
     }
     return r.error ? err(r.error, r.status) : json({ ok: true, id: r.id, cards: await adminCards(env, studio) });

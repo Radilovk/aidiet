@@ -1105,7 +1105,7 @@ async function handleForget(env, ctx, studio, b) {
   await db.prepare("UPDATE bookings SET name = '', phone = ?, card_pm = '', card_last4 = '', stripe_customer = '' WHERE studio_id = ? AND phone = ?")
     .bind(anon, studio.id, client.phone).run();
   await forgetCards(env, studio, client.phone, anon);
-  await forgetPos(env, studio, client.phone, anon);
+  await forgetPos(env, studio, client.phone, anon).catch((e) => console.warn('[studio] forget pos', e && e.message));
   await forgetActivity(env, studio, client.phone);
   ctx.waitUntil(toTablet(studio, client, { forget: true }));   // and on the studio's tablet
   await db.prepare('DELETE FROM clients WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
@@ -1398,8 +1398,12 @@ function posDeps(studio) {
     endCard: (e, s, id) => e.STUDIO_DB.prepare("UPDATE client_cards SET status = 'canceled', changed_at = ? WHERE id = ? AND studio_id = ?").bind(Date.now(), id, s.id).run(),
   };
 }
-/** a card's money taken in „Карти“ → the register (the day's report), as one line of the card */
+/** a card's money taken in „Карти“ → the register (the day's report), as one line of the card. Never in the way of the
+    card itself: a failure here is logged, the card's action stands (the desk is an addition, not a gate) */
 async function cardToPos(env, studio, row, x) {
+  try { await cardToPosRaw(env, studio, row, x); } catch (e) { console.warn('[studio] card → pos', e && e.message); }
+}
+async function cardToPosRaw(env, studio, row, x) {
   const amount = Math.abs(x.amount);
   const item = { kind: 'card', ref: row.card_id, name: row.title, qty: 1, list: row.cash_price || row.price, price: amount, vat: 'Б', card: row.id };
   const sign = x.refund ? -1 : 1;
@@ -1475,7 +1479,7 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
       }
     }
     const cards = await cardOfBookings(env, rows.map((r) => r.id));   // also when the studio no longer sells that card
-    const paid = await posPaidOf(env, rows.map((r) => r.id));         // paid at the desk
+    const paid = await posPaidOf(env, rows.map((r) => r.id)).catch(() => ({}));   // paid at the desk (the schedule shows without it)
     const act = st.activity ? await activityForBookings(env, studio, rows.filter((r) => r.start_ms > Date.now() - 3 * 864e5 && r.status !== 'canceled')) : {};
     return json({ bookings: rows.map((r) => ({
       ...r,
@@ -1513,9 +1517,9 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
         off_session: 'true', confirm: 'true', description: `${studio.settings.brand.name} — ${bk.status === 'noshow' ? 'неявяване' : 'късен отказ'}`,
         'metadata[booking]': bk.id,
       });
-      if (pi.status === 'succeeded') {   // the fee into the register
+      if (pi.status === 'succeeded') {   // the fee into the register (never in the way of the charge)
         await posRecord(env, studio, { phone: bk.phone, name: bk.name, items: [{ kind: 'fee', ref: bk.id, name: bk.status === 'noshow' ? 'Такса неявяване' : 'Такса късен отказ', qty: 1, list: amount / 100, price: amount / 100, vat: 'Б' }],
-          cash: 0, card: amount / 100, terminal: 'stripe', by: String(b.by || '').trim().slice(0, 40) }, posDeps(studio));
+          cash: 0, card: amount / 100, terminal: 'stripe', by: String(b.by || '').trim().slice(0, 40) }, posDeps(studio)).catch((e) => console.warn('[studio] fee → pos', e && e.message));
       }
       return json({ ok: pi.status === 'succeeded', status: pi.status });
     } catch (e) {
@@ -1608,10 +1612,10 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
   if (path === 'cards') return json({ cards: await adminCards(env, studio), stripe: hasStripe(studio) });
   if (path === 'card') {
     const cardRowOf = () => env.STUDIO_DB.prepare('SELECT * FROM client_cards WHERE id = ? AND studio_id = ?').bind(String(b.id || ''), studio.id).first();
-    const before = await cardRowOf();
+    const before = await cardRowOf().catch(() => null);
     const r = await adminCard(env, studio, b, { stripe });
     if (r.error) return err(r.error, r.status);
-    const after = await cardRowOf();
+    const after = await cardRowOf().catch(() => null);
     // the money of the card into the register: paid in cash at the desk, taken from the card, given back
     const by = String(b.by || '').trim().slice(0, 40);
     if (after && before) {
@@ -1624,7 +1628,7 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
   if (path === 'card-sell') {   // { card, phone, name, amount, how: cash | card } — through the register too
     const r = await adminCardSell(env, studio, b, { normPhone, newId, upsertClient });
     if (!r.error) {
-      const row = await env.STUDIO_DB.prepare('SELECT * FROM client_cards WHERE id = ?').bind(r.id).first();
+      const row = await env.STUDIO_DB.prepare('SELECT * FROM client_cards WHERE id = ?').bind(r.id).first().catch(() => null);
       if (row && row.paid > 0) await cardToPos(env, studio, row, { amount: row.paid, how: b.how === 'card' ? 'card' : 'cash', by: String(b.by || '').trim().slice(0, 40) });
     }
     return r.error ? err(r.error, r.status) : json({ ok: true, id: r.id, cards: await adminCards(env, studio) });

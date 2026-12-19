@@ -350,6 +350,27 @@ await step('График → „Плати“ → Каса with the hour → pai
   await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/a-client-pos-dark.png` }); await page.emulateMedia({ colorScheme: 'light' });
   await page.click('.sheet [data-close]');
 });
+await step('admin color: sky blue by default, chosen per device; the clients\' page keeps the studio\'s red', async () => {
+  const brand = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim().toLowerCase());
+  if (await brand() !== '#1677b8') throw new Error('default ' + await brand());
+  await page.click('#a-tint'); await page.waitForSelector('.sheet [data-tint=sage]');
+  await page.screenshot({ path: `${OUT}/a-tint.png` });
+  await page.click('.sheet [data-tint=sage]');
+  if (await brand() !== '#2f7d52') throw new Error('sage');
+  await page.click('.sheet [data-close]'); await page.waitForSelector('.sheet', { state: 'detached' }).catch(() => {});
+  await page.click('[data-tab=pos]'); await page.waitForSelector('.pos-tile');
+  await page.click('.pos-tile.k-good');
+  await page.setViewportSize({ width: 1280, height: 800 }); await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/a-pos-desk-side.png` });
+  await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/a-pos-desk-side-dark.png` }); await page.emulateMedia({ colorScheme: 'light' });
+  if (!(await page.isVisible('#pos-side .ps-l'))) throw new Error('the basket beside the tiles');
+  await page.click('#pos-side [data-srm="0"]');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.click('[data-tab=promos]');
+  await page.evaluate(() => localStorage.setItem('xb-adm-tint', 'sky'));
+  await page.click('#a-out');
+  await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim().toLowerCase() === '#d32f2f');
+});
 console.log('page errors:', errors.length ? errors : 'none');
 await browser.close();
 process.exit(fails ? 1 : 0);

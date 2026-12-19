@@ -52,6 +52,22 @@ a { color: var(--brand); }
 .mine li:first-child { border-top: 0; }
 .mine .when { flex: 1; }
 .mine .when small { display: block; color: var(--muted); font-size: 12px; }
+.adm-tint { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border: 0; border-radius: 50%; background: var(--soft); cursor: pointer; }
+.adm-tint i { width: 18px; height: 18px; border-radius: 50%; background: var(--brand); box-shadow: 0 0 0 3px color-mix(in srgb, var(--brand) 22%, transparent); }
+.tint-list { display: grid; gap: 6px; margin: 8px 0; } .tint { display: flex; align-items: center; gap: 12px; min-height: 50px; padding: 0 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--text); font: inherit; font-size: 15px; cursor: pointer; text-align: left; }
+.tint i { flex: none; width: 26px; height: 26px; border-radius: 50%; } .tint span { flex: 1; } .tint[aria-pressed="true"] { border-color: var(--text); } .tint .i { width: 18px; height: 18px; }
+.tab-h { display: none; }
+.pos-side { display: none; }
+@media (min-width: 1024px) {
+  .adm .tabs .tab-h { display: block; margin: 14px 12px 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .pos-grid { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 20px; align-items: start; }
+  .pos-side { display: block; position: sticky; top: 84px; background: var(--card-solid, var(--card)); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; }
+  .pos-side h4 { margin: 0 0 8px; font-size: 15px; } .pos-side .ps-l { display: grid; grid-template-columns: 1fr auto 26px; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid var(--line); font-size: 14px; }
+  .pos-side .ps-l:first-of-type { border-top: 0; } .pos-side .ps-l b { font-variant-numeric: tabular-nums; } .pos-side .ps-l small { display: block; color: var(--muted); font-size: 12px; }
+  .pos-side .pb-x { width: 26px; height: 26px; } .pos-side .pos-total { margin: 10px 0; padding-top: 10px; border-top: 1px solid var(--line); } .pos-side .btn { margin: 0; }
+  .pos-side .empty { border: 0; padding: 24px 0; }
+  .pos-grid .pos-bar, .pos-grid .pos-bar.on { display: none; } .pos-grid .pos-tiles { padding-bottom: 20px; }
+}
 .pos-seg, .pr-seg { margin: 0 0 12px; }
 .pos-shift { display: flex; align-items: center; gap: 10px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 10px 12px; margin: 0 0 12px; }
 .pos-shift > div { flex: 1; min-width: 0; } .pos-shift b { display: block; font-size: 14px; } .pos-shift small { font-size: 12px; }
@@ -1172,7 +1188,7 @@ body.ied-on { overflow: hidden; }
   .adm-top .wrap { padding: 14px 32px; } .adm-top h2 { font-size: 19px; }
   .adm .tabs { top: 0; right: auto; width: 248px; flex-direction: column; justify-content: flex-start; gap: 4px; padding: calc(76px + env(safe-area-inset-top)) 14px 20px;
     border-top: 0; border-right: 1px solid var(--line); }
-  .adm .tabs::before { content: 'Управление'; display: block; margin: 0 12px 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .adm .tabs::before { content: 'Рецепция'; display: block; margin: 0 12px 8px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
   .adm .tabs button { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 12px; border-radius: 12px; font-size: 15px; text-align: left;
     transition: background .18s ease, color .18s ease; }
   .adm .tabs button b { width: 24px; height: 24px; margin: 0; } .adm .tabs button b::before { display: none; }
@@ -1479,6 +1495,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const hx = /^#?([0-9a-f]{6})$/i.exec(b.color || '');
     if (hx) document.documentElement.style.setProperty('--brand-rgb', [0, 2, 4].map((i) => parseInt(hx[1].slice(i, i + 2), 16)).join(', '));
     document.querySelector('meta[name=theme-color]').setAttribute('content', b.color);
+    try { if (adm) { tintSaved = null; tintApply(); } } catch (_) {}   // the admin open: it keeps its own color (try: adm is declared further down)
     document.title = `${b.name} — записване`;
     $('s-name').textContent = b.name;
     brandLogo($('logo'));
@@ -3698,14 +3715,16 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       document.body.appendChild(root);
     }
     root.innerHTML = `<div class="adm-top"><div class="wrap"><div class="logo" style="width:36px;height:36px;border-radius:10px;font-size:16px" id="a-logo"></div>
-      <h2>${esc(cfg.brand.name)} · admin</h2><button class="btn mini sec" id="a-out">Изход</button></div></div>
+      <h2>${esc(cfg.brand.name)} · admin</h2><button class="adm-tint" id="a-tint" type="button" aria-label="Цвят на админ панела" title="Цвят на админ панела"><i></i></button><button class="btn mini sec" id="a-out">Изход</button></div></div>
       <div class="wrap" id="a-body"><p class="muted">Зареждане…</p></div>
       <nav class="tabs"><button data-tab="today"><b>${ic('cal')}</b>График</button><button data-tab="pos"><b>${ic('till')}</b>Каса</button><button data-tab="clients"><b>${ic('users')}</b>Клиенти</button>
-      <button data-tab="cards"><b>${ic('card')}</b>Карти</button><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="growth"><b>${ic('chart')}</b>Растеж</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
+      <button data-tab="cards"><b>${ic('card')}</b>Карти</button><span class="tab-h">Клиенти и растеж</span><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="growth"><b>${ic('chart')}</b>Растеж</button><span class="tab-h">Студио</span><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
     brandLogo($('a-logo'));
     root.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
     $('a-out').onclick = closeAdmin;
+    $('a-tint').onclick = tintSheet;
+    tintApply();
     root.querySelector('.tabs').onclick = (e) => {
       if (e.target.closest('[data-tab]')) haptic();
       const b = e.target.closest('[data-tab]');
@@ -3719,7 +3738,40 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     adm.state = st.d;
     renderAdmin();
   }
+  /* the admin's own color (this device): calm, not the studio's brand by default — the clients' page keeps the brand */
+  const TINTS = [['sky', 'Небесно синьо', '#1677b8'], ['teal', 'Морско синьо', '#0e7f80'], ['sage', 'Зелено', '#2f7d52'], ['graphite', 'Графит', '#475569'], ['brand', 'Цветът на студиото', '']];
+  const tintKey = () => { try { return localStorage.getItem('xb-adm-tint') || 'sky'; } catch (_) { return 'sky'; } };
+  let tintSaved = null;
+  function tintApply() {
+    const st = document.documentElement.style;
+    if (!tintSaved) tintSaved = { b: st.getPropertyValue('--brand'), r: st.getPropertyValue('--brand-rgb') };
+    const t = TINTS.find((x) => x[0] === tintKey()) || TINTS[0];
+    const c = t[2] || (cfg && cfg.brand.color) || tintSaved.b;
+    st.setProperty('--brand', c);
+    const hx = /^#?([0-9a-f]{6})$/i.exec(c || '');
+    if (hx) st.setProperty('--brand-rgb', [0, 2, 4].map((i) => parseInt(hx[1].slice(i, i + 2), 16)).join(', '));
+    const m = document.querySelector('meta[name=theme-color]'); if (m) m.setAttribute('content', c);
+  }
+  function tintRestore() {
+    if (!tintSaved) return;
+    const st = document.documentElement.style;
+    st.setProperty('--brand', tintSaved.b); st.setProperty('--brand-rgb', tintSaved.r);
+    const m = document.querySelector('meta[name=theme-color]'); if (m && cfg) m.setAttribute('content', cfg.brand.color);
+    tintSaved = null;
+  }
+  function tintSheet() {
+    const cur = tintKey();
+    sheet(`<h3>Цвят на админ панела</h3><p class="small muted">Само за админа на това устройство. Клиентите виждат цвета на студиото.</p>
+      <div class="tint-list">${TINTS.map(([k, n, c]) => `<button type="button" class="tint" data-tint="${k}" aria-pressed="${k === cur}"><i style="background:${c || esc(cfg.brand.color)}"></i><span>${n}</span>${k === cur ? ic('check') : ''}</button>`).join('')}</div>
+      <div class="acts"><button class="btn quiet" data-close>Затвори</button></div>`, (e) => {
+      const b = e.target.closest('[data-tint]'); if (!b) return;
+      try { localStorage.setItem('xb-adm-tint', b.dataset.tint); } catch (_) {}
+      tintApply(); haptic();
+      document.querySelectorAll('.sheet [data-tint]').forEach((x) => { const on = x === b; x.setAttribute('aria-pressed', on); const ck = x.querySelector('.i'); if (ck && !on) ck.remove(); if (on && !ck) x.insertAdjacentHTML('beforeend', ic('check')); });
+    });
+  }
   function closeAdmin() {
+    tintRestore();
     const root = $('adm');
     if (root) root.classList.add('hidden');
     document.body.style.overflow = '';
@@ -4426,13 +4478,14 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <b>${esc(x.name)}</b><span class="pt-p">${pm(x.price)}</span>${x.kind === 'good' ? `<small class="${x.low ? 'low' : ''}">${x.stock} бр.</small>` : ''}</button>`).join('')
         : `<p class="small muted">${all.length ? 'Няма такъв артикул.' : 'Още няма стоки и услуги. Добавете ги от „Стоки“ — картите идват от „Настройки → Карти“.'}</p>`;
     };
-    el.innerHTML = `<div class="pos-who" id="pos-who"></div>
+    el.innerHTML = `<div class="pos-grid"><div class="pos-main"><div class="pos-who" id="pos-who"></div>
       <div class="pos-find"><span>${ic('search')}</span><input id="pos-q" placeholder="Търси или сканирай баркод" autocomplete="off" enterkeyhint="go" value="${esc(adm.posQ || '')}"></div>
       <div class="xchips pos-grps">${[['all', 'Всички'], ...(p.cards.length ? [['card', 'Карти']] : []), ...((p.services || []).length || p.products.some((x) => x.kind === 'service' && x.active) ? [['service', 'Услуги']] : []), ...groups.map((g) => [g, g])]
         .map(([k, n]) => `<button type="button" class="xchip" data-grp="${esc(k)}" aria-pressed="${adm.posGrp === k}">${esc(n)}</button>`).join('')}</div>
       <div class="pos-tiles" id="pos-tiles">${tiles()}</div>
-      <div class="pos-bar" id="pos-bar"></div>`;
+      <div class="pos-bar" id="pos-bar"></div></div><aside class="pos-side" id="pos-side" aria-label="Кошница"></aside></div>`;
     posWho(); posBar();
+    if (matchMedia('(min-width: 1024px)').matches && !APP) setTimeout(() => { const i = $('pos-q'); if (i && !document.querySelector('.sheet')) i.focus(); }, 50);   // the reception's PC: the scanner types straight in
     const q = $('pos-q');
     q.oninput = () => { adm.posQ = q.value; $('pos-tiles').innerHTML = tiles(); };
     q.onkeydown = (e) => {   // a scanner types the code and Enter: the product into the basket
@@ -4444,6 +4497,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     el.onclick = (e) => {
       const a = e.target.closest('[data-add]'); if (a) { const [k, ...id] = a.dataset.add.split(':'); posAdd(k, id.join(':')); if (k === 'visit') posWho(); a.classList.remove('pop'); void a.offsetWidth; a.classList.add('pop'); return; }
       const g = e.target.closest('[data-grp]'); if (g) { adm.posGrp = g.dataset.grp; el.querySelectorAll('[data-grp]').forEach((b) => b.setAttribute('aria-pressed', b === g)); $('pos-tiles').innerHTML = tiles(); return; }
+      const sr = e.target.closest('[data-srm]'); if (sr) { adm.basket.splice(Number(sr.dataset.srm), 1); posBar(); posWho(); return; }
       if (e.target.closest('[data-pgo=who]')) { posWhoSheet(); return; }
       if (e.target.closest('[data-pgo=nowho]')) { adm.posWho = null; posWho(); return; }
       if (e.target.closest('[data-pgo=pay]')) { if (posOp()) posPay(); else posOpSheet(() => posPay()); }
@@ -4466,6 +4520,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function posBar() {
     const b = $('pos-bar'); if (!b) return;
     const n = adm.basket.reduce((a, l) => a + l.qty, 0);
+    const side = $('pos-side');   // desktop: the basket always in view, beside the tiles
+    if (side) side.innerHTML = `<h4>Кошница</h4>${n ? adm.basket.map((l, i) => `<div class="ps-l"><span>${esc(l.name)}<small>${l.qty} × ${pm(l.price)}${l.price < l.list ? ' · отстъпка' : ''}</small></span><b>${pm(l.qty * l.price)}</b>
+        <button type="button" class="pb-x" data-srm="${i}" aria-label="махни">${ic('x')}</button></div>`).join('') + `<div class="pos-total"><span>Общо</span><b>${pm(basketTotal())}</b></div>
+        <button class="btn" data-pgo="pay">${ic('card')}Плащане</button>` : '<p class="empty">Изберете артикул вляво или сканирайте баркод.</p>'}`;
     b.classList.toggle('on', n > 0);
     b.innerHTML = n ? `<div><b>${pm(basketTotal())}</b><small>${n} ${n === 1 ? 'артикул' : 'артикула'}</small></div><button class="btn" data-pgo="pay">${ic('card')}Плащане</button>` : '';
   }
