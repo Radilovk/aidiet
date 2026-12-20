@@ -4560,7 +4560,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const f = of && fpNo(of);
       if (!f || !f.n) return { ok: false, msg: 'Продажбата няма фискален бон — сторно бон не се печата.' };
       d = await fpCall(`/printers/${id}/reversalreceipt`, { ...fpBody(s), uniqueSaleNumber: of.unp, receiptNumber: f.n, receiptDateTime: f.at, fiscalMemorySerialNumber: f.fm, reason: 'refund' });
-    } else d = await fpCall(`/printers/${id}/receipt`, fpBody(s));
+    } else d = await fpCall(`/printers/${id}/receipt`, fpBody(s), s.card ? 180000 : 45000);   // a card: the terminal paired with the device waits for the client
     const ok = !!(d && d.ok);
     await aapi('POST', 'admin/pos/fiscal', ok ? { id: s.id, ok: true, no: d.receiptNumber, at: d.receiptDateTime, fm: d.fiscalMemorySerialNumber } : { id: s.id, ok: false });
     adm.posAt = 0;
@@ -4569,7 +4569,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /** the status line under a sale: printing → № … or the error with „Печатай пак“ */
   async function fpRun(s, of, el) {
     if (!el) return;
-    el.className = 'fp-st'; el.innerHTML = `${ic('doc')}<span>Печата се ${s.kind === 'storno' ? 'сторно бон' : 'фискален бон'}…</span>`;
+    el.className = 'fp-st'; el.innerHTML = `${ic('doc')}<span>${s.kind !== 'storno' && s.card ? 'Клиентът да плати с картата на терминала…' : `Печата се ${s.kind === 'storno' ? 'сторно бон' : 'фискален бон'}…`}</span>`;
     const r = await fpPrint(s, of);
     if (!el.isConnected) return;
     el.className = 'fp-st ' + (r.ok ? 'ok' : 'bad');
