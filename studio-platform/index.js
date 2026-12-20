@@ -1304,20 +1304,25 @@ async function handleVerifyFinish(env, studio, b) {
 }
 
 /* ── admin (7 taps on the logo → the 5-digit code) ── */
+/* the staff (a 4-digit code, set by the owner in Настройки): only the schedule. Their sessions are in admin_sessions too,
+   as '<studio>:staff' — no new column; an owner's session is never a staff one. */
+const STAFF_ALLOWED = new Set(['GET state', 'GET bookings', 'GET activity', 'POST booking', 'POST book']);
 async function adminStudio(env, request, studio) {
   const token = String(request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
   if (!/^[0-9a-f]{48}$/.test(token)) return false;
   const s = await env.STUDIO_DB.prepare('SELECT studio_id, expires_ms FROM admin_sessions WHERE token_hash = ?').bind(await sha256(token)).first();
-  return Boolean(s && s.studio_id === studio.id && s.expires_ms > Date.now());
+  if (!s || s.expires_ms <= Date.now()) return false;
+  return s.studio_id === studio.id ? 'admin' : s.studio_id === `${studio.id}:staff` ? 'staff' : false;
 }
 
 async function handleLogin(env, studio, b) {
   const pin = String(b.pin || '');
-  if (!/^\d{5}$/.test(pin)) return err('pin');
+  const staff = /^\d{4}$/.test(pin);   // the staff's code: 4 digits, only where the owner set one
+  if (!staff && !/^\d{5}$/.test(pin)) return err('pin');
   const failKey = `studio:pinfail:${studio.id}`;
   const fails = env.page_content ? Number((await env.page_content.get(failKey)) || 0) : 0;
   if (fails >= 5) return err('locked', 429);   // 5 wrong codes: 15 minutes for everybody
-  if (!(await pinOk(pin, studio.pinHash))) {
+  if (!(staff ? Boolean(studio.secrets.staffPinHash) && (await pinOk(pin, studio.secrets.staffPinHash)) : await pinOk(pin, studio.pinHash))) {
     if (env.page_content) await env.page_content.put(failKey, String(fails + 1), { expirationTtl: 900 });
     return err('pin', 401);
   }
@@ -1325,12 +1330,13 @@ async function handleLogin(env, studio, b) {
   const token = randomToken();
   await env.STUDIO_DB.batch([
     env.STUDIO_DB.prepare('DELETE FROM admin_sessions WHERE expires_ms < ?').bind(Date.now()),
-    env.STUDIO_DB.prepare('INSERT INTO admin_sessions (token_hash, studio_id, expires_ms) VALUES (?, ?, ?)').bind(await sha256(token), studio.id, Date.now() + ADMIN_SESSION_MS),
+    env.STUDIO_DB.prepare('INSERT INTO admin_sessions (token_hash, studio_id, expires_ms) VALUES (?, ?, ?)').bind(await sha256(token), staff ? `${studio.id}:staff` : studio.id, Date.now() + ADMIN_SESSION_MS),
   ]);
-  return json({ token, expires: Date.now() + ADMIN_SESSION_MS });
+  return json({ token, expires: Date.now() + ADMIN_SESSION_MS, role: staff ? 'staff' : 'admin' });
 }
 
-async function adminState(env, studio) {
+async function adminState(env, studio, role = 'admin') {
+  if (role === 'staff') return json({ role, settings: studio.settings, version: studio.version, stripe: { set: hasStripe(studio) }, google: { calendarError: 'none' }, codes: [] });
   const codes = (await env.STUDIO_DB.prepare('SELECT * FROM codes WHERE studio_id = ? ORDER BY created_at DESC LIMIT 200').bind(studio.id).all()).results || [];
   const cal = studio.settings.google.calendarId;
   return json({
@@ -1339,6 +1345,8 @@ async function adminState(env, studio) {
     stripe: { set: hasStripe(studio), pk: studio.secrets.pk || '' },
     google: { serviceAccount: serviceAccountEmail(env), calendarError: cal ? await checkCalendar(env, cal) : 'none' },
     codes,
+    staffPin: Boolean(studio.secrets.staffPinHash),
+    role,
   });
 }
 
@@ -1492,15 +1500,27 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
   if (path === 'stripe') {
     const pk = String(b.publishableKey || '').trim();
     const sk = String(b.secretKey || '').trim();
-    let secrets = {};
+    let secrets = studio.secrets.staffPinHash ? { staffPinHash: studio.secrets.staffPinHash } : {};   // the staff's code stays
     if (pk || sk) {
       if (!/^pk_(live|test)_\w+$/.test(pk) || !/^(sk|rk)_(live|test)_\w+$/.test(sk) || pk.split('_')[1] !== sk.split('_')[1]) return err('stripe_keys');
-      try { secrets = { pk, sk: await seal(env, sk) }; } catch (e) { return err('no_secret_key', 503); }
+      try { secrets = { ...secrets, pk, sk: await seal(env, sk) }; } catch (e) { return err('no_secret_key', 503); }
       try { await stripe(env, { secrets }, 'GET', 'customers', { limit: 1 }); } catch (e) { return err('stripe_refused'); }
     }
     await env.STUDIO_DB.prepare('UPDATE studios SET secrets = ?, version = version + 1 WHERE id = ?').bind(JSON.stringify(secrets), studio.id).run();
     studioMemo.delete(studio.id);
     return json({ ok: true, set: Boolean(pk) });
+  }
+  if (path === 'staff-pin') {   // { pin: 4 digits | '' } — the staff's code (only the schedule); a new one signs the staff out
+    const pin = String(b.pin || '');
+    if (pin && !/^\d{4}$/.test(pin)) return err('pin');
+    const secrets = { ...studio.secrets };
+    if (pin) secrets.staffPinHash = await pinHash(pin); else delete secrets.staffPinHash;
+    await env.STUDIO_DB.batch([
+      env.STUDIO_DB.prepare('UPDATE studios SET secrets = ? WHERE id = ?').bind(JSON.stringify(secrets), studio.id),
+      env.STUDIO_DB.prepare('DELETE FROM admin_sessions WHERE studio_id = ?').bind(`${studio.id}:staff`),
+    ]);
+    studioMemo.delete(studio.id);
+    return json({ ok: true, staffPin: Boolean(pin) });
   }
   if (path === 'pin') {
     if (!/^\d{5}$/.test(String(b.newPin || '')) || !(await pinOk(String(b.pin || ''), studio.pinHash))) return err('pin');
@@ -1848,7 +1868,12 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
     if (path.startsWith('admin/')) {
       const sub = path.slice(6);
       if (sub === 'login' && request.method === 'POST') return (await limit('STUDIO_LOGIN')) || (await handleLogin(env, studio, body));
-      if (!(await adminStudio(env, request, studio))) return err('unauthorized', 401);
+      const role = await adminStudio(env, request, studio);
+      if (!role) return err('unauthorized', 401);
+      if (role === 'staff') {
+        if (!STAFF_ALLOWED.has(`${request.method} ${sub}`) || (sub === 'booking' && !['cancel', 'noshow', 'restore'].includes(body && body.action))) return err('staff', 403);
+        if (sub === 'state') return await adminState(env, studio, 'staff');
+      }
       if (sub === 'growth' && request.method === 'GET') return json(await adminGrowth(env, studio));
       if (sub === 'usage' && request.method === 'GET') return json(await adminUsage(env, studio, url));
       if (sub === 'ai-text' && request.method === 'POST') return (await limit('STUDIO_AI')) || (await handleAiText(studio, body));
