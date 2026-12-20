@@ -4373,11 +4373,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       .map(([k, n]) => `<button type="button" class="chip${adm.uRange === k ? ' on' : ''}" data-urange="${k}">${n}</button>`).join('');
     const head = `<div class="g-hero"><h3>Отчет</h3><p class="small muted">Какво е правено на машината и в очилата спрямо запазените часове. Записите идват от таблета веднъж на ден и не могат да се променят.</p></div><div class="u-chips">${chips}</div>`;
     if (u.off) {
-      body.innerHTML = head + `<div class="card"><p>${u.off === 'xems' ? 'Отчетът се включва, когато студиото има XEMS таблет: Настройки → XEMS код на студиото.' : 'Отчетът още не е включен за това студио. Свържете се с XEMS.'}</p></div>`;
+      body.innerHTML = head + `<div class="card"><p>${u.off === 'xems' ? 'Отчетът се включва, когато студиото има XEMS таблет: Настройки → XEMS код.' : 'Въведете кода за отчета, който ви даде XEMS: Настройки → Код за отчета.'}</p></div>`;
       body.onclick = null; return;
     }
     if (u.error) {
-      body.innerHTML = head + `<div class="card"><p class="err">${u.error === 'studio' ? 'XEMS не познава кода на студиото. Проверете го в Настройки.' : 'XEMS сървърът не отговори. Опитайте пак след малко.'}</p></div>`;
+      body.innerHTML = head + `<div class="card"><p class="err">${u.error === 'studio' ? 'XEMS не познава кода на студиото. Проверете го в Настройки.' : u.error === 'key' ? 'Кодът за отчета не е верен. Проверете го в Настройки.' : u.error === 'locked' ? 'Твърде много грешни опити — отчетът е заключен за час.' : 'XEMS сървърът не отговори. Опитайте пак след малко.'}</p></div>`;
       body.onclick = (e) => { const c = e.target.closest('[data-urange]'); if (c) { haptic(); admUsage(c.dataset.urange); } };
       return;
     }
@@ -5075,6 +5075,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Активност за треньора<small class="muted" style="display:block">В приложението за Android клиентът може да свърже Health Connect: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
         <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
         <label class="f">XEMS код (цели, план и хранене от XEMS; празно — изключено)<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
+        <label class="f">Код за отчета (от XEMS — 8 знака; отваря раздел „Отчет“)<input id="t-xemskey" value="${esc(s.xemsKey || '')}" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="напр. K7P2M9XQ"></label>
       </div></details>
       <h4 class="adm-grp">Връзки и сигурност</h4>
       <details class="sec"><summary>Google Calendar ${g.calendarError ? (g.calendarError === 'none' ? '' : '!') : '✓'}</summary><div>
@@ -5248,6 +5249,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
           viber: $('so-vb').value.trim(), whatsapp: $('so-wa').value.trim(), telegram: $('so-tg').value.trim().replace(/^(https?:\/\/)?(t\.me\/|telegram\.me\/)?@?/i, '').replace(/[/?].*$/, '') },
         banners: [...body.querySelectorAll('#bn-list .bn-ed')].map((r) => ({ id: r.dataset.id, v: Number(r.dataset.v), link: r.querySelector('select').value })),
         xems: $('t-xems').value.trim().toLowerCase(),
+        xemsKey: $('t-xemskey').value.trim().toUpperCase(),
         links: [...body.querySelectorAll('#lk-list .lk-ed')].map((r) => ({ title: r.querySelector('[data-f=t]').value.trim(), url: socUrl(r.querySelector('[data-f=u]').value, '') })).filter((l) => l.title && l.url),
         google: { calendarId: $('g-id').value.trim() },
         pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, activity: $('s-act').checked,

@@ -1,7 +1,7 @@
 /* The machine's use vs the booked hours (admin → Отчет). The studio's XEMS tablet (marked "Отчетен" in the XEMS
    admin) sends every procedure once a day to the XEMS server; its VR headsets send their games by themselves. This
-   reads that log for the studio (studio.settings.xems = its XEMS code, server-to-server with STUDIO_USAGE_KEY — a
-   secret this worker and the XEMS worker both hold) and matches it with the bookings: each booked hour with the
+   reads that log for the studio (studio.settings.xems = its XEMS code + settings.xemsKey = the report code the XEMS
+   admin shows for it, typed once in Настройки — no secret in any worker) and matches it with the bookings: each booked hour with the
    procedure run around it, procedures with no booking, bookings with no procedure. Read only — the log is append-only
    on the XEMS server; nothing here can change it. One request per opening (cached 5 min in the admin). */
 import { XEMS_API } from './activity.js';
@@ -46,10 +46,10 @@ export function reconcile(bookings, procs) {
 }
 
 /** The XEMS log for these local days (the request is a day wider each side: XEMS days are UTC). */
-export async function fetchUsage(env, code, fromYmd, toYmd, fetchFn = fetch) {
+export async function fetchUsage(key, code, fromYmd, toYmd, fetchFn = fetch) {
   const q = new URLSearchParams({ studio: code, from: shift(fromYmd, -1), to: shift(toYmd, 1) });
-  const res = await fetchFn(`${XEMS_API}/v1/usage/studio?${q}`, { headers: { Authorization: `Bearer ${env.STUDIO_USAGE_KEY}` } });
-  if (!res.ok) return { error: res.status === 401 ? 'key' : res.status === 404 ? 'studio' : 'server' };
+  const res = await fetchFn(`${XEMS_API}/v1/usage/studio?${q}`, { headers: { Authorization: `Bearer ${key}` } });
+  if (!res.ok) return { error: res.status === 401 ? 'key' : res.status === 404 ? 'studio' : res.status === 429 ? 'locked' : 'server' };
   const j = await res.json();
   return { usage: Array.isArray(j.usage) ? j.usage : [], vr: Array.isArray(j.vr) ? j.vr : [] };
 }
@@ -62,7 +62,7 @@ const pickB = (b) => ({ id: b.id, start: b.start_ms, end: b.end_ms, name: b.name
 export async function adminUsage(env, studio, url, fetchFn = fetch) {
   const code = studio.settings.xems;
   if (!code) return { off: 'xems' };
-  if (!env.STUDIO_USAGE_KEY) return { off: 'key' };
+  if (!studio.settings.xemsKey) return { off: 'key' };
   const tz = studio.settings.timezone;
   let to = url.searchParams.get('to');
   let from = url.searchParams.get('from');
@@ -73,7 +73,7 @@ export async function adminUsage(env, studio, url, fetchFn = fetch) {
   const a = zonedMs(from, '00:00', tz);
   const z = zonedMs(shift(to, 1), '00:00', tz);
   const [log, bk] = await Promise.all([
-    fetchUsage(env, code, from, to, fetchFn),
+    fetchUsage(studio.settings.xemsKey, code, from, to, fetchFn),
     env.STUDIO_DB.prepare(
       "SELECT id, start_ms, end_ms, status, name FROM bookings WHERE studio_id = ? AND status != 'canceled' AND start_ms >= ? AND start_ms < ? ORDER BY start_ms LIMIT 3000",
     ).bind(studio.id, a, Math.min(z, Date.now() + 60000)).all(),

@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS = {
   acuityCalendar: '',                           // its Acuity calendar id ('' = XBODY Burgas, 4715375); stored also as acuity: { calendar, type }
   acuityType: '',                               // its Acuity appointment type id ('' = the calendar's own, see the worker)
   xems: '',                                     // the studio's XEMS code (Моят прогрес, Хранене, Профил за тренировките); '' = off
+  xemsKey: '',                                  // the report code from the XEMS admin (admin → Отчет); never sent to clients
   links: [],                                    // up to 3 pages under „Информация“ at the foot of the page (e.g. Чести въпроси, Ефекти): { title, url }
   social: { web: '', facebook: '', instagram: '', viber: '', whatsapp: '', telegram: '' }, // the icons under the studio's name ('' = none)
   banners: [],                                  // up to 3 pictures at the top of the page (2:1), they slide: { id, v, link } — link '' | 'svc:<id>' | 'offers'
@@ -203,6 +204,7 @@ export function normalizeSettings(raw) {
     acuityCalendar: digits(s.acuity && typeof s.acuity === 'object' ? s.acuity.calendar : s.acuityCalendar),
     acuityType: digits(s.acuity && typeof s.acuity === 'object' ? s.acuity.type : s.acuityType),
     xems: /^[a-z0-9][a-z0-9-]{3,23}$/.test(String(s.xems || '')) ? String(s.xems) : '',
+    xemsKey: /^[2-9A-HJ-NP-Z]{8}$/.test(String(s.xemsKey || '').trim().toUpperCase()) ? String(s.xemsKey).trim().toUpperCase() : '',
     links: (Array.isArray(s.links) ? s.links : []).map((l) => ({ title: str(l && l.title, 30), url: str(l && l.url, 500) }))
       .filter((l) => l.title && /^https:\/\//.test(l.url)).slice(0, 3),
     social: socialOf(s.social),
@@ -229,7 +231,7 @@ export function normalizeSettings(raw) {
 
 /** what the client's app may see (no calendar id) */
 export function publicSettings(st, version, hasStripe, now = Date.now()) {
-  const { google, notice, ...rest } = st;
+  const { google, notice, xemsKey, ...rest } = st;   // the report code stays with the admin
   const live = notice.text && (!notice.until || notice.until > now);   // an ended message is not sent
   rest.calendars = st.calendars.map(({ id, name }) => ({ id, name }));   // their Google ids stay with the studio
   rest.cards = st.cards.filter((c) => c.active);

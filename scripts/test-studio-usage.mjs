@@ -27,22 +27,23 @@ assert.equal(r.matched.length, 0);
 // adminUsage end to end with a fake XEMS + D1
 const rows = [b('a', 0), b('c', 4)];
 const env = {
-  STUDIO_USAGE_KEY: 'k'.repeat(32),
   STUDIO_DB: { prepare: () => ({ bind: () => ({ all: async () => ({ results: rows }) }) }) },
 };
-const studio = { id: 's1', settings: { xems: 'ergoline', timezone: 'Europe/Sofia' } };
+const studio = { id: 's1', settings: { xems: 'ergoline', xemsKey: 'K7P2M9XQ', timezone: 'Europe/Sofia' } };
 let asked = null;
 const fetchFn = async (u, o) => { asked = { u, o }; return { ok: true, json: async () => ({ ok: true, usage: [p(0), p(8)], vr: [{ id: T, end_ms: T + 600000, pkg: 'a.b', label: 'Beat Saber' }] }) }; };
 const out = await adminUsage(env, studio, new URL('https://x/?from=2026-12-15&to=2026-12-15'), fetchFn);
 assert.ok(asked.u.includes('/v1/usage/studio?studio=ergoline&from=2026-12-14&to=2026-12-16'));
-assert.equal(asked.o.headers.Authorization, 'Bearer ' + 'k'.repeat(32));
+assert.equal(asked.o.headers.Authorization, 'Bearer K7P2M9XQ');
 assert.equal(out.totals.done, 1);
 assert.equal(out.totals.missing, 1);
 assert.equal(out.totals.extra, 1);
 assert.equal(out.games[0].name, 'Beat Saber');
 assert.equal(out.games[0].secs, 600);
 assert.deepEqual(await adminUsage({ ...env }, { id: 's', settings: { xems: '' } }, new URL('https://x/')), { off: 'xems' });
-assert.deepEqual(await adminUsage({ STUDIO_DB: env.STUDIO_DB }, studio, new URL('https://x/')), { off: 'key' });
+assert.deepEqual(await adminUsage(env, { id: 's', settings: { xems: 'ergoline', xemsKey: '' } }, new URL('https://x/')), { off: 'key' });
 const bad = await adminUsage(env, studio, new URL('https://x/'), async () => ({ ok: false, status: 401 }));
 assert.equal(bad.error, 'key');
+const locked = await adminUsage(env, studio, new URL('https://x/'), async () => ({ ok: false, status: 429 }));
+assert.equal(locked.error, 'locked');
 console.log('OK studio usage');
