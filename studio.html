@@ -1102,6 +1102,7 @@ button.bnr-it { cursor: pointer; }
 .svl-t b { display: block; font-size: 16px; } .svl-t small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); line-height: 1.35; }
 .svl-t em { display: block; margin-top: 4px; font-style: normal; font-size: 13px; font-weight: 600; }
 .fp-st { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; }
+.pos-staff { margin: 10px 0 0; }
 .fp-l { margin: 14px 0 6px; font-size: 13px; font-weight: 600; } .fp-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .fp-c .xchip { display: inline-flex; align-items: center; gap: 6px; } .fp-c .xchip .i { width: 16px; height: 16px; }
 .fp-st .i { width: 18px; height: 18px; flex: none; } .fp-st span { flex: 1; min-width: 160px; } .fp-st.ok { color: var(--ok); } .fp-st.bad { color: var(--bad); } .fp-st .btn { margin: 0; }
@@ -4548,7 +4549,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     } catch (_) { return { ok: false, offline: true, messages: [{ type: 'error', text: 'Няма връзка с програмата за касовия апарат (ErpNet.FP) на този компютър.' }] }; }
     finally { clearTimeout(t); }
   }
-  const fpMsg = (d) => ((d && d.messages) || []).filter((m) => m.type === 'error').map((m) => m.text).join(' · ') || 'Апаратът не отговори.';
+  /* the bank's terminal paired with the device (Datecs: a card payment, PaidMode 'C', goes through it by itself): its codes in words */
+  const FP_PP = { '-111555': 'Няма връзка с терминала.', '-111557': 'Терминалът не е сдвоен с касовия апарат.', '-111558': 'Връзката с терминала прекъсна — опитайте пак.',
+    '-111560': 'Плащането може да е минало на терминала, а бонът — не. Проверете бележката от терминала, преди да опитате пак.' };
+  const fpPP = (t) => { const m = String(t || '').match(/-1115\d\d/); return m && FP_PP[m[0]]; };
+  const fpMsg = (d) => { const t = ((d && d.messages) || []).filter((m) => m.type === 'error').map((m) => m.text).join(' · ') + ' ' + ((d && d.rawResponse) || '');
+    return fpPP(t) || t.trim() || 'Апаратът не отговори.'; };
   const fpBody = (s) => { const c = fpCfg(); return { operator: String(c.op || '1'), operatorPassword: String(c.pass || '0000'), uniqueSaleNumber: s.unp,
     items: s.items.map((it) => ({ text: String(it.name).slice(0, 32), quantity: it.qty, unitPrice: r2(it.price), taxGroup: FP_TAX[c.vatAll] || FP_TAX[it.vat] || 2 })),
     payments: [...(s.cash ? [{ amount: r2(Math.abs(s.cash)), paymentType: 'cash' }] : []), ...(s.card ? [{ amount: r2(Math.abs(s.card)), paymentType: 'card' }] : [])] }; };
@@ -4560,7 +4566,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const f = of && fpNo(of);
       if (!f || !f.n) return { ok: false, msg: 'Продажбата няма фискален бон — сторно бон не се печата.' };
       d = await fpCall(`/printers/${id}/reversalreceipt`, { ...fpBody(s), uniqueSaleNumber: of.unp, receiptNumber: f.n, receiptDateTime: f.at, fiscalMemorySerialNumber: f.fm, reason: 'refund' });
-    } else d = await fpCall(`/printers/${id}/receipt`, fpBody(s));
+    } else d = await fpCall(`/printers/${id}/receipt`, fpBody(s), s.card ? 180000 : 45000);   // a card: the terminal paired with the device waits for the client
     const ok = !!(d && d.ok);
     await aapi('POST', 'admin/pos/fiscal', ok ? { id: s.id, ok: true, no: d.receiptNumber, at: d.receiptDateTime, fm: d.fiscalMemorySerialNumber } : { id: s.id, ok: false });
     adm.posAt = 0;
@@ -4569,7 +4575,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /** the status line under a sale: printing → № … or the error with „Печатай пак“ */
   async function fpRun(s, of, el) {
     if (!el) return;
-    el.className = 'fp-st'; el.innerHTML = `${ic('doc')}<span>Печата се ${s.kind === 'storno' ? 'сторно бон' : 'фискален бон'}…</span>`;
+    el.className = 'fp-st'; el.innerHTML = `${ic('doc')}<span>${s.kind !== 'storno' && s.card ? 'Клиентът да плати с картата на терминала…' : `Печата се ${s.kind === 'storno' ? 'сторно бон' : 'фискален бон'}…`}</span>`;
     const r = await fpPrint(s, of);
     if (!el.isConnected) return;
     el.className = 'fp-st ' + (r.ok ? 'ok' : 'bad');
@@ -4587,7 +4593,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <button type="button" class="xchip" data-fp="find">${ic('search')}Намери</button></div>
       <div class="fp-2"><label class="f">Оператор №<input id="fp-op" inputmode="numeric" value="${esc(c.op)}"></label><label class="f">Парола<input id="fp-pass" inputmode="numeric" value="${esc(c.pass)}"></label></div>
       <label class="f">ДДС група<select id="fp-vat"><option value="">По артикула (услугите — Б, 20 %)</option><option value="А"${c.vatAll === 'А' ? ' selected' : ''}>Всичко в А — без регистрация по ДДС</option></select></label>
-      <div class="fp-l">Апаратът</div><div class="xchips fp-c"><button type="button" class="xchip" data-fp="test">${ic('check')}Проба</button><button type="button" class="xchip" data-fp="x">${ic('doc')}X отчет</button><button type="button" class="xchip" data-fp="z">${ic('doc')}Z отчет</button></div>
+      <div class="fp-l">Апаратът</div><div class="xchips fp-c"><button type="button" class="xchip" data-fp="test">${ic('check')}Проба</button><button type="button" class="xchip" data-fp="pp">${ic('check')}Терминал</button><button type="button" class="xchip" data-fp="x">${ic('doc')}X отчет</button><button type="button" class="xchip" data-fp="z">${ic('doc')}Z отчет</button></div>
       <p class="fp-st" id="fp-msg" hidden></p>
       <div class="acts"><button class="btn" data-fp="save">Запази</button><button class="btn quiet" data-close>Затвори</button></div>`;
     const read = () => { c.on = $('fp-on').checked; c.url = $('fp-url').value.trim() || 'http://localhost:8001'; c.op = $('fp-op').value.trim() || '1'; c.pass = $('fp-pass').value.trim(); c.vatAll = $('fp-vat').value; };
@@ -4613,6 +4619,14 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (!c.id) { b.disabled = false; say(false, 'Първо изберете апарата („Намери“).'); return; }
       if (k === 'z' && !confirm('Z отчетът приключва деня в касовия апарат. Да го пусна ли?')) { b.disabled = false; return; }
       const op = { operator: String(c.op || '1'), operatorPassword: String(c.pass || '0000') };
+      if (k === 'pp') {   // Datecs command 55, option 9: „test the link to the pinpad“
+        const d = await fpCall(`/printers/${encodeURIComponent(c.id)}/rawrequest`, { rawRequest: '79\t' }, 60000);
+        b.disabled = false;
+        const raw = String((d && d.rawResponse) || '');
+        if (d && d.ok && /^P/.test(raw)) say(true, 'Терминалът е свързан. При плащане с карта сумата излиза на него сама.');
+        else say(false, fpPP(raw) || fpMsg(d));
+        return;
+      }
       const d = k === 'test' ? await fpCall(`/printers/${encodeURIComponent(c.id)}/status`, null, 20000)
         : await fpCall(`/printers/${encodeURIComponent(c.id)}/${k === 'x' ? 'xreport' : 'zreport'}`, op, 90000);
       b.disabled = false;
@@ -4806,7 +4820,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   /* the basket and the payment: quantities, a lower price (a discount), cash with the change, card, or both */
   function posPay() {
-    const d = { how: 'cash', given: '', split: '' };
+    const d = { how: 'cash', given: '', split: '', staff: '' };
     const linesHtml = () => adm.basket.map((l, i) => `<div class="pb-l"><div class="pb-n"><b>${esc(l.name)}</b>${l.price < l.list ? `<small class="muted"><s>${pm(l.list)}</s> −${Math.round((1 - l.price / l.list) * 100)}%</small>` : ''}</div>
       ${l.kind === 'card' || l.kind === 'visit' ? '<span class="pb-q">1</span>' : `<div class="pb-q"><button type="button" data-q="${i}:-1" aria-label="по-малко">${ic('minus')}</button><span>${l.qty}</span><button type="button" data-q="${i}:1" aria-label="повече">${ic('plus')}</button></div>`}
       <input class="pb-p" type="number" inputmode="decimal" min="0" step="0.01" data-pr="${i}" value="${l.price}" aria-label="цена">
@@ -4814,10 +4828,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const payHtml = () => {
       const t = basketTotal(), g = Number(d.given) || 0, sp = r2(Math.min(t, Number(d.split) || 0));
       return `<div class="pos-total"><span>Общо</span><b>${pm(t)}</b></div>
-        <div class="seg" id="pp-how">${[['cash', 'В брой'], ['card', 'Карта'], ['split', 'Разделено']].map(([k, n]) => `<button type="button" data-how="${k}" aria-pressed="${d.how === k}">${n}</button>`).join('')}</div>
+        <div class="seg" id="pp-how">${[['cash', 'В брой'], ['card', 'Карта'], ['split', 'Разделено'], ...(adm.basket.some((l) => l.kind === 'card' || l.kind === 'visit') ? [] : [['staff', 'Персонал']])].map(([k, n]) => `<button type="button" data-how="${k}" aria-pressed="${d.how === k}">${n}</button>`).join('')}</div>
         ${d.how === 'cash' ? `<label class="f">Дадени<input id="pp-given" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(d.given)}" placeholder="${t}"></label>
           <div class="xchips">${[...new Set([t, ...[5, 10, 20, 50, 100].filter((x) => x > t).slice(0, 3)])].map((v) => `<button type="button" class="xchip" data-given="${v}">${pm(v)}</button>`).join('')}</div>
           <p class="pos-change">Ресто <b>${pm(g > t ? r2(g - t) : 0)}</b></p>`
+          : d.how === 'staff' ? `<label class="f">Служител<input id="pp-staff" value="${esc(d.staff || posOp())}" autocomplete="off"></label><p class="small muted">Към персонал — без плащане и без касов бон. Стоката се изписва.</p>`
           : d.how === 'split' ? `<label class="f">В брой<input id="pp-split" type="number" inputmode="decimal" min="0" step="0.01" value="${esc(d.split)}"></label><p class="pos-change">С карта <b>${pm(r2(t - sp))}</b></p>`
           : '<p class="small muted">Платете на терминала — после потвърдете тук.</p>'}`;
     };
@@ -4836,10 +4851,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (!posOp()) { posOpSheet(() => posPay()); return; }
       const t = basketTotal();
       if (d.how === 'cash' && d.given !== '' && Number(d.given) < t) { toast('Дадената сума е по-малка от общата.'); return; }
-      const cash = d.how === 'cash' ? t : d.how === 'card' ? 0 : r2(Math.min(t, Number(d.split) || 0));
+      const cash = d.how === 'cash' ? t : d.how === 'card' || d.how === 'staff' ? 0 : r2(Math.min(t, Number(d.split) || 0));
+      const staff = d.how === 'staff';
+      if (staff && !d.staff.trim() && !posOp()) { toast('Кой служител?'); return; }
       go.disabled = true;
       const r = await aapi('POST', 'admin/pos/sale', { items: adm.basket.map((l) => ({ kind: l.kind, ref: l.ref, qty: l.qty, price: l.price })),
-        cash, card: r2(t - cash), given: d.how === 'cash' ? Number(d.given) || t : cash, phone: w ? w.phone : '', name: w ? w.name : '', by: posOp(), dev: fpOn() ? String(fpCfg().id).toUpperCase() : '' });
+        ...(staff ? { pay: 'staff', staffName: d.staff.trim() || posOp() } : {}), cash, card: staff ? 0 : r2(t - cash), given: d.how === 'cash' ? Number(d.given) || t : cash, phone: w ? w.phone : '', name: w ? w.name : '', by: posOp(), dev: fpOn() ? String(fpCfg().id).toUpperCase() : '' });
       go.disabled = false;
       if (r.status !== 200) { posErr(r); return; }
       adm.basket = []; adm.posWho = null; if (w && w.isNew) adm.clients = null;
@@ -4850,22 +4867,24 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('pp-lines').addEventListener('change', (e) => { const i = e.target.dataset.pr; if (i == null) return; adm.basket[Number(i)].price = r2(Math.max(0, Number(e.target.value) || 0)); draw(); });
     $('pp-pay').addEventListener('input', (e) => {
       if (e.target.id === 'pp-given') { d.given = e.target.value; const t = basketTotal(), g = Number(d.given) || 0; $('pp-pay').querySelector('.pos-change b').textContent = pm(g > t ? r2(g - t) : 0); }
+      if (e.target.id === 'pp-staff') d.staff = e.target.value;
       if (e.target.id === 'pp-split') { d.split = e.target.value; $('pp-pay').querySelector('.pos-change b').textContent = pm(r2(basketTotal() - Math.min(basketTotal(), Number(d.split) || 0))); }
     });
   }
   function posDone(s) {
     haptic('success');
-    sheet(`<div class="pos-ok">${ic('check')}</div><h3 style="text-align:center">Платено · ${pm(s.total)}</h3>
+    const fp = fpOn() && s.terminal !== 'staff';   // „Персонал“: no receipt
+    sheet(`<div class="pos-ok">${ic('check')}</div><h3 style="text-align:center">${s.terminal === 'staff' ? 'Персонал' : 'Платено'} · ${pm(s.total)}</h3>
       ${s.change ? `<p class="pos-change big">Ресто <b>${pm(s.change)}</b></p>` : ''}
-      ${posReceipt(s)}${fpOn() ? '<p class="fp-st" id="fp-now"></p>' : ''}
+      ${posReceipt(s)}${fp ? '<p class="fp-st" id="fp-now"></p>' : ''}
       <div class="acts"><button class="btn" data-close>Нова продажба</button></div>`, () => {});
-    if (fpOn()) fpRun(s, null, $('fp-now'));
+    if (fp) fpRun(s, null, $('fp-now'));
     admPos();
   }
   function posReceipt(s) {
     return `<div class="pos-rc"><div class="small muted">№ ${s.no} · ${dOf(s.at)} ${hmOf(s.at)} · ${esc(s.by || '')}</div>
       ${s.items.map((it) => `<div><span>${esc(it.name)}${it.qty !== 1 ? ` × ${it.qty}` : ''}</span><b>${pm(it.price * it.qty * (s.kind === 'storno' ? -1 : 1))}</b></div>`).join('')}
-      <div class="t"><span>${s.cash && s.card ? `В брой ${pm(s.cash)} · карта ${pm(s.card)}` : s.card ? 'С карта' : 'В брой'}</span><b>${pm(s.total)}</b></div>
+      <div class="t"><span>${s.terminal === 'staff' ? 'Персонал' : s.cash && s.card ? `В брой ${pm(s.cash)} · карта ${pm(s.card)}` : s.card ? 'С карта' : 'В брой'}</span><b>${pm(s.total)}</b></div>
       ${s.name || s.phone ? `<div class="small muted">${esc(s.name || '')} ${esc(/^deleted:/.test(s.phone) ? '' : s.phone || '')}</div>` : ''}
       <div class="small muted">УНП ${esc(s.unp)}</div>${s.reason ? `<div class="small muted">Сторно: ${esc(s.reason)}</div>` : ''}</div>`;
   }
@@ -4964,7 +4983,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (r.status !== 200) { $('pr-out').innerHTML = '<p class="err">Не успях да заредя отчета.</p>'; return; }
     const x = r.d; adm.posRep = x;
     const pf = adm.posPf;
-    const sales = x.sales.filter((s) => pf === 'all' || (pf === 'cash' ? s.cash : s.card));
+    const sales = x.sales.filter((s) => pf === 'all' || (pf === 'staff' ? s.terminal === 'staff' : pf === 'cash' ? s.cash : s.card));
     x.byKind.visits = r2((x.byKind.visit || 0) + (x.byKind.svc || 0));   // a booked hour paid here + a walk-in visit
     const kinds = [['visits', 'Посещения', '#7cb342'], ['card', 'Карти', '#1e88e5'], ['good', 'Стоки', '#f4b400'], ['service', 'Други услуги', '#8e24aa'], ['fee', 'Такси', '#ef6c00']].filter(([k]) => x.byKind[k] > 0);
     const kSum = kinds.reduce((a, [k]) => a + x.byKind[k], 0);
@@ -4976,16 +4995,17 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       </div>
       ${kinds.length ? `<div class="g-bar" aria-hidden="true">${kinds.map(([k, , c]) => `<i style="flex:${x.byKind[k]};background:${c}"></i>`).join('')}</div>
         <div class="pos-kinds">${kinds.map(([k, n, c]) => `<span><i style="background:${c}"></i>${n} <b>${pm(x.byKind[k])}</b> <small class="muted">${Math.round((x.byKind[k] / kSum) * 100)}%</small></span>`).join('')}</div>` : ''}
+      ${x.staffCount ? `<div class="pos-tbl pos-staff"><div><span>Персонал</span><span class="muted">${x.staffCount} бр.</span><b>${pm(x.staff)}</b></div></div>` : ''}
       ${x.low.length ? `<div class="pos-low">${ic('info')}<span>Ниска наличност: ${x.low.slice(0, 6).map((p) => `${esc(p.name)} (${p.stock})`).join(', ')}${x.low.length > 6 ? '…' : ''}</span></div>` : ''}
       ${x.byItem.length ? `<details class="sec" open><summary>По артикули</summary><div class="pos-tbl">${x.byItem.map((i) => `<div><span>${esc(i.name)}</span><span class="muted">${i.qty} бр.</span><b>${pm(i.sum)}</b></div>`).join('')}</div></details>` : ''}
       ${x.byOp.length > 1 || (x.byOp[0] && x.byOp[0].name !== '—') ? `<details class="sec"><summary>По оператори</summary><div class="pos-tbl">${x.byOp.map((o) => `<div><span>${esc(o.name)}</span><span class="muted">${o.count} прод.</span><b>${pm(o.total)}</b></div>`).join('')}</div></details>` : ''}
       ${x.shifts.length ? `<details class="sec"><summary>Смени</summary><div class="pos-tbl">${x.shifts.map((s) => `<div><span>${dOf(s.openedAt)} ${hmOf(s.openedAt)}–${s.closedAt ? hmOf(s.closedAt) : 'отворена'}${s.openedBy ? ' · ' + esc(s.openedBy) : ''}</span>
         <span class="muted">${s.closedAt ? `преброени ${pm(s.closeCash)}` : ''}</span><b class="${s.closedAt ? (r2(s.closeCash - s.expectedCash) === 0 ? 'ok' : 'bad') : ''}">${s.closedAt ? (r2(s.closeCash - s.expectedCash) === 0 ? 'точно' : (s.closeCash > s.expectedCash ? '+' : '−') + pm(Math.abs(r2(s.closeCash - s.expectedCash)))) : ''}</b></div>`).join('')}</div></details>` : ''}
-      <div class="pos-sales-h"><p class="sec-title">Продажби</p><div class="xchips">${[['all', 'Всички'], ['cash', 'В брой'], ['card', 'Карта']].map(([k, n]) => `<button type="button" class="xchip" data-pf="${k}" aria-pressed="${pf === k}">${n}</button>`).join('')}</div></div>
+      <div class="pos-sales-h"><p class="sec-title">Продажби</p><div class="xchips">${[['all', 'Всички'], ['cash', 'В брой'], ['card', 'Карта'], ...(x.staffCount ? [['staff', 'Персонал']] : [])].map(([k, n]) => `<button type="button" class="xchip" data-pf="${k}" aria-pressed="${pf === k}">${n}</button>`).join('')}</div></div>
       <div class="card pos-sales">${sales.length ? sales.map((s) => `<button type="button" class="ps-r${s.kind === 'storno' ? ' st' : ''}${s.stornoed ? ' off' : ''}" data-sale="${esc(s.id)}">
         <span class="ps-t">${adm.posRk === 'today' || adm.posRk === 'yday' ? '' : dOf(s.at) + ' '}${hmOf(s.at)}<small>№ ${s.no}</small></span>
         <span class="ps-n"><b>${esc(s.items.map((i) => i.name + (i.qty !== 1 ? ' ×' + i.qty : '')).join(', '))}</b><small class="muted">${s.kind === 'storno' ? 'Сторно · ' : ''}${esc(s.name || 'без клиент')} · ${esc(s.by || '—')}</small></span>
-        <span class="ps-p"><b>${pm(s.total)}</b><small class="muted">${s.cash && s.card ? 'брой + карта' : s.terminal === 'stripe' ? 'онлайн' : s.card ? 'карта' : 'в брой'}</small></span></button>`).join('') : '<p class="empty">Няма продажби за периода.</p>'}</div>
+        <span class="ps-p"><b>${pm(s.total)}</b><small class="muted">${s.terminal === 'staff' ? 'персонал' : s.cash && s.card ? 'брой + карта' : s.terminal === 'stripe' ? 'онлайн' : s.card ? 'карта' : 'в брой'}</small></span></button>`).join('') : '<p class="empty">Няма продажби за периода.</p>'}</div>
       ${x.sales.length ? `<button class="btn sec" data-pgo="csv">${ic('doc')}Свали за Excel</button>` : ''}`;
     el.onclick = (e) => {
       const k = e.target.closest('[data-rk]'); if (k) { adm.posRk = k.dataset.rk; posReport(); return; }
@@ -4998,7 +5018,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const can = s.kind === 'sale' && !s.stornoed && s.terminal !== 'stripe';
     sheet(`<h3>${s.kind === 'storno' ? 'Сторно' : 'Продажба'} № ${s.no}</h3>${posReceipt(s)}
       ${s.fiscal === 'printed' && fpNo(s) ? `<p class="fp-st ok">${ic('check')}<span>${s.kind === 'storno' ? 'Сторно бон' : 'Фискален бон'} № ${esc(fpNo(s).n)}</span></p>`
-        : fpOn() && s.terminal !== 'stripe' && s.kind !== 'storno' ? `<p class="fp-st" id="fp-one">${s.fiscal === 'failed' ? `${ic('x')}<span>Бонът не се отпечата.</span>` : `${ic('doc')}<span>Без фискален бон.</span>`}<button type="button" class="btn mini" data-go="fp">Печатай бона</button></p>` : ''}
+        : fpOn() && s.terminal !== 'stripe' && s.terminal !== 'staff' && s.kind !== 'storno' ? `<p class="fp-st" id="fp-one">${s.fiscal === 'failed' ? `${ic('x')}<span>Бонът не се отпечата.</span>` : `${ic('doc')}<span>Без фискален бон.</span>`}<button type="button" class="btn mini" data-go="fp">Печатай бона</button></p>` : ''}
       ${s.stornoed ? '<p class="small muted">Сторнирана.</p>' : ''}${s.terminal === 'stripe' ? '<p class="small muted">Платено онлайн (Stripe). Връщане — от „Карти“.</p>' : ''}
       ${can ? `<details class="pos-sto"><summary>Сторно на продажбата</summary><p class="small muted">Цялата продажба се връща: стоките — обратно в наличност, картата — отказана (ако не е ползвана). Записът остава.</p>
         <label class="f">Причина<input id="so-why" maxlength="120" placeholder="напр. грешен артикул, върната стока"></label><button class="btn bad" data-go="sto">Сторнирай · ${pm(s.total)}</button></details>` : ''}
@@ -5021,9 +5041,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const n = (v) => String(r2(v)).replace('.', ',');
     const rows = [['Дата', 'Час', '№', 'УНП', 'Вид', 'Артикули', 'Клиент', 'Телефон', 'Оператор', 'В брой', 'Карта', 'Общо', 'Причина', 'Онлайн']];
     x.sales.slice().reverse().forEach((s) => rows.push([zonedParts(s.at, tz()).ymd, hmOf(s.at), s.no, s.unp, s.kind === 'storno' ? 'Сторно' : 'Продажба',
-      s.items.map((i) => `${i.name} x${i.qty} ${n(i.price)}`).join(' | '), s.name, /^deleted:/.test(s.phone) ? '' : s.phone, s.by, n(s.cash), n(s.card), n(s.total), s.reason || '', s.terminal === 'stripe' ? 'Stripe' : '']));
+      s.items.map((i) => `${i.name} x${i.qty} ${n(i.price)}`).join(' | '), s.name, /^deleted:/.test(s.phone) ? '' : s.phone, s.by, n(s.cash), n(s.card), n(s.total), s.reason || '', s.terminal === 'stripe' ? 'Stripe' : s.terminal === 'staff' ? 'Персонал' : '']));
     rows.push([]); rows.push(['Артикул', 'Брой', 'Сума']); x.byItem.forEach((i) => rows.push([i.name, n(i.qty), n(i.sum)]));
     rows.push([]); rows.push(['Общо', '', '', '', '', '', '', '', '', n(x.cash), n(x.card), n(x.total)]);
+    if (x.staffCount) rows.push(['Персонал', '', '', '', '', '', '', '', '', '', '', n(x.staff)]);
     const csv = '\ufeff' + rows.map((r) => r.map((v, i) => (typeof v === 'string' && !/^-?\d+(,\d+)?$/.test(v) ? q(v) : v)).join(';')).join('\r\n');
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));

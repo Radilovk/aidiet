@@ -205,8 +205,11 @@ export async function posSale(env, studio, b, deps) {
     }
   }
   const total = round2(items.reduce((a, x) => a + x.price * x.qty, 0));
-  const cash = round2(Math.max(0, b.cash)), card = round2(Math.max(0, b.card));
-  if (round2(cash + card) !== total) return { error: 'pay', status: 400 };
+  // „Персонал“: taken by the staff for their own use — no money, no receipt; the goods go out of stock; its own line in the report
+  const staff = b.pay === 'staff';
+  if (staff && items.some((x) => x.kind === 'card' || x.kind === 'visit')) return { error: 'staff', status: 400 };
+  const cash = staff ? 0 : round2(Math.max(0, b.cash)), card = staff ? 0 : round2(Math.max(0, b.card));
+  if (!staff && round2(cash + card) !== total) return { error: 'pay', status: 400 };
   const given = round2(Math.max(cash, Number(b.given) || cash));
   // a card needs its client
   const phone = items.some((x) => x.kind === 'card') || b.phone ? deps.normPhone(b.phone) : '';
@@ -224,7 +227,8 @@ export async function posSale(env, studio, b, deps) {
     if (r.error) return r;
     it.card = r.id;
   }
-  const row = await insertSale(env, studio, { shift: shift.id, phone, name, items, total, cash, card, given, by, dev: String(b.dev || '').toUpperCase() }, deps);
+  const row = await insertSale(env, studio, { shift: shift.id, phone, name: staff ? str(b.staffName, 80) || by : name, items, total, cash, card, given: staff ? 0 : given, by,
+    terminal: staff ? 'staff' : '', dev: staff ? '' : String(b.dev || '').toUpperCase() }, deps);
   for (const it of items.filter((x) => x.kind === 'good')) await stockMove(env, studio, it.ref, -it.qty, 'sale', '', row.id, by);
   for (const it of items.filter((x) => x.kind === 'visit')) {
     await db.prepare('INSERT OR IGNORE INTO pos_paid (booking_id, studio_id, sale_id) VALUES (?, ?, ?)').bind(it.ref, studio.id, row.id).run();
@@ -250,7 +254,7 @@ export async function posStorno(env, studio, b, deps) {
   for (const it of items.filter((x) => x.kind === 'card' && x.card)) await deps.endCard(env, studio, it.card);
   const shift = s.cash ? await ensureShift(env, studio, by) : await openShift(env, studio);
   const row = await insertSale(env, studio, { unpDev: s.unp.split('-').slice(0, 2).join('-'), shift: shift ? shift.id : '', kind: 'storno', stornoOf: s.id, reason,
-    phone: s.phone, name: s.name, items, total: -s.total, cash: -s.cash, card: -s.card, given: -s.cash, by }, deps);
+    phone: s.phone, name: s.name, items, total: -s.total, cash: -s.cash, card: -s.card, given: -s.cash, by, terminal: s.terminal === 'staff' ? 'staff' : '' }, deps);
   await db.batch([
     db.prepare('UPDATE pos_sales SET stornoed = 1 WHERE id = ?').bind(s.id),
     db.prepare('DELETE FROM pos_paid WHERE sale_id = ?').bind(s.id),   // the hour is unpaid again
@@ -278,7 +282,12 @@ export async function posFiscal(env, studio, b) {
 /** the sums of a set of sales (+ the cash moves): by payment, by item, by operator */
 function sums(sales, cashMoves) {
   const t = { count: 0, total: 0, cash: 0, card: 0, online: 0, stornos: 0, stornoSum: 0, discount: 0, byItem: {}, byOp: {}, byKind: { good: 0, service: 0, card: 0, visit: 0, svc: 0, fee: 0 } };
+  t.staff = 0; t.staffCount = 0;
   for (const s of sales) {
+    if (s.terminal === 'staff') {   // „Персонал“: not a sale — no money; counted on its own
+      t.staff = round2(t.staff + s.total); t.staffCount += s.kind === 'sale' ? 1 : -1;
+      continue;
+    }
     if (s.kind === 'sale') t.count++; else { t.stornos++; t.stornoSum = round2(t.stornoSum - s.total); }
     t.total = round2(t.total + s.total); t.cash = round2(t.cash + s.cash); t.card = round2(t.card + s.card);
     if (s.terminal === 'stripe') t.online = round2(t.online + s.card);   // of the card sum: taken online (Stripe), not on the desk's terminal
