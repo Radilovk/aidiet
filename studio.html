@@ -4548,7 +4548,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     } catch (_) { return { ok: false, offline: true, messages: [{ type: 'error', text: 'Няма връзка с програмата за касовия апарат (ErpNet.FP) на този компютър.' }] }; }
     finally { clearTimeout(t); }
   }
-  const fpMsg = (d) => ((d && d.messages) || []).filter((m) => m.type === 'error').map((m) => m.text).join(' · ') || 'Апаратът не отговори.';
+  /* the bank's terminal paired with the device (Datecs: a card payment, PaidMode 'C', goes through it by itself): its codes in words */
+  const FP_PP = { '-111555': 'Няма връзка с терминала.', '-111557': 'Терминалът не е сдвоен с касовия апарат.', '-111558': 'Връзката с терминала прекъсна — опитайте пак.',
+    '-111560': 'Плащането може да е минало на терминала, а бонът — не. Проверете бележката от терминала, преди да опитате пак.' };
+  const fpPP = (t) => { const m = String(t || '').match(/-1115\d\d/); return m && FP_PP[m[0]]; };
+  const fpMsg = (d) => { const t = ((d && d.messages) || []).filter((m) => m.type === 'error').map((m) => m.text).join(' · ') + ' ' + ((d && d.rawResponse) || '');
+    return fpPP(t) || t.trim() || 'Апаратът не отговори.'; };
   const fpBody = (s) => { const c = fpCfg(); return { operator: String(c.op || '1'), operatorPassword: String(c.pass || '0000'), uniqueSaleNumber: s.unp,
     items: s.items.map((it) => ({ text: String(it.name).slice(0, 32), quantity: it.qty, unitPrice: r2(it.price), taxGroup: FP_TAX[c.vatAll] || FP_TAX[it.vat] || 2 })),
     payments: [...(s.cash ? [{ amount: r2(Math.abs(s.cash)), paymentType: 'cash' }] : []), ...(s.card ? [{ amount: r2(Math.abs(s.card)), paymentType: 'card' }] : [])] }; };
@@ -4587,7 +4592,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <button type="button" class="xchip" data-fp="find">${ic('search')}Намери</button></div>
       <div class="fp-2"><label class="f">Оператор №<input id="fp-op" inputmode="numeric" value="${esc(c.op)}"></label><label class="f">Парола<input id="fp-pass" inputmode="numeric" value="${esc(c.pass)}"></label></div>
       <label class="f">ДДС група<select id="fp-vat"><option value="">По артикула (услугите — Б, 20 %)</option><option value="А"${c.vatAll === 'А' ? ' selected' : ''}>Всичко в А — без регистрация по ДДС</option></select></label>
-      <div class="fp-l">Апаратът</div><div class="xchips fp-c"><button type="button" class="xchip" data-fp="test">${ic('check')}Проба</button><button type="button" class="xchip" data-fp="x">${ic('doc')}X отчет</button><button type="button" class="xchip" data-fp="z">${ic('doc')}Z отчет</button></div>
+      <div class="fp-l">Апаратът</div><div class="xchips fp-c"><button type="button" class="xchip" data-fp="test">${ic('check')}Проба</button><button type="button" class="xchip" data-fp="pp">${ic('check')}Терминал</button><button type="button" class="xchip" data-fp="x">${ic('doc')}X отчет</button><button type="button" class="xchip" data-fp="z">${ic('doc')}Z отчет</button></div>
       <p class="fp-st" id="fp-msg" hidden></p>
       <div class="acts"><button class="btn" data-fp="save">Запази</button><button class="btn quiet" data-close>Затвори</button></div>`;
     const read = () => { c.on = $('fp-on').checked; c.url = $('fp-url').value.trim() || 'http://localhost:8001'; c.op = $('fp-op').value.trim() || '1'; c.pass = $('fp-pass').value.trim(); c.vatAll = $('fp-vat').value; };
@@ -4613,6 +4618,14 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (!c.id) { b.disabled = false; say(false, 'Първо изберете апарата („Намери“).'); return; }
       if (k === 'z' && !confirm('Z отчетът приключва деня в касовия апарат. Да го пусна ли?')) { b.disabled = false; return; }
       const op = { operator: String(c.op || '1'), operatorPassword: String(c.pass || '0000') };
+      if (k === 'pp') {   // Datecs command 55, option 9: „test the link to the pinpad“
+        const d = await fpCall(`/printers/${encodeURIComponent(c.id)}/rawrequest`, { rawRequest: '79\t' }, 60000);
+        b.disabled = false;
+        const raw = String((d && d.rawResponse) || '');
+        if (d && d.ok && /^P/.test(raw)) say(true, 'Терминалът е свързан. При плащане с карта сумата излиза на него сама.');
+        else say(false, fpPP(raw) || fpMsg(d));
+        return;
+      }
       const d = k === 'test' ? await fpCall(`/printers/${encodeURIComponent(c.id)}/status`, null, 20000)
         : await fpCall(`/printers/${encodeURIComponent(c.id)}/${k === 'x' ? 'xreport' : 'zreport'}`, op, 90000);
       b.disabled = false;

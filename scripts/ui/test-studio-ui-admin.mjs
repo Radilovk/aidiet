@@ -327,6 +327,7 @@ await step('Каса ↔ the fiscal device (ErpNet.FP on the PC, faked): found, 
     const json = (o) => route.fulfill({ status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(o) });
     if (u === '/printers') return json({ dt778448: { uri: 'bg.dt.c.isl.com://COM3', serialNumber: 'DT778448', fiscalMemorySerialNumber: '02778448', model: 'DP-150' } });
     if (u.endsWith('/status')) return json({ ok: true, deviceDateTime: '2026-12-20T10:00:00', messages: [] });
+    if (u.endsWith('/rawrequest')) return json({ ok: true, rawResponse: b.rawRequest === '79\t' ? 'P' : 'F', messages: [] });
     if (fail) { fail--; return json({ ok: false, messages: [{ type: 'error', code: 'E301', text: 'Няма хартия' }] }); }
     return json({ ok: true, receiptNumber: u.endsWith('/reversalreceipt') ? '0000102' : '0000101', receiptDateTime: '2026-12-20T10:01:00', receiptAmount: 2, fiscalMemorySerialNumber: '02778448', messages: [] });
   });
@@ -334,6 +335,8 @@ await step('Каса ↔ the fiscal device (ErpNet.FP on the PC, faked): found, 
   await page.click('[data-pgo=fp]'); await page.waitForSelector('.sheet #fp-on');
   await page.click('.sheet [data-fp=find]'); await page.waitForSelector('.sheet [data-fp-id="dt778448"][aria-pressed=true]');
   await page.check('.sheet #fp-on');
+  await page.click('.sheet [data-fp=pp]'); await page.waitForSelector('.sheet #fp-msg.ok');   // the paired bank terminal
+  if (!(await page.innerText('#fp-msg')).includes('Терминалът е свързан')) throw new Error('terminal test');
   await page.click('.sheet [data-fp=test]'); await page.waitForSelector('.sheet #fp-msg.ok');
   await page.screenshot({ path: `${OUT}/a-pos-fp.png` });
   await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/a-pos-fp-dark.png` }); await page.emulateMedia({ colorScheme: 'light' });
