@@ -242,6 +242,18 @@ for (const scheme of ['light', 'dark']) {
     await p.close();
   });
 }
+await step('a guest from the scale (…&g=<id>): the sign-up as usual, the profile filled from the weigh-in, the id leaves the address', async () => {
+  const p = await newPage('light');
+  await p.route('https://license.biocode-bg.com/v1/guest/**', (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'Access-Control-Allow-Origin': '*' },
+    body: JSON.stringify({ ok: true, t: 1766217600000, studio: 'ergo-line', male: false, age: 38, h: 165, goal: 'fat', m: { t: 1766217600000, w: 74.04, fat: 30.6 } }) }));
+  await p.goto(PAGE + '?s=ergo&g=Ab3dEf7hJk9mNp2q');
+  await p.waitForSelector('#onb:not(.hidden)');
+  await p.waitForFunction(() => localStorage.getItem('st:ergo:xems:guest'));
+  const prof = await p.evaluate(() => JSON.parse(localStorage.getItem('st:ergo:xems:profile')));
+  if (prof.sex !== 'F' || prof.by !== new Date().getFullYear() - 38 || prof.h !== 165 || prof.w !== 74 || prof.goals[0] !== 'fat') throw new Error('profile: ' + JSON.stringify(prof));
+  if (/[?&]g=/.test(p.url())) throw new Error('the g= stays in the address');
+  await p.close();
+});
 await browser.close();
 
 const rows = db.prepare("SELECT c.title, c.status, c.paid, (SELECT COUNT(*) FROM card_uses u WHERE u.card = c.id) AS n FROM client_cards c").all();

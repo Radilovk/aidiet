@@ -6318,7 +6318,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <button class="btn" data-go="edit">Промени</button>${back}`;
     } else {
       if (!sent() && Date.now() - load('prefilled', 0) < 30 * 864e5) {
-        html += `<div class="xtip" style="margin:0 0 10px">${ic('check')}<span>Попълнихме от предишния Ви профил<small>Проверете, отговорете за здравето и запазете.</small></span></div>`;
+        html += `<div class="xtip" style="margin:0 0 10px">${ic('check')}<span>${load('prefilledFrom', '') === 'scale' ? 'Попълнихме от измерването на кантара' : 'Попълнихме от предишния Ви профил'}<small>Проверете, отговорете за здравето и запазете.</small></span></div>`;
       }
       if (thenFood) html += `<div class="xtip" style="margin:0 0 10px">${ic('apple')}<span>Изберете целите си<small>После съветите за храненето са готови.</small></span></div>`;
       html += xems() ? `<p class="small muted" style="margin-top:0">Помага на треньора да настрои интензитета, зоните и почивките спрямо Вас. Отива само в ${esc(A.cfg().brand.name)}.</p>`
@@ -6595,8 +6595,34 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     } catch (_) { return ''; }
   }
 
+  /* a guest on the studio's scale (the tablet's „⚖ Гост“ → QR → the analysis page → „Създай безплатен профил“):
+     ?g=<id> → GET /v1/guest/<id> → the empty fields of the profile (sex, year, height, weight, the goal); the
+     registration itself is the usual one. Once per id; the id leaves the address. */
+  async function fromScale() {
+    const u = new URL(location.href), g = u.searchParams.get('g') || '';
+    if (!/^[A-Za-z0-9]{16}$/.test(g)) return;
+    u.searchParams.delete('g'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+    if (load('guest', '') === g) return;
+    try {
+      const r = await fetch(API + '/v1/guest/' + g);
+      const d = r.ok ? await r.json().catch(() => null) : null;
+      if (!d || !d.ok || !d.m) return;
+      const p = prof();
+      const put = (k, v) => { if (v && !(Array.isArray(p[k]) ? p[k].length : p[k])) p[k] = v; };
+      put('sex', d.male ? 'M' : 'F');
+      put('by', d.age ? new Date().getFullYear() - d.age : null);
+      put('h', d.h);
+      put('w', d.m.w ? Math.round(d.m.w * 10) / 10 : null);
+      if (d.goal && !goalsOf(p).length) { p.goals = [d.goal]; p.goal = xemsGoal([d.goal]); }
+      save('profile', p);
+      save('prefilled', Date.now()); save('prefilledFrom', 'scale'); save('guest', g);
+      save('scale0', { t: d.m.t || d.t, m: d.m });   // the weigh-in from the studio's scale: the first one
+    } catch (_) { /* offline: the sign-up goes on without it */ }
+  }
+  fromScale();
+
   /* "Изтрий данните ми" also forgets this module's data on the phone */
-  function forget() { ['card', 'seen', 'profile', 'sent', 'food', 'hist', 'pnudge', 'prefillAt', 'prefilled', 'nutri'].forEach((n) => { try { localStorage.removeItem(key(n)); } catch (_) {} }); card = null; }
+  function forget() { ['card', 'seen', 'profile', 'sent', 'food', 'hist', 'pnudge', 'prefillAt', 'prefilled', 'prefilledFrom', 'guest', 'scale0', 'nutri'].forEach((n) => { try { localStorage.removeItem(key(n)); } catch (_) {} }); card = null; }
 
   window.Xems = { on, menuItems, dataItem, open, openAnalysis, badges, forget, facts: () => (on() ? facts() : null), notes, profileNote, warm, refresh: () => (on() ? lookup(false) : Promise.resolve()) };
 })();
