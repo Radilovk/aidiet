@@ -550,6 +550,19 @@ await t('XBODY Sofia (presets/sofia.json): its own Acuity calendar for the hours
   } finally { acuityFreeMock = null; acuityClientMock = null; }
 });
 
+await t('ergoline-services.json: Deep Wave и VR Play+ минават проверката на настройките цели (текстове, ефекти, въпроси, етикети); без обещание за топене на мазнини', async () => {
+  const add = JSON.parse(readFileSync(new URL('../studio-platform/presets/ergoline-services.json', import.meta.url), 'utf8')).services;
+  const { _note, ...preset } = JSON.parse(readFileSync(new URL('../studio-platform/presets/ergoline.json', import.meta.url), 'utf8'));
+  const got = normalizeSettings({ ...preset, services: [...(preset.services || []), ...add] }).services;
+  for (const x of add) {
+    const v = got.find((g) => g.id === x.id);
+    assert.ok(v, x.id);
+    for (const k of ['name', 'about', 'text', 'effects']) assert.equal(v[k], x[k], `${x.id}.${k}`);
+    assert.equal(v.faq.length, x.faq.length, `${x.id}.faq`); assert.deepEqual(v.tags, x.tags, `${x.id}.tags`);
+  }
+  const dw = add.find((x) => x.id === 'deepwave');
+  assert.ok(!/топи мазнин|изгаря мазнин|доказано/i.test(dw.text + dw.effects), 'Deep Wave: no spot fat loss, no "доказано"');
+});
 await t('ergoline (presets/ergoline.json): ПИН вход, закрепено, услуги — само там; другите студиа както преди', async () => {
   const { _note, ...preset } = JSON.parse(readFileSync(new URL('../studio-platform/presets/ergoline.json', import.meta.url), 'utf8'));
   preset.services = [{ id: 'ems', name: 'EMS тренировка', minutes: 45, price: 30 }, { id: 'drain', name: 'Лимфодренаж', minutes: 30, price: 20 }];
@@ -777,6 +790,15 @@ await t('nutrition: on for every studio unless it turns it off; goals that confl
   assert.equal((await api('POST', 'nutrition', { studio: 'ergo', goals: ['drain'], diet: 'vegan' })).d.fallback, true);   // not cached
   aiMock = null;
   assert.equal((await api('POST', 'nutrition', { studio: 'ergo', goals: [] })).status, 400);
+});
+
+await t('by-xems: the tablet\'s studio code finds the studio for the guest\'s results page — name, colour, services; nothing private', async () => {
+  db.exec("UPDATE studios SET settings = json_set(settings, '$.xems', 'ergo-line') WHERE id = 'ergo'");
+  const r = await api('GET', 'by-xems?code=ergo-line');
+  assert.equal(r.status, 200); assert.equal(r.d.id, 'ergo'); assert.ok(r.d.name); assert.ok(Array.isArray(r.d.services));
+  assert.ok(!('phone' in r.d) && !('clients' in r.d) && !('settings' in r.d));
+  assert.equal((await api('GET', 'by-xems?code=nobody-here')).status, 404);
+  assert.equal((await api('GET', 'by-xems?code=X')).status, 400);
 });
 
 await t('nutriin: the App Store page once Apple knows the app; cached', async () => {
