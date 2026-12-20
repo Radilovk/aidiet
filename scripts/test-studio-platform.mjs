@@ -1389,6 +1389,19 @@ await t('Каса: goods, a service, a card in one basket; split pay; УНП in 
   const walk = (await A('POST', 'admin/pos/sale', { items: [{ kind: 'svc', ref: 'ems' }], cash: 0, card: 30 })).d.sale;
   assert.equal(walk.items[0].name, 'EMS тренировка');
   assert.equal((await G('admin/pos')).d.shift.openCash, 0);
+  // „Персонал“: no money, no device serial; the goods out of stock; its own line, not in the turnover; storno puts it back
+  const rb = (await G('admin/pos/report?from=' + (Date.now() - 864e5) + '&to=' + (Date.now() + 6e4))).d;
+  const stk = () => db.prepare('SELECT stock FROM pos_products WHERE id = ?').get(water).stock;
+  const st0 = stk();
+  const ps = (await A('POST', 'admin/pos/sale', { items: [{ kind: 'good', ref: water, qty: 2 }], pay: 'staff', staffName: 'Ива', cash: 9, card: 9, dev: 'DT778448' })).d.sale;
+  assert.equal(ps.terminal, 'staff'); assert.equal(ps.cash, 0); assert.equal(ps.card, 0); assert.equal(ps.total, 4); assert.equal(ps.name, 'Ива'); assert.ok(!ps.unp.startsWith('DT'));
+  assert.equal(stk(), st0 - 2);
+  let ra = (await G('admin/pos/report?from=' + (Date.now() - 864e5) + '&to=' + (Date.now() + 6e4))).d;
+  assert.equal(ra.total, rb.total); assert.equal(ra.cash, rb.cash); assert.equal(ra.count, rb.count); assert.equal(ra.staff, 4); assert.equal(ra.staffCount, 1);
+  assert.equal((await A('POST', 'admin/pos/storno', { id: ps.id, reason: 'грешка' })).status, 200);
+  assert.equal(stk(), st0);
+  ra = (await G('admin/pos/report?from=' + (Date.now() - 864e5) + '&to=' + (Date.now() + 6e4))).d;
+  assert.equal(ra.staff, 0); assert.equal(ra.staffCount, 0); assert.equal(ra.total, rb.total); assert.equal(ra.stornos, rb.stornos);
   // the fiscal device: its serial in the УНП, its answer kept (once printed, it stays); a failure is marked
   const s3 = (await A('POST', 'admin/pos/sale', { items: [{ kind: 'good', ref: water }], cash: 2, card: 0, dev: 'dt778448' })).d.sale;
   assert.match(s3.unp, /^DT778448-\d{4}-\d{7}$/);

@@ -367,6 +367,25 @@ await step('Каса ↔ the fiscal device (ErpNet.FP on the PC, faked): found, 
   const rv = fp.find((x) => x.u.endsWith('/reversalreceipt'));
   if (!rv || rv.b.receiptNumber !== '0000101' || rv.b.fiscalMemorySerialNumber !== '02778448' || rv.b.uniqueSaleNumber !== rc.uniqueSaleNumber) throw new Error('storno receipt ' + JSON.stringify(rv && rv.b));
   await page.click('.sheet [data-close]'); await page.waitForSelector('.sheet', { state: 'detached' }).catch(() => {});
+  // „Персонал“: no money, no receipt (even with the device on), its own line in the report
+  const nReceipts = fp.filter((x) => x.u.endsWith('/receipt')).length;
+  await page.click('[data-pseg=sell]'); await page.waitForSelector('.pos-tile');
+  await page.click('.pos-tile.k-good'); await page.waitForSelector('.pos-bar.on');
+  await page.click('[data-pgo=pay]'); await page.waitForSelector('.sheet .pb-l');
+  await page.click('.sheet [data-how=staff]'); await page.waitForSelector('.sheet #pp-staff');
+  if (await page.inputValue('#pp-staff') !== 'Ани') throw new Error('the operator by default');
+  await page.fill('#pp-staff', 'Ива');
+  await page.screenshot({ path: `${OUT}/a-pos-staff.png` });
+  await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/a-pos-staff-dark.png` }); await page.emulateMedia({ colorScheme: 'light' });
+  await page.click('.sheet [data-go=pay]'); await page.waitForSelector('.sheet .pos-ok');
+  if (!(await page.innerText('.sheet h3')).includes('Персонал') || await page.$('#fp-now')) throw new Error('staff: no receipt');
+  await page.waitForTimeout(600);
+  if (fp.filter((x) => x.u.endsWith('/receipt')).length !== nReceipts) throw new Error('a receipt was printed for staff');
+  const sr = db.prepare("SELECT terminal, cash, card, name FROM pos_sales WHERE terminal = 'staff'").get();
+  if (!sr || sr.cash || sr.card || sr.name !== 'Ива') throw new Error('staff row ' + JSON.stringify(sr));
+  await page.click('.sheet [data-close]'); await page.waitForSelector('.sheet', { state: 'detached' }).catch(() => {});
+  await page.click('[data-pseg=report]'); await page.waitForSelector('.pos-staff');
+  await page.screenshot({ path: `${OUT}/a-pos-staff-report.png`, fullPage: true });
   await page.evaluate(() => localStorage.removeItem('xb-fp')); await page.unroute('http://localhost:8001/**');
 });
 await step('График → „Плати“ → Каса with the hour → paid; Клиенти → „Покупки и каса“', async () => {
