@@ -1097,6 +1097,21 @@ button.bnr-it { cursor: pointer; }
 .svl-ph.ph { background: none; } .svl-ph img { width: 100%; height: 100%; object-fit: cover; } .svl-ph .i { width: 24px; height: 24px; }
 .svl-t b { display: block; font-size: 16px; } .svl-t small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); line-height: 1.35; }
 .svl-t em { display: block; margin-top: 4px; font-style: normal; font-size: 13px; font-weight: 600; }
+.svc-qr { display: flex; justify-content: center; margin: 0 0 12px; padding: 16px; background: #fff; border-radius: 16px; } .svc-qr canvas, .svc-qr img { width: min(240px, 70vw) !important; height: auto !important; }
+.svc-qr-b { margin-top: 10px; }
+.svl { display: block; position: fixed; inset: 0; z-index: 38; overflow-y: auto; background: var(--bg); -webkit-overflow-scrolling: touch; animation: fadein .2s ease; }
+.svl-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 18px 10px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); font-size: 15px; }
+.svl-logo { width: 32px; height: 32px; flex: none; border-radius: 9px; overflow: hidden; display: grid; place-items: center; background: var(--brand); color: #fff; font-weight: 800; font-size: 13px; }
+.svl-logo img { width: 100%; height: 100%; object-fit: cover; }
+.svl-in { max-width: 600px; margin: 0 auto; padding: 6px 18px calc(110px + env(safe-area-inset-bottom)); }
+.svl-in h3 { margin: 14px 0 10px; font-size: 30px; line-height: 1.1; letter-spacing: -.02em; }
+.svl-in .svp-ph { margin: 0 -18px 4px; border-radius: 0; } .svl-in .svp-ph img { border-radius: 0; }
+.svl-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; max-width: 600px; margin: 0 auto; padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 65%, transparent); }
+.svl-bar .btn { margin: 0; } .svl-bar .btn.sec { flex: none; width: auto; padding: 0 18px; }
+body.svl-on { overflow: hidden; } body.svl-on .tbar { display: none; }
+@media (min-width: 700px) { .svl-in .svp-ph { margin: 10px 0 4px; } .svl-in .svp-ph img { border-radius: 20px; } }
 .svp-ph { clear: both; display: flex; align-items: flex-start; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -2px 6px; border-radius: 20px; scrollbar-width: none; }
 .svp-ph img { flex: 0 0 100%; width: 100%; height: auto; min-width: 0; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 20px; scroll-snap-align: start; }
 .svp-n { margin: 0 0 6px; font-size: 12px; color: var(--muted); text-align: center; }
@@ -1799,26 +1814,59 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     });
   }
   /* a service's own page: the photos, what it is, minutes and price, the full text; effects and questions fold open; book it */
-  function openService(id, back) {
-    const x = (cfg.services || []).find((v) => v.id === id);
-    if (!x) return;
+  /* the page of a service (its photos, texts, effects, questions): the sheet over the studio and the page a QR opens share it */
+  function svcBody(x, wide) {   // wide: the page of its own (its QR) — the effects open
     const ph = (x.photos || []).map((v, n) => (v ? svcPhoto(x, n) : '')).filter(Boolean);
     const paras = (t) => t.split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
     const bullets = (t) => `<ul class="svp-list">${t.split('\n').map((l) => l.replace(/^[-•*]\s*/, '').trim()).filter(Boolean).map((l) => `<li>${ic('check')}<span>${esc(l)}</span></li>`).join('')}</ul>`;
-    sheet(`${ph.length ? `<div class="svp-ph">${ph.map((u, i) => `<img alt=""${i ? ' loading="lazy"' : ''} src="${esc(u)}">`).join('')}</div>${ph.length > 1 ? `<p class="svp-n">${ph.length} снимки · плъзнете</p>` : ''}` : ''}
+    return `${ph.length ? `<div class="svp-ph">${ph.map((u, i) => `<img alt=""${i ? ' loading="lazy"' : ''} src="${esc(u)}">`).join('')}</div>${ph.length > 1 ? `<p class="svp-n">${ph.length} снимки · плъзнете</p>` : ''}` : ''}
       <h3>${esc(x.name)}</h3>
       <div class="svp-meta"><span>${ic('clock')}${x.minutes} мин</span>${x.price ? `<span>${esc(money(x.price))}</span>` : ''}</div>
       ${x.about ? `<p class="svp-lead">${esc(x.about)}</p>` : ''}
       ${x.text ? `<div class="svp-text">${paras(x.text)}</div>` : ''}
       ${x.effects || (x.faq || []).length ? `<div class="svp-more">
-        ${x.effects ? `<details class="xadv"><summary>${ic('spark')}<span>Ефекти</span>${ic('chev')}</summary>${bullets(x.effects)}</details>` : ''}
+        ${x.effects ? `<details class="xadv"${wide ? ' open' : ''}><summary>${ic('spark')}<span>Ефекти</span>${ic('chev')}</summary>${bullets(x.effects)}</details>` : ''}
         ${(x.faq || []).length ? `<details class="xadv"><summary>${ic('help')}<span>Чести въпроси</span>${ic('chev')}</summary><div class="svp-faq">${x.faq.map((f) => `<p><b>${esc(f.q)}</b><br>${esc(f.a).replace(/\n/g, '<br>')}</p>`).join('')}</div></details>` : ''}
-      </div>` : ''}
+      </div>` : ''}`;
+  }
+  function openService(id, back) {
+    const x = (cfg.services || []).find((v) => v.id === id);
+    if (!x) return;
+    sheet(`${svcBody(x)}
       <button class="btn" data-go="svc-book">${ic('cal')}${svcOf() && svcOf().id === x.id && !back ? 'Избери ден и час' : 'Запази час за тази услуга'}</button>
       <button class="btn sec" ${back ? 'data-back>Назад' : 'data-close>Затвори'}</button>`, (e) => {
       if (e.target.closest('[data-back]')) { back(); return; }
       if (e.target.closest('[data-go=svc-book]')) { closeSheet(); pickService(x.id); goCal(); }
     });
+  }
+
+  /* ── the page a service's QR opens (…?s=<studio>&u=<service>): the service full-screen — photos, texts, effects,
+     questions — with „Запази час“ always in sight; a stranger signs up after the tap, a client goes straight to the hours ── */
+  const LANDING = new URLSearchParams(location.search).get('u') || '';
+  function openLanding(id) {
+    const x = cfg && (cfg.services || []).find((v) => v.id === id);
+    if (!x || adm) return false;
+    let el = $('svl');
+    if (!el) { el = document.createElement('section'); el.id = 'svl'; el.className = 'svl'; document.body.appendChild(el); }
+    el.innerHTML = `<header class="svl-top"><span class="svl-logo" id="svl-logo"></span><b>${esc(cfg.brand.name)}</b></header>
+      <div class="svl-in">${svcBody(x, true)}</div>
+      <div class="svl-bar"><button class="btn" data-go="svl-book">${ic('cal')}Запази час</button><button class="btn sec" data-go="svl-studio">Студиото</button></div>`;
+    brandLogo($('svl-logo'));
+    document.body.classList.add('svl-on');
+    el.onclick = (e) => {
+      const b = e.target.closest('[data-go]');
+      if (!b) return;
+      closeLanding();
+      if (b.dataset.go !== 'svl-book') return;
+      pickService(x.id); calOpen(true);
+      if (!me.token && !(me.name && me.phone && me.termsV === termsVer())) maybeOnboard(true); else goCal();
+    };
+    return true;
+  }
+  function closeLanding() {
+    const el = $('svl'); if (el) el.remove();
+    document.body.classList.remove('svl-on');
+    try { const u = new URL(location.href); u.searchParams.delete('u'); history.replaceState(null, '', u); } catch (_) {}
   }
 
   /* ── the calendar: folded at first (the service + „Избери ден и час“); once opened, it stays open ── */
@@ -3122,6 +3170,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /* ── first open: the data once, as in XBody. Shown while there is no booking history on this phone and no data yet. ── */
   function maybeOnboard(asked) {   // asked: the client opened it (Профил → „Създай профил“, a card) — shown even for a guest
     const adminDoor = !APP && (location.pathname.replace(/\/+$/, '') === '/admin' || new URLSearchParams(location.search).has('admin'));
+    if (document.getElementById('svl') && !asked) { $('onb').classList.add('hidden'); return; }   // a service's page (its QR) first: the sign-up comes with „Запази час“
     if (!cfg || adminDoor || adm || me.token || (me.name && me.phone && me.termsV === termsVer()) || (cfg.guestBrowse && !asked)) { $('onb').classList.add('hidden'); return; }
     $('onb-skip').parentNode.classList.toggle('hidden', !cfg.guestBrowse);   // opened by the client: they may go back to browsing
     $('onb-h').textContent = `Запази час в ${cfg.brand.name}`;
@@ -5074,6 +5123,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const x = e.target.closest('[data-svc-rm]'); if (x) { x.closest('.svc-ed').remove(); dirty(true); return; }
       if (e.target.closest('[data-up]')) { moveUp(e.target.closest('.svc-ed')); return; }
       const tg = e.target.closest('.tag-c'); if (tg) { const on = tg.classList.toggle('on'); tg.setAttribute('aria-pressed', on); dirty(true); return; }
+      const sq = e.target.closest('[data-svc-qr]'); if (sq) { svcQr(sq.dataset.svcQr, sq.closest('.svc-ed').querySelector('[data-f=name]').value.trim()); return; }
       const fa = e.target.closest('[data-faq-add]'); if (fa) { const l = fa.previousElementSibling; l.insertAdjacentHTML('beforeend', faqRow({})); l.lastElementChild.querySelector('input').focus(); dirty(true); return; }
       const fr = e.target.closest('[data-faq-rm]'); if (fr) { fr.closest('.faq-ed').remove(); dirty(true); return; }
       const a = e.target.closest('[data-ph]'); if (!a) return;
@@ -5132,15 +5182,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const copyText = (t) => { try { navigator.clipboard.writeText(t); toast('Копирано'); } catch (_) { toast('Копирай ръчно'); } };
     $('inv-copy-link').onclick = () => copyText($('inv-link').textContent);
     $('inv-copy-msg').onclick = () => copyText($('inv-msg').value);
-    $('inv-qr-btn').onclick = () => {   // the QR of the link (the library is loaded only now)
-      const draw = () => { $('inv-qr').innerHTML = ''; new window.QRCode($('inv-qr'), { text: $('inv-link').textContent, width: 220, height: 220 }); };
-      if (window.QRCode) { draw(); return; }
-      const sc = document.createElement('script');
-      sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
-      sc.onload = draw;
-      sc.onerror = () => toast('QR кодът не се зареди — ползвай връзката.');
-      document.head.appendChild(sc);
-    };
+    $('inv-qr-btn').onclick = () => withQr(() => { $('inv-qr').innerHTML = ''; new window.QRCode($('inv-qr'), { text: $('inv-link').textContent, width: 220, height: 220 }); });
     $('nt-send').onclick = async () => {
       const text = $('nt-text').value.trim();
       if (!text) { toast('Напиши текст.'); return; }
@@ -5198,6 +5240,35 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       toast('Запазено ✓');
     };
   }
+  /* the QR library, loaded only when a QR is asked for */
+  function withQr(draw) {
+    if (window.QRCode) { draw(); return; }
+    const sc = document.createElement('script');
+    sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js';
+    sc.onload = draw;
+    sc.onerror = () => toast('QR кодът не се зареди — ползвай връзката.');
+    document.head.appendChild(sc);
+  }
+  /* a service's QR: the phone camera opens the service's own page, with „Запази час“ (print it by the device) */
+  function svcQr(id, name) {
+    const link = `https://biocode.website/studio.html?s=${encodeURIComponent(STUDIO)}&u=${encodeURIComponent(id)}`;
+    sheet(`<h3>${esc(name || 'Услуга')}</h3><p class="small muted" style="margin:-4px 0 10px">Сканира се с камерата на телефона и отваря страницата на услугата с бутон „Запази час“.</p>
+      <div class="svc-qr" id="svq"></div>
+      <div class="copy"><span style="flex:1">${esc(link)}</span><button class="btn mini sec" data-go="svq-copy">Копирай</button></div>
+      <button class="btn" data-go="svq-png">Изтегли за печат</button>
+      <a class="btn sec" href="${esc(link)}" target="_blank" rel="noopener">Виж страницата</a>`, (e) => {
+      const g = e.target.closest('[data-go]'); if (!g) return;
+      if (g.dataset.go === 'svq-copy') copyText(link);
+      else if (g.dataset.go === 'svq-png') {
+        const c = document.querySelector('#svq canvas'); if (!c) return;
+        const pad = 48, out = document.createElement('canvas'); out.width = c.width + pad * 2; out.height = c.height + pad * 2 + 70;
+        const x = out.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, out.width, out.height); x.drawImage(c, pad, pad);
+        x.fillStyle = '#111'; x.font = '600 30px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(String(name || '').slice(0, 40), out.width / 2, c.height + pad + 48);
+        const a = document.createElement('a'); a.href = out.toDataURL('image/png'); a.download = `QR-${(name || id).replace(/[^\w\u0400-\u04FF-]+/g, '-')}.png`; a.click();
+      }
+    });
+    withQr(() => { const el = $('svq'); if (el) { el.innerHTML = ''; new window.QRCode(el, { text: link, width: 512, height: 512, correctLevel: window.QRCode.CorrectLevel.M }); } });
+  }
   /* what a service is for (the same list as growth.js SERVICE_TAGS): groups, interests and offers go by it */
   const SVC_TAGS = ['отслабване', 'стягане', 'сила', 'гръб', 'релакс', 'енергия', 'кожа', 'хранене', 'възстановяване', 'леко', 'интензивно'];
   function svcEdRow(x, cals) {
@@ -5216,7 +5287,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <button class="btn sec mini" type="button" data-faq-add>＋ Въпрос</button>
         ${x.id ? `<div class="svc-icr"><div class="svc-ph">${svcPhTile(x.id, 3, x.icon)}</div><p class="small muted"><b style="color:var(--text)">Икона</b> в списъка с услугите<br>квадратна, PNG с прозрачен фон</p></div>
         <div class="svc-ph">${[0, 1, 2].map((n) => svcPhTile(x.id, n, x.photos && x.photos[n])).join('')}</div>
-        <p class="small muted">До 3 снимки, изрязват се до 4 : 3 (1200 × 900); първата се показва в списъка с услугите.</p>` : '<p class="small muted">Снимките — след като запазите услугата.</p>'}
+        <p class="small muted">До 3 снимки, изрязват се до 4 : 3 (1200 × 900); първата се показва в списъка с услугите.</p>
+        <button class="btn sec mini svc-qr-b" type="button" data-svc-qr="${esc(x.id)}">QR код и връзка към страницата</button>` : '<p class="small muted">Снимките и QR кодът — след като запазите услугата.</p>'}
       </details></div>`;
   }
   function faqRow(q) {   // a question and its answer
@@ -5602,6 +5674,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   window.addEventListener('offline', () => $('offline').classList.remove('hidden'));
   (async () => {
     if (!(await loadConfig())) { if (STUDIO) $('cal-card').classList.add('hidden'); return; }
+    if (LANDING) openLanding(LANDING);   // a service's QR: its page first
     const t = todayYmd();
     await Promise.all([refreshMine(), showMonth(+t.slice(0, 4), +t.slice(5, 7) - 1)]);
     if (!me.token) hello(false);

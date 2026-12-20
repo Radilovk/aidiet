@@ -36,7 +36,7 @@ await call('POST', 'admin/settings', { studio: 'ergo', settings: { brand: { name
   address: 'ул. Александровска 10, Бургас', price: 25, slot: { minutes: 30, buffer: 0 }, hours: all([['09:00', '13:00'], ['15:00', '20:00']]),
   rules: { minNoticeMin: 60, daysAhead: 30, maxPerDay: 8, maxUpcoming: 20, freeCancelHours: 24 }, guarantee: 'none',
   calendars: [{ id: 'train', name: 'Тренировки' }, { id: 'proc', name: 'Процедури' }],
-  services: [{ id: 'ems', name: 'EMS тренировка', minutes: 30, price: 25, calendar: 'train' }, { id: 'sol', name: 'Солариум', minutes: 30, price: 12, calendar: 'proc' },
+  services: [{ id: 'ems', name: 'EMS тренировка', minutes: 30, price: 25, calendar: 'train', about: '20 минути с личен треньор.', text: 'Костюмът с електроди включва дълбоките мускули.\n\nТренировката се води от треньор.', effects: 'Стягане\nПо-силен гръб', faq: [{ q: 'Колко често?', a: 'Два пъти седмично.' }] }, { id: 'sol', name: 'Солариум', minutes: 30, price: 12, calendar: 'proc' },
     { id: 'lymph', name: 'Лимфен дренаж', minutes: 30, price: 30, calendar: 'proc' }],
   cards: [{ id: 'ems8', name: 'Карта 8 тренировки', text: '8 EMS тренировки по 20 минути.', items: [{ service: 'ems', count: 8 }], price: 180, cashPrice: 160, days: 60 },
     { id: 'beauty', name: 'Пакет „Красота“', text: 'Солариум и лимфен дренаж — заедно.', items: [{ service: 'sol', count: 4 }, { service: 'lymph', count: 2 }], extra: 'Козметика за 20 € подарък', price: 100, cashPrice: 90, days: 45 }] } },
@@ -226,6 +226,22 @@ await step('dark: cards sheet and a booking on the card', async () => {
   await page.click('.kc-shop');
   await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/k16-dark-buy.png` });
 });
+for (const scheme of ['light', 'dark']) {
+  await step(`a service's QR (…&u=ems): its page first, „Запази час“ → the sign-up, then the hours of that service (${scheme})`, async () => {
+    const p = await newPage(scheme);
+    await p.goto(PAGE + '?s=ergo&u=ems');
+    await p.waitForSelector('#svl .svl-in h3:has-text("EMS тренировка")');
+    const t = await p.innerText('#svl');
+    if (!/20 минути с личен треньор/.test(t) || !/Запази час/.test(t)) throw new Error('the page: ' + t.slice(0, 200));
+    if (await p.isVisible('#onb')) throw new Error('the sign-up covers the service page');
+    await p.waitForTimeout(400); await p.screenshot({ path: `${OUT}/k20-landing-${scheme}.png` });
+    await p.click('#svl [data-go=svl-book]');
+    await p.waitForSelector('#svl', { state: 'detached' });
+    await p.waitForSelector('#onb:not(.hidden)');
+    if (/[?&]u=/.test(p.url())) throw new Error('the u= stays in the address');
+    await p.close();
+  });
+}
 await browser.close();
 
 const rows = db.prepare("SELECT c.title, c.status, c.paid, (SELECT COUNT(*) FROM card_uses u WHERE u.card = c.id) AS n FROM client_cards c").all();
