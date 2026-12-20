@@ -126,6 +126,10 @@ a { color: var(--brand); }
 .sheet .pc { width: 100%; border: 0; font: inherit; text-align: left; cursor: pointer; }
 @media (min-width: 1024px) { .pos-dates { max-width: 480px; } .pos-tiles { grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); } .pos-kpi { grid-template-columns: repeat(4, 1fr); } .pos-bar { max-width: 560px; margin-left: auto; bottom: 16px; } }
 .g-hero { margin: 4px 0 12px; } .g-hero h3 { margin: 0 0 2px; font-size: 24px; }
+.u-chips { display: flex; gap: 6px; margin: 0 0 14px; flex-wrap: wrap; } .u-chips .chip { border: 1px solid var(--line); padding: 7px 14px; font-size: 13px; cursor: pointer; color: var(--text); } .u-chips .chip.on { background: var(--brand); color: #fff; border-color: var(--brand); }
+.u-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); } .u-row:last-child { border-bottom: 0; }
+.u-row > div { display: flex; flex-direction: column; min-width: 0; } .u-p { text-align: right; }
+.g-k.u-bad b, .chip.u-bad { color: var(--bad); } .g-k.u-warn b { color: var(--warn); }
 .g-pulse { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 0 0 18px; }
 .g-k { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; display: flex; flex-direction: column; gap: 1px; }
 .g-k b { font-size: 24px; line-height: 1.15; font-variant-numeric: tabular-nums; } .g-k span { font-size: 13px; color: var(--text); } .g-k small { font-size: 12px; color: var(--muted); }
@@ -3803,7 +3807,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <h2>${esc(cfg.brand.name)} · admin</h2><button class="adm-tint" id="a-tint" type="button" aria-label="Цвят на админ панела" title="Цвят на админ панела"><i></i></button><button class="btn mini sec" id="a-out">Изход</button></div></div>
       <div class="wrap" id="a-body"><p class="muted">Зареждане…</p></div>
       <nav class="tabs"><button data-tab="today"><b>${ic('cal')}</b>График</button><button data-tab="pos"><b>${ic('till')}</b>Каса</button><button data-tab="clients"><b>${ic('users')}</b>Клиенти</button>
-      <button data-tab="cards"><b>${ic('card')}</b>Карти</button><span class="tab-h">Клиенти и растеж</span><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="growth"><b>${ic('chart')}</b>Растеж</button><span class="tab-h">Студио</span><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
+      <button data-tab="cards"><b>${ic('card')}</b>Карти</button><span class="tab-h">Клиенти и растеж</span><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="growth"><b>${ic('chart')}</b>Растеж</button><span class="tab-h">Студио</span><button data-tab="usage"><b>${ic('bars')}</b>Отчет</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
     brandLogo($('a-logo'));
     root.classList.remove('hidden');
     document.body.style.overflow = 'hidden';
@@ -3871,7 +3875,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (!adm) return;
     $('adm').querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === (adm.tab === 'codes' ? 'promos' : adm.tab)));   // Кодове: inside Оферти
     $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
-    ({ today: admToday, pos: admPos, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, growth: admGrowth, settings: admSettings })[adm.tab]();
+    ({ today: admToday, pos: admPos, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, growth: admGrowth, usage: admUsage, settings: admSettings })[adm.tab]();
     if (adm.tab === 'settings') admIndex();
     aiWatch(); aiDeco(document); aiPage(document);
   }
@@ -4387,6 +4391,65 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
      Statistics from the server (admin/growth, no AI, kept until a booking changes); the send goes through Оферти. ── */
   const GSEG = [['champion', 'Най-верни', '#2e7d32'], ['loyal', 'Редовни', '#43a047'], ['active', 'Активни', '#7cb342'], ['new', 'Нови', '#1e88e5'],
     ['slipping', 'Изостават', '#f9a825'], ['risk', 'В риск', '#ef6c00'], ['tried', 'Пробвали, не се върнали', '#8e24aa'], ['lost', 'Загубени', '#9e9e9e'], ['signed', 'Записани, без час', '#78909c']];
+  /* ── Отчет: the machine's use (the studio's XEMS tablet, its VR headsets) against the booked hours. Read only: the
+     log is kept on the XEMS server and cannot be changed (studio-platform/usage.js). ── */
+  const UMODE = { manual: 'ръчна', auto: 'автоматична', ai: 'AI', deepwave: 'Deep Wave', face: 'лице', massage: 'масаж', other: 'процедура' };
+  function uYmd(d) { return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); }
+  function uRange(k) {
+    const t = new Date(), y = t.getFullYear(), m = t.getMonth();
+    if (k === '7') return [uYmd(new Date(t.getTime() - 6 * 864e5)), uYmd(t)];
+    if (k === 'month') return [uYmd(new Date(y, m, 1)), uYmd(t)];
+    if (k === 'prev') return [uYmd(new Date(y, m - 1, 1)), uYmd(new Date(y, m, 0))];
+    return [uYmd(new Date(t.getTime() - 29 * 864e5)), uYmd(t)];
+  }
+  const uWhen = (ms) => new Date(ms).toLocaleString('bg-BG', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  const uDur = (s) => { s = Math.round(+s || 0); const h = Math.floor(s / 3600), mi = Math.round((s % 3600) / 60); return h ? `${h} ч ${mi} мин` : `${mi} мин`; };
+  const uProc = (p) => `${esc(UMODE[p.mode] || 'процедура')}${p.program ? ' · ' + esc(p.program) : ''} · ${uDur(p.work)}${p.stopped ? ' · прекъсната' : ''}`;
+  async function admUsage(range) {
+    const body = $('a-body');
+    adm.uRange = range || adm.uRange || '30';
+    const [from, to] = uRange(adm.uRange);
+    const key = adm.uRange + from + to;
+    if (!adm.usage || adm.usageKey !== key || Date.now() - adm.usageAt > 5 * 60000) {
+      body.innerHTML = '<p class="muted">Зареждане на отчета…</p>';
+      const r = await aapi('GET', `admin/usage?from=${from}&to=${to}`);
+      if (r.status !== 200) { body.innerHTML = '<p class="err">Не успях да заредя отчета. Опитайте пак.</p>'; return; }
+      adm.usage = r.d; adm.usageKey = key; adm.usageAt = Date.now();
+    }
+    if (adm.tab !== 'usage') return;
+    const u = adm.usage;
+    const chips = [['7', '7 дни'], ['30', '30 дни'], ['month', 'Този месец'], ['prev', 'Миналия месец']]
+      .map(([k, n]) => `<button type="button" class="chip${adm.uRange === k ? ' on' : ''}" data-urange="${k}">${n}</button>`).join('');
+    const head = `<div class="g-hero"><h3>Отчет</h3><p class="small muted">Какво е правено на машината и в очилата спрямо запазените часове. Записите идват от таблета веднъж на ден и не могат да се променят.</p></div><div class="u-chips">${chips}</div>`;
+    if (u.off) {
+      body.innerHTML = head + `<div class="card"><p>${u.off === 'xems' ? 'Отчетът се включва, когато студиото има XEMS таблет: Настройки → XEMS код.' : 'Въведете кода за отчета, който ви даде XEMS: Настройки → Код за отчета.'}</p></div>`;
+      body.onclick = null; return;
+    }
+    if (u.error) {
+      body.innerHTML = head + `<div class="card"><p class="err">${u.error === 'studio' ? 'XEMS не познава кода на студиото. Проверете го в Настройки.' : u.error === 'key' ? 'Кодът за отчета не е верен. Проверете го в Настройки.' : u.error === 'locked' ? 'Твърде много грешни опити — отчетът е заключен за час.' : 'XEMS сървърът не отговори. Опитайте пак след малко.'}</p></div>`;
+      body.onclick = (e) => { const c = e.target.closest('[data-urange]'); if (c) { haptic(); admUsage(c.dataset.urange); } };
+      return;
+    }
+    const t = u.totals;
+    const bRow = (b, tail) => `<div class="u-row"><div><b>${esc(b.name || 'Клиент')}</b><span class="small muted">${uWhen(b.start)}</span></div>${tail}</div>`;
+    const pRow = (p) => `<div class="u-row"><div><b>${p.guest ? 'Гост' : esc(p.client || 'Клиент')}</b><span class="small muted">${uWhen(p.id)} · ${uProc(p)}</span></div></div>`;
+    body.innerHTML = head + `
+      <div class="g-pulse">
+        <div class="g-k"><b>${t.done}<small> / ${t.booked}</small></b><span>часа проведени</span><small>от запазените</small></div>
+        <div class="g-k${t.missing ? ' u-bad' : ''}"><b>${t.missing}</b><span>часа без процедура</span><small>запазени, но машината не е пускана</small></div>
+        <div class="g-k${t.extra ? ' u-warn' : ''}"><b>${t.extra}</b><span>процедури без час</span><small>машината е ползвана извън графика</small></div>
+        <div class="g-k"><b>${uDur(t.work)}</b><span>работа на машината</span><small>${t.procs} процедури${t.vrSecs ? ' · VR ' + uDur(t.vrSecs) : ''}</small></div>
+      </div>
+      ${t.missing ? `<p class="sec-title">Запазени часове без процедура</p><div class="card">${u.missing.map((b) => bRow(b, '<span class="chip u-bad">няма запис</span>')).join('')}</div>` : ''}
+      ${t.extra ? `<p class="sec-title">Процедури без запазен час</p><div class="card">${u.extra.map(pRow).join('')}</div>` : ''}
+      ${!t.missing && !t.extra && t.booked ? `<div class="card"><p>${ic('check')} Всичко съвпада: всеки запазен час има процедура и няма процедури извън графика.</p></div>` : ''}
+      ${t.done ? `<details class="hint"><summary>${ic('check')}<span>Проведени по график (${t.done})</span></summary><div class="card">${u.matched.map((m) => bRow(m.booking, `<span class="small muted u-p">${uProc(m.proc)}</span>`)).join('')}</div></details>` : ''}
+      ${t.noshow ? `<details class="hint"><summary>${ic('x')}<span>Неявили се (${t.noshow})</span></summary><div class="card">${u.noshow.map((b) => bRow(b, '')).join('')}</div></details>` : ''}
+      ${u.games.length ? `<details class="hint"><summary>${ic('spark')}<span>VR очила · ${uDur(t.vrSecs)}</span></summary><div class="card">${u.games.map((g) => `<div class="u-row"><div><b>${esc(g.name)}</b><span class="small muted">${g.n} пъти</span></div><span class="small">${uDur(g.secs)}</span></div>`).join('')}</div></details>` : ''}
+      ${t.tests ? `<details class="hint"><summary>${ic('info')}<span>Кратки пускания под 2 минути (${t.tests}) — не се броят</span></summary><div class="card">${u.tests.map(pRow).join('')}</div></details>` : ''}
+      <details class="hint"><summary>${ic('info')}<span>Как се съпоставя</span></summary><p class="small muted">Час и процедура съвпадат, ако процедурата е започнала до 30 минути преди часа или до 30 минути след края му. Всяка процедура се брои само веднъж. Пусканията под 2 минути се смятат за проба. Таблетът праща процедурите веднъж на ден, затова днешните може да се появят утре.</p></details>`;
+    body.onclick = (e) => { const c = e.target.closest('[data-urange]'); if (c) { haptic(); admUsage(c.dataset.urange); } };
+  }
   async function admGrowth() {
     const body = $('a-body');
     if (!adm.growth || Date.now() - adm.growthAt > 5 * 60000) {
@@ -5061,6 +5124,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Активност за треньора<small class="muted" style="display:block">В приложението за Android клиентът може да свърже Health Connect: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
         <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
         <label class="f">XEMS код (цели, план и хранене от XEMS; празно — изключено)<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
+        <label class="f">Код за отчета (от XEMS — 8 знака; отваря раздел „Отчет“)<input id="t-xemskey" value="${esc(s.xemsKey || '')}" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="напр. K7P2M9XQ"></label>
       </div></details>
       <h4 class="adm-grp">Връзки и сигурност</h4>
       <details class="sec"><summary>Google Calendar ${g.calendarError ? (g.calendarError === 'none' ? '' : '!') : '✓'}</summary><div>
@@ -5227,6 +5291,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
           viber: $('so-vb').value.trim(), whatsapp: $('so-wa').value.trim(), telegram: $('so-tg').value.trim().replace(/^(https?:\/\/)?(t\.me\/|telegram\.me\/)?@?/i, '').replace(/[/?].*$/, '') },
         banners: [...body.querySelectorAll('#bn-list .bn-ed')].map((r) => ({ id: r.dataset.id, v: Number(r.dataset.v), link: r.querySelector('select').value })),
         xems: $('t-xems').value.trim().toLowerCase(),
+        xemsKey: $('t-xemskey').value.trim().toUpperCase(),
         links: [...body.querySelectorAll('#lk-list .lk-ed')].map((r) => ({ title: r.querySelector('[data-f=t]').value.trim(), url: socUrl(r.querySelector('[data-f=u]').value, '') })).filter((l) => l.title && l.url),
         google: { calendarId: $('g-id').value.trim() },
         pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, activity: $('s-act').checked,

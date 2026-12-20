@@ -17,6 +17,7 @@ export { fcmSetup } from './push.js';
 import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
 import { adminGrowth } from './growth.js';
+import { adminUsage } from './usage.js';
 import { posState, posProduct, posStock, posShift, posSale, posStorno, posReport, posStockLog, posRecord, posClient, posPaidOf, forgetPos } from './pos.js';
 import { normalizeNutriInput, nutritionFor, basicNutri } from './nutrition.js';
 import { saveActivity, activityForBookings, activityOf, forgetActivity, toTablet } from './activity.js';
@@ -1849,6 +1850,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       if (sub === 'login' && request.method === 'POST') return (await limit('STUDIO_LOGIN')) || (await handleLogin(env, studio, body));
       if (!(await adminStudio(env, request, studio))) return err('unauthorized', 401);
       if (sub === 'growth' && request.method === 'GET') return json(await adminGrowth(env, studio));
+      if (sub === 'usage' && request.method === 'GET') return json(await adminUsage(env, studio, url));
       if (sub === 'ai-text' && request.method === 'POST') return (await limit('STUDIO_AI')) || (await handleAiText(studio, body));
       return await handleAdmin(env, ctx, studio, request, sub, body, url);
     }
