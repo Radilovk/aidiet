@@ -792,6 +792,15 @@ await t('nutrition: on for every studio unless it turns it off; goals that confl
   assert.equal((await api('POST', 'nutrition', { studio: 'ergo', goals: [] })).status, 400);
 });
 
+await t('by-xems: the tablet\'s studio code finds the studio for the guest\'s results page — name, colour, services; nothing private', async () => {
+  db.exec("UPDATE studios SET settings = json_set(settings, '$.xems', 'ergo-line') WHERE id = 'ergo'");
+  const r = await api('GET', 'by-xems?code=ergo-line');
+  assert.equal(r.status, 200); assert.equal(r.d.id, 'ergo'); assert.ok(r.d.name); assert.ok(Array.isArray(r.d.services));
+  assert.ok(!('phone' in r.d) && !('clients' in r.d) && !('settings' in r.d));
+  assert.equal((await api('GET', 'by-xems?code=nobody-here')).status, 404);
+  assert.equal((await api('GET', 'by-xems?code=X')).status, 400);
+});
+
 await t('nutriin: the App Store page once Apple knows the app; cached', async () => {
   const prev = globalThis.fetch;
   let looked = 0;

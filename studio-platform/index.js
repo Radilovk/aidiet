@@ -1129,6 +1129,21 @@ async function handleForget(env, ctx, studio, b) {
  * a stranger's phone alone shows nothing). A client the studio knows only from Acuity (XBODY's site): their e-mail or phone
  * has hours there. The answer is only the client's own studios — and then each studio's own sign-in, as it always was.
  */
+/** GET /api/s/by-xems?code=<the tablet's studio code>: the studio a body analysis from its scale belongs to — its
+ * name, look and services (the page of the guest's weigh-in, studio-scan.html, shows them and leads to its sign-up).
+ * Only what its own page shows anyway; an unknown code → 404. */
+async function handleByXems(env, url) {
+  const code = String(url.searchParams.get('code') || '').toLowerCase();
+  if (!/^[a-z0-9][a-z0-9-]{3,23}$/.test(code)) return err('code', 400);
+  const row = await env.STUDIO_DB.prepare("SELECT id FROM studios WHERE json_extract(settings, '$.xems') = ? ORDER BY created_at LIMIT 1").bind(code).first();
+  const studio = row && (await loadStudio(env, row.id));
+  if (!studio) return err('studio', 404);
+  const st = studio.settings;
+  return json({ id: studio.id, name: st.brand.name, color: st.brand.color, logo: st.brand.logo || 0, nutrition: st.nutrition !== false,
+    services: (st.services || []).map((x) => ({ id: x.id, name: x.name, minutes: x.minutes, price: x.price, about: x.about || '', tags: x.tags || [], photo: (x.photos || [])[0] || 0 })) },
+  200, { 'Cache-Control': 'public, max-age=300' });
+}
+
 async function handleFind(env, b) {
   const phone = normPhone(b.phone);
   const email = String(b.email || '').trim().toLowerCase().slice(0, 120);
@@ -1814,6 +1829,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
     if (request.method === 'GET' && path === 'list') return await handleList();
     if (request.method === 'POST' && path === 'find') return (await limit('STUDIO_VERIFY')) || (await handleFind(env, body));
     if (request.method === 'GET' && path === 'nutriin') return await handleNutriinLinks(env);
+    if (request.method === 'GET' && path === 'by-xems') return (await limit('STUDIO_VERIFY')) || (await handleByXems(env, url));
     if (request.method === 'POST' && path === 'pin-login') return (await limit('STUDIO_VERIFY')) || (await handlePinLogin(env, body));
 
     const id = slugFrom(env, url, body);
