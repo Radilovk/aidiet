@@ -1101,6 +1101,10 @@ button.bnr-it { cursor: pointer; }
 .svl-ph.ph { background: none; } .svl-ph img { width: 100%; height: 100%; object-fit: cover; } .svl-ph .i { width: 24px; height: 24px; }
 .svl-t b { display: block; font-size: 16px; } .svl-t small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); line-height: 1.35; }
 .svl-t em { display: block; margin-top: 4px; font-style: normal; font-size: 13px; font-weight: 600; }
+.fp-st { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--soft); font-size: 14px; }
+.fp-l { margin: 14px 0 6px; font-size: 13px; font-weight: 600; } .fp-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.fp-c .xchip { display: inline-flex; align-items: center; gap: 6px; } .fp-c .xchip .i { width: 16px; height: 16px; }
+.fp-st .i { width: 18px; height: 18px; flex: none; } .fp-st span { flex: 1; min-width: 160px; } .fp-st.ok { color: var(--ok); } .fp-st.bad { color: var(--bad); } .fp-st .btn { margin: 0; }
 .svc-qr { display: flex; justify-content: center; margin: 0 0 12px; padding: 16px; background: #fff; border-radius: 16px; } .svc-qr canvas, .svc-qr img { width: min(240px, 70vw) !important; height: auto !important; }
 .svc-qr-b { margin-top: 10px; }
 .svlp { display: block; position: fixed; inset: 0; z-index: 38; overflow-y: auto; background: var(--bg); -webkit-overflow-scrolling: touch; animation: fadein .2s ease; }
@@ -4527,6 +4531,96 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     stornoed: 'Продажбата вече е сторнирана.', barcode: 'Този баркод вече е на друг артикул.', name: 'Напишете име.', open: 'Смяната вече е отворена.', no_shift: 'Няма отворена смяна.', amount: 'Въведете сума.',
     paid: 'Този час вече е платен.', visit: 'Часът е отказан или изтрит.', online: 'Платено онлайн — върнете парите от „Карти“ (Stripe).' };
   const posErr = (r) => toast(r.status === 0 ? 'Няма връзка.' : POS_ERR[r.d && r.d.error] || 'Не стана. Опитайте пак.');
+  /* the fiscal device on the reception's computer (ErpNet.FP, http://localhost:8001 — any Bulgarian device it knows; Datecs DP-150
+     at Ergoline): set on that computer only — the phones and the tablets sell as before. A sale prints its receipt, a storno its
+     storno receipt; the device's answer (number, time, fiscal memory) is kept with the sale; a failure offers „Печатай пак“. */
+  const FP_TAX = { 'А': 1, 'Б': 2, 'В': 3, 'Г': 4, 'Д': 5, 'Е': 6, 'Ж': 7, 'З': 8 };
+  const fpCfg = () => { try { return JSON.parse(localStorage.getItem('xb-fp') || 'null') || {}; } catch (_) { return {}; } };
+  const fpSave = (c) => { try { localStorage.setItem('xb-fp', JSON.stringify(c)); } catch (_) {} };
+  const fpOn = () => { const c = fpCfg(); return !!(c.on && c.id); };
+  const fpNo = (s) => { try { return JSON.parse(s.fiscalNo || '') || null; } catch (_) { return null; } };
+  async function fpCall(path, body, ms = 45000) {
+    const url = (fpCfg().url || 'http://localhost:8001').replace(/\/+$/, '');
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), ms);
+    try {
+      const r = await fetch(url + path, body ? { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal: ctl.signal } : { signal: ctl.signal });
+      return (await r.json().catch(() => null)) || { ok: false, messages: [{ type: 'error', text: 'Програмата отговори с ' + r.status }] };
+    } catch (_) { return { ok: false, offline: true, messages: [{ type: 'error', text: 'Няма връзка с програмата за касовия апарат (ErpNet.FP) на този компютър.' }] }; }
+    finally { clearTimeout(t); }
+  }
+  const fpMsg = (d) => ((d && d.messages) || []).filter((m) => m.type === 'error').map((m) => m.text).join(' · ') || 'Апаратът не отговори.';
+  const fpBody = (s) => { const c = fpCfg(); return { operator: String(c.op || '1'), operatorPassword: String(c.pass || '0000'), uniqueSaleNumber: s.unp,
+    items: s.items.map((it) => ({ text: String(it.name).slice(0, 32), quantity: it.qty, unitPrice: r2(it.price), taxGroup: FP_TAX[c.vatAll] || FP_TAX[it.vat] || 2 })),
+    payments: [...(s.cash ? [{ amount: r2(Math.abs(s.cash)), paymentType: 'cash' }] : []), ...(s.card ? [{ amount: r2(Math.abs(s.card)), paymentType: 'card' }] : [])] }; };
+  /** a sale's receipt, or a storno's storno receipt (of = the sale it reverses); the answer goes to the server */
+  async function fpPrint(s, of) {
+    const id = encodeURIComponent(fpCfg().id);
+    let d;
+    if (s.kind === 'storno') {
+      const f = of && fpNo(of);
+      if (!f || !f.n) return { ok: false, msg: 'Продажбата няма фискален бон — сторно бон не се печата.' };
+      d = await fpCall(`/printers/${id}/reversalreceipt`, { ...fpBody(s), uniqueSaleNumber: of.unp, receiptNumber: f.n, receiptDateTime: f.at, fiscalMemorySerialNumber: f.fm, reason: 'refund' });
+    } else d = await fpCall(`/printers/${id}/receipt`, fpBody(s));
+    const ok = !!(d && d.ok);
+    await aapi('POST', 'admin/pos/fiscal', ok ? { id: s.id, ok: true, no: d.receiptNumber, at: d.receiptDateTime, fm: d.fiscalMemorySerialNumber } : { id: s.id, ok: false });
+    adm.posAt = 0;
+    return ok ? { ok: true, no: d.receiptNumber } : { ok: false, msg: fpMsg(d) };
+  }
+  /** the status line under a sale: printing → № … or the error with „Печатай пак“ */
+  async function fpRun(s, of, el) {
+    if (!el) return;
+    el.className = 'fp-st'; el.innerHTML = `${ic('doc')}<span>Печата се ${s.kind === 'storno' ? 'сторно бон' : 'фискален бон'}…</span>`;
+    const r = await fpPrint(s, of);
+    if (!el.isConnected) return;
+    el.className = 'fp-st ' + (r.ok ? 'ok' : 'bad');
+    el.innerHTML = r.ok ? `${ic('check')}<span>${s.kind === 'storno' ? 'Сторно бон' : 'Фискален бон'} № ${esc(r.no || '')}</span>`
+      : `${ic('x')}<span>${esc(r.msg)}</span><button type="button" class="btn mini" data-fp-again>Печатай пак</button>`;
+    const b = el.querySelector('[data-fp-again]'); if (b) b.onclick = () => fpRun(s, of, el);
+  }
+  function fpSheet() {
+    const c = Object.assign({ url: 'http://localhost:8001', op: '1', pass: '0000', vatAll: '' }, fpCfg());
+    let found = c.id ? [c.id] : [];
+    const draw = () => `<h3>Касов апарат</h3><p class="small muted" style="margin-top:-4px">Само за този компютър — чрез ErpNet.FP. Телефоните и таблетите продават както досега.</p>
+      <label class="tick"><input type="checkbox" id="fp-on"${c.on ? ' checked' : ''}><span>Печатай фискален бон от този компютър</span></label>
+      <label class="f">Адрес на програмата<input id="fp-url" value="${esc(c.url)}" autocapitalize="none"></label>
+      <div class="fp-l">Апарат</div><div class="xchips fp-c">${found.map((x) => `<button type="button" class="xchip" data-fp-id="${esc(x)}" aria-pressed="${x === c.id}">${esc(x)}</button>`).join('') || '<span class="small muted">Не е избран</span>'}
+        <button type="button" class="xchip" data-fp="find">${ic('search')}Намери</button></div>
+      <div class="fp-2"><label class="f">Оператор №<input id="fp-op" inputmode="numeric" value="${esc(c.op)}"></label><label class="f">Парола<input id="fp-pass" inputmode="numeric" value="${esc(c.pass)}"></label></div>
+      <label class="f">ДДС група<select id="fp-vat"><option value="">По артикула (услугите — Б, 20 %)</option><option value="А"${c.vatAll === 'А' ? ' selected' : ''}>Всичко в А — без регистрация по ДДС</option></select></label>
+      <div class="fp-l">Апаратът</div><div class="xchips fp-c"><button type="button" class="xchip" data-fp="test">${ic('check')}Проба</button><button type="button" class="xchip" data-fp="x">${ic('doc')}X отчет</button><button type="button" class="xchip" data-fp="z">${ic('doc')}Z отчет</button></div>
+      <p class="fp-st" id="fp-msg" hidden></p>
+      <div class="acts"><button class="btn" data-fp="save">Запази</button><button class="btn quiet" data-close>Затвори</button></div>`;
+    const read = () => { c.on = $('fp-on').checked; c.url = $('fp-url').value.trim() || 'http://localhost:8001'; c.op = $('fp-op').value.trim() || '1'; c.pass = $('fp-pass').value.trim(); c.vatAll = $('fp-vat').value; };
+    const say = (ok, t) => { const m = $('fp-msg'); m.hidden = false; m.className = 'fp-st ' + (ok ? 'ok' : 'bad'); m.innerHTML = `${ic(ok ? 'check' : 'x')}<span>${esc(t)}</span>`; };
+    const onClick = async (e) => {
+      const pick = e.target.closest('[data-fp-id]');
+      if (pick) { read(); c.id = pick.dataset.fpId; document.querySelectorAll('.sheet [data-fp-id]').forEach((b) => b.setAttribute('aria-pressed', b === pick)); return; }
+      const b = e.target.closest('[data-fp]'); if (!b) return;
+      read();
+      const k = b.dataset.fp;
+      if (k === 'save') { if (c.on && !c.id) { say(false, 'Изберете апарата („Намери“).'); return; } fpSave(c); closeSheet(); toast(c.on ? 'Касовият апарат е включен' : 'Касовият апарат е изключен'); admPos(); return; }
+      fpSave(Object.assign(fpCfg(), { url: c.url, op: c.op, pass: c.pass }));
+      b.disabled = true;
+      if (k === 'find') {
+        const d = await fpCall('/printers', null, 20000);
+        b.disabled = false;
+        if (d && d.ok === false) { say(false, fpMsg(d)); return; }
+        found = Object.keys(d || {}); if (found.length === 1) c.id = found[0];
+        sheet(draw(), onClick);
+        if (!found.length) say(false, 'Програмата работи, но не вижда апарат. Затворете другите програми, които го ползват, и натиснете „Detect Printers“ в нея.');
+        return;
+      }
+      if (!c.id) { b.disabled = false; say(false, 'Първо изберете апарата („Намери“).'); return; }
+      if (k === 'z' && !confirm('Z отчетът приключва деня в касовия апарат. Да го пусна ли?')) { b.disabled = false; return; }
+      const op = { operator: String(c.op || '1'), operatorPassword: String(c.pass || '0000') };
+      const d = k === 'test' ? await fpCall(`/printers/${encodeURIComponent(c.id)}/status`, null, 20000)
+        : await fpCall(`/printers/${encodeURIComponent(c.id)}/${k === 'x' ? 'xreport' : 'zreport'}`, op, 90000);
+      b.disabled = false;
+      if (d && d.ok) say(true, k === 'test' ? 'Апаратът отговаря.' + (d.deviceDateTime ? ' Часът в него: ' + String(d.deviceDateTime).replace(/^\d{4}-(\d\d)-(\d\d)T(\d\d:\d\d).*/, '$2.$1 $3') : '') : (k === 'x' ? 'X отчетът е отпечатан.' : 'Z отчетът е отпечатан.'));
+      else say(false, fpMsg(d));
+    };
+    sheet(draw(), onClick);
+  }
   async function posLoad() { const r = await aapi('GET', 'admin/pos'); if (r.status === 200) { adm.pos = r.d; adm.posAt = Date.now(); } return r.status === 200; }
   async function admPos() {
     const body = $('a-body');
@@ -4537,14 +4631,14 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const sh = adm.pos.shift;
     body.innerHTML = `<div class="seg pos-seg">${[['sell', 'Продажба'], ['goods', 'Стоки'], ['report', 'Отчет']].map(([k, n]) => `<button type="button" data-pseg="${k}" aria-pressed="${adm.posSeg === k}">${n}</button>`).join('')}</div>
       <div class="pos-shift${sh ? ' on' : ''}"><span class="pos-dot"></span><div><b>${sh ? `Смяна от ${hmOf(sh.openedAt)}${sh.openedBy ? ' · ' + esc(sh.openedBy) : ''}` : 'Смяната не е отворена'}</b>
-        <small class="muted">Оператор: <button type="button" class="linkb" data-pgo="op">${esc(posOp() || 'въведете име')}</button></small></div>
+        <small class="muted">Оператор: <button type="button" class="linkb" data-pgo="op">${esc(posOp() || 'въведете име')}</button> · Касов апарат: <button type="button" class="linkb" data-pgo="fp">${fpOn() ? esc(fpCfg().id) : 'не е включен'}</button></small></div>
         ${sh ? `<button class="btn mini sec" data-pgo="cash">Служебно</button><button class="btn mini sec" data-pgo="close">Затвори</button>` : '<button class="btn mini" data-pgo="open">Отвори смяна</button>'}</div>
       <div id="pos-body"></div>`;
     body.onclick = (e) => {
       const s = e.target.closest('[data-pseg]');
       if (s) { adm.posSeg = s.dataset.pseg; body.querySelectorAll('[data-pseg]').forEach((b) => b.setAttribute('aria-pressed', b === s)); posPart(); return; }
       const g = e.target.closest('[data-pgo]');
-      const fn = g && { op: posOpSheet, open: () => posShiftSheet('open'), cash: () => posShiftSheet('cash'), close: () => posShiftSheet('close') }[g.dataset.pgo];
+      const fn = g && { op: posOpSheet, fp: fpSheet, open: () => posShiftSheet('open'), cash: () => posShiftSheet('cash'), close: () => posShiftSheet('close') }[g.dataset.pgo];
       if (fn) fn();
     };
     body.oninput = null;
@@ -4745,7 +4839,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const cash = d.how === 'cash' ? t : d.how === 'card' ? 0 : r2(Math.min(t, Number(d.split) || 0));
       go.disabled = true;
       const r = await aapi('POST', 'admin/pos/sale', { items: adm.basket.map((l) => ({ kind: l.kind, ref: l.ref, qty: l.qty, price: l.price })),
-        cash, card: r2(t - cash), given: d.how === 'cash' ? Number(d.given) || t : cash, phone: w ? w.phone : '', name: w ? w.name : '', by: posOp() });
+        cash, card: r2(t - cash), given: d.how === 'cash' ? Number(d.given) || t : cash, phone: w ? w.phone : '', name: w ? w.name : '', by: posOp(), dev: fpOn() ? String(fpCfg().id).toUpperCase() : '' });
       go.disabled = false;
       if (r.status !== 200) { posErr(r); return; }
       adm.basket = []; adm.posWho = null; if (w && w.isNew) adm.clients = null;
@@ -4763,8 +4857,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     haptic('success');
     sheet(`<div class="pos-ok">${ic('check')}</div><h3 style="text-align:center">Платено · ${pm(s.total)}</h3>
       ${s.change ? `<p class="pos-change big">Ресто <b>${pm(s.change)}</b></p>` : ''}
-      ${posReceipt(s)}
+      ${posReceipt(s)}${fpOn() ? '<p class="fp-st" id="fp-now"></p>' : ''}
       <div class="acts"><button class="btn" data-close>Нова продажба</button></div>`, () => {});
+    if (fpOn()) fpRun(s, null, $('fp-now'));
     admPos();
   }
   function posReceipt(s) {
@@ -4902,15 +4997,22 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function posSaleSheet(s) {
     const can = s.kind === 'sale' && !s.stornoed && s.terminal !== 'stripe';
     sheet(`<h3>${s.kind === 'storno' ? 'Сторно' : 'Продажба'} № ${s.no}</h3>${posReceipt(s)}
+      ${s.fiscal === 'printed' && fpNo(s) ? `<p class="fp-st ok">${ic('check')}<span>${s.kind === 'storno' ? 'Сторно бон' : 'Фискален бон'} № ${esc(fpNo(s).n)}</span></p>`
+        : fpOn() && s.terminal !== 'stripe' && s.kind !== 'storno' ? `<p class="fp-st" id="fp-one">${s.fiscal === 'failed' ? `${ic('x')}<span>Бонът не се отпечата.</span>` : `${ic('doc')}<span>Без фискален бон.</span>`}<button type="button" class="btn mini" data-go="fp">Печатай бона</button></p>` : ''}
       ${s.stornoed ? '<p class="small muted">Сторнирана.</p>' : ''}${s.terminal === 'stripe' ? '<p class="small muted">Платено онлайн (Stripe). Връщане — от „Карти“.</p>' : ''}
       ${can ? `<details class="pos-sto"><summary>Сторно на продажбата</summary><p class="small muted">Цялата продажба се връща: стоките — обратно в наличност, картата — отказана (ако не е ползвана). Записът остава.</p>
         <label class="f">Причина<input id="so-why" maxlength="120" placeholder="напр. грешен артикул, върната стока"></label><button class="btn bad" data-go="sto">Сторнирай · ${pm(s.total)}</button></details>` : ''}
       <div class="acts"><button class="btn quiet" data-close>Затвори</button></div>`, async (e) => {
+      if (e.target.closest('[data-go=fp]')) { fpRun(s, null, $('fp-one')); return; }
       if (!e.target.closest('[data-go=sto]')) return;
       const why = $('so-why').value.trim(); if (!why) { toast('Напишете причината.'); return; }
       if (!posOp()) { posOpSheet(); return; }
       const r = await aapi('POST', 'admin/pos/storno', { id: s.id, reason: why, by: posOp() });
       if (r.status !== 200) { posErr(r); return; }
+      if (fpOn() && s.fiscal === 'printed') {   // the storno receipt on the device, against the sale's receipt
+        sheet(`<h3>Сторно № ${r.d.sale.no}</h3>${posReceipt(r.d.sale)}<p class="fp-st" id="fp-sto"></p><div class="acts"><button class="btn" data-close>Готово</button></div>`, () => {});
+        await fpRun(r.d.sale, s, $('fp-sto')); await posLoad(); posReport(); return;
+      }
       closeSheet(); await posLoad(); posReport(); toast('Сторнирано');
     });
   }
