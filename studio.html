@@ -1099,19 +1099,19 @@ button.bnr-it { cursor: pointer; }
 .svl-t em { display: block; margin-top: 4px; font-style: normal; font-size: 13px; font-weight: 600; }
 .svc-qr { display: flex; justify-content: center; margin: 0 0 12px; padding: 16px; background: #fff; border-radius: 16px; } .svc-qr canvas, .svc-qr img { width: min(240px, 70vw) !important; height: auto !important; }
 .svc-qr-b { margin-top: 10px; }
-.svl { display: block; position: fixed; inset: 0; z-index: 38; overflow-y: auto; background: var(--bg); -webkit-overflow-scrolling: touch; animation: fadein .2s ease; }
-.svl-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 18px 10px;
+.svlp { display: block; position: fixed; inset: 0; z-index: 38; overflow-y: auto; background: var(--bg); -webkit-overflow-scrolling: touch; animation: fadein .2s ease; }
+.svlp-top { position: sticky; top: 0; z-index: 1; display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 18px 10px;
   background: color-mix(in srgb, var(--bg) 82%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); font-size: 15px; }
-.svl-logo { width: 32px; height: 32px; flex: none; border-radius: 9px; overflow: hidden; display: grid; place-items: center; background: var(--brand); color: #fff; font-weight: 800; font-size: 13px; }
-.svl-logo img { width: 100%; height: 100%; object-fit: cover; }
-.svl-in { max-width: 600px; margin: 0 auto; padding: 6px 18px calc(110px + env(safe-area-inset-bottom)); }
-.svl-in h3 { margin: 14px 0 10px; font-size: 30px; line-height: 1.1; letter-spacing: -.02em; }
-.svl-in .svp-ph { margin: 0 -18px 4px; border-radius: 0; } .svl-in .svp-ph img { border-radius: 0; }
-.svl-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; max-width: 600px; margin: 0 auto; padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
+.svlp-logo { width: 32px; height: 32px; flex: none; border-radius: 9px; overflow: hidden; display: grid; place-items: center; background: var(--brand); color: #fff; font-weight: 800; font-size: 13px; }
+.svlp-logo img { width: 100%; height: 100%; object-fit: cover; }
+.svlp-in { max-width: 600px; margin: 0 auto; padding: 6px 18px calc(110px + env(safe-area-inset-bottom)); }
+.svlp-in h3 { margin: 14px 0 10px; font-size: 30px; line-height: 1.1; letter-spacing: -.02em; }
+.svlp-in .svp-ph { margin: 0 -18px 4px; border-radius: 0; } .svlp-in .svp-ph img { border-radius: 0; }
+.svlp-bar { position: fixed; left: 0; right: 0; bottom: 0; display: flex; gap: 10px; max-width: 600px; margin: 0 auto; padding: 12px 18px calc(12px + env(safe-area-inset-bottom));
   background: linear-gradient(to top, var(--bg) 65%, transparent); }
-.svl-bar .btn { margin: 0; } .svl-bar .btn.sec { flex: none; width: auto; padding: 0 18px; }
-body.svl-on { overflow: hidden; } body.svl-on .tbar { display: none; }
-@media (min-width: 700px) { .svl-in .svp-ph { margin: 10px 0 4px; } .svl-in .svp-ph img { border-radius: 20px; } }
+.svlp-bar .btn { margin: 0; } .svlp-bar .btn.sec { flex: none; width: auto; padding: 0 18px; }
+body.svlp-on { overflow: hidden; } body.svlp-on .tbar { display: none; }
+@media (min-width: 700px) { .svlp-in .svp-ph { margin: 10px 0 4px; } .svlp-in .svp-ph img { border-radius: 20px; } }
 .svp-ph { clear: both; display: flex; align-items: flex-start; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -2px 6px; border-radius: 20px; scrollbar-width: none; }
 .svp-ph img { flex: 0 0 100%; width: 100%; height: auto; min-width: 0; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 20px; scroll-snap-align: start; }
 .svp-n { margin: 0 0 6px; font-size: 12px; color: var(--muted); text-align: center; }
@@ -1846,26 +1846,26 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function openLanding(id) {
     const x = cfg && (cfg.services || []).find((v) => v.id === id);
     if (!x || adm) return false;
-    let el = $('svl');
-    if (!el) { el = document.createElement('section'); el.id = 'svl'; el.className = 'svl'; document.body.appendChild(el); }
-    el.innerHTML = `<header class="svl-top"><span class="svl-logo" id="svl-logo"></span><b>${esc(cfg.brand.name)}</b></header>
-      <div class="svl-in">${svcBody(x, true)}</div>
-      <div class="svl-bar"><button class="btn" data-go="svl-book">${ic('cal')}Запази час</button><button class="btn sec" data-go="svl-studio">Студиото</button></div>`;
-    brandLogo($('svl-logo'));
-    document.body.classList.add('svl-on');
+    let el = $('svlp');
+    if (!el) { el = document.createElement('section'); el.id = 'svlp'; el.className = 'svlp'; document.body.appendChild(el); }
+    el.innerHTML = `<header class="svlp-top"><span class="svlp-logo" id="svlp-logo"></span><b>${esc(cfg.brand.name)}</b></header>
+      <div class="svlp-in">${svcBody(x, true)}</div>
+      <div class="svlp-bar"><button class="btn" data-go="svlp-book">${ic('cal')}Запази час</button><button class="btn sec" data-go="svlp-studio">Студиото</button></div>`;
+    brandLogo($('svlp-logo'));
+    document.body.classList.add('svlp-on');
     el.onclick = (e) => {
       const b = e.target.closest('[data-go]');
       if (!b) return;
       closeLanding();
-      if (b.dataset.go !== 'svl-book') return;
+      if (b.dataset.go !== 'svlp-book') return;
       pickService(x.id); calOpen(true);
       if (!me.token && !(me.name && me.phone && me.termsV === termsVer())) maybeOnboard(true); else goCal();
     };
     return true;
   }
   function closeLanding() {
-    const el = $('svl'); if (el) el.remove();
-    document.body.classList.remove('svl-on');
+    const el = $('svlp'); if (el) el.remove();
+    document.body.classList.remove('svlp-on');
     try { const u = new URL(location.href); u.searchParams.delete('u'); history.replaceState(null, '', u); } catch (_) {}
   }
 
@@ -3170,7 +3170,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /* ── first open: the data once, as in XBody. Shown while there is no booking history on this phone and no data yet. ── */
   function maybeOnboard(asked) {   // asked: the client opened it (Профил → „Създай профил“, a card) — shown even for a guest
     const adminDoor = !APP && (location.pathname.replace(/\/+$/, '') === '/admin' || new URLSearchParams(location.search).has('admin'));
-    if (document.getElementById('svl') && !asked) { $('onb').classList.add('hidden'); return; }   // a service's page (its QR) first: the sign-up comes with „Запази час“
+    if (document.getElementById('svlp') && !asked) { $('onb').classList.add('hidden'); return; }   // a service's page (its QR) first: the sign-up comes with „Запази час“
     if (!cfg || adminDoor || adm || me.token || (me.name && me.phone && me.termsV === termsVer()) || (cfg.guestBrowse && !asked)) { $('onb').classList.add('hidden'); return; }
     $('onb-skip').parentNode.classList.toggle('hidden', !cfg.guestBrowse);   // opened by the client: they may go back to browsing
     $('onb-h').textContent = `Запази час в ${cfg.brand.name}`;

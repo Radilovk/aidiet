@@ -230,13 +230,13 @@ for (const scheme of ['light', 'dark']) {
   await step(`a service's QR (…&u=ems): its page first, „Запази час“ → the sign-up, then the hours of that service (${scheme})`, async () => {
     const p = await newPage(scheme);
     await p.goto(PAGE + '?s=ergo&u=ems');
-    await p.waitForSelector('#svl .svl-in h3:has-text("EMS тренировка")');
-    const t = await p.innerText('#svl');
+    await p.waitForSelector('#svlp .svlp-in h3:has-text("EMS тренировка")');
+    const t = await p.innerText('#svlp');
     if (!/20 минути с личен треньор/.test(t) || !/Запази час/.test(t)) throw new Error('the page: ' + t.slice(0, 200));
     if (await p.isVisible('#onb')) throw new Error('the sign-up covers the service page');
     await p.waitForTimeout(400); await p.screenshot({ path: `${OUT}/k20-landing-${scheme}.png` });
-    await p.click('#svl [data-go=svl-book]');
-    await p.waitForSelector('#svl', { state: 'detached' });
+    await p.click('#svlp [data-go=svlp-book]');
+    await p.waitForSelector('#svlp', { state: 'detached' });
     await p.waitForSelector('#onb:not(.hidden)');
     if (/[?&]u=/.test(p.url())) throw new Error('the u= stays in the address');
     await p.close();
