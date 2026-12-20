@@ -18,10 +18,10 @@ on:
   workflow_dispatch:
     inputs:
       action:
-        description: 'create | reset-pin | domain | list | ensure-db | preset | flag | stripe-env'
+        description: 'create | reset-pin | domain | list | ensure-db | preset | services | flag | stripe-env'
         required: true
         type: choice
-        options: [create, reset-pin, domain, list, health, whois, ensure-db, preset, flag, stripe-env]
+        options: [create, reset-pin, domain, list, health, whois, ensure-db, preset, services, flag, stripe-env]
       id:
         description: 'id на студиото = поддомейн (малки латински букви, цифри, тире), напр. burgas'
         required: false

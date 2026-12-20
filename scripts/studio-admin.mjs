@@ -11,6 +11,8 @@
  *   node scripts/studio-admin.mjs list                       the studios
  *   node scripts/studio-admin.mjs preset <id>                studio-platform/presets/<id>.json → the studio's settings (create
  *                                                           applies it too): hours, address, texts, Acuity calendar…
+ *   node scripts/studio-admin.mjs services <id>              studio-platform/presets/<id>-services.json → adds the services the studio
+ *                                                           does not have yet (by id); its own services and settings stay
  *   node scripts/studio-admin.mjs flag <id> <name=on|off>    one switch of the studio's settings, nothing else touched
  *                                                           (guestBrowse, pinLogin, locked, nutrition, activity)
  *   node scripts/studio-admin.mjs stripe-env <id>            the studio takes cards with the Stripe keys already in the worker
@@ -24,6 +26,7 @@ import { pbkdf2Sync, randomBytes, randomInt, createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { normalizeSettings } from '../studio-platform/settings.js';
 
 const DB = 'studios';
 const KV_ID = '81fc0991b2764918b682f9ca170abd4b';   // page_content (production): the Viber outbox
@@ -257,6 +260,24 @@ try {
     const next = { ...cur, ...preset, brand: { ...(cur.brand || {}), ...preset.brand, ...(logo ? { logo } : {}) } };
     sql(`UPDATE studios SET settings = ${q(JSON.stringify(next))}, version = version + 1 WHERE id = ${q(id)}`);
     summary.push(`✓ ${id}: настройките от studio-platform/presets/${id}.json (до минута се виждат в приложението)`);
+  } else if (action === 'services') {   // new services with their pages; what the studio has (edited in its admin) is never overwritten
+    const id = String(a1 || '').toLowerCase();
+    const f = `studio-platform/presets/${id}-services.json`;
+    if (!existsSync(f)) fail(`Няма ${f}.`);
+    const add = JSON.parse(readFileSync(f, 'utf8')).services || [];
+    const row = sql(`SELECT settings FROM studios WHERE id = ${q(id)}`)[0];
+    if (!row) fail(`Няма студио ${id}.`);
+    const cur = JSON.parse(row.settings || '{}');
+    const have = new Set((cur.services || []).map((x) => x.id));
+    const fresh = add.filter((x) => !have.has(x.id));
+    if (!fresh.length) summary.push(`✓ ${id}: услугите вече са там — нищо не е променено`);
+    else {
+      const services = normalizeSettings({ ...cur, services: [...(cur.services || []), ...fresh] }).services;
+      const got = fresh.filter((x) => services.some((v) => v.id === x.id));
+      if (got.length < fresh.length) fail(`Не се побират (до 12 услуги, продължителност по графика): ${fresh.filter((x) => !got.includes(x)).map((x) => x.name).join(', ')}`);
+      sql(`UPDATE studios SET settings = ${q(JSON.stringify({ ...cur, services }))}, version = version + 1 WHERE id = ${q(id)}`);
+      summary.push(`✓ ${id}: добавени ${got.map((x) => x.name).join(', ')} (цените и снимките — admin → Настройки → Услуги)`);
+    }
   } else if (action === 'flag') {   // one switch (as admin → Настройки would set it); the rest of the settings stay as they are
     const id = String(a1 || '').toLowerCase();
     const m = /^(guestBrowse|pinLogin|locked|nutrition|activity)=(on|off)$/.exec(String(a2 || '').trim());
@@ -273,7 +294,7 @@ try {
     sql(`UPDATE studios SET secrets = '{"envStripe":true}', version = version + 1 WHERE id = ${q(id)}`);
     summary.push(`✓ ${id}: картите минават през твоя Stripe (ключовете в Worker-а); в admin → Stripe се вижда „свързан“`);
   } else {
-    fail('действие: ensure-db | create | reset-pin | domain | list | preset | stripe-env');
+    fail('действие: ensure-db | create | reset-pin | domain | list | preset | services | stripe-env');
   }
 } catch (e) {
   fail(String(e.stderr || e.message).split('\n').filter(Boolean).slice(-4).join(' | '));
