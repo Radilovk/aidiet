@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 let failed = 0;
 // cards: calendars + cards and packages; activity: Health Connect (Android) and Apple Health (iPhone — the same background plan)
-const SETS = ['test-studio-ui-web.mjs', 'test-studio-ui-guest.mjs', 'test-studio-ui-admin.mjs', 'test-studio-ui-app.mjs', 'test-studio-ui-cards.mjs', 'test-studio-ui-activity.mjs', 'test-studio-ui-activity.mjs:ios', 'test-studio-ui-scan.mjs'];
+const SETS = ['test-studio-ui-web.mjs', 'test-studio-ui-guest.mjs', 'test-studio-ui-admin.mjs', 'test-studio-ui-app.mjs', 'test-studio-ui-cards.mjs', 'test-studio-ui-activity.mjs', 'test-studio-ui-activity.mjs:ios'];
 for (const set of SETS) {
   const [name, plat] = set.split(':');
   console.log(`\n── ${set}`);

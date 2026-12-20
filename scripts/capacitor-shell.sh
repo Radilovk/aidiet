@@ -69,7 +69,6 @@ rsync -a ./ capacitor-shell/ \
   --exclude 'fitness/exercise-translate-batch.js' \
   --exclude 'scripts/' \
   --exclude 'studio.html' \
-  --exclude 'studio-scan.html' \
   --exclude 'studio-privacy.html' \
   --exclude 'xb-studio.html' \
   --exclude 'studio-app/' \
