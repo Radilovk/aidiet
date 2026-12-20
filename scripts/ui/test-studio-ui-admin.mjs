@@ -319,6 +319,53 @@ await step('Каса: a product from Стоки, a sale (basket, cash, change), 
   await page.click('[data-prseg=codes]'); await page.waitForSelector('#k-new');
   if (!(await page.isVisible('[data-tab=promos].on'))) throw new Error('Оферти on');
 });
+await step('Каса ↔ the fiscal device (ErpNet.FP on the PC, faked): found, a sale prints its receipt (№ kept, serial in the УНП), a failure → „Печатай пак“, a storno prints the storno receipt', async () => {
+  const fp = []; let fail = 0;
+  await page.route('http://localhost:8001/**', async (route) => {
+    const rq = route.request(); const u = new URL(rq.url()).pathname; const b = rq.postData() ? JSON.parse(rq.postData()) : null;
+    fp.push({ u, b });
+    const json = (o) => route.fulfill({ status: 200, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' }, body: JSON.stringify(o) });
+    if (u === '/printers') return json({ dt778448: { uri: 'bg.dt.c.isl.com://COM3', serialNumber: 'DT778448', fiscalMemorySerialNumber: '02778448', model: 'DP-150' } });
+    if (u.endsWith('/status')) return json({ ok: true, deviceDateTime: '2026-12-20T10:00:00', messages: [] });
+    if (fail) { fail--; return json({ ok: false, messages: [{ type: 'error', code: 'E301', text: 'Няма хартия' }] }); }
+    return json({ ok: true, receiptNumber: u.endsWith('/reversalreceipt') ? '0000102' : '0000101', receiptDateTime: '2026-12-20T10:01:00', receiptAmount: 2, fiscalMemorySerialNumber: '02778448', messages: [] });
+  });
+  await page.click('[data-tab=pos]'); await page.waitForSelector('.pos-shift');
+  await page.click('[data-pgo=fp]'); await page.waitForSelector('.sheet #fp-on');
+  await page.click('.sheet [data-fp=find]'); await page.waitForSelector('.sheet [data-fp-id="dt778448"][aria-pressed=true]');
+  await page.check('.sheet #fp-on');
+  await page.click('.sheet [data-fp=test]'); await page.waitForSelector('.sheet #fp-msg.ok');
+  await page.screenshot({ path: `${OUT}/a-pos-fp.png` });
+  await page.emulateMedia({ colorScheme: 'dark' }); await page.waitForTimeout(400); await page.screenshot({ path: `${OUT}/a-pos-fp-dark.png` }); await page.emulateMedia({ colorScheme: 'light' });
+  await page.click('.sheet [data-fp=save]'); await page.waitForSelector('.sheet', { state: 'detached' }).catch(() => {});
+  if (!(await page.innerText('.pos-shift')).includes('dt778448')) throw new Error('the device on the shift bar');
+  const sell = async () => {
+    await page.click('[data-pseg=sell]'); await page.waitForSelector('.pos-tile');
+    await page.click('.pos-tile.k-good'); await page.waitForSelector('.pos-bar.on');
+    await page.click('[data-pgo=pay]'); await page.waitForSelector('.sheet .pb-l');
+    await page.click('.sheet [data-go=pay]'); await page.waitForSelector('.sheet .pos-ok');
+  };
+  fail = 1; await sell();
+  await page.waitForSelector('.sheet #fp-now.bad');
+  if (!(await page.innerText('#fp-now')).includes('Няма хартия')) throw new Error('the device\'s error');
+  await page.click('#fp-now [data-fp-again]'); await page.waitForSelector('.sheet #fp-now.ok');
+  if (!(await page.innerText('#fp-now')).includes('0000101')) throw new Error('receipt №');
+  await page.waitForTimeout(450); await page.screenshot({ path: `${OUT}/a-pos-fp-done.png` });
+  const rc = fp.filter((x) => x.u.endsWith('/receipt')).pop().b;
+  if (!/^DT778448-\d{4}-\d{7}$/.test(rc.uniqueSaleNumber) || rc.items[0].taxGroup !== 2 || rc.items[0].unitPrice !== 2 || rc.payments[0].paymentType !== 'cash') throw new Error('receipt body ' + JSON.stringify(rc));
+  const row = db.prepare("SELECT id, fiscal, fiscal_no FROM pos_sales WHERE unp LIKE 'DT778448-%'").get();
+  if (row.fiscal !== 'printed' || JSON.parse(row.fiscal_no).n !== '0000101') throw new Error('kept: ' + JSON.stringify(row));
+  await page.click('.sheet [data-close]'); await page.waitForSelector('.sheet', { state: 'detached' }).catch(() => {});
+  await page.click('[data-pseg=report]'); await page.waitForSelector('.ps-r');
+  await page.click('.ps-r'); await page.waitForSelector('.sheet .fp-st.ok');
+  await page.click('.sheet .pos-sto summary');
+  await page.fill('#so-why', 'върнат'); await page.click('.sheet [data-go=sto]');
+  await page.waitForSelector('.sheet #fp-sto.ok');
+  const rv = fp.find((x) => x.u.endsWith('/reversalreceipt'));
+  if (!rv || rv.b.receiptNumber !== '0000101' || rv.b.fiscalMemorySerialNumber !== '02778448' || rv.b.uniqueSaleNumber !== rc.uniqueSaleNumber) throw new Error('storno receipt ' + JSON.stringify(rv && rv.b));
+  await page.click('.sheet [data-close]'); await page.waitForSelector('.sheet', { state: 'detached' }).catch(() => {});
+  await page.evaluate(() => localStorage.removeItem('xb-fp')); await page.unroute('http://localhost:8001/**');
+});
 await step('График → „Плати“ → Каса with the hour → paid; Клиенти → „Покупки и каса“', async () => {
   const { zonedMs: zm, zonedParts: zp } = await import('../../studio-platform/slots.js');
   const at = Math.max(Date.now() - 60 * 60e3, zm(zp(Date.now(), 'Europe/Sofia').ymd, '00:00', 'Europe/Sofia') + 60e3);   // today in Sofia, whatever the hour

@@ -1389,6 +1389,16 @@ await t('Каса: goods, a service, a card in one basket; split pay; УНП in 
   const walk = (await A('POST', 'admin/pos/sale', { items: [{ kind: 'svc', ref: 'ems' }], cash: 0, card: 30 })).d.sale;
   assert.equal(walk.items[0].name, 'EMS тренировка');
   assert.equal((await G('admin/pos')).d.shift.openCash, 0);
+  // the fiscal device: its serial in the УНП, its answer kept (once printed, it stays); a failure is marked
+  const s3 = (await A('POST', 'admin/pos/sale', { items: [{ kind: 'good', ref: water }], cash: 2, card: 0, dev: 'dt778448' })).d.sale;
+  assert.match(s3.unp, /^DT778448-\d{4}-\d{7}$/);
+  assert.equal((await A('POST', 'admin/pos/fiscal', { id: s3.id, ok: false })).d.sale.fiscal, 'failed');
+  let fz = (await A('POST', 'admin/pos/fiscal', { id: s3.id, ok: true, no: '123', at: '2026-12-20T10:00:00', fm: '02778448' })).d.sale;
+  assert.equal(fz.fiscal, 'printed'); assert.deepEqual(JSON.parse(fz.fiscalNo), { n: '123', at: '2026-12-20T10:00:00', fm: '02778448' });
+  fz = (await A('POST', 'admin/pos/fiscal', { id: s3.id, ok: false })).d.sale;
+  assert.equal(fz.fiscal, 'printed'); assert.equal(JSON.parse(fz.fiscalNo).n, '123');
+  assert.equal((await A('POST', 'admin/pos/fiscal', { id: 'nope', ok: true })).status, 404);
+  assert.equal((await A('POST', 'admin/pos/sale', { items: [{ kind: 'good', ref: water }], cash: 2, card: 0, dev: 'bad' })).d.sale.unp.slice(0, 8), 'XBKASA00');
 });
 
 await t('Каса ↔ the platform: a booked hour paid at the desk (once; storno → unpaid), „Карти“ money and Stripe in the register, the client\'s page, "delete my data"', async () => {

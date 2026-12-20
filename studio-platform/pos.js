@@ -5,8 +5,9 @@
  * deleted — a mistake is a storno, which puts the goods back. A shift: the cash at the start, cash in / out, the count
  * at the end against what should be there. The day's report: by payment, by item, by operator, the stornos.
  *
- * The fiscal printer and the card terminal are joined later (the fiscal / terminal columns): until then a sale is only
- * recorded here, as the studio's own register.
+ * The fiscal device: printed from the reception's computer through ErpNet.FP (studio.html, fpPrint) — the device's serial goes
+ * into the УНП, its answer comes back through admin/pos/fiscal. Without it a sale is only recorded here. The card terminal
+ * (a bank's PIN pad) is not driven: the card is taken on it and the receipt says „card“.
  */
 
 import { zonedParts } from './slots.js';
@@ -40,7 +41,7 @@ export async function posState(env, studio, deps) {
 const shiftOut = (s) => ({ id: s.id, openedAt: s.opened_at, openedBy: s.opened_by, openCash: s.open_cash, closedAt: s.closed_at, closedBy: s.closed_by, closeCash: s.close_cash, expectedCash: s.expected_cash });
 const saleOut = (r) => ({ id: r.id, no: r.no, unp: r.unp, kind: r.kind, stornoOf: r.storno_of, reason: r.reason, phone: r.phone, name: r.name,
   items: JSON.parse(r.items || '[]'), total: r.total, cash: r.cash, card: r.card, given: r.given, change: round2(Math.max(0, r.given - r.cash)),
-  by: r.by_name, fiscal: r.fiscal, terminal: r.terminal, at: r.at, stornoed: Boolean(r.stornoed) });
+  by: r.by_name, fiscal: r.fiscal, fiscalNo: r.fiscal_no, terminal: r.terminal, at: r.at, stornoed: Boolean(r.stornoed) });
 
 /** POST admin/pos/product { id?, kind, name, grp, price, vat, barcode, minStock, active, sort, stock? (a new good only) } */
 export async function posProduct(env, studio, b, deps) {
@@ -102,7 +103,8 @@ async function insertSale(env, studio, x, deps) {
   const id = deps.newId();
   const op = String(studio.settings.posOperator || '0001').replace(/\D/g, '').padStart(4, '0').slice(-4);
   const dev = (String(studio.settings.posDevice || '').toUpperCase().replace(/[^A-Z0-9]/g, '') || 'XB' + studio.id.replace(/[^a-z0-9]/gi, '').toUpperCase()).padEnd(8, '0').slice(0, 8);
-  const unpDev = x.unpDev || `${dev}-${op}`;
+  const own = /^[A-Z]{2}\d{6}$/.test(String(x.dev || '')) ? x.dev : '';   // the fiscal device's serial (Н-18: УНП = device-operator-number)
+  const unpDev = x.unpDev || `${own || dev}-${op}`;
   await env.STUDIO_DB.prepare(`INSERT INTO pos_sales (id, studio_id, no, unp, shift_id, kind, storno_of, reason, phone, name, items, total, cash, card, given, by_name, terminal, at)
     SELECT ?, ?, n, ? || '-' || substr('0000000' || n, -7), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
     FROM (SELECT COALESCE(MAX(no), 0) + 1 AS n FROM pos_sales WHERE studio_id = ?)`)
@@ -222,7 +224,7 @@ export async function posSale(env, studio, b, deps) {
     if (r.error) return r;
     it.card = r.id;
   }
-  const row = await insertSale(env, studio, { shift: shift.id, phone, name, items, total, cash, card, given, by }, deps);
+  const row = await insertSale(env, studio, { shift: shift.id, phone, name, items, total, cash, card, given, by, dev: String(b.dev || '').toUpperCase() }, deps);
   for (const it of items.filter((x) => x.kind === 'good')) await stockMove(env, studio, it.ref, -it.qty, 'sale', '', row.id, by);
   for (const it of items.filter((x) => x.kind === 'visit')) {
     await db.prepare('INSERT OR IGNORE INTO pos_paid (booking_id, studio_id, sale_id) VALUES (?, ?, ?)').bind(it.ref, studio.id, row.id).run();
@@ -254,6 +256,22 @@ export async function posStorno(env, studio, b, deps) {
     db.prepare('DELETE FROM pos_paid WHERE sale_id = ?').bind(s.id),   // the hour is unpaid again
   ]);
   for (const it of items.filter((x) => x.kind === 'good')) await stockMove(env, studio, it.ref, it.qty, 'storno', reason, row.id, by);
+  return { ok: true, sale: saleOut(row) };
+}
+
+/** POST admin/pos/fiscal { id, ok, no?, at?, fm? } — what the fiscal device answered for a sale (or its storno): printed with its
+    receipt number, date and fiscal memory (a storno receipt needs them), or failed (the desk offers „Печатай пак“) */
+export async function posFiscal(env, studio, b) {
+  const id = String(b.id || '');
+  const ok = b.ok === true;
+  const no = ok ? JSON.stringify({ n: str(b.no, 20), at: str(b.at, 40), fm: str(b.fm, 20) }) : '';
+  const r = await env.STUDIO_DB.prepare("UPDATE pos_sales SET fiscal = ?, fiscal_no = CASE WHEN ? = '' THEN fiscal_no ELSE ? END WHERE id = ? AND studio_id = ? AND fiscal <> 'printed'")
+    .bind(ok ? 'printed' : 'failed', no, no, id, studio.id).run();
+  if (!r.meta || !r.meta.changes) {
+    const s = await env.STUDIO_DB.prepare('SELECT fiscal FROM pos_sales WHERE id = ? AND studio_id = ?').bind(id, studio.id).first();
+    if (!s) return { error: 'not_found', status: 404 };
+  }
+  const row = await env.STUDIO_DB.prepare('SELECT * FROM pos_sales WHERE id = ?').bind(id).first();
   return { ok: true, sale: saleOut(row) };
 }
 

@@ -18,7 +18,7 @@ import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clie
 import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
 import { adminGrowth } from './growth.js';
 import { adminUsage } from './usage.js';
-import { posState, posProduct, posStock, posShift, posSale, posStorno, posReport, posStockLog, posRecord, posClient, posPaidOf, forgetPos } from './pos.js';
+import { posState, posProduct, posStock, posShift, posSale, posStorno, posReport, posStockLog, posRecord, posClient, posPaidOf, forgetPos, posFiscal } from './pos.js';
 import { normalizeNutriInput, nutritionFor, basicNutri } from './nutrition.js';
 import { saveActivity, activityForBookings, activityOf, forgetActivity, toTablet } from './activity.js';
 import { cardsOf, pickCards, useCard, releaseCard, cardOfBookings, cardSkips, cardSkip, clientCardRequest, clientCardGuarantee, clientCardCancel, adminCards, adminCard, adminCardSell, forgetCards } from './cards.js';
@@ -1684,7 +1684,7 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     const deps = posDeps(studio);
     const fn = { pos: () => posState(env, studio, deps), 'pos/product': () => posProduct(env, studio, b, deps), 'pos/stock': () => posStock(env, studio, b),
       'pos/shift': () => posShift(env, studio, b), 'pos/sale': () => posSale(env, studio, b, deps), 'pos/storno': () => posStorno(env, studio, b, deps),
-      'pos/report': () => posReport(env, studio, url), 'pos/stock-log': () => posStockLog(env, studio, url), 'pos/client': () => posClient(env, studio, url, deps) }[path];
+      'pos/report': () => posReport(env, studio, url), 'pos/stock-log': () => posStockLog(env, studio, url), 'pos/client': () => posClient(env, studio, url, deps), 'pos/fiscal': () => posFiscal(env, studio, b) }[path];
     if (!fn) return err('not_found', 404);
     const r = await fn();
     return r.error ? err(r.error, r.status) : json(r);
