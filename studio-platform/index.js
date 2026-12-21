@@ -1136,7 +1136,8 @@ async function handleForget(env, ctx, studio, b) {
 async function handleByXems(env, url) {
   const code = String(url.searchParams.get('code') || '').toLowerCase();
   if (!/^[a-z0-9][a-z0-9-]{3,23}$/.test(code)) return err('code', 400);
-  const row = await env.STUDIO_DB.prepare("SELECT id FROM studios WHERE json_extract(settings, '$.xems') = ? ORDER BY created_at LIMIT 1").bind(code).first();
+  // never the App Review demo: it shares a real code, and a guest's sign-up must land in a real studio
+  const row = await env.STUDIO_DB.prepare("SELECT id FROM studios WHERE json_extract(settings, '$.xems') = ? AND id <> 'demo' ORDER BY created_at LIMIT 1").bind(code).first();
   const studio = row && (await loadStudio(env, row.id));
   if (!studio) return err('studio', 404);
   const st = studio.settings;
