@@ -441,6 +441,55 @@ await step('admin color: sky blue by default, chosen per device; the clients\' p
   await page.click('#a-out');
   await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue('--brand').trim().toLowerCase() === '#d32f2f');
 });
+// a fresh tab (no saved token put in by the test): signed in with the code, as at the desk
+const freshPage = async () => {
+  const p = await browser.newPage({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 }); p.setDefaultTimeout(8000);
+  p.on('pageerror', (e) => errors.push(e.message));
+  await p.route('https://aidiet.radilov-k.workers.dev/**', async (route) => {
+    const rq = route.request();
+    const r = await handleStudioApi(new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: ['GET', 'HEAD'].includes(rq.method()) ? undefined : rq.postData() }), env, { waitUntil() {} }, { ai: fakeAi });
+    const headers = {}; r.headers.forEach((v, k) => { headers[k] = v; });
+    await route.fulfill({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()) });
+  });
+  await p.goto(PAGE + '?s=burgas');
+  await p.waitForSelector('#logo, #onb-logo', { state: 'attached' });
+  const el = (await p.isVisible('#onb-logo')) ? '#onb-logo' : '#logo';
+  for (let i = 0; i < 7; i++) await p.click(el);
+  await p.waitForSelector('.sheet .pin input');
+  return p;
+};
+await step('F5 keeps the admin open (and its tab); „Изход“ then F5 — the client page', async () => {
+  const p = await freshPage();
+  await p.keyboard.type('12345');
+  await p.waitForSelector('#adm .stats');
+  await p.click('[data-tab=pos]'); await p.waitForSelector('.pos-shift');
+  await p.reload(); await p.waitForSelector('#adm:not(.hidden) .pos-shift');
+  if (!(await p.isVisible('[data-tab=pos].on'))) throw new Error('the tab after F5');
+  await p.click('#a-out'); await p.waitForSelector('#adm', { state: 'hidden' });
+  await p.reload(); await p.waitForTimeout(800);
+  if (await p.isVisible('#adm')) throw new Error('signed out, yet the admin after F5');
+  await p.close();
+});
+await step('Персонал: the 4-digit code (Настройки) → only the schedule; F5 keeps it; „Изход“ signs them out', async () => {
+  const A = { Authorization: 'Bearer ' + tok };
+  await call('POST', 'admin/staff-pin', { studio: 'burgas', pin: '0000' }, A);
+  const p2 = await freshPage();
+  await p2.click('#p-who'); await p2.waitForSelector('.sheet .pin input[data-i="3"]');
+  if (await p2.$('.sheet .pin input[data-i="4"]')) throw new Error('4 boxes');
+  await p2.screenshot({ path: `${OUT}/a-staff-login.png` });
+  await p2.keyboard.type('0000');
+  await p2.waitForSelector('#adm .stats');
+  if (await p2.isVisible('#adm .tabs')) throw new Error('the staff see no tabs');
+  if (await p2.$('[data-a=close-day]')) throw new Error('no closing the day');
+  if (!(await p2.innerText('#adm h2')).includes('персонал')) throw new Error('персонал in the title');
+  await p2.screenshot({ path: `${OUT}/a-staff.png` });
+  await p2.emulateMedia({ colorScheme: 'dark' }); await p2.waitForTimeout(400); await p2.screenshot({ path: `${OUT}/a-staff-dark.png` }); await p2.emulateMedia({ colorScheme: 'light' });
+  await p2.reload(); await p2.waitForSelector('#adm:not(.hidden) .stats');
+  if (await p2.isVisible('#adm .tabs')) throw new Error('F5: still the staff');
+  await p2.click('#a-out'); await p2.waitForSelector('#adm', { state: 'hidden' });
+  if (await p2.evaluate(() => sessionStorage.getItem('st:burgas:admin'))) throw new Error('the staff signed out');
+  await p2.close();
+});
 console.log('page errors:', errors.length ? errors : 'none');
 await browser.close();
 process.exit(fails ? 1 : 0);

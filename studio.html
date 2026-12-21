@@ -1211,7 +1211,7 @@ body.ied-on { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .tb-ic::before, .tb-ic .i, .tbar small { transition: none; } .tbar button.on .tb-ic .i { animation: none; } }
 /* the admin on a desktop (≥1024 px): the tabs become a side menu, the page widens, Settings get a contents list that stays in view */
 @media (min-width: 1024px) {
-  .adm { padding-left: 248px; padding-bottom: 40px; }
+  .adm { padding-left: 248px; padding-bottom: 40px; } .adm.staff { padding-left: 0; }
   .adm .wrap { max-width: 1040px; padding: 0 32px; }
   .adm-top .wrap { padding: 14px 32px; } .adm-top h2 { font-size: 19px; }
   .adm .tabs { top: 0; right: auto; width: 248px; flex-direction: column; justify-content: flex-start; gap: 4px; padding: calc(76px + env(safe-area-inset-top)) 14px 20px;
@@ -3762,26 +3762,33 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   });
   const AK = () => `st:${STUDIO}:admin`;
   let adm = null;   // { token, state, bookings, clients, tab, day }
-  function admToken() { try { const v = JSON.parse(sessionStorage.getItem(AK()) || 'null'); return v && v.expires > Date.now() ? v.token : ''; } catch (_) { return ''; } }
+  function admSess() { try { const v = JSON.parse(sessionStorage.getItem(AK()) || 'null'); return v && v.expires > Date.now() ? v : null; } catch (_) { return null; } }
+  function admToken() { const v = admSess(); return v ? v.token : ''; }
+  /* F5 keeps the admin open (this tab only): the open admin and its tab are remembered in sessionStorage; „Изход“ forgets them */
+  const AOK = () => `st:${STUDIO}:admin-open`;
+  const admWasOpen = () => { try { return sessionStorage.getItem(AOK()) || ''; } catch (_) { return ''; } };
   const aapi = (method, path, body) => api(method, path, body, { Authorization: `Bearer ${adm.token}` });
 
-  function openAdmin() {
-    const token = admToken();
-    if (token) { startAdmin(token); return; }
-    const el = sheet(`<h3>Вход за студиото</h3><p class="small muted">5-цифреният код на студиото.</p>
-      <div class="pin">${[0, 1, 2, 3, 4].map((i) => `<input inputmode="numeric" maxlength="1" data-i="${i}" aria-label="цифра ${i + 1}">`).join('')}</div>
-      <p class="err" id="p-err"></p><button class="btn sec" data-close>Затвори</button>`);
+  function openAdmin(staff) {
+    const ss = admSess();
+    if (ss) { startAdmin(ss.token, ss.role); return; }
+    const n = staff ? 4 : 5;
+    const el = sheet(`<h3>${staff ? 'Вход за персонал' : 'Вход за студиото'}</h3><p class="small muted">${staff ? '4-цифреният код на персонала.' : '5-цифреният код на студиото.'}</p>
+      <div class="pin">${[...Array(n).keys()].map((i) => `<input inputmode="numeric" maxlength="1" data-i="${i}" aria-label="цифра ${i + 1}">`).join('')}</div>
+      <p class="err" id="p-err"></p><button class="btn sec" data-close>Затвори</button>
+      <button type="button" class="btn quiet" id="p-who">${staff ? 'Вход за студиото' : 'Вход за персонал'}</button>`);
+    $('p-who').onclick = () => openAdmin(!staff);
     const boxes = [...el.querySelectorAll('.pin input')];
     boxes[0].focus();
     const tryIt = async () => {
       const pin = boxes.map((b) => b.value).join('');
-      if (!/^\d{5}$/.test(pin)) return;
+      if (!new RegExp(`^\\d{${n}}$`).test(pin)) return;
       boxes.forEach((b) => { b.disabled = true; });
       const r = await api('POST', 'admin/login', { pin }).catch(() => ({ status: 0 }));
       if (r.status === 200) {
         try { sessionStorage.setItem(AK(), JSON.stringify(r.d)); } catch (_) {}
         closeSheet();
-        startAdmin(r.d.token);
+        startAdmin(r.d.token, r.d.role);
         return;
       }
       boxes.forEach((b) => { b.disabled = false; b.value = ''; });
@@ -3792,14 +3799,17 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       b.addEventListener('input', () => { b.value = b.value.replace(/\D/g, '').slice(-1); if (b.value && boxes[i + 1]) boxes[i + 1].focus(); tryIt(); });
       b.addEventListener('keydown', (e) => { if (e.key === 'Backspace' && !b.value && boxes[i - 1]) boxes[i - 1].focus(); });
       b.addEventListener('paste', (e) => {
-        const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 5);
-        if (d.length === 5) { e.preventDefault(); d.split('').forEach((c, j) => { boxes[j].value = c; }); tryIt(); }
+        const d = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, n);
+        if (d.length === n) { e.preventDefault(); d.split('').forEach((c, j) => { boxes[j].value = c; }); tryIt(); }
       });
     });
   }
 
-  async function startAdmin(token) {
-    adm = { token, tab: 'today', day: todayYmd(), bookings: [], clients: null, state: null };
+  async function startAdmin(token, role) {
+    const staff = role === 'staff';
+    const was = admWasOpen();
+    adm = { token, staff, tab: !staff && /^(today|pos|clients|cards|promos|codes|growth|usage|settings)$/.test(was) ? was : 'today', day: todayYmd(), bookings: [], clients: null, state: null };
+    try { sessionStorage.setItem(AOK(), adm.tab); } catch (_) {}
     $('onb').classList.add('hidden');   // entered from the first-open form (7 taps on its logo): the form must not cover the admin
     let root = $('adm');
     if (!root) {
@@ -3809,9 +3819,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       document.body.appendChild(root);
     }
     root.innerHTML = `<div class="adm-top"><div class="wrap"><div class="logo" style="width:36px;height:36px;border-radius:10px;font-size:16px" id="a-logo"></div>
-      <h2>${esc(cfg.brand.name)} · admin</h2><button class="adm-tint" id="a-tint" type="button" aria-label="Цвят на админ панела" title="Цвят на админ панела"><i></i></button><button class="btn mini sec" id="a-out">Изход</button></div></div>
+      <h2>${esc(cfg.brand.name)} · ${staff ? 'персонал' : 'admin'}</h2><button class="adm-tint" id="a-tint" type="button" aria-label="Цвят на админ панела" title="Цвят на админ панела"><i></i></button><button class="btn mini sec" id="a-out">Изход</button></div></div>
       <div class="wrap" id="a-body"><p class="muted">Зареждане…</p></div>
-      <nav class="tabs"><button data-tab="today"><b>${ic('cal')}</b>График</button><button data-tab="pos"><b>${ic('till')}</b>Каса</button><button data-tab="clients"><b>${ic('users')}</b>Клиенти</button>
+      <nav class="tabs${staff ? ' hidden' : ''}"><button data-tab="today"><b>${ic('cal')}</b>График</button><button data-tab="pos"><b>${ic('till')}</b>Каса</button><button data-tab="clients"><b>${ic('users')}</b>Клиенти</button>
       <button data-tab="cards"><b>${ic('card')}</b>Карти</button><span class="tab-h">Клиенти и растеж</span><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="growth"><b>${ic('chart')}</b>Растеж</button><span class="tab-h">Студио</span><button data-tab="usage"><b>${ic('bars')}</b>Отчет</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
     brandLogo($('a-logo'));
     root.classList.remove('hidden');
@@ -3826,9 +3836,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (adm.dirty && !confirm('Има незапазени промени в настройките. Да се откажа ли от тях?')) return;
       adm.dirty = false; root.classList.remove('dirty');
       adm.tab = b.dataset.tab; renderAdmin();
+      try { sessionStorage.setItem(AOK(), adm.tab); } catch (_) {}
     };
+    root.classList.toggle('staff', staff);
     const [st] = await Promise.all([aapi('GET', 'admin/state'), loadBookings()]);
-    if (st.status === 401) { try { sessionStorage.removeItem(AK()); } catch (_) {} closeAdmin(); openAdmin(); return; }
+    if (st.status === 401) { try { sessionStorage.removeItem(AK()); } catch (_) {} closeAdmin(); openAdmin(staff); return; }
     adm.state = st.d;
     renderAdmin();
   }
@@ -3865,6 +3877,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     });
   }
   function closeAdmin() {
+    try { sessionStorage.removeItem(AOK()); } catch (_) {}
+    if (adm && adm.staff) { try { sessionStorage.removeItem(AK()); } catch (_) {} }   // the staff sign out on „Изход“ (a shared desk)
     tintRestore();
     const root = $('adm');
     if (root) root.classList.add('hidden');
@@ -3935,7 +3949,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       ${closed ? '<div class="alert">Почивен ден — не се предлагат часове.</div>' : ''}
       <div>${dayList.length ? dayList.map(bkRow).join('') : '<p class="empty">Няма записани часове.</p>'}</div>
       <button class="btn" data-a="add">＋ Запиши клиент</button>
-      <button class="btn sec" data-a="close-day">${closed ? 'Отвори деня отново' : 'Затвори деня (почивка)'}</button></div>`;
+      ${adm.staff ? '' : `<button class="btn sec" data-a="close-day">${closed ? 'Отвори деня отново' : 'Затвори деня (почивка)'}</button>`}</div>`;
     $('a-body').onclick = todayClick;
   }
   /* — the phone's activity before the hour (the client said yes in the app; Apple Health / Health Connect): what the
@@ -4018,8 +4032,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <div class="acts">${b.status === 'booked' && past ? `<button class="btn mini sec" data-b="noshow" data-id="${b.id}">Не дойде</button>` : ''}
       ${b.status === 'booked' && !past ? `<button class="btn mini sec" data-b="cancel" data-id="${b.id}">Откажи</button>` : ''}
       ${b.status === 'noshow' ? `<button class="btn mini sec" data-b="restore" data-id="${b.id}">Дойде</button>` : ''}
-      ${chargeable ? `<button class="btn mini" data-b="charge" data-id="${b.id}">Таксувай</button>` : ''}
-      ${payable(b) ? `<button class="btn mini" data-b="pay" data-id="${b.id}">${ic('till')}Плати · ${esc(money(b.price))}</button>` : ''}</div></div></div>`;
+      ${chargeable && !adm.staff ? `<button class="btn mini" data-b="charge" data-id="${b.id}">Таксувай</button>` : ''}
+      ${payable(b) && !adm.staff ? `<button class="btn mini" data-b="pay" data-id="${b.id}">${ic('till')}Плати · ${esc(money(b.price))}</button>` : ''}</div></div></div>`;
   }
   async function todayClick(e) {
     const d = e.target.closest('[data-day]');
@@ -5266,6 +5280,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <details class="sec" data-own><summary>Сигурност</summary><div>
         <div class="row">${f('x-old', 'Сегашен код', '', 'password', 'inputmode=numeric maxlength=5')}${f('x-new', 'Нов код (5 цифри)', '', 'password', 'inputmode=numeric maxlength=5')}</div>
         <button class="btn sec" id="x-save">Смени кода</button>
+        <p class="sec-title" style="margin-top:18px">Код за персонал</p>
+        <p class="small muted">${adm.state.staffPin ? 'Включен. ' : ''}4 цифри. С него персоналът вижда само графика — без каса, клиенти и настройки. Вход: 7 пъти върху логото → „Вход за персонал“.</p>
+        <div class="row">${f('x-staff', adm.state.staffPin ? 'Нов код за персонал' : 'Код за персонал (4 цифри)', '', 'password', 'inputmode=numeric maxlength=4 autocomplete="off"')}</div>
+        <div class="row"><button class="btn sec" id="x-staff-save">Запази кода за персонал</button>${adm.state.staffPin ? '<button class="btn quiet" id="x-staff-off">Изключи</button>' : ''}</div>
       </div></details>
       <div class="savebar" id="s-bar" role="status"><span>${ic('pen')}Има промени</span><button class="btn quiet mini" id="s-undo" type="button">Откажи</button><button class="btn mini" id="s-save" type="button">Запази</button></div>`;
     const body = $('a-body');
@@ -5391,6 +5409,14 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       toast(r.status === 200 ? (r.d.set ? 'Stripe е свързан ✓' : 'Stripe е изключен') : ({ stripe_keys: 'Ключовете не си подхождат (live/test).', stripe_refused: 'Stripe отказа ключа.' }[r.d.error] || 'Не успя'), 4000);
       if (r.status === 200) { adm.state = (await aapi('GET', 'admin/state')).d; admSettings(); }
     };
+    const staffPin = async (pin) => {
+      if (pin && !/^\d{4}$/.test(pin)) { toast('Кодът за персонал е 4 цифри.'); return; }
+      const r = await aapi('POST', 'admin/staff-pin', { pin });
+      if (r.status !== 200) { toast('Не успя.'); return; }
+      adm.state.staffPin = r.d.staffPin; toast(pin ? 'Кодът за персонал е запазен ✓' : 'Входът за персонал е изключен'); admSettings();
+    };
+    $('x-staff-save').onclick = () => staffPin($('x-staff').value.trim());
+    if ($('x-staff-off')) $('x-staff-off').onclick = () => staffPin('');
     $('x-save').onclick = async () => {
       const r = await aapi('POST', 'admin/pin', { pin: $('x-old').value, newPin: $('x-new').value });
       toast(r.status === 200 ? 'Кодът е сменен ✓' : 'Грешен сегашен код или новият не е 5 цифри.');
@@ -5862,16 +5888,20 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   window.addEventListener('offline', () => $('offline').classList.remove('hidden'));
   (async () => {
     if (!(await loadConfig())) { if (STUDIO) $('cal-card').classList.add('hidden'); return; }
-    if (LANDING) openLanding(LANDING);   // a service's QR: its page first
+    const back = !APP && admWasOpen() && admToken();   // F5 in the admin: straight back to it, nothing over it (the page loads behind)
+    if (back) openAdmin();
+    else if (LANDING) openLanding(LANDING);   // a service's QR: its page first
     const t = todayYmd();
     await Promise.all([refreshMine(), showMonth(+t.slice(0, 4), +t.slice(5, 7) - 1)]);
-    if (!me.token) hello(false);
+    if (!me.token && !back) hello(false);
     tidyPicked();
     renderBar();
     if (APP) setupNotificationTaps(nativeLN());   // a tap on a reminder that opened the app is handled too
-    upcomingOnOpen();
-    activityOnOpen();
-    setTimeout(promoOnOpen, 900);   // a gift or an offer from the studio: after the page has settled, never over another window
+    if (!back) {
+      upcomingOnOpen();
+      activityOnOpen();
+      setTimeout(promoOnOpen, 900);
+    }   // a gift or an offer from the studio: after the page has settled, never over another window
     checkApkUpdate();
     // the studio's own entrance (web only, never in the store app): <studio>.xbody.online/admin or …/studio.html?s=…&admin
     if (!APP && (location.pathname.replace(/\/+$/, '') === '/admin' || new URLSearchParams(location.search).has('admin'))) {

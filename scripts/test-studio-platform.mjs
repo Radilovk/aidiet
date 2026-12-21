@@ -1528,4 +1528,35 @@ await t('the app\'s first screen (find): no list; two of name / phone / e-mail; 
   assert.ok(!readFileSync(new URL('../xb-studio.html', import.meta.url), 'utf8').includes('/api/s/list'));   // nor the public page
 });
 
+await t('the staff\'s code (4 digits, set by the owner): only the schedule; no code set → no staff login; a new code signs the staff out; the owner unchanged', async () => {
+  const M = { 'X-Master-Key': 'm'.repeat(20) };
+  await api('POST', 'master/studio', { id: 'staffy', name: 'Staffy', pin: '55555' }, M);
+  assert.equal((await api('POST', 'admin/login', { studio: 'staffy', pin: '0000' })).status, 401);   // none set: nothing to enter with
+  const own = (await api('POST', 'admin/login', { studio: 'staffy', pin: '55555' })).d;
+  assert.equal(own.role, 'admin');
+  const O = { Authorization: 'Bearer ' + own.token };
+  assert.equal((await api('POST', 'admin/staff-pin', { studio: 'staffy', pin: '12' }, O)).status, 400);
+  assert.equal((await api('POST', 'admin/staff-pin', { studio: 'staffy', pin: '0000' }, O)).d.staffPin, true);
+  assert.equal((await api('GET', 'admin/state?studio=staffy', null, O)).d.staffPin, true);
+  const sf = (await api('POST', 'admin/login', { studio: 'staffy', pin: '0000' })).d;
+  assert.equal(sf.role, 'staff');
+  const S = { Authorization: 'Bearer ' + sf.token };
+  const st = (await api('GET', 'admin/state?studio=staffy', null, S)).d;
+  assert.equal(st.role, 'staff'); assert.deepEqual(st.codes, []); assert.equal(st.stripe.pk, undefined);
+  assert.equal((await api('GET', 'admin/bookings?studio=staffy', null, S)).status, 200);
+  for (const [m, p, b] of [['GET', 'admin/pos'], ['GET', 'admin/clients'], ['GET', 'admin/growth'], ['GET', 'admin/usage'], ['POST', 'admin/settings', { settings: {} }], ['POST', 'admin/pos/sale', { items: [] }],
+    ['POST', 'admin/staff-pin', { pin: '1111' }], ['POST', 'admin/pin', { pin: '0000', newPin: '11111' }], ['POST', 'admin/charge', { id: 'x' }], ['POST', 'admin/booking', { id: 'x', action: 'charge' }]]) {
+    assert.equal((await api(m, p + (m === 'GET' ? '?studio=staffy' : ''), m === 'GET' ? null : { studio: 'staffy', ...b }, S)).status, 403, p);
+  }
+  assert.equal((await api('POST', 'admin/booking', { studio: 'staffy', id: 'nope', action: 'noshow' }, S)).status, 404);   // allowed, the hour is not there
+  assert.equal((await api('GET', 'admin/state?studio=staffy', null, O)).status, 200);   // the owner, unchanged
+  await api('POST', 'admin/staff-pin', { studio: 'staffy', pin: '4321' }, O);   // a new code: the staff out
+  assert.equal((await api('GET', 'admin/bookings?studio=staffy', null, S)).status, 401);
+  assert.equal((await api('POST', 'admin/login', { studio: 'staffy', pin: '0000' })).status, 401);
+  assert.equal((await api('POST', 'admin/login', { studio: 'staffy', pin: '4321' })).d.role, 'staff');
+  assert.equal((await api('GET', 'admin/state?studio=staffy', null, O)).status, 200);
+  assert.equal((await api('POST', 'admin/stripe', { studio: 'staffy', publishableKey: '', secretKey: '' }, O)).status, 200);   // Stripe off: the staff's code stays
+  assert.equal((await api('POST', 'admin/login', { studio: 'staffy', pin: '4321' })).d.role, 'staff');
+});
+
 console.log(`\n${passed} проверки минаха`);
