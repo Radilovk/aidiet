@@ -67,6 +67,9 @@ function socialOf(v) {
     viber: phone(o.viber), whatsapp: phone(o.whatsapp), telegram: tg(o.telegram) };   // Viber / WhatsApp: the number; Telegram: the user name
 }
 
+/** a service's own page, drawn as its brochure (studio.html LOOK) */
+export const SERVICE_LOOKS = ['xbody', 'deepwave', 'vrplay'];
+
 /** the studio's services, checked: up to 12, unique ids, a length the schedule can hold, a calendar of the studio's */
 function normalizeServices(list, slotMinutes, calendars = []) {
   const out = [];
@@ -87,6 +90,7 @@ function normalizeServices(list, slotMinutes, calendars = []) {
       // what it is for (a fixed list, growth.js SERVICE_TAGS): groups, interests and offers match services by it
       tags: [...new Set((Array.isArray(x.tags) ? x.tags : []).map(String))].filter((t) => SERVICE_TAGS.includes(t)).slice(0, 6) };   // its own icon in the service picker (a square picture, image n=3); 0 = the first photo / a spark
     while (svc.photos.length && !svc.photos[svc.photos.length - 1]) svc.photos.pop();
+    if (SERVICE_LOOKS.includes(String(x.look || ''))) svc.look = String(x.look);   // its brochure's page (studio.html LOOK); none = the plain page
     if (cals.length > 1) svc.calendar = cals.includes(String(x.calendar || '')) ? String(x.calendar) : cals[0];
     out.push(svc);
     if (out.length >= 12) break;

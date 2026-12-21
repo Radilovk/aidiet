@@ -12,6 +12,7 @@
  *   node scripts/studio-admin.mjs preset <id>                studio-platform/presets/<id>.json → the studio's settings (create
  *                                                           applies it too): hours, address, texts, Acuity calendar…
  *   node scripts/studio-admin.mjs services <id>              studio-platform/presets/<id>-services.json → adds the services the studio
+ *                                                           does not have, gives the ones it has their look and empty texts, removes `remove`
  *                                                           does not have yet (by id); its own services and settings stay
  *   node scripts/studio-admin.mjs flag <id> <name=on|off>    one switch of the studio's settings, nothing else touched
  *                                                           (guestBrowse, pinLogin, locked, nutrition, activity)
@@ -264,20 +265,41 @@ try {
     const id = String(a1 || '').toLowerCase();
     const f = `studio-platform/presets/${id}-services.json`;
     if (!existsSync(f)) fail(`Няма ${f}.`);
-    const add = JSON.parse(readFileSync(f, 'utf8')).services || [];
+    const add = JSON.parse(readFileSync(f, 'utf8')).services || [];   // + remove: [{ id, name }]
     const row = sql(`SELECT settings FROM studios WHERE id = ${q(id)}`)[0];
     if (!row) fail(`Няма студио ${id}.`);
     const cur = JSON.parse(row.settings || '{}');
-    const have = new Set((cur.services || []).map((x) => x.id));
-    const fresh = add.filter((x) => !have.has(x.id));
-    if (!fresh.length) summary.push(`✓ ${id}: услугите вече са там — нищо не е променено`);
-    else {
-      const services = normalizeSettings({ ...cur, services: [...(cur.services || []), ...fresh] }).services;
-      const got = fresh.filter((x) => services.some((v) => v.id === x.id));
-      if (got.length < fresh.length) fail(`Не се побират (до 12 услуги, продължителност по графика): ${fresh.filter((x) => !got.includes(x)).map((x) => x.name).join(', ')}`);
-      sql(`UPDATE studios SET settings = ${q(JSON.stringify({ ...cur, services }))}, version = version + 1 WHERE id = ${q(id)}`);
-      summary.push(`✓ ${id}: добавени ${got.map((x) => x.name).join(', ')} (цените и снимките — admin → Настройки → Услуги)`);
+    const preset = JSON.parse(readFileSync(f, 'utf8'));
+    const before = JSON.stringify(normalizeSettings(cur).services);
+    let list = (cur.services || []).map((v) => ({ ...v }));
+    // remove: only the one named (id and name both), only with no hour still ahead for it
+    for (const r of preset.remove || []) {
+      const x = list.find((v) => v.id === r.id && v.name === r.name);
+      if (!x) continue;
+      const ahead = sql(`SELECT COUNT(*) AS n FROM bookings b JOIN booking_meta m ON m.booking_id = b.id WHERE b.studio_id = ${q(id)} AND m.service = ${q(x.id)} AND b.status = 'booked' AND b.start_ms > ${Date.now()}`)[0];
+      if (ahead && Number(ahead.n) > 0) { summary.push(`• ${id}: „${x.name}“ остава — има ${ahead.n} предстоящи часа за нея`); continue; }
+      list = list.filter((v) => v !== x);
+      summary.push(`✓ ${id}: махната „${x.name}“`);
     }
+    // the ones it has: the page's look, and only the texts it has left empty (what the studio wrote stays)
+    for (const p of add) {
+      const x = list.find((v) => v.id === p.id);
+      if (!x) continue;
+      const got = [];
+      if (p.look && !x.look) { x.look = p.look; got.push('вид като брошурата'); }
+      for (const k of ['about', 'text', 'effects']) if (p[k] && !x[k]) { x[k] = p[k]; got.push(k); }
+      if ((p.faq || []).length && !(x.faq || []).length) { x.faq = p.faq; got.push('въпроси'); }
+      if ((p.tags || []).length && !(x.tags || []).length) { x.tags = p.tags; got.push('за какво е'); }
+      if (got.length) summary.push(`✓ ${id}: „${x.name}“ — ${got.join(', ')}`);
+    }
+    const have = new Set(list.map((x) => x.id));
+    const fresh = add.filter((x) => !have.has(x.id));
+    const services = normalizeSettings({ ...cur, services: [...list, ...fresh] }).services;
+    const got = fresh.filter((x) => services.some((v) => v.id === x.id));
+    if (got.length < fresh.length) fail(`Не се побират (до 12 услуги, продължителност по графика): ${fresh.filter((x) => !got.includes(x)).map((x) => x.name).join(', ')}`);
+    if (got.length) summary.push(`✓ ${id}: добавени ${got.map((x) => x.name).join(', ')} (цените и снимките — admin → Настройки → Услуги)`);
+    if (JSON.stringify(services) === before) summary.push(`✓ ${id}: услугите вече са такива — нищо не е променено`);
+    else sql(`UPDATE studios SET settings = ${q(JSON.stringify({ ...cur, services }))}, version = version + 1 WHERE id = ${q(id)}`);
   } else if (action === 'flag') {   // one switch (as admin → Настройки would set it); the rest of the settings stay as they are
     const id = String(a1 || '').toLowerCase();
     const m = /^(guestBrowse|pinLogin|locked|nutrition|activity)=(on|off)$/.exec(String(a2 || '').trim());
