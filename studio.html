@@ -581,6 +581,13 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 
 /* ════ the foot: the studio card (who, open now, round buttons), „Информация“ folded, the fine print ════ */
 .sfoot { margin-top: 22px; }
+.sf-app { margin-bottom: 12px; } .onb-app { text-align: center; margin: 8px 0 0; color: var(--muted); } .sfa-h { display: flex; align-items: center; gap: 12px; } .sfa-h img { width: 48px; height: 48px; border-radius: 12px; flex: none; }
+.sfa-h b { display: block; font-size: 16px; } .sfa-h small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.sfa-b { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+.sfa-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; text-decoration: none; } .sfa-btn svg { width: 22px; height: 22px; flex: none; }
+.sfa-btn span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; } .sfa-btn small { font-size: 11px; font-weight: 500; opacity: .85; }
+.sfa-c { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 13px; color: var(--muted); } .sfa-c b { color: var(--text); }
+.sfa-i { border: 0; background: none; padding: 2px; color: var(--muted); cursor: pointer; display: inline-grid; } .sfa-i .i { width: 16px; height: 16px; } .sfa-how { margin: 6px 0 0; }
 .sf-head { display: flex; align-items: center; gap: 14px; }
 .sf-logo { width: 56px; height: 56px; border-radius: 18px; overflow: hidden; }
 .sf-head b { display: block; font-size: 18px; letter-spacing: -.01em; } .sf-head small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
@@ -1349,6 +1356,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     <button class="link" id="old-client">Вече съм клиент — влез с код</button>
   </p>
   <footer class="sfoot hidden" id="sfoot">
+    <div class="card sf-app hidden" id="sf-app"></div>
     <button type="button" class="card sf-info" id="sf-info"></button>
     <p class="sf-fine"><span id="sf-copy"></span><span id="switch-wrap"> · <button class="link" id="switch">Смени студио</button></span></p>
   </footer>
@@ -1365,6 +1373,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   <p class="err" id="onb-err"></p>
   <button class="btn" id="onb-go" type="button">Продължи</button>
   <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="onb-login" type="button">Вече имам профил — влез с код</button></p>
+  <p class="small hidden onb-app" id="onb-app"></p>
   <p class="small hidden" style="text-align:center;margin-top:4px"><button class="link" id="onb-skip" type="button" style="color:var(--muted)">Не сега — само разглеждам</button></p>
 </div></section>
 <div class="ptr" id="ptr" aria-hidden="true"></div>
@@ -1606,7 +1615,28 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const b = cfg.brand;
     $('sf-info').innerHTML = `${ic('info')}<span>Информация<small>${esc((cfg.services || []).length ? 'Услуги, за нас, работно време, правила' : 'За нас, работно време, правила')}</small></span><span class="go">${ic('chev')}</span>`;
     $('sf-copy').textContent = `© ${new Date().getFullYear()} ${b.name}`;
+    appCard();
     $('sfoot').classList.remove('hidden');
+  }
+  /* the web page only (never inside the app): the app to download — by the phone (iPhone → App Store, Android → the APK,
+     a computer → both), and the studio's code to type in it. The same links as the public page (xb-studio.html). */
+  const STORE_IOS = 'https://apps.apple.com/bg/app/xb-studio/id6828255289';
+  const STORE_APK = 'https://github.com/Radilovk/aidiet/releases/download/studio-android-latest/XB-Studio.apk';
+  function appOs() { const ua = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/i.test(ua) ? 'android' : 'desktop'; }
+  function appCard() {
+    const el = $('sf-app');
+    if (APP || !el || !STUDIO || STUDIO === 'xbody') return;   // XBODY Бургас: its page stays exactly as it is
+    const os = appOs();
+    const ios = `<a class="btn sfa-btn" href="${STORE_IOS}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg><span><small>Изтегли от</small>App Store</span></a>`;
+    const apk = `<a class="btn sfa-btn${os === 'desktop' ? ' sec' : ''}" href="${STORE_APK}" download><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 9.5l1.7-3a.4.4 0 00-.7-.4l-1.8 3A10.6 10.6 0 0012 8c-1.7 0-3.3.4-4.8 1.1l-1.8-3a.4.4 0 00-.7.4l1.7 3A9.8 9.8 0 002 17.5h20a9.8 9.8 0 00-4.4-8zM7 14.8a1 1 0 110-2 1 1 0 010 2zm10 0a1 1 0 110-2 1 1 0 010 2z"/></svg><span><small>Изтегли за</small>Android</span></a>`;
+    el.innerHTML = `<div class="sfa-h"><img src="https://biocode.website/studio-app/landing/icon.png" alt="" width="48" height="48"><div><b>Приложението XB-Studio</b><small>Часовете и напомнянията — в телефона</small></div></div>
+      <div class="sfa-b">${os === 'ios' ? ios : os === 'android' ? apk : ios + apk}</div>
+      <p class="sfa-c">В приложението: код <b>${esc(STUDIO)}</b>${cfg.pinLogin ? ' или телефонът и ПИН-ът' : ''}${os === 'android' ? `<button type="button" class="sfa-i" aria-label="Как се инсталира">${ic('info')}</button>` : ''}</p>
+      ${os === 'android' ? '<p class="sfa-how small muted hidden">Отворете изтегления файл XB-Studio.apk. Ако телефонът попита — разрешете инсталиране от браузъра (еднократно).</p>' : ''}`;
+    const oa = $('onb-app');   // the first screen too: one quiet line
+    if (oa) { oa.innerHTML = `Или в приложението XB-Studio: ${os === 'android' ? `<a href="${STORE_APK}" download>Android</a>` : os === 'ios' ? `<a href="${STORE_IOS}" target="_blank" rel="noopener">App Store</a>` : `<a href="${STORE_IOS}" target="_blank" rel="noopener">App Store</a> · <a href="${STORE_APK}" download>Android</a>`}`; oa.classList.remove('hidden'); }
+    const i = el.querySelector('.sfa-i'); if (i) i.onclick = () => el.querySelector('.sfa-how').classList.toggle('hidden');
+    el.classList.remove('hidden');
   }
   /* „Информация“: the studio on one sheet — the icons, open now (the week under it), the services, about us, its pages, the rules */
   function openInfo() {
