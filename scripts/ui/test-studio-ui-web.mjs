@@ -59,11 +59,15 @@ await step('first open: onboarding (name, phone, rules)', async () => {
   await page.click('#cal-open'); await page.waitForSelector('.slot');   // the calendar opens from its folded card
 });
 await page.screenshot({ path: `${OUT}/1-client.png`, fullPage: true });
-await step('the app to download: at the bottom of the page (a computer — App Store and Android), the studio\'s code; on the first screen too', async () => {
+await step('the app: one quiet line at the very end (after „Информация“); a tap = the sheet (a computer — App Store and Android), the studio\'s code; the first screen too', async () => {
   await page.waitForSelector('#sf-app:not(.hidden)');
-  const t = await page.innerText('#sf-app');
-  if (!/App Store/.test(t) || !/Android/.test(t) || !/burgas/.test(t)) throw new Error('app card: ' + t);
-  if (!(await page.getAttribute('#sf-app a[download]', 'href')).endsWith('XB-Studio.apk')) throw new Error('the APK link');
+  if (!(await page.evaluate(() => { const a = document.getElementById('sf-app'), b = document.getElementById('sf-info'); return Boolean(b.compareDocumentPosition(a) & Node.DOCUMENT_POSITION_FOLLOWING); }))) throw new Error('the line is not after „Информация“');
+  if ((await page.innerText('#sf-app')).length > 40) throw new Error('the line is not quiet: ' + (await page.innerText('#sf-app')));
+  await page.click('#sf-app'); await page.waitForSelector('.sheet .sfa-b');
+  const t = await page.innerText('.sheet');
+  if (!/App Store/.test(t) || !/Android/.test(t) || !/burgas/.test(t)) throw new Error('app sheet: ' + t);
+  if (!(await page.getAttribute('.sheet a[download]', 'href')).endsWith('XB-Studio.apk')) throw new Error('the APK link');
+  await page.click('.sheet [data-close]'); await page.waitForSelector('.sheet', { state: 'detached' }).catch(() => {});
   const ctx = await browser.newContext({ ...devices['Pixel 7'] });
   const p = await ctx.newPage();
   await p.route('https://aidiet.radilov-k.workers.dev/**', async (route) => {
@@ -74,14 +78,16 @@ await step('the app to download: at the bottom of the page (a computer — App S
   });
   await p.goto(PAGE + '?s=burgas');
   await p.waitForSelector('#onb-app:not(.hidden)');
-  if ((await p.innerText('#onb-app')).includes('App Store')) throw new Error('Android: only Android');
   await p.screenshot({ path: `${OUT}/0-onboarding-app.png` });
-  await p.click('#onb-skip').catch(() => {});
-  await p.evaluate(() => { document.getElementById('onb').classList.add('hidden'); document.getElementById('sf-app').scrollIntoView(); });
-  await p.click('#sf-app .sfa-i'); await p.waitForSelector('#sf-app .sfa-how:not(.hidden)');
-  if ((await p.innerText('#sf-app')).includes('App Store')) throw new Error('Android card: only Android');
-  await p.screenshot({ path: `${OUT}/1-app-card-android.png` });
-  await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/1-app-card-android-dark.png` });
+  await p.evaluate(() => { document.getElementById('onb').classList.add('hidden'); window.scrollTo(0, document.body.scrollHeight); });
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: `${OUT}/1-app-line-android.png` });
+  await p.click('#sf-app'); await p.waitForSelector('.sheet .sfa-b');
+  if ((await p.innerText('.sheet')).includes('App Store')) throw new Error('Android: only Android');
+  await p.click('.sheet .sfa-how summary');
+  await p.waitForTimeout(300);
+  await p.screenshot({ path: `${OUT}/1-app-sheet-android.png` });
+  await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/1-app-sheet-android-dark.png` });
   await ctx.close();
 });
 await step('pick 2 hours, book (no Stripe → no card)', async () => {
