@@ -550,16 +550,20 @@ await t('XBODY Sofia (presets/sofia.json): its own Acuity calendar for the hours
   } finally { acuityFreeMock = null; acuityClientMock = null; }
 });
 
-await t('ergoline-services.json: Deep Wave и VR Play+ минават проверката на настройките цели (текстове, ефекти, въпроси, етикети); без обещание за топене на мазнини', async () => {
+await t('ergoline-services.json: EMS (XBODY), Deep Wave и VR Play+ — с вида като брошурата — минават проверката на настройките цели (текстове, ефекти, въпроси, етикети); без обещание за топене на мазнини', async () => {
   const add = JSON.parse(readFileSync(new URL('../studio-platform/presets/ergoline-services.json', import.meta.url), 'utf8')).services;
   const { _note, ...preset } = JSON.parse(readFileSync(new URL('../studio-platform/presets/ergoline.json', import.meta.url), 'utf8'));
-  const got = normalizeSettings({ ...preset, services: [...(preset.services || []), ...add] }).services;
+  // the studio's own EMS (presets/ergoline.json) gets the preset's texts and look (studio-admin services fills what is empty)
+  const got = normalizeSettings({ ...preset, services: [...(preset.services || []).filter((x) => !add.some((a) => a.id === x.id)), ...add] }).services;
   for (const x of add) {
     const v = got.find((g) => g.id === x.id);
     assert.ok(v, x.id);
     for (const k of ['name', 'about', 'text', 'effects']) assert.equal(v[k], x[k], `${x.id}.${k}`);
     assert.equal(v.faq.length, x.faq.length, `${x.id}.faq`); assert.deepEqual(v.tags, x.tags, `${x.id}.tags`);
+    assert.equal(v.look, x.look, `${x.id}.look`);
   }
+  assert.deepEqual(add.map((x) => x.look), ['xbody', 'deepwave', 'vrplay']);
+  assert.equal(normalizeSettings({ services: [{ id: 'a', name: 'A', look: 'other' }] }).services[0].look, undefined, 'an unknown look is dropped');
   const dw = add.find((x) => x.id === 'deepwave');
   assert.ok(!/топи мазнин|изгаря мазнин|доказано/i.test(dw.text + dw.effects), 'Deep Wave: no spot fat loss, no "доказано"');
 });

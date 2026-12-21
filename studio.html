@@ -581,6 +581,13 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 
 /* ════ the foot: the studio card (who, open now, round buttons), „Информация“ folded, the fine print ════ */
 .sfoot { margin-top: 22px; }
+.sf-app { margin-bottom: 12px; } .onb-app { text-align: center; margin: 8px 0 0; color: var(--muted); } .sfa-h { display: flex; align-items: center; gap: 12px; } .sfa-h img { width: 48px; height: 48px; border-radius: 12px; flex: none; }
+.sfa-h b { display: block; font-size: 16px; } .sfa-h small { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.sfa-b { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-top: 12px; }
+.sfa-btn { display: flex; align-items: center; justify-content: center; gap: 10px; margin: 0; text-decoration: none; } .sfa-btn svg { width: 22px; height: 22px; flex: none; }
+.sfa-btn span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; } .sfa-btn small { font-size: 11px; font-weight: 500; opacity: .85; }
+.sfa-c { display: flex; align-items: center; gap: 6px; margin: 10px 0 0; font-size: 13px; color: var(--muted); } .sfa-c b { color: var(--text); }
+.sfa-i { border: 0; background: none; padding: 2px; color: var(--muted); cursor: pointer; display: inline-grid; } .sfa-i .i { width: 16px; height: 16px; } .sfa-how { margin: 6px 0 0; }
 .sf-head { display: flex; align-items: center; gap: 14px; }
 .sf-logo { width: 56px; height: 56px; border-radius: 18px; overflow: hidden; }
 .sf-head b { display: block; font-size: 18px; letter-spacing: -.01em; } .sf-head small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
@@ -1133,6 +1140,109 @@ body.svlp-on { overflow: hidden; } body.svlp-on .tbar { display: none; }
 .svp-list { list-style: none; margin: 0; padding: 4px 14px 12px; display: grid; gap: 8px; }
 .svp-list li { display: flex; gap: 10px; align-items: flex-start; font-size: 15px; line-height: 1.4; } .svp-list .i { flex: none; width: 17px; height: 17px; margin-top: 2px; color: var(--ok); }
 .svp-faq { padding: 2px 14px 6px; } .svp-faq p { margin: 0 0 12px; font-size: 15px; line-height: 1.45; }
+/* a service's own look (its brochure): Deep Wave navy + magenta, VR Play+ dark + cyan, XBODY red */
+.lk { --ink: #0B2348; --acc: #D61F8C; --acc2: #00AEEF; --tile: #fff; --sub: #5B6B82; color: var(--ink); }
+.lk .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.lk-t { margin: 8px 0 14px !important; } .lk-logo { display: block; height: 46px; width: auto; }
+.lk-logo.l-night { display: none; }
+.lk-hl { margin: 0 0 12px; font-size: 27px; line-height: 1.18; font-weight: 400; letter-spacing: -.01em; color: var(--ink); }
+.lk-hl em { font-style: normal; font-weight: 700; color: var(--acc); }
+.lk-lead { margin: 0 0 12px; font-size: 15px; line-height: 1.55; color: color-mix(in srgb, var(--ink) 82%, transparent); }
+.lk-meta { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.lk-meta span { display: inline-flex; align-items: center; gap: 5px; padding: 5px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--tile); color: var(--ink); }
+.lk-meta .i { width: 14px; height: 14px; opacity: .7; }
+.lk-stats { display: grid; grid-template-columns: repeat(3, 1fr); border-top: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); margin: 0 0 18px; }
+.lk-stats div { padding: 14px 0 4px 12px; border-left: 1px solid color-mix(in srgb, var(--ink) 14%, transparent); }
+.lk-stats div:first-child { border-left: 0; padding-left: 0; }
+.lk-stats b { display: block; font-size: 30px; font-weight: 400; line-height: 1.1; } .lk-stats small { display: block; margin-top: 2px; font-size: 12px; color: var(--sub); }
+.lk-photo { position: relative; margin: 0 0 16px; border-radius: 22px; overflow: hidden; background: #e9eef4; aspect-ratio: 1; }
+.lk-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.lk-ar { position: absolute; left: 12%; top: 22%; width: 28%; height: 26%; border-radius: 50%; border-left: 3px solid rgba(80,170,255,.0); pointer-events: none;
+  background: radial-gradient(circle at 30% 50%, rgba(0,174,239,.35), transparent 60%); animation: lkPulse 2.6s ease-in-out infinite; }
+.lk-ar.a2 { left: 48%; top: 30%; width: 36%; height: 30%; animation-delay: 1.3s; background: radial-gradient(circle, rgba(214,31,140,.28), transparent 62%); }
+@keyframes lkPulse { 0%, 100% { opacity: 0; transform: scale(.85); } 50% { opacity: 1; transform: scale(1.08); } }
+.lk-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 18px; }
+.lk-cards div { padding: 14px 10px 13px; border-radius: 16px; background: var(--tile); text-align: center; box-shadow: 0 1px 2px rgba(11,35,72,.06); }
+.lk-cards div:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.lk-cards em { display: block; font-style: normal; font-size: 10.5px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--acc); }
+.lk-cards b { display: block; margin: 5px 0 3px; font-size: 15px; line-height: 1.25; } .lk-cards small { display: block; font-size: 12.5px; line-height: 1.35; color: var(--sub); }
+.lk-k { margin: 0 0 8px; font-size: 11px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: var(--acc2); }
+.lk-chips { display: flex; flex-wrap: wrap; gap: 7px; margin: 0 0 10px; }
+.lk-chip { padding: 8px 12px; border-radius: 999px; border: 1px solid color-mix(in srgb, currentColor 22%, transparent); background: transparent; color: inherit; font: inherit; font-size: 13.5px; font-weight: 600; cursor: pointer; transition: background .2s, color .2s, border-color .2s; }
+.lk-chip.on { background: var(--c, var(--acc)); border-color: var(--c, var(--acc)); color: #fff; }
+.lk-line { margin: 0; font-size: 14px; line-height: 1.45; min-height: 2.9em; }
+/* Deep Wave: the goals light their zones (the tablet's figures), a wave runs from the knee up */
+.dw-play { margin: 0 0 18px; padding: 16px 14px 14px; border-radius: 22px; color: #F2F7FF;
+  background: radial-gradient(120% 80% at 15% 100%, rgba(0,174,239,.22), transparent 60%), linear-gradient(165deg, #0A1F42, #030A1A); }
+.dw-figs { display: flex; justify-content: center; gap: 6%; height: 300px; margin: 4px 0 12px; }
+.dw-fg { position: relative; margin: 0; height: 100%; aspect-ratio: 566 / 1394; }
+.dw-fg img { display: block; width: 100%; height: 100%; }
+.dw-z { position: absolute; inset: 0; background: var(--zc); -webkit-mask-size: 100% 100%; mask-size: 100% 100%; opacity: 0; mix-blend-mode: screen;
+  filter: drop-shadow(0 0 6px var(--zc)); transition: background .3s; animation: dwWave 2.4s ease-in-out infinite; }
+.dw-z.z-glutes { animation-delay: .5s; } .dw-z.z-abs { animation-delay: 1s; }
+.dw-play.na .z-abs, .dw-play.ng .z-glutes, .dw-play.nt .z-thigh { animation: none; opacity: 0; }
+@keyframes dwWave { 0%, 100% { opacity: .18; } 40% { opacity: .95; } }
+.dw-play .lk-chip { border-color: rgba(255,255,255,.22); }
+.dw-play .lk-line { color: #C9D8EE; } .dw-play .lk-line b { color: #fff; }
+.lk-path { margin: 0 0 18px; padding: 20px 18px 6px; border-radius: 22px; background: #0B2348; color: #fff; }
+.lk-path .lk-k { color: #5EC8FF; } .lk-pn { display: block; font-size: 30px; font-weight: 400; line-height: 1.1; } .lk-ps { display: block; margin: 2px 0 14px; color: #A7BBDA; font-size: 14px; }
+.lk-path ol { list-style: none; margin: 0; padding: 0 0 0 4px; }
+.lk-path li { position: relative; padding: 0 0 16px 24px; } .lk-path li::before { content: ""; position: absolute; left: 0; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 0 4px rgba(214,31,140,.2); }
+.lk-path li:not(:last-child)::after { content: ""; position: absolute; left: 4px; top: 18px; bottom: 2px; width: 2px; background: rgba(214,31,140,.45); }
+.lk-path li b { display: block; font-size: 14px; } .lk-path li span { font-size: 13px; color: #A7BBDA; }
+.lk-tech { margin: 0 0 16px; padding: 0 0 16px; border-radius: 22px; overflow: hidden; background: #0B2348; color: #fff; text-align: left; }
+.lk-tech img { display: block; width: 100%; height: auto; margin-bottom: 12px; } .lk-tech .lk-k, .lk-tech b, .lk-tech small { display: block; padding: 0 18px; }
+.lk-tech .lk-k { color: #5EC8FF; } .lk-tech b { font-size: 16px; } .lk-tech small { margin-top: 3px; font-size: 12.5px; color: #A7BBDA; }
+.lk-more { margin-top: 4px; } .lk-ph { margin-top: 12px; }
+.lk .lk-steps { list-style: none; margin: 0 0 18px; padding: 0; display: grid; gap: 10px; }
+.lk-steps li { display: flex; gap: 14px; align-items: flex-start; padding: 14px 16px; border-radius: 16px; background: var(--tile); }
+.lk-steps li > b { flex: none; font-size: 24px; line-height: 1; font-weight: 600; color: var(--acc2); }
+.lk-steps strong { display: block; font-size: 15px; margin-bottom: 2px; color: var(--ink); } .lk-steps span { font-size: 13.5px; line-height: 1.4; color: var(--sub); }
+/* VR Play+: dark, cyan; a tap on a game = a hit on the target */
+.lk-vr { --ink: #EAF4FB; --acc: #2EE6F6; --acc2: #2EE6F6; --tile: #0F1C29; --sub: #9DB2C4; }
+.sheet:has(.lk-vr), .svlp:has(.lk-vr) { background: #060D16; color: #EAF4FB; --card: #0F1C29; --soft: #0F1C29; --text: #EAF4FB; --line: rgba(255,255,255,.12); --muted: #9DB2C4; }
+.svlp:has(.lk-vr) .svlp-top, .svlp:has(.lk-vr) .svlp-bar { background: rgba(6,13,22,.85); }
+.lk-vr .lk-hl, .lk-vr .lk-lead { text-align: center; } .lk-vr .lk-hl { font-weight: 600; }
+.vr-hero { position: relative; margin: 0 -18px 16px; aspect-ratio: 1100 / 640; overflow: clip; }   /* clip: no new box, the sheet's ✕ floats over it */
+.sheet .vr-hero { margin-top: -6px; }
+.vr-ph { display: block; width: 100%; height: 100%; object-fit: cover; }
+.vr-hero::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(6,13,22,.35), transparent 35%, transparent 60%, #060D16); pointer-events: none; }
+.vr-logo { position: absolute; left: 18px; top: 16px; z-index: 1; height: 30px; width: auto; }
+.vr-cap { position: absolute; left: 18px; top: 54px; z-index: 1; font-size: 10px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; color: #CFF8FF; line-height: 1.5; }
+.vr-hit { position: absolute; left: 70%; top: 38%; z-index: 1; width: 70px; height: 70px; margin: -35px; border-radius: 50%; border: 2px solid #2EE6F6; box-shadow: 0 0 22px #2EE6F6, inset 0 0 18px rgba(46,230,246,.6); opacity: .0; animation: vrIdle 2.2s ease-in-out infinite; }
+.vr-hit.go { animation: vrHit .6s ease-out; }
+@keyframes vrIdle { 0%, 100% { opacity: .25; transform: scale(.9); } 50% { opacity: .7; transform: scale(1); } }
+@keyframes vrHit { 0% { opacity: 1; transform: scale(.6); } 60% { opacity: .9; transform: scale(1.8); border-width: 4px; } 100% { opacity: 0; transform: scale(2.4); } }
+.vr-games { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; margin: 0 0 18px; }
+.vr-g { padding: 10px 0 8px; border: 0; border-top: 2px solid #2EE6F6; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: background .2s; }
+.vr-g:last-child:nth-child(odd) { grid-column: 1 / -1; }
+.vr-g b { display: block; font-size: 16px; } .vr-g small { display: block; margin-top: 2px; font-size: 12.5px; line-height: 1.35; color: var(--sub); }
+.vr-g.on { background: linear-gradient(180deg, rgba(46,230,246,.14), transparent); } .vr-g.on b { color: #2EE6F6; }
+.lk-vr .lk-cards div { background: linear-gradient(180deg, #11283A, #0B1824); border: 1px solid rgba(46,230,246,.18); }
+.lk-vr .lk-steps li { background: #0F1C29; }
+.vr-big { margin: 0 0 18px; border-radius: 20px; border: 1px solid rgba(46,230,246,.3); background: linear-gradient(160deg, #0F2433, #08121C); }
+.vr-big div { padding: 16px 18px; } .vr-big div + div { border-top: 1px solid rgba(46,230,246,.18); }
+.vr-big b { display: block; font-size: 24px; font-weight: 600; } .vr-big small { font-size: 13px; color: var(--sub); }
+/* XBODY: red, the suit's impulse as rings behind */
+.lk-xb { --ink: #1D1A22; --acc: #E3001B; --acc2: #E3001B; --tile: #fff; --sub: #6F6A75; }
+.xb-hero { position: relative; margin: 0 0 16px; border-radius: 24px; aspect-ratio: 760 / 560;
+  background: radial-gradient(80% 70% at 60% 55%, #ff4b5c, transparent 70%), linear-gradient(160deg, #F20019, #8F0010); overflow: clip; }
+.xb-ph { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: auto; }
+.xb-logo { position: absolute; left: 16px; top: 16px; z-index: 1; width: 64px; height: 64px; border-radius: 50%; box-shadow: 0 0 0 3px #fff; background: #fff; }
+.xb-ring { position: absolute; left: 50%; top: 52%; width: 50%; aspect-ratio: 1; margin: -25% 0 0 -25%; border-radius: 50%; border: 2px solid rgba(255,255,255,.6); animation: xbRing 2.4s ease-out infinite; }
+.xb-ring.r2 { animation-delay: 1.2s; }
+@keyframes xbRing { 0% { transform: scale(.6); opacity: .9; } 100% { transform: scale(1.7); opacity: 0; } }
+.xb-play { margin: 0 0 18px; padding: 16px 14px 14px; border-radius: 22px; background: var(--tile); }
+.xb-play .lk-chip.on { background: var(--acc); border-color: var(--acc); }
+.lk-xb .lk-stats b { color: var(--acc); font-weight: 600; }
+@media (prefers-color-scheme: dark) {
+  .lk-dw { --ink: #F2F7FF; --tile: #13233B; --sub: #A7BBDA; --acc: #FF4FB0; }
+  .lk-dw .l-day { display: none; } .lk-dw .l-night { display: block; }
+  .lk-photo { background: #13233B; }
+  .lk-xb { --ink: #F4F1F5; --tile: #231F28; --sub: #A8A2AE; --acc: #FF3B4E; --acc2: #FF3B4E; }
+}
+.svlp-in .lk.wide .vr-hero { margin-top: -6px; }
+@media (min-width: 700px) { .svlp-in .vr-hero { margin: 0 0 16px; border-radius: 22px; } }
 .inf-head { display: flex; align-items: center; gap: 14px; }
 .inf-head .logo { width: 56px; height: 56px; border-radius: 17px; } .inf-head h3 { margin: 0 !important; } .inf-head small { display: block; color: var(--muted); font-size: 14px; margin-top: 2px; }
 .inf-links { margin: 14px 0 6px; gap: 10px; } .inf-links .s-link { width: 46px; height: 46px; background: var(--soft); box-shadow: none; } .inf-links .s-link .i { width: 21px; height: 21px; }
@@ -1349,6 +1459,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     <button class="link" id="old-client">Вече съм клиент — влез с код</button>
   </p>
   <footer class="sfoot hidden" id="sfoot">
+    <div class="card sf-app hidden" id="sf-app"></div>
     <button type="button" class="card sf-info" id="sf-info"></button>
     <p class="sf-fine"><span id="sf-copy"></span><span id="switch-wrap"> · <button class="link" id="switch">Смени студио</button></span></p>
   </footer>
@@ -1365,6 +1476,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   <p class="err" id="onb-err"></p>
   <button class="btn" id="onb-go" type="button">Продължи</button>
   <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="onb-login" type="button">Вече имам профил — влез с код</button></p>
+  <p class="small hidden onb-app" id="onb-app"></p>
   <p class="small hidden" style="text-align:center;margin-top:4px"><button class="link" id="onb-skip" type="button" style="color:var(--muted)">Не сега — само разглеждам</button></p>
 </div></section>
 <div class="ptr" id="ptr" aria-hidden="true"></div>
@@ -1446,6 +1558,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     apple: '<path d="M12 7.5c-1.6-1-4.5-1.2-6 .8-1.8 2.4-.8 7 1.4 9.6 1.3 1.5 2.6 1.6 4.6.9 2 .7 3.3.6 4.6-.9 2.2-2.6 3.2-7.2 1.4-9.6-1.5-2-4.4-1.8-6-.8z"/><path d="M12 7.5c0-2 1-3.6 3-4"/>',
     bolt: '<path d="M13 2.5L5 13.5h6l-1 8 8-11h-6z"/>',
     spark: '<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6"/>',
+    body: '<circle cx="12" cy="4.5" r="2"/><path d="M5 9l7 1.5L19 9M12 10.5V15M9 21l3-6 3 6"/>',
+    lift: '<path d="M4 18c3 0 4-3 8-3s5 3 8 3M8 11l4-5 4 5M12 6v8"/>',
     pill: '<g transform="rotate(-45 12 12)"><rect x="3" y="8.5" width="18" height="7" rx="3.5"/><path d="M12 8.5h5.5a3.5 3.5 0 0 1 0 7H12z" fill="currentColor"/></g>',
     cart: '<path d="M3 4h2.5l2.2 11h10.6l2-8H7"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
     book: '<path d="M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>',
@@ -1606,7 +1720,28 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const b = cfg.brand;
     $('sf-info').innerHTML = `${ic('info')}<span>Информация<small>${esc((cfg.services || []).length ? 'Услуги, за нас, работно време, правила' : 'За нас, работно време, правила')}</small></span><span class="go">${ic('chev')}</span>`;
     $('sf-copy').textContent = `© ${new Date().getFullYear()} ${b.name}`;
+    appCard();
     $('sfoot').classList.remove('hidden');
+  }
+  /* the web page only (never inside the app): the app to download — by the phone (iPhone → App Store, Android → the APK,
+     a computer → both), and the studio's code to type in it. The same links as the public page (xb-studio.html). */
+  const STORE_IOS = 'https://apps.apple.com/bg/app/xb-studio/id6828255289';
+  const STORE_APK = 'https://github.com/Radilovk/aidiet/releases/download/studio-android-latest/XB-Studio.apk';
+  function appOs() { const ua = navigator.userAgent || ''; return /iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/i.test(ua) ? 'android' : 'desktop'; }
+  function appCard() {
+    const el = $('sf-app');
+    if (APP || !el || !STUDIO || STUDIO === 'xbody') return;   // XBODY Бургас: its page stays exactly as it is
+    const os = appOs();
+    const ios = `<a class="btn sfa-btn" href="${STORE_IOS}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg><span><small>Изтегли от</small>App Store</span></a>`;
+    const apk = `<a class="btn sfa-btn${os === 'desktop' ? ' sec' : ''}" href="${STORE_APK}" download><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 9.5l1.7-3a.4.4 0 00-.7-.4l-1.8 3A10.6 10.6 0 0012 8c-1.7 0-3.3.4-4.8 1.1l-1.8-3a.4.4 0 00-.7.4l1.7 3A9.8 9.8 0 002 17.5h20a9.8 9.8 0 00-4.4-8zM7 14.8a1 1 0 110-2 1 1 0 010 2zm10 0a1 1 0 110-2 1 1 0 010 2z"/></svg><span><small>Изтегли за</small>Android</span></a>`;
+    el.innerHTML = `<div class="sfa-h"><img src="https://biocode.website/studio-app/landing/icon.png" alt="" width="48" height="48"><div><b>Приложението XB-Studio</b><small>Часовете и напомнянията — в телефона</small></div></div>
+      <div class="sfa-b">${os === 'ios' ? ios : os === 'android' ? apk : ios + apk}</div>
+      <p class="sfa-c">В приложението: код <b>${esc(STUDIO)}</b>${cfg.pinLogin ? ' или телефонът и ПИН-ът' : ''}${os === 'android' ? `<button type="button" class="sfa-i" aria-label="Как се инсталира">${ic('info')}</button>` : ''}</p>
+      ${os === 'android' ? '<p class="sfa-how small muted hidden">Отворете изтегления файл XB-Studio.apk. Ако телефонът попита — разрешете инсталиране от браузъра (еднократно).</p>' : ''}`;
+    const oa = $('onb-app');   // the first screen too: one quiet line
+    if (oa) { oa.innerHTML = `Или в приложението XB-Studio: ${os === 'android' ? `<a href="${STORE_APK}" download>Android</a>` : os === 'ios' ? `<a href="${STORE_IOS}" target="_blank" rel="noopener">App Store</a>` : `<a href="${STORE_IOS}" target="_blank" rel="noopener">App Store</a> · <a href="${STORE_APK}" download>Android</a>`}`; oa.classList.remove('hidden'); }
+    const i = el.querySelector('.sfa-i'); if (i) i.onclick = () => el.querySelector('.sfa-how').classList.toggle('hidden');
+    el.classList.remove('hidden');
   }
   /* „Информация“: the studio on one sheet — the icons, open now (the week under it), the services, about us, its pages, the rules */
   function openInfo() {
@@ -1759,6 +1894,127 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return Boolean(cfg);
   }
 
+  /* ── a service's own look (settings.services[].look): the page its brochure has (the studio's PDF/JPEG for clients) —
+     its logo, photos, headline, numbers, the effects as cards, the way in steps — and something to tap. The studio's own
+     texts stay: the long one and the questions fold ── */
+  const ART = 'https://biocode.website/studio-app/svc/';
+  // Deep Wave's goals as the tablet has them (ems DwModel.PROGRAMS): name, the line, zones [корем, седалище, бедра], colour
+  const DW_GOALS = [
+    ['Лифт на седалището', 'Повдигнато, стегнато, заоблено седалище', [0, 1, 1], '#D61F8C'],
+    ['Оформяне и стягане', 'По-изваяна линия на ханша, бедрата и корема', [1, 1, 1], '#00AEEF'],
+    ['Дренаж', 'По-прибрани обиколки, леки крака: вълната върви от коляното нагоре', [1, 1, 1], '#19D3C5'],
+    ['Гладка кожа', 'По-гладка и плътна кожа на седалището и бедрата', [0, 1, 1], '#8B9CFF'],
+    ['Антиейджинг 40+', 'Тонус и стойка: най-големите мускули, акцент върху бързите влакна', [1, 1, 1], '#FFB547'],
+    ['След раждане', 'Корем, тазово дъно и форма — меко, от 6-ата седмица', [1, 1, 1], '#FF7AB6'],
+    ['Тазово дъно', 'Сигурност при смях, кашлица и спорт', [1, 1, 0], '#B56BFF'],
+    ['Стегнат корем', 'По-плосък корем и по-тънка талия', [1, 0, 0], '#38BDF8'],
+  ];
+  const LOOK = {
+    deepwave: { name: 'Deep Wave', icon: 'deepwave/icon.png',
+      head: 'Оформени мускули и стегната кожа —', em: 'докато си почивате.',
+      lead: '25 минути в удобна релаксация. Стотици дълбоки импулси повдигат седалището, оформят мускулите и раздвижват кожата и дренажа. Без пот, без дискомфорт, без тренировка.',
+      stats: [['25', 'минути'], ['3', 'зони'], ['5', 'ефекта наведнъж']],
+      photo: 'deepwave/photo.webp',
+      cards: [['Дренаж', 'По-прибрани обиколки', 'без задържана вода'], ['Лифтинг', 'Повдигнато седалище', 'стегнато и заоблено'],
+        ['Оформяне', 'Бедра и ханш', 'с по-изваяна линия'], ['Кожа', 'Гладка и стегната', 'целулитът се вижда по-малко'],
+        ['Антиейджинг', 'За цялото тяло', 'тонус и свежи мускули след 40']],
+      why: [['Там, където другите не стигат', 'Обикновените тренировки не стягат избирателно точните мускули — често добавят обем на бедрата. Deep Wave минава през мазнините до най-дълбоките мускулни влакна и работи на няколко зони едновременно: стегната кожа, оформени мускули и дренаж.'],
+        ['Формата, която винаги сте искали', 'След 25-годишна възраст и при заседнал начин на живот първи намаляват точно влакната, които държат плътността и формата на седалището. Импулсите на Deep Wave ги натоварват с пълна сила, докато лежите — по-плътни мускули, стегнати бедра, повдигнато седалище.']],
+      path: { k: 'Пътят до новата форма', n: '10 процедури', s: 'за 5 седмици', steps: [['След първата', 'по-прибрани обиколки'], ['След 3–4', 'по-стегнати мускули'], ['След 6–8', 'видима промяна във формата']] },
+      tech: { img: 'deepwave/aussie.webp', k: 'Технология', t: 'Aussie Wave — австралийският ток', s: 'Д-р Алекс Уорд, биофизик · Университет Ла Троуб, Мелбърн' } },
+    vrplay: { name: 'VR Play+', icon: 'vrplay/icon.png', dark: true,
+      head: 'Вие играете.', em: 'Импулсите тренират с Вас.',
+      lead: 'Слагате очилата за виртуална реалност и влизате в играта: удряте, клякате и отбягвате в ритъма на музиката. А EMS костюмът през цялото време подава импулси към всички големи мускули. Забавно като игра — интензивно като кондиционна тренировка.',
+      games: [['Бокс', 'удари, гард и работа на краката срещу противник'], ['Тенис', 'замах, стъпки и реакция на корта'],
+        ['Готвачът', 'на площад в Палермо готвач Ви замерва с бургери — разбийте ги'], ['Сферите', 'разбивате светещи сфери с юмрук, коляно и крак в такта'],
+        ['Фитнес', 'кардио програми в ритъма на музиката']],
+      cards: [['Изгаряне', 'Много повече калории', 'движение и импулси наведнъж'], ['Кардио', 'Издръжливост', 'сърцето и дишането работят'],
+        ['Координация', 'Реални движения', 'удар, клек, стъпка, реакция'], ['Цяло тяло', 'Всички мускули', 'ръце, корем, гръб, крака'],
+        ['Забавление', 'Времето лети', 'играете, не броите повторения']],
+      why: [['Какво се случва в тялото', 'Играта Ви държи в непрекъснато движение, а импулсите включват мускулите по-дълбоко и по-пълно, отколкото само движението. Двете натоварвания се събират: пулсът се вдига и тялото изгаря повече енергия. Вниманието е в играта, затова умората идва по-късно, а движенията на спорта се учат от само себе си.']],
+      steps: [['Обличате костюма', 'EMS костюм с меки сухи електроди и очила за виртуална реалност.'], ['Избирате игра', 'Сфери, готвачът, бокс, тенис или фитнес.'], ['Играете 20 минути', 'Треньорът е до Вас и следи натоварването.']],
+      big: [['20 минути', 'една игра — една пълна тренировка'], ['2× седмично', 'с 48 часа почивка между тях'], ['Всяко ниво', 'силата на импулсите се настройва за Вас']] },
+    xbody: { name: 'XBODY', icon: 'xbody/icon.png',
+      head: 'Тренировка с импулси —', em: 'цялото тяло наведнъж.',
+      lead: 'Костюмът с електроди подава импулси към основните мускулни групи, докато правите упражненията с треньора. Мускулите работят по-дълбоко от обикновено — без тежести и без натоварване на ставите.',
+      stats: [['1:1', 'с треньор'], ['7', 'мускулни групи'], ['Без', 'тежести и лостове']],
+      cards: [['Сила', 'По-силни мускули', 'импулсите включват и дълбоките влакна'], ['Стойка', 'Гръб и корем', 'мускулите, които държат тялото изправено'],
+        ['Стави', 'Без тежести', 'натоварване без удари и лостове'], ['Време', 'Кратко и плътно', 'всички групи работят наведнъж'],
+        ['Треньор', 'Винаги до Вас', 'силата се нагласява за всяка група']],
+      groups: [['Ръце', 'Бицепс и трицепс'], ['Гърди', 'Гръдните мускули'], ['Корем', 'Правият и косите коремни мускули'],
+        ['Гръб', 'Широкият гръбен мускул и трапецът'], ['Кръст', 'Дълбоките мускули на гърба — стойката'], ['Седалище', 'Седалищните мускули'], ['Бедра', 'Предното и задното бедро']],
+      steps: [['Обличате костюма', 'Тънък костюм с влажни електроди върху спортно бельо.'], ['Треньорът нагласява силата', 'За всяка мускулна група поотделно — колкото е приятно.'], ['Тренирате с треньора', 'Прости упражнения, а импулсът засилва всяко движение.']] },
+  };
+  const lookOf = (x) => (x && LOOK[x.look] ? LOOK[x.look] : null);
+  const fig = (side, zones) => `<figure class="dw-fg"><img alt="" src="${ART}deepwave/${side}.webp">${zones.map((z) => `<i class="dw-z z-${z}" style="-webkit-mask-image:url(${ART}deepwave/${side}-${z}.png);mask-image:url(${ART}deepwave/${side}-${z}.png)"></i>`).join('')}</figure>`;
+  function lookBody(x, L, wide) {
+    const ph = (x.photos || []).map((v, n) => (v ? svcPhoto(x, n) : '')).filter(Boolean);
+    const paras = (t) => t.split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
+    const cards = (c) => `<div class="lk-cards">${c.map((v) => `<div><em>${esc(v[0])}</em><b>${esc(v[1])}</b><small>${esc(v[2])}</small></div>`).join('')}</div>`;
+    const meta = `<div class="lk-meta"><span>${ic('clock')}${x.minutes} мин в графика</span>${x.price ? `<span>${esc(money(x.price))}</span>` : ''}</div>`;
+    const head = `<h2 class="lk-hl">${esc(L.head)} <em>${esc(L.em)}</em></h2><p class="lk-lead">${esc(L.lead)}</p>`;
+    const stats = (s) => `<div class="lk-stats">${s.map((v) => `<div><b>${esc(v[0])}</b><small>${esc(v[1])}</small></div>`).join('')}</div>`;
+    const steps = (s) => `<ol class="lk-steps">${s.map((v, i) => `<li><b>${i + 1}</b><span><strong>${esc(v[0])}</strong>${esc(v[1])}</span></li>`).join('')}</ol>`;
+    const more = `${(L.why || []).length || x.text || (x.faq || []).length ? `<div class="svp-more lk-more">
+        ${(L.why || []).map((w) => `<details class="xadv"><summary>${ic('info')}<span>${esc(w[0])}</span>${ic('chev')}</summary><div class="svp-text lk-txt"><p>${esc(w[1])}</p></div></details>`).join('')}
+        ${x.text ? `<details class="xadv"><summary>${ic('doc')}<span>Как се прави в студиото</span>${ic('chev')}</summary><div class="svp-text lk-txt">${paras(x.text)}</div></details>` : ''}
+        ${(x.faq || []).length ? `<details class="xadv"><summary>${ic('help')}<span>Чести въпроси</span>${ic('chev')}</summary><div class="svp-faq">${x.faq.map((f) => `<p><b>${esc(f.q)}</b><br>${esc(f.a).replace(/\n/g, '<br>')}</p>`).join('')}</div></details>` : ''}
+      </div>` : ''}${ph.length ? `<div class="svp-ph lk-ph">${ph.map((u, i) => `<img alt=""${i ? ' loading="lazy"' : ''} src="${esc(u)}">`).join('')}</div>` : ''}`;
+    if (x.look === 'deepwave') return `<div class="lk lk-dw${wide ? ' wide' : ''}">
+      <h3 class="lk-t"><img class="lk-logo l-day" alt="${esc(x.name)}" src="${ART}deepwave/logo.svg"><img class="lk-logo l-night" alt="" src="${ART}deepwave/logo-white-letters.svg"></h3>
+      ${head}${meta}${stats(L.stats)}
+      <div class="lk-photo"><img alt="" src="${ART}${L.photo}"><span class="lk-ar" aria-hidden="true"></span><span class="lk-ar a2" aria-hidden="true"></span></div>
+      ${cards(L.cards)}
+      <div class="dw-play na" style="--zc:${DW_GOALS[0][3]}">
+        <p class="lk-k">Изберете цел — вижте зоните</p>
+        <div class="dw-figs">${fig('back', ['thigh', 'glutes'])}${fig('front', ['thigh', 'abs'])}</div>
+        <div class="lk-chips">${DW_GOALS.map((g, i) => `<button type="button" class="lk-chip${i ? '' : ' on'}" data-dwg="${i}" style="--c:${g[3]}" aria-pressed="${!i}">${esc(g[0])}</button>`).join('')}</div>
+        <p class="lk-line" id="dw-line"><b>${esc(DW_GOALS[0][0])}</b> · ${esc(DW_GOALS[0][1])}</p>
+      </div>
+      <div class="lk-path"><p class="lk-k">${esc(L.path.k)}</p><b class="lk-pn">${esc(L.path.n)}</b><span class="lk-ps">${esc(L.path.s)}</span>
+        <ol>${L.path.steps.map((v) => `<li><b>${esc(v[0])}</b><span>${esc(v[1])}</span></li>`).join('')}</ol></div>
+      <div class="lk-tech"><img alt="Aussie Wave" loading="lazy" src="${ART}${L.tech.img}"><p class="lk-k">${esc(L.tech.k)}</p><b>${esc(L.tech.t)}</b><small>${esc(L.tech.s)}</small></div>
+      ${more}</div>`;
+    if (x.look === 'vrplay') return `<div class="lk lk-vr${wide ? ' wide' : ''}">
+      <div class="vr-hero"><img class="vr-ph" alt="" src="${ART}vrplay/hero.webp"><img class="vr-logo" alt="${esc(x.name)}" src="${ART}vrplay/logo-white.svg"><span class="vr-cap">Виртуална реалност<br>+ EMS импулси</span><span class="vr-hit" aria-hidden="true"></span></div>
+      <h3 class="lk-t vh">${esc(x.name)}</h3>
+      ${head}${meta}
+      <p class="lk-k">Игрите — докоснете</p>
+      <div class="vr-games">${L.games.map((g, i) => `<button type="button" class="vr-g" data-vrg="${i}" aria-pressed="false"><b>${esc(g[0])}</b><small>${esc(g[1])}</small></button>`).join('')}</div>
+      ${cards(L.cards)}
+      ${steps(L.steps)}
+      <div class="vr-big">${L.big.map((v) => `<div><b>${esc(v[0])}</b><small>${esc(v[1])}</small></div>`).join('')}</div>
+      ${more}</div>`;
+    return `<div class="lk lk-xb${wide ? ' wide' : ''}">
+      <div class="xb-hero"><span class="xb-ring" aria-hidden="true"></span><span class="xb-ring r2" aria-hidden="true"></span><img class="xb-logo" alt="XBODY" src="${ART}xbody/logo.svg"><img class="xb-ph" alt="" src="${ART}xbody/hero.webp"></div>
+      <h3 class="lk-t vh">${esc(x.name)}</h3>
+      ${head}${meta}${stats(L.stats)}
+      ${cards(L.cards)}
+      <div class="xb-play"><p class="lk-k">Какво работи — докоснете</p>
+        <div class="lk-chips">${L.groups.map((g, i) => `<button type="button" class="lk-chip" data-xbg="${i}" aria-pressed="false">${esc(g[0])}</button>`).join('')}</div>
+        <p class="lk-line" id="xb-line">Костюмът включва основните мускулни групи наведнъж</p></div>
+      ${steps(L.steps)}
+      ${more}</div>`;
+  }
+  /* a tap inside a look: a goal lights its zones, a game hits the target, a group says what it is; true = handled */
+  function lookTap(e) {
+    const g = e.target.closest('[data-dwg],[data-vrg],[data-xbg]');
+    if (!g) return false;
+    const box = g.closest('.lk');
+    box.querySelectorAll('[data-dwg],[data-vrg],[data-xbg]').forEach((b) => { b.classList.toggle('on', b === g); b.setAttribute('aria-pressed', String(b === g)); });
+    if (g.dataset.dwg) {
+      const d = DW_GOALS[+g.dataset.dwg], h = box.querySelector('.dw-play');
+      h.style.setProperty('--zc', d[3]); ['na', 'ng', 'nt'].forEach((c, i) => h.classList.toggle(c, !d[2][i]));
+      box.querySelector('#dw-line').innerHTML = `<b>${esc(d[0])}</b> · ${esc(d[1])}`;
+    } else if (g.dataset.vrg) {
+      const hit = box.querySelector('.vr-hit');
+      hit.classList.remove('go'); void hit.offsetWidth; hit.classList.add('go');
+    } else {
+      const d = LOOK.xbody.groups[+g.dataset.xbg];
+      box.querySelector('#xb-line').innerHTML = `<b>${esc(d[0])}</b> · ${esc(d[1])}`;
+    }
+    return true;
+  }
   /* ── services (the studio's setting; none = one kind of hour) ── */
   let svcId = load('svc', '');
   function svcOf() {
@@ -1772,7 +2028,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const svcHasPage = (x) => Boolean(x && (x.about || x.text || x.effects || (x.faq || []).length || (x.photos || []).some(Boolean)));
   const svcIcon = (x) => (x && x.icon ? `${API}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=svc&id=${encodeURIComponent(x.id)}&n=3&v=${x.icon}` : '');
   // the service's own icon (a square the admin uploads), else the small copy of its first photo (≈ 10 KB, not 150), else a spark
-  const svcThumb = (x) => (svcIcon(x) ? `<img class="own" alt="" src="${esc(svcIcon(x))}">` : svcPhoto(x) ? `<img alt="" src="${esc(svcPhoto(x))}&t=1">` : ic('spark'));
+  const svcThumb = (x) => (svcIcon(x) ? `<img class="own" alt="" src="${esc(svcIcon(x))}">` : x && LOOK[x.look] ? `<img class="own" alt="" src="${ART}${LOOK[x.look].icon}">` : svcPhoto(x) ? `<img alt="" src="${esc(svcPhoto(x))}&t=1">` : ic('spark'));
   /* the booking card: „Изберете услуга и запазете час“, the service (a tap: the list, each with its own page), „Повече“ = its page */
   function renderServices() {
     const list = (cfg && cfg.services) || [];
@@ -1825,6 +2081,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /* a service's own page: the photos, what it is, minutes and price, the full text; effects and questions fold open; book it */
   /* the page of a service (its photos, texts, effects, questions): the sheet over the studio and the page a QR opens share it */
   function svcBody(x, wide) {   // wide: the page of its own (its QR) — the effects open
+    if (lookOf(x)) return lookBody(x, lookOf(x), wide);
     const ph = (x.photos || []).map((v, n) => (v ? svcPhoto(x, n) : '')).filter(Boolean);
     const paras = (t) => t.split(/\n\s*\n/).map((p) => `<p>${esc(p).replace(/\n/g, '<br>')}</p>`).join('');
     const bullets = (t) => `<ul class="svp-list">${t.split('\n').map((l) => l.replace(/^[-•*]\s*/, '').trim()).filter(Boolean).map((l) => `<li>${ic('check')}<span>${esc(l)}</span></li>`).join('')}</ul>`;
@@ -1844,6 +2101,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     sheet(`${svcBody(x)}
       <button class="btn" data-go="svc-book">${ic('cal')}${svcOf() && svcOf().id === x.id && !back ? 'Избери ден и час' : 'Запази час за тази услуга'}</button>
       <button class="btn sec" ${back ? 'data-back>Назад' : 'data-close>Затвори'}</button>`, (e) => {
+      if (lookTap(e)) return;
       if (e.target.closest('[data-back]')) { back(); return; }
       if (e.target.closest('[data-go=svc-book]')) { closeSheet(); pickService(x.id); goCal(); }
     });
@@ -1863,6 +2121,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     brandLogo($('svlp-logo'));
     document.body.classList.add('svlp-on');
     el.onclick = (e) => {
+      if (lookTap(e)) return;
       const b = e.target.closest('[data-go]');
       if (!b) return;
       closeLanding();
@@ -5491,6 +5750,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <button class="link mv" type="button" data-up aria-label="По-нагоре">${ic('up')}</button><button class="link" type="button" data-svc-rm aria-label="Махни">×</button>
       <select data-f="cal" aria-label="Календар" data-v="${esc(x.calendar || '')}" class="${cals && cals.length > 1 ? '' : 'hidden'}">${calOpts(cals || [], x.calendar)}</select>
       <details class="svc-pg" data-photos="${esc(JSON.stringify(x.photos || []))}" data-icon="${Number(x.icon) || 0}"><summary>Страница на услугата</summary>
+        <label class="f">Вид на страницата<select data-f="look"><option value="">Обикновена (текстовете и снимките отдолу)</option>${[['xbody', 'XBODY'], ['deepwave', 'Deep Wave'], ['vrplay', 'VR Play+']].map(([k, n]) => `<option value="${k}"${x.look === k ? ' selected' : ''}>${n} — като брошурата</option>`).join('')}</select></label>
         <p class="f-lab">За какво е</p>
         <div class="tag-pick" role="group" aria-label="За какво е">${SVC_TAGS.map((t) => `<button type="button" class="tag-c${(x.tags || []).includes(t) ? ' on' : ''}" data-tag="${t}" aria-pressed="${(x.tags || []).includes(t)}">${t}</button>`).join('')}</div>
         <label class="f">Кратко (един ред под името)<input data-f="about" maxlength="160" value="${esc(x.about || '')}"></label>
@@ -5519,7 +5779,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   function svcPage(r) {
     const v = (k) => r.querySelector(`[data-f=${k}]`).value.trim();
     const faq = [...r.querySelectorAll('.faq-ed')].map((e) => ({ q: e.querySelector('[data-q]').value.trim(), a: e.querySelector('[data-a]').value.trim() })).filter((q) => q.q && q.a);
-    return { about: v('about'), text: v('text'), effects: v('effects'), faq, tags: [...r.querySelectorAll('.tag-c.on')].map((b) => b.dataset.tag), photos: JSON.parse(r.querySelector('.svc-pg').dataset.photos || '[]'), icon: Number(r.querySelector('.svc-pg').dataset.icon) || 0 };
+    return { look: r.querySelector('[data-f=look]').value, about: v('about'), text: v('text'), effects: v('effects'), faq, tags: [...r.querySelectorAll('.tag-c.on')].map((b) => b.dataset.tag), photos: JSON.parse(r.querySelector('.svc-pg').dataset.photos || '[]'), icon: Number(r.querySelector('.svc-pg').dataset.icon) || 0 };
   }
   /* a social link as typed — «@name», «name», «site.com/…» or a full address — becomes a full https address */
   function socUrl(v, base) {

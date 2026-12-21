@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const PAGE = pathToFileURL(join(ROOT, 'studio.html')).href;
 // Playwright: from node_modules (CI: npm i --no-save playwright) or from PLAYWRIGHT_MODULES (a folder with node_modules)
-const { chromium } = createRequire(process.env.PLAYWRIGHT_MODULES ? process.env.PLAYWRIGHT_MODULES + '/' : import.meta.url)('playwright');
+const { chromium, devices } = createRequire(process.env.PLAYWRIGHT_MODULES ? process.env.PLAYWRIGHT_MODULES + '/' : import.meta.url)('playwright');
 const launch = () => chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, timeout: 60000 });
 const { handleStudioApi } = await import('../../studio-platform/index.js');
 const OUT = process.env.UI_SHOTS || join(tmpdir(), 'studio-ui-shots');
@@ -59,6 +59,31 @@ await step('first open: onboarding (name, phone, rules)', async () => {
   await page.click('#cal-open'); await page.waitForSelector('.slot');   // the calendar opens from its folded card
 });
 await page.screenshot({ path: `${OUT}/1-client.png`, fullPage: true });
+await step('the app to download: at the bottom of the page (a computer — App Store and Android), the studio\'s code; on the first screen too', async () => {
+  await page.waitForSelector('#sf-app:not(.hidden)');
+  const t = await page.innerText('#sf-app');
+  if (!/App Store/.test(t) || !/Android/.test(t) || !/burgas/.test(t)) throw new Error('app card: ' + t);
+  if (!(await page.getAttribute('#sf-app a[download]', 'href')).endsWith('XB-Studio.apk')) throw new Error('the APK link');
+  const ctx = await browser.newContext({ ...devices['Pixel 7'] });
+  const p = await ctx.newPage();
+  await p.route('https://aidiet.radilov-k.workers.dev/**', async (route) => {
+    const rq = route.request();
+    const r = await handleStudioApi(new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: ['GET', 'HEAD'].includes(rq.method()) ? undefined : rq.postData() }), env, { waitUntil() {} });
+    const headers = {}; r.headers.forEach((v, k) => { headers[k] = v; });
+    await route.fulfill({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()) });
+  });
+  await p.goto(PAGE + '?s=burgas');
+  await p.waitForSelector('#onb-app:not(.hidden)');
+  if ((await p.innerText('#onb-app')).includes('App Store')) throw new Error('Android: only Android');
+  await p.screenshot({ path: `${OUT}/0-onboarding-app.png` });
+  await p.click('#onb-skip').catch(() => {});
+  await p.evaluate(() => { document.getElementById('onb').classList.add('hidden'); document.getElementById('sf-app').scrollIntoView(); });
+  await p.click('#sf-app .sfa-i'); await p.waitForSelector('#sf-app .sfa-how:not(.hidden)');
+  if ((await p.innerText('#sf-app')).includes('App Store')) throw new Error('Android card: only Android');
+  await p.screenshot({ path: `${OUT}/1-app-card-android.png` });
+  await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForTimeout(300); await p.screenshot({ path: `${OUT}/1-app-card-android-dark.png` });
+  await ctx.close();
+});
 await step('pick 2 hours, book (no Stripe → no card)', async () => {
   let days = page.locator('.day.has');
   if ((await days.count()) < 4) { await page.click('#next'); await page.waitForTimeout(700); days = page.locator('.day.has'); }   // end of the month
