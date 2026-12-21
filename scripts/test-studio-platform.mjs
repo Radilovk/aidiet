@@ -799,6 +799,12 @@ await t('by-xems: the tablet\'s studio code finds the studio for the guest\'s re
   assert.ok(!('phone' in r.d) && !('clients' in r.d) && !('settings' in r.d));
   assert.equal((await api('GET', 'by-xems?code=nobody-here')).status, 404);
   assert.equal((await api('GET', 'by-xems?code=X')).status, 400);
+  // the App Review demo with the same code (and older): never chosen
+  await api('POST', 'master/studio', { id: 'demo', name: 'Demo Studio', pin: '00000' }, { 'X-Master-Key': 'm'.repeat(20) });
+  db.exec("UPDATE studios SET settings = json_set(settings, '$.xems', 'ergo-line'), created_at = 1 WHERE id = 'demo'");
+  assert.equal((await api('GET', 'by-xems?code=ergo-line')).d.id, 'ergo');
+  db.exec("UPDATE studios SET settings = json_set(settings, '$.xems', 'demo-only') WHERE id = 'demo'");
+  assert.equal((await api('GET', 'by-xems?code=demo-only')).status, 404);
 });
 
 await t('nutriin: the App Store page once Apple knows the app; cached', async () => {
