@@ -736,6 +736,12 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .pm-acts { display: grid; gap: 8px; }
 .pm-x { position: absolute; top: 10px; right: 10px; width: 36px; height: 36px; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
 .pm-x .i { width: 18px; height: 18px; }
+.oa-list { list-style: none; margin: 14px 0 18px; padding: 0; display: grid; gap: 12px; text-align: left; }
+.oa-list li { display: flex; align-items: center; gap: 12px; }
+.oa-list .i { flex: none; width: 24px; height: 24px; color: var(--pm); }
+.oa-list b, .oa-list small { display: block; line-height: 1.35; }
+.oa-list small, .oa-note { color: var(--muted); font-size: 13px; }
+.oa-note { margin: 12px 0 0; }
 .pm-ask { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .pm-ask > span:first-child { flex: 1 1 100%; text-align: center; line-height: 1.4; }
 .pm-ask .i { width: 15px; height: 15px; vertical-align: -2px; color: var(--pm); }
@@ -2684,37 +2690,68 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return `Днес в ${hm} — до скоро.`;
   }
 
-  /* the offer to turn reminders on: a card inside the "Записани ✓" sheet that shows what the reminder will look like; the phone's own
-     question comes only after the tap on "Включи" (and only once — if it was answered before, nothing is offered) */
+  /* after a booking the phone's own question for notifications comes by itself (owner, 2026-12): no button of ours before
+     it — the "Записани ✓" sheet is on the screen, so it is clear what for. Only once: iOS / Android never ask twice.
+     Then, on its own screen, the studio's offers (offersAsk): a separate yes — Apple 4.5.4, never bundled with the first. */
   async function reminderOffer() {
     const ln = nativeLN();
     const slot = document.getElementById('rem-slot');
-    if (!ln || !slot || !(cfg.rules && cfg.rules.reminderHours)) return;
+    if (!ln || !slot) return;
     try {
-      if ((await ln.checkPermissions()).display !== 'prompt') return;
-    } catch (_) { return; }
-    const h = cfg.rules.reminderHours;
-    slot.innerHTML = `<div style="margin:12px 0 4px;padding:12px;border-radius:18px;background:var(--soft)">
-      <div style="display:flex;gap:10px;align-items:center;background:var(--card);border-radius:14px;padding:10px 12px;box-shadow:0 4px 18px rgba(0,0,0,.10)">
-        <div class="logo" style="width:36px;height:36px;border-radius:9px;flex:none;font-size:17px">${esc((cfg.brand.name || '?').slice(0, 1).toUpperCase())}</div>
-        <div style="min-width:0"><b style="display:block;font-size:14px">${esc(cfg.brand.name)}</b><span class="small muted">Утре в 18:00 — очакваме Ви.</span></div>
-      </div>
-      <p class="small muted" style="margin:8px 2px 0">Вечерта преди, ${h} ч. преди${cfg.activity ? ' и 10 мин. преди' : ''} часа.</p>
-      <button class="btn mini" id="rem-on" style="width:100%;margin-top:8px;padding:11px">${ic('bell')}Включи напомнянията</button></div>`;
-    document.getElementById('rem-on').onclick = async () => {
-      try {
-        const perm = (await ln.requestPermissions()).display;
-        if (perm === 'granted') {
+      if ((await ln.checkPermissions()).display === 'prompt') {
+        const h = cfg.rules && cfg.rules.reminderHours;
+        if (h) slot.innerHTML = `<p class="small muted" style="margin:10px 2px 6px">${ic('bell')} Ще Ви напомним вечерта преди, ${h} ч. преди${cfg.activity ? ' и 10 мин. преди' : ''} часа.</p>`;
+        await new Promise((res) => setTimeout(res, 900));   // "Записани ✓" is seen first
+        if ((await ln.requestPermissions()).display !== 'granted') {
+          slot.innerHTML = '<p class="small muted">Известията са изключени. Може да ги включите от настройките на телефона.</p>';
+          return;
+        }
+        if (h) {
           await syncReminders(false);
           // the Sunday overview is a separate, explicit choice (Apple 4.5.4) — offered once, right here, and changeable in the profile
           slot.innerHTML = `<p class="small" style="color:var(--ok);margin:10px 2px 6px">Напомнянията са включени</p>
             <label class="tick"><input type="checkbox" id="rem-week"><span>И седмицата и съвети — в неделя вечер и след тренировка</span></label><div id="rp-fs"></div>`;
-          document.getElementById('rem-week').onchange = (e) => setRemPref('weekly', e.target.checked);
-          renderFullScreenRow();
-        }
-        else slot.innerHTML = '<p class="small muted">Известията са изключени в настройките на телефона.</p>';
-      } catch (_) { slot.innerHTML = ''; }
-    };
+          const wk = document.getElementById('rem-week');
+          if (wk) { wk.onchange = (e) => setRemPref('weekly', e.target.checked); renderFullScreenRow(); }
+        } else { slot.innerHTML = ''; setupPush(); }
+      }
+    } catch (_) { slot.innerHTML = ''; return; }
+    offersAsk();
+  }
+  /* free hours, discounts, gifts as a phone notification: asked on its own screen, once — the answer is kept by the studio
+     (promo_optin) and changed in Моят профил → Подаръци и оферти. A "no" costs nothing: they are still seen in the app. */
+  async function offersAsk() {
+    await androidPushProbe;
+    const pn = pushPlugin();
+    if (!pn || !me.token || !me.phone) return;
+    try { if ((await pn.checkPermissions()).receive !== 'granted') return; } catch (_) { return; }
+    const r = await api('POST', 'inbox', { phone: me.phone, token: me.token }).catch(() => null);
+    if (!r || r.status !== 200) return;   // not known whether they answered: the next booking asks
+    promoTake(r);
+    if (promoOptin !== null || adm || document.querySelector('.pmodal, .upcoming, .viewer, .imodal')) return;
+    const row = (i, t, d) => `<li>${ic(i)}<span><b>${t}</b><small>${d}</small></span></li>`;
+    const el = document.createElement('div');
+    el.className = 'pmodal';
+    el.innerHTML = `<div class="pm-card pm-gift" role="dialog" aria-modal="true" aria-labelledby="oa-t">
+      <div class="pm-art" aria-hidden="true"><i></i><i></i><i></i>${ic('gift')}</div>
+      <h3 id="oa-t">Да Ви известяваме ли?</h3>
+      <ul class="oa-list">${row('cal', 'Свободни часове', 'когато се освободи място')}${row('tag', 'Отстъпки и подаръци', 'купони само за клиенти')}${row('megaphone', 'Новини', `от ${esc(cfg.brand.name)}`)}</ul>
+      <div class="pm-acts"><button class="btn" data-oa="yes">Да, искам</button><button class="btn sec" data-oa="no">Не, благодаря</button></div>
+      <p class="oa-note">Сменя се от „Моят профил“ → „Подаръци и оферти“.</p></div>`;
+    el.addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-oa]');
+      if (!b || el.dataset.done) return;
+      el.dataset.done = '1';
+      const yes = b.dataset.oa === 'yes';
+      busy(b, '…');
+      await promoSay({ optin: yes });
+      const ok = promoOptin === yes;
+      if (yes && ok) setupPush();
+      el.classList.add('out'); setTimeout(() => el.remove(), 220);
+      if (!ok) toast('Не се запази. Проверете връзката.'); else if (yes) toast('Ще получавате известие');
+    });
+    document.body.appendChild(el);
+    const card = el.querySelector('.pm-card'); card.tabIndex = -1; card.focus({ preventScroll: true });
   }
   function setRemPref(k, v) { save('remPrefs', { ...remPrefs(), [k]: v }); syncReminders(false); }
   /* Android (APK 1.2.3+): reminders open full screen over the lock screen — Android 14+ asks the user to allow it once */
@@ -3306,7 +3343,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       ${promos.length ? `<div class="pm-list">${promos.map((p) => { const [icon, label] = PROMO[p.kind] || PROMO.offer;
         return `<button class="pm-row pm-${esc(p.kind)}${p.seen ? '' : ' new'}" data-pid="${esc(p.id)}"><span class="pm-dot">${ic(icon)}</span><span><small>${label}${p.ends ? ' · до ' + esc(endDate(p.ends)) : ''}</small><b>${esc(p.title)}</b>${esc(p.body)}</span>${ic('chev')}</button>`; }).join('')}</div>`
         : '<p class="empty">В момента няма активни оферти.</p>'}
-      ${ask ? `<label class="tick"><input type="checkbox" id="pm-optin" ${promoOptin ? 'checked' : ''}><span>Известие на телефона за нов подарък или оферта<small class="muted" style="display:block">Без него ги виждате тук, когато отворите приложението.</small></span></label>` : ''}
+      ${ask ? `<label class="tick"><input type="checkbox" id="pm-optin" ${promoOptin ? 'checked' : ''}><span>Известия за свободни часове, отстъпки и подаръци<small class="muted" style="display:block">Без него ги виждате тук, когато отворите приложението.</small></span></label>` : ''}
       <button class="btn sec" data-back>Назад</button>`, (e) => {
       if (e.target.closest('[data-back]')) { openHours(); return; }
       const r = e.target.closest('[data-pid]');

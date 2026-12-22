@@ -170,13 +170,20 @@ await step('book 08:00 and 15:00 (3 days ahead): the notification permission is 
   eq(await page.locator('#b-name').count(), 0, 'the booking sheet asks for the data again');
   await page.click('[data-go=book]');
   await page.waitForSelector('text=Записани');
-  await page.waitForSelector('#rem-on');
-  eq((await ln()).asked, 0, 'the phone is not asked before the tap on "Включи"');
-  await page.screenshot({ path: `${OUT}/app-2-done.png` });
-  await page.click('#rem-on');
+  await page.screenshot({ path: `${OUT}/app-2-done.png` });   // the phone's own question comes by itself, without a button of ours
   await page.waitForSelector('text=Напомнянията са включени');
   await page.waitForSelector('#rem-week');
   eq((await ln()).asked, 1, 'asked');
+  const yes = () => (db.prepare("SELECT yes FROM promo_optin WHERE studio_id = 'burgas'").get() || {}).yes;
+  if (!OLD_APK) {   // then the offers on their own screen: nothing is kept before the answer
+    await page.waitForSelector('.pmodal [data-oa=yes]');
+    eq(yes(), undefined, 'a yes before the tap');
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: `${OUT}/app-2b-offers.png` });
+    await page.click('.pmodal [data-oa=no]');
+    await page.waitForSelector('.pmodal', { state: 'detached' });
+    eq(yes(), 0, 'the no kept');
+  } else { await page.waitForTimeout(600); eq(await page.locator('.pmodal').count(), 0, 'offers asked on an APK without Firebase'); }
   const ck = [...store.keys()].find((k) => k.startsWith('studio:consent:burgas:'));
   if (!ck) throw new Error('the acceptance of the rules was not recorded');
   const rec = JSON.parse(store.get(ck));
@@ -540,6 +547,12 @@ await step('ПИН студио: регистрация с ПИН, после п
   await page.waitForSelector('text=Записани');
   const m = db.prepare("SELECT b.end_ms - b.start_ms AS len, m.service_name FROM bookings b JOIN booking_meta m ON m.booking_id = b.id WHERE b.studio_id = 'ergoline'").get();
   eq(m.len, 30 * 60000, 'length'); eq(m.service_name, 'Лимфодренаж', 'service');
+  if (!OLD_APK) {   // another studio, notifications already allowed: only the offers are asked; the yes is this studio's own
+    await page.click('.pmodal [data-oa=yes]');
+    await page.waitForSelector('.pmodal', { state: 'detached' });
+    eq(db.prepare("SELECT yes FROM promo_optin WHERE studio_id = 'ergoline'").get().yes, 1, 'the yes kept');
+    eq(db.prepare('SELECT COUNT(*) AS n FROM promo_optin WHERE yes = 1').get().n, 1, 'the yes went to another studio too');
+  }
   await page.click('.sheet [data-close]');
   // the profile: no "Смени студио", a PIN to change
   await page.click('[data-tab=profile]');
@@ -681,6 +694,7 @@ await step('Оферта от студиото: прозорец при отва
   const r = await call('POST', 'admin/promo', { studio: 'ergoline', kind: 'offer', title: '−20% на пакет 10', body: 'До края на месеца пакетът от 10 тренировки е с 20% отстъпка.',
     action: 'book', audience: { type: 'all' }, days: 7 }, { Authorization: 'Bearer ' + et });
   if (!r.ok) throw new Error('promo not sent: ' + JSON.stringify(r));
+  db.prepare("DELETE FROM promo_optin WHERE studio_id = 'ergoline'").run();   // a client from before the offers' own screen: never asked
   await page.reload();
   await page.waitForSelector('.pmodal .pm-card.pm-offer h3:has-text("−20%")');
   await page.waitForTimeout(500);
