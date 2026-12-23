@@ -76,14 +76,7 @@ Apple, отговори за App Store Connect, демо студио, текс�
 ## Android
 - Actions → **„Студио приложение — Android“** → Run workflow → от Artifacts свали `studio-app-apk` и го инсталирай на
   Android (разрешаваш „инсталиране от неизвестен източник“) — това е за пробване.
-- **Google Play** (по желание, $25 еднократно): направи ключ веднъж и сложи 4 секрета:
-  ```
-  keytool -genkeypair -v -keystore studio.keystore -alias studio -keyalg RSA -keysize 2048 -validity 10000
-  base64 -w0 studio.keystore    # → секрет STUDIO_KEYSTORE_BASE64
-  ```
-  Още: `STUDIO_KEYSTORE_PASSWORD`, `STUDIO_KEY_ALIAS` (= `studio`), `STUDIO_KEY_PASSWORD`. Пази файла на сигурно място.
-  Workflow-ът дава и подписан `studio-app-aab` за качване в Play Console. (Play Console изисква и политика за
-  поверителност — същият адрес.)
+- **Google Play:** отделен workflow „Студио приложение — Google Play“, стъпките и отговорите — `PLAY-SUBMISSION.md`.
 
 ## Как работи (за разработка)
 - `capacitor.config.json` — идентичност, адресът на страницата (`server.url`), плъгини. `www/` е само началният и

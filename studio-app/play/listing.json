@@ -1,0 +1,14 @@
+{
+  "bg": {
+    "title": "XB-Studio",
+    "short": "Запазете час в студиото си и получавайте напомняне на телефона.",
+    "full": "XB-Studio е приложението на Вашето студио за тренировки. Въведете кода, който студиото Ви е дало, и запазете час за секунди.\n\nЧАСОВЕ\n• Виждате само наистина свободните дни и часове.\n• Премествате или отказвате час от телефона.\n• Получавате напомняне преди тренировката.\n\nВАШИЯТ ПРОГРЕС\nВ студиата, които използват системата XEMS, виждате резултатите от тренировките и измерванията си и общи насоки за хранене.\n\nБИОМЕТРИЧНИ ДАННИ, ПО ЖЕЛАНИЕ\nАко разрешите, приложението чете от Health Connect сън, пулс в покой, вариабилност на пулса, крачки, активни калории, тренировки и тегло. Обобщение за последните 48 часа стига до студиото преди записания Ви час, и при затворено приложение, за да съобрази треньорът тренировката. Данните само се четат, не се използват за реклама и може да ги изтриете по всяко време.\n\nИзвестия за свободни места и отстъпки идват само ако се съгласите.\n\nПриложението дава обща информация и не е медицинско изделие. Не поставя диагноза и не лекува. При здравословен проблем се посъветвайте с лекар.",
+    "news": "Запазване на час, напомняния и биометрични данни в профила Ви."
+  },
+  "en-US": {
+    "title": "XB-Studio",
+    "short": "Book your training studio appointment and get a reminder on your phone.",
+    "full": "XB-Studio is the app of your training studio. Enter the code your studio gave you and book an appointment in seconds. The app is in Bulgarian.\n\nAPPOINTMENTS\n• Only the really free days and hours are shown.\n• Move or cancel an appointment from your phone.\n• Get a reminder before your training.\n\nYOUR PROGRESS\nIn studios that use the XEMS system you see the results of your trainings and measurements, with general nutrition guidance.\n\nBIOMETRIC DATA, OPTIONAL\nIf you allow it, the app reads sleep, resting heart rate, heart rate variability, steps, active calories, workouts and weight from Health Connect. A summary of the last 48 hours reaches your studio before your booked appointment, also when the app is closed, so the trainer can adjust the training. The data is only read, never used for advertising, and you can delete it at any time.\n\nNotifications about free hours and discounts come only if you agree.\n\nThe app gives general information and is not a medical device. It does not diagnose or treat. If you have a health problem, ask a doctor.",
+    "news": "Book appointments, get reminders and keep your biometric data in your profile."
+  }
+}

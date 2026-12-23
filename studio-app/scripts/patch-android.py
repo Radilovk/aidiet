@@ -199,6 +199,16 @@ if "health_connect_privacy_policy_url" not in sx:
     strings.write_text(sx, encoding="utf-8")
 print(f"android: Health Connect — kept {len(HEALTH_KEEP)} read permissions, removed {len(drop)}; minSdk >= 26")
 
+# the Google Play build (studio-app-play.yml, STUDIO_STORE=play): the page knows it by the user agent and never offers our
+# own APK there — an app from Play may be updated only by Play. Written before `cap sync`, which copies the config.
+if os.environ.get("STUDIO_STORE") == "play":
+    import json
+    cfg = Path("capacitor.config.json")
+    c = json.loads(cfg.read_text(encoding="utf-8"))
+    c["android"]["appendUserAgent"] = "XBStudioPlay"
+    cfg.write_text(json.dumps(c, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    print("android: Google Play build (no update offers of our own)")
+
 g = gradle.read_text(encoding="utf-8")
 code = os.environ.get("STUDIO_V_CODE")
 name = os.environ.get("STUDIO_V_NAME")

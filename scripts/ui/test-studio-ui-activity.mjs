@@ -349,6 +349,21 @@ await step('„Не сега“: the phone asks nothing, and the window does not
   await page.waitForSelector('.pmodal:has-text("Биометрични данни")');
 });
 
+await step('our own APK is offered only outside Google Play', async () => {
+  for (const play of [false, true]) {
+    page = await newPage(true, 'android');
+    await page.addInitScript((play) => {
+      window.Capacitor.Plugins.App = { getInfo: async () => ({ version: '1.0.0' }), addListener: () => ({ remove() {} }) };
+      localStorage.setItem('st:fit:apkRel', JSON.stringify({ v: '9.9.9', at: Date.now() }));
+      if (play) { const ua = navigator.userAgent + ' XBStudioPlay'; Object.defineProperty(navigator, 'userAgent', { get: () => ua }); }
+    }, play);
+    await page.goto(PAGE);
+    await page.waitForSelector('#s-name:has-text("XBODY Фит")', { state: 'attached' });
+    await page.waitForTimeout(1500);
+    eq(await page.locator('#apk-up').count(), play ? 0 : 1, play ? 'offered in the Play build' : 'not offered in our own APK');
+  }
+});
+
 if (errors.length) { fails++; console.log('✗ page errors:', errors.slice(0, 5).join(' | ')); }
 await browser.close();
 server.close();

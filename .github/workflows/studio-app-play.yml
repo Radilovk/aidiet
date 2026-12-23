@@ -1,0 +1,132 @@
+name: Студио приложение — Google Play
+
+# Версията на XB-Studio за Google Play: без наши обновления (STUDIO_STORE=play), подписана със същия ключ като APK-то.
+# Не прави GitHub Release и не пипа APK-то на клиентите. Качва най-много във вътрешния тест; production няма тук.
+#   check    — само какви права има сервизният акаунт
+#   internal — сглобява и качва във вътрешния тест
+#   listing  — текстовете и снимките на страницата в магазина (studio-app/play/)
+on:
+  workflow_dispatch:
+    inputs:
+      action:
+        type: choice
+        options: [check, internal, listing]
+        default: internal
+      version:
+        description: 'Версия, напр. 1.8.0'
+        type: string
+        default: '1.8.0'
+  push:
+    branches: ['ccr-**']
+    paths: ['scripts/play-connect.mjs', '.github/workflows/studio-app-play.yml', 'studio-app/android-extra/**', 'studio-app/scripts/patch-android.py', 'studio-app/package*.json', 'studio-app/play/*.pem']
+
+permissions:
+  contents: read
+
+concurrency: studio-app-play
+
+env:
+  ACTION: ${{ inputs.action || 'internal' }}
+  V_NAME: ${{ inputs.version || '1.8.0' }}
+
+jobs:
+  play:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: studio-app/package-lock.json
+
+      - name: Права на сервизния акаунт
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/play-connect.mjs check
+
+      - name: Страницата в магазина
+        if: env.ACTION == 'listing'
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/play-connect.mjs listing
+
+      - uses: actions/setup-java@v4
+        if: env.ACTION == 'internal'
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+      - uses: android-actions/setup-android@v3
+        if: env.ACTION == 'internal'
+        with:
+          packages: 'platform-tools'
+
+      - name: Сглобяване
+        if: env.ACTION == 'internal'
+        working-directory: studio-app
+        env:
+          STUDIO_STORE: play
+        run: |
+          # над кодовете на APK-то (броят пускания там), за да може Play да обнови и телефон с нашия APK
+          export STUDIO_V_CODE=$((1000 + GITHUB_RUN_NUMBER)) STUDIO_V_NAME="$V_NAME"
+          npm ci
+          npx cap add android
+          npx @capacitor/assets generate --android --assetPath assets \
+            --iconBackgroundColor '#f20019' --iconBackgroundColorDark '#f20019' \
+            --splashBackgroundColor '#ffffff' --splashBackgroundColorDark '#ffffff'
+          python3 scripts/patch-android.py
+          npx cap sync android
+          (cd android && ./gradlew --no-daemon bundleRelease)
+          cp android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/XB-Studio.aab"
+
+      - name: Подпис (същият ключ като APK-то)
+        if: env.ACTION == 'internal'
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KPASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          [ -n "$KS" ] && [ -n "$PASS" ] || { echo "::error::Няма ключ за подписване"; exit 1; }
+          export KPASS="${KPASS:-$PASS}"
+          printf '%s' "$KS" | base64 --decode > "$RUNNER_TEMP/ks"
+          jarsigner -sigalg SHA256withRSA -digestalg SHA-256 -keystore "$RUNNER_TEMP/ks" -storepass:env PASS -keypass:env KPASS "$RUNNER_TEMP/XB-Studio.aab" nutriplan > /dev/null
+          FP=$(keytool -printcert -jarfile "$RUNNER_TEMP/XB-Studio.aab" | grep 'SHA256:' | head -1 | tr -d ' ')
+          echo "BUILD $FP"
+          echo "$FP" | grep -q '4D:C9:E4:90:B9:8B' || { echo "::error::Подписът не е този на APK-то при клиентите"; exit 1; }
+          # първото качване: ключът за Play App Signing, шифрован с публичния ключ от Play Console (само Google го отваря)
+          if [ -f studio-app/play/encryption_public_key.pem ]; then
+            curl -fsSL -o "$RUNNER_TEMP/pepk.jar" https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar
+            java -jar "$RUNNER_TEMP/pepk.jar" --keystore="$RUNNER_TEMP/ks" --alias=nutriplan --output="$RUNNER_TEMP/play-signing-key.zip" \
+              --include-cert --rsa-aes-encryption --encryption-key-path=studio-app/play/encryption_public_key.pem --keystore-pass="$PASS" --key-pass="$KPASS"
+          fi
+          rm -f "$RUNNER_TEMP/ks"
+
+      - name: Проверка на пакета
+        if: env.ACTION == 'internal'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/bt.jar" https://github.com/google/bundletool/releases/download/1.18.1/bundletool-all-1.18.1.jar
+          java -jar "$RUNNER_TEMP/bt.jar" dump manifest --bundle "$RUNNER_TEMP/XB-Studio.aab" > "$RUNNER_TEMP/m.xml"
+          grep -oE 'android:(versionCode|versionName|minSdkVersion|targetSdkVersion|debuggable)="[^"]*"' "$RUNNER_TEMP/m.xml" | sort -u | sed 's/^/BUILD /'
+          grep -oE '<uses-permission[^>]*android:name="[^"]*"' "$RUNNER_TEMP/m.xml" | sed -E 's/.*name="([^"]*)"/BUILD perm \1/' | sort -u
+          bad() { echo "::error::$1"; exit 1; }
+          if grep -qE 'health\.WRITE_|REQUEST_INSTALL_PACKAGES|QUERY_ALL_PACKAGES|AD_ID|ACCESS_FINE_LOCATION' "$RUNNER_TEMP/m.xml"; then bad "Разрешение, което не бива да е в Google Play"; fi
+          grep -q 'health.READ_STEPS' "$RUNNER_TEMP/m.xml" || bad "Няма Health Connect"
+          unzip -p "$RUNNER_TEMP/XB-Studio.aab" base/assets/capacitor.config.json | grep -q XBStudioPlay || bad "Не е версията за Play (ще предлага наш APK)"
+          echo "BUILD size $(du -h "$RUNNER_TEMP/XB-Studio.aab" | cut -f1)"
+
+      - uses: actions/upload-artifact@v4
+        if: env.ACTION == 'internal'
+        with:
+          name: XB-Studio-Google-Play
+          path: |
+            ${{ runner.temp }}/XB-Studio.aab
+            ${{ runner.temp }}/play-signing-key.zip
+          retention-days: 30
+
+      - name: Качване във вътрешния тест
+        if: env.ACTION == 'internal'
+        env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          AAB_PATH: ${{ runner.temp }}/XB-Studio.aab
+        run: node scripts/play-connect.mjs internal
