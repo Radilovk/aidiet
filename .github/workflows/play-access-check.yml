@@ -1,0 +1,24 @@
+name: Google Play — проверка на достъпа
+
+# Само проверка: влиза със сервизния акаунт (секрет PLAY_SERVICE_ACCOUNT_JSON) и показва какво вижда. Нищо не публикува.
+on:
+  workflow_dispatch:
+  push:
+    branches: ['ccr-**']
+    paths: ['scripts/play-access-check.mjs', '.github/workflows/play-access-check.yml']
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - env:
+          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+        run: node scripts/play-access-check.mjs
