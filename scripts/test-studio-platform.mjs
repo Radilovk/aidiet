@@ -1131,12 +1131,13 @@ await t('activity for the trainer: a day summary from the phone, cleaned, at mos
   const T = { studio: 'act', phone: E.phone, token: bk.d.token };
   assert.equal((await api('POST', 'activity', { studio: 'act', phone: E.phone, token: 'x', data: { steps: 1 } })).status, 401);
   const now = Date.now();
-  const r1 = await api('POST', 'activity', { ...T, os: 'ios', data: { steps: 8450.4, steps7: 7300, kcal: 320, sleep: 6.54, rhr: 61, rhr14: 57, hrv: 38, hrv14: 46, weight: 72.35,
+  const r1 = await api('POST', 'activity', { ...T, os: 'ios', data: { steps: 8450.4, steps1: 11200, steps7: 7300, kcal: 320, sleep: 6.54, sleep1: 5.04, rhr: 61, rhr14: 57, hrv: 38, hrv14: 46, weight: 72.35,
     workouts: [{ type: 'running', min: 42, kcal: 410, end: now - 20 * 3600e3 }, { type: 'x;drop', min: 0, end: now }], junk: 'no', steps2: 5 } });
   assert.equal(r1.status, 200); assert.ok(r1.d.at);
   const row = db.prepare("SELECT * FROM client_activity WHERE studio_id = 'act'").get();
   const d = JSON.parse(row.data);
   assert.equal(d.steps, 8450); assert.equal(d.sleep, 6.5); assert.equal(d.weight, 72.4); assert.equal(d.junk, undefined);
+  assert.equal(d.steps1, 11200); assert.equal(d.sleep1, 5);   // the day and the night before
   assert.deepEqual(d.workouts, [{ type: 'running', min: 42, kcal: 410, end: now - 20 * 3600e3 }]);   // the empty one dropped
   // again within 5 minutes: not written; the check-in is
   const r2 = await api('POST', 'activity', { ...T, auto: true, data: { steps: 9000 } });   // the shortcut's automation: the hour is in 2 h → let through (then the 5 minutes)

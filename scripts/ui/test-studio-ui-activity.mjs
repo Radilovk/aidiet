@@ -87,7 +87,8 @@ async function newPage(phone, plat = PLATFORM, noHealth = false) {
         readSamples: async ({ dataType }) => {
           window.__hc.reads++;
           if (dataType === 'sleep') return { samples: [{ startDate: at(H - 10 * h), endDate: at(H - 3 * h), value: 420, hasStageData: true,
-            stages: [{ stage: 'deep', durationMinutes: 90 }, { stage: 'light', durationMinutes: 250 }, { stage: 'awake', durationMinutes: 20 }, { stage: 'rem', durationMinutes: 50 }] }] };   // 6,5 h asleep
+            stages: [{ stage: 'deep', durationMinutes: 90 }, { stage: 'light', durationMinutes: 250 }, { stage: 'awake', durationMinutes: 20 }, { stage: 'rem', durationMinutes: 50 }] },
+            { startDate: at(H - 34 * h), endDate: at(H - 28 * h), value: 300 }] };   // 6,5 h asleep, 5 h the night before
           const norm = (v, last) => ({ samples: [...Array.from({ length: 10 }, (_, i) => ({ startDate: at(H - (i + 2) * 864e5), value: v })), { startDate: at(H - 2 * h), value: last }] });
           if (dataType === 'restingHeartRate') return norm(55, 62);   // +7 over the norm: the warning
           if (dataType === 'heartRateVariability') return norm(50, 45);   // −10%: no warning
@@ -159,7 +160,7 @@ await step('the one button: connected; the sheet in the profile says what, when,
   await waitFor(() => posts === 1 && row(), 'the first send');
   const r = row();
   const d = r.data;
-  eq(d.steps, 6450, 'steps'); eq(d.steps7, 8000, 'steps7'); eq(d.kcal, 310, 'kcal'); eq(d.sleep, 6.5, 'sleep');
+  eq(d.steps, 6450, 'steps'); eq(d.steps7, 8000, 'steps7'); eq(d.kcal, 310, 'kcal'); eq(d.sleep, 6.5, 'sleep'); eq(d.sleep1, 5, 'the night before'); eq(d.steps1, 8000, 'yesterday');
   eq(d.rhr, 62, 'rhr'); eq(d.rhr14, 55, 'rhr14'); eq(d.hrv, 45, 'hrv'); eq(d.hrv14, 50, 'hrv14'); eq(d.weight, 72.4, 'weight');
   eq(d.workouts && d.workouts[0].type, 'running', 'workout'); eq(d.workouts[0].min, 30, 'workout minutes');
   eq(r.os, PLATFORM, 'os'); if (r.checkin) throw new Error('a check-in');

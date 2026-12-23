@@ -188,17 +188,22 @@ final class XbArriveCore {
         var total = 0.0, days = 0
         for d in 1...7 {   // the 7 full days before today: the average of the days with any steps
             guard let a = cal.date(byAdding: .day, value: -d, to: t0), let b = cal.date(byAdding: .day, value: 1, to: a) else { continue }
-            if let v = sum(.stepCount, .count(), a, b), v > 300 { total += v; days += 1 }
+            if let v = sum(.stepCount, .count(), a, b), v > 300 { total += v; days += 1; if d == 1 { out["steps1"] = Int(v.rounded()) } }
         }
         if days >= 3 { out["steps7"] = Int((total / Double(days)).rounded()) }
         if let v = sum(.activeEnergyBurned, .kilocalorie(), t0, now), v > 0 { out["kcal"] = Int(v.rounded()) }
-        if let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) {   // last night: what ended in the last 20 hours
-            let ss = samples(type, now.addingTimeInterval(-20 * 3600), now).compactMap { $0 as? HKCategorySample }
+        if let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) {   // last night (what ended after 18:00 yesterday) and the one before
+            let cut = t0.addingTimeInterval(-6 * 3600)
+            let all = samples(type, cut.addingTimeInterval(-36 * 3600), now).compactMap { $0 as? HKCategorySample }
             let span = { (s: [HKCategorySample]) in s.reduce(0.0) { $0 + $1.endDate.timeIntervalSince($1.startDate) / 60 } }
             // asleep (1 unspecified, 3 core, 4 deep, 5 REM); only "in bed" (0) when a source gives nothing else; never awake (2)
-            let asleep = ss.filter { [1, 3, 4, 5].contains($0.value) }
-            let min = asleep.isEmpty ? span(ss.filter { $0.value == 0 }) : span(asleep)
-            if min >= 60 { out["sleep"] = (min / 6).rounded() / 10 }
+            let night = { (key: String, ss: [HKCategorySample]) in
+                let asleep = ss.filter { [1, 3, 4, 5].contains($0.value) }
+                let min = asleep.isEmpty ? span(ss.filter { $0.value == 0 }) : span(asleep)
+                if min >= 60 { out[key] = (min / 6).rounded() / 10 }
+            }
+            night("sleep", all.filter { $0.endDate > cut })
+            night("sleep1", all.filter { $0.endDate <= cut && $0.endDate > cut.addingTimeInterval(-86400) })
         }
         latestAndNorm(&out, "rhr", .restingHeartRate, HKUnit.count().unitDivided(by: .minute()), now)
         latestAndNorm(&out, "hrv", .heartRateVariabilitySDNN, .secondUnit(with: .milli), now)

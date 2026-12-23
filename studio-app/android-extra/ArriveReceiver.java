@@ -123,7 +123,7 @@ public class ArriveReceiver extends BroadcastReceiver {
             for (int d = 1; d <= 7; d++) {
                 Instant a = t0.minusSeconds(86400L * d), b = a.plusSeconds(86400L);
                 Long v = one(hc, StepsRecord.COUNT_TOTAL, a, b);
-                if (v != null && v > 300) { sum += v; days++; }
+                if (v != null && v > 300) { sum += v; days++; if (d == 1) out.put("steps1", v); }
             }
             if (days >= 3) out.put("steps7", Math.round((double) sum / days));
         } catch (Throwable ignored) {
@@ -133,9 +133,13 @@ public class ArriveReceiver extends BroadcastReceiver {
             if (e != null && e.getKilocalories() > 0) out.put("kcal", Math.round(e.getKilocalories()));
         } catch (Throwable ignored) {
         }
-        try {   // last night: what ended in the last 20 hours, without awake / out of bed
-            double min = 0;
-            for (SleepSessionRecord s : records(hc, SleepSessionRecord.class, now.minusSeconds(20 * 3600L), now)) {
+        try {   // last night (what ended after 18:00 yesterday) and the one before, without awake / out of bed
+            Instant cut = t0.minusSeconds(6 * 3600L);
+            double[] nights = new double[2];
+            for (SleepSessionRecord s : records(hc, SleepSessionRecord.class, cut.minusSeconds(36 * 3600L), now)) {
+                int n = s.getEndTime().isAfter(cut) ? 0 : s.getEndTime().isAfter(cut.minusSeconds(86400L)) ? 1 : -1;
+                if (n < 0) continue;
+                double min = 0;
                 if (s.getStages().isEmpty()) {
                     min += (s.getEndTime().getEpochSecond() - s.getStartTime().getEpochSecond()) / 60.0;
                 } else {
@@ -146,8 +150,10 @@ public class ArriveReceiver extends BroadcastReceiver {
                         min += (st.getEndTime().getEpochSecond() - st.getStartTime().getEpochSecond()) / 60.0;
                     }
                 }
+                nights[n] += min;
             }
-            if (min >= 60) out.put("sleep", Math.round(min / 6.0) / 10.0);
+            if (nights[0] >= 60) out.put("sleep", Math.round(nights[0] / 6.0) / 10.0);
+            if (nights[1] >= 60) out.put("sleep1", Math.round(nights[1] / 6.0) / 10.0);
         } catch (Throwable ignored) {
         }
         try {

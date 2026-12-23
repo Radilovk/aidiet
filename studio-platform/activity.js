@@ -5,8 +5,8 @@
  * training, never a stream. One summary per client and day; the trainer sees it in admin (the schedule) and the tablet
  * reads it with the studio's admin token (GET admin/activity?phone=…).
  *
- * Only day summaries are stored, never raw samples: steps and active kcal so far today, the 7-day step average,
- * last night's sleep, resting heart rate and HRV with the client's own 14-day norm, workouts in the last 48 hours,
+ * Only day summaries are stored, never raw samples: steps and active kcal so far today, yesterday's steps (steps1), the
+ * 7-day step average, last night's sleep and the night before (sleep1), resting heart rate and HRV with the client's own 14-day norm, workouts in the last 48 hours,
  * the latest weight. Kept 90 days; "Изтрий данните ми" and „Спри“ in the app delete them.
  */
 import { zonedParts } from './slots.js';
@@ -31,9 +31,11 @@ export function cleanActivity(raw, now = Date.now()) {
   const r = raw && typeof raw === 'object' ? raw : {};
   const out = {
     steps: num(r.steps, 0, 100000),
+    steps1: num(r.steps1, 0, 100000),
     steps7: num(r.steps7, 0, 100000),
     kcal: num(r.kcal, 0, 10000),
     sleep: num(r.sleep, 0, 16, 1),
+    sleep1: num(r.sleep1, 0, 16, 1),
     rhr: num(r.rhr, 25, 150),
     rhr14: num(r.rhr14, 25, 150),
     hrv: num(r.hrv, 3, 300),

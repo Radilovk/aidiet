@@ -2905,18 +2905,23 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const by = {};
       (await sum('steps', t0.getTime() - 7 * 864e5, t0)).forEach((x) => { const d = new Date(x.t).toDateString(); by[d] = (by[d] || 0) + x.v; });
       const days = Object.values(by).filter((v) => v > 300);
+      const y = by[new Date(t0.getTime() - 12 * 3600e3).toDateString()];   // yesterday: before a morning hour today's steps say nothing yet
+      if (y > 300) out.steps1 = Math.round(y);
       if (days.length >= 3) out.steps7 = Math.round(days.reduce((a, v) => a + v, 0) / days.length);
     });
     await tryit(async () => { const v = (await sum('calories', t0, now)).reduce((a, x) => a + x.v, 0); if (v > 0) out.kcal = Math.round(v); });
-    await tryit(async () => {   // last night: what ended in the last 20 hours, without the awake / in-bed parts
-      const r = await H.readSamples({ dataType: 'sleep', startDate: iso(now - 20 * 3600e3), endDate: iso(now), limit: 100 });
-      let min = 0;
+    await tryit(async () => {   // last night (what ended after 18:00 yesterday) and the one before, without the awake / in-bed parts
+      const cut = t0.getTime() - 6 * 3600e3;
+      const r = await H.readSamples({ dataType: 'sleep', startDate: iso(cut - 36 * 3600e3), endDate: iso(now), limit: 1000 });
+      const min = [0, 0];
       ((r && r.samples) || []).forEach((s) => {
         let m = Number(s.value) || 0;
         if (s.hasStageData && Array.isArray(s.stages)) m = s.stages.reduce((a, st) => (st.stage === 'awake' || st.stage === 'inBed' ? a : a + (Number(st.durationMinutes) || 0)), 0);
-        if (m > 0) min += m;
+        const end = Date.parse(s.endDate), n = end > cut ? 0 : end > cut - 864e5 ? 1 : -1;
+        if (m > 0 && n >= 0) min[n] += m;
       });
-      if (min >= 60) out.sleep = Math.round(min / 6) / 10;
+      if (min[0] >= 60) out.sleep = Math.round(min[0] / 6) / 10;
+      if (min[1] >= 60) out.sleep1 = Math.round(min[1] / 6) / 10;
     });
     const latestAndNorm = async (type, key) => {   // the newest value (≤ 36 h) and the average of the 14 days before it
       const r = await H.readSamples({ dataType: type, startDate: iso(now - 15 * 864e5), endDate: iso(now), limit: 1000 });
@@ -4283,8 +4288,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   async function openAct(b) {
     const a = b.act;
     const rows = [
-      ['Активност днес', a.steps != null ? `${actLevel(a.steps)} · ${nfmt(a.steps)} крачки${a.steps7 ? ` (средно ${nfmt(a.steps7)} на ден)` : ''}${a.kcal ? ` · ${nfmt(a.kcal)} активни kcal` : ''}` : '—'],
-      ['Сън', a.sleep ? `${dec(a.sleep)} ч миналата нощ` : '—'],
+      ['Движение днес', a.steps != null ? `${actLevel(a.steps)} · ${nfmt(a.steps)} крачки${a.steps7 ? ` (средно ${nfmt(a.steps7)} на ден)` : ''}${a.kcal ? ` · ${nfmt(a.kcal)} активни kcal` : ''}` : '—'],
+      ...(a.steps1 ? [['Вчера', `${nfmt(a.steps1)} крачки`]] : []),
+      ['Сън', a.sleep ? `${dec(a.sleep)} ч миналата нощ${a.sleep1 ? ` · предишната ${dec(a.sleep1)} ч` : ''}` : '—'],
       ['Пулс в покой', a.rhr ? `${a.rhr} уд/мин${a.rhr14 ? ` · норма ${a.rhr14}` : ''}` : '—'],
       ['HRV', a.hrv ? `${a.hrv} ms${a.hrv14 ? ` · норма ${a.hrv14}` : ''}` : '—'],
       ['Тренировки 48 ч', a.workouts && a.workouts.length ? a.workouts.map(wkTxt).join('; ') : 'няма записани'],
@@ -6720,9 +6726,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     muscle: 'Протеин във всяко хранене и без пропуснати хранения — мускулите растат от достатъчно храна.' };
   /* ── "i": a short explanation in its own window, over whatever is open ── */
   const INFO = {
-    connect: ['Какво се свързва', 'Известия: напомняния за часовете Ви; свободни места, отстъпки и новини от студиото. Вторите се спират от „Моят профил“ → „Подаръци и оферти“.\n\nБиометрични данни: сън, пулс в покой, HRV, крачки, калории, тренировки и тегло. Само обобщение за деня, само преди Ваш час, и при затворено приложение. Вижда го само студиото, за да съобрази тренировката. За оферти не се ползва. Спира се и се изтрива от „Моят профил“ → „Биометрични данни“.\n\nТелефонът пита за всяко поотделно — може да откажете което искате.'],
+    connect: ['Какво се свързва', 'Известия: напомняния за часовете Ви; свободни места, отстъпки и новини от студиото. Вторите се спират от „Моят профил“ → „Подаръци и оферти“.\n\nБиометрични данни: сън, пулс в покой, HRV, крачки, калории, тренировки и тегло. Само обобщение за последните 48 часа, само преди Ваш час, и при затворено приложение. Вижда го само студиото, за да съобрази тренировката. За оферти не се ползва. Спира се и се изтрива от „Моят профил“ → „Биометрични данни“.\n\nТелефонът пита за всяко поотделно — може да откажете което искате.'],
     connectN: ['Известия', 'Напомняния за часовете Ви; свободни места, отстъпки и новини от студиото. Вторите се спират от „Моят профил“ → „Подаръци и оферти“.'],
-    act: ['Биометрични данни', 'Крачки и активни калории днес, сънят снощи, пулсът в покой и HRV спрямо Вашата норма, тренировките за 48 часа, теглото.\n\nИзпраща се само преди Ваш час (до 3 часа преди него) — от самото приложение, и когато е затворено: не е нужно да го отваряте. Също с „Пристигнах“ 10 минути преди началото.\n\nСъветите за хранене ги ползват на телефона: калориите — по крачките Ви, теглото — от приложението за здраве. Към сървъра за съветите отиват само групи, напр. „много движение“.\n\nВижда го само студиото. „Спри и изтрий“ го маха.'],
+    act: ['Биометрични данни', 'Крачки днес и вчера, активни калории, сънят през последните две нощи, пулсът в покой и HRV спрямо Вашата норма, тренировките за 48 часа, теглото.\n\nИзпраща се само преди Ваш час (до 3 часа преди него) — от самото приложение, и когато е затворено: не е нужно да го отваряте. Също с „Пристигнах“ 10 минути преди началото.\n\nСъветите за хранене ги ползват на телефона: калориите — по крачките Ви, теглото — от приложението за здраве. Към сървъра за съветите отиват само групи, напр. „много движение“.\n\nВижда го само студиото. „Спри и изтрий“ го маха.'],
     intol: ['Непоносимост или алергия', 'Храни, които тялото Ви не понася добре или на които сте алергични. Махаме ги от съветите.\nПри алергия с тежка реакция — винаги по указанията на лекаря.'],
     goals: ['Цели', 'Първата е основната — по нея се смятат калориите.\nНякои цели искат обратното: мускулната маса — повече храна, отслабването — по-малко. Затова не вървят заедно.'],
     phone: ['Къде са данните', 'Профилът е на телефона Ви. За съветите към сървъра отиват само категории — цели, възраст, режим, непоносимости. Без име и телефон.\nКъм Nutriin — само ако го изберете Вие.'],
