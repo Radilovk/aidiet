@@ -32,7 +32,7 @@ async function call(method, url, body, type) {
 }
 let edit;
 try { edit = (await call('POST', `${API}/edits`, {})).id; } catch (e) {
-  if (e.status === 404) { say('app', 'NOT CREATED YET in Play Console (or no first upload)'); if (action === 'internal') console.log('::warning::Приложението още го няма в Play Console: пакетът е готов в Artifacts, но не е качен.'); process.exit(action === 'listing' ? 1 : 0); }
+  if (e.status === 404) { say('app', 'NOT CREATED YET in Play Console (or no first upload)'); if (action === 'internal') console.log('::warning::Приложението още го няма в Play Console: пакетът е готов в Artifacts, но не е качен.'); process.exit(0); }
   if (e.status === 403 || e.status === 401) say('app', 'NO RIGHTS for this account: ' + e.message);
   else say('app', e.message);
   process.exit(action === 'check' ? 0 : 1);
