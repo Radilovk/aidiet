@@ -192,8 +192,8 @@ final class XbArriveCore {
         }
         if days >= 3 { out["steps7"] = Int((total / Double(days)).rounded()) }
         if let v = sum(.activeEnergyBurned, .kilocalorie(), t0, now), v > 0 { out["kcal"] = Int(v.rounded()) }
-        if let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) {   // last night (what ended after 18:00 yesterday) and the one before
-            let cut = t0.addingTimeInterval(-6 * 3600)
+        if let type = HKCategoryType.categoryType(forIdentifier: .sleepAnalysis) {   // last night (what ended after 18:00 yesterday, at most 24 h ago) and the one before
+            let cut = max(t0.addingTimeInterval(-6 * 3600), now.addingTimeInterval(-86400))
             let all = samples(type, cut.addingTimeInterval(-36 * 3600), now).compactMap { $0 as? HKCategorySample }
             let span = { (s: [HKCategorySample]) in s.reduce(0.0) { $0 + $1.endDate.timeIntervalSince($1.startDate) / 60 } }
             // asleep (1 unspecified, 3 core, 4 deep, 5 REM); only "in bed" (0) when a source gives nothing else; never awake (2)

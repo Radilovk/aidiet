@@ -133,8 +133,9 @@ public class ArriveReceiver extends BroadcastReceiver {
             if (e != null && e.getKilocalories() > 0) out.put("kcal", Math.round(e.getKilocalories()));
         } catch (Throwable ignored) {
         }
-        try {   // last night (what ended after 18:00 yesterday) and the one before, without awake / out of bed
-            Instant cut = t0.minusSeconds(6 * 3600L);
+        try {   // last night (what ended after 18:00 yesterday, at most 24 h ago) and the one before, without awake / out of bed
+            Instant cut = t0.minusSeconds(6 * 3600L), dayAgo = now.minusSeconds(86400L);
+            if (dayAgo.isAfter(cut)) cut = dayAgo;
             double[] nights = new double[2];
             for (SleepSessionRecord s : records(hc, SleepSessionRecord.class, cut.minusSeconds(36 * 3600L), now)) {
                 int n = s.getEndTime().isAfter(cut) ? 0 : s.getEndTime().isAfter(cut.minusSeconds(86400L)) ? 1 : -1;

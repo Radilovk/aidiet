@@ -2910,8 +2910,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (days.length >= 3) out.steps7 = Math.round(days.reduce((a, v) => a + v, 0) / days.length);
     });
     await tryit(async () => { const v = (await sum('calories', t0, now)).reduce((a, x) => a + x.v, 0); if (v > 0) out.kcal = Math.round(v); });
-    await tryit(async () => {   // last night (what ended after 18:00 yesterday) and the one before, without the awake / in-bed parts
-      const cut = t0.getTime() - 6 * 3600e3;
+    await tryit(async () => {   // last night (what ended after 18:00 yesterday, at most 24 h ago) and the one before, without the awake / in-bed parts
+      const cut = Math.max(t0.getTime() - 6 * 3600e3, now - 24 * 3600e3);
       const r = await H.readSamples({ dataType: 'sleep', startDate: iso(cut - 36 * 3600e3), endDate: iso(now), limit: 1000 });
       const min = [0, 0];
       ((r && r.samples) || []).forEach((s) => {
