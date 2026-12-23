@@ -105,8 +105,8 @@ No tracking, no ads, no analytics. Notifications are local only: reminders for t
 only if the user ticks "Седмицата и съвети" (off by default), a Sunday summary of the user's own trainings against their
 goal and one practical tip after a booked appointment (e.g. "drink water"). Never promotional (Guideline 4.5.4).
 The studios' own admin tools are web-only and are not part of this app.
-Apple Health (HealthKit, read only, optional): "Моят профил" -> "Профил" -> "Активност за треньора" -> "Свържи Apple
-Health". Only after the user taps it, and only before the user's own booked appointment (when the app is opened in the
+Apple Health (HealthKit, read only, optional): "Моят профил" -> "Профил" -> "Биометрични данни" -> "Синхронизирай",
+or "Продължи" on the "Свържете телефона си" screen after the first booking. Only after the user taps it, and only before the user's own booked appointment (when the app is opened in the
 3 hours before it, and when the user taps "Пристигнах" / "I have arrived" on the reminder 10 minutes before), the app reads a day summary — steps and active
 energy so far today, last night's sleep, resting heart rate and HRV against the user's own 14-day average, workouts in
 the last 48 hours, the latest weight — and sends it to the user's studio, so the trainer can adjust the intensity of

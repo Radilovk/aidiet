@@ -170,20 +170,22 @@ await step('book 08:00 and 15:00 (3 days ahead): the notification permission is 
   eq(await page.locator('#b-name').count(), 0, 'the booking sheet asks for the data again');
   await page.click('[data-go=book]');
   await page.waitForSelector('text=Записани');
-  await page.screenshot({ path: `${OUT}/app-2-done.png` });   // the phone's own question comes by itself, without a button of ours
-  await page.waitForSelector('text=Напомнянията са включени');
-  await page.waitForSelector('#rem-week');
-  eq((await ln()).asked, 1, 'asked');
+  await page.screenshot({ path: `${OUT}/app-2-done.png` });
+  await page.waitForSelector('.pmodal [data-oa=yes]');   // one window, one button — the phone's own question only after it
+  eq((await ln()).asked, 0, 'the phone asked before „Продължи“');
   const yes = () => (db.prepare("SELECT yes FROM promo_optin WHERE studio_id = 'burgas'").get() || {}).yes;
-  if (!OLD_APK) {   // then the offers on their own screen: nothing is kept before the answer
-    await page.waitForSelector('.pmodal [data-oa=yes]');
-    eq(yes(), undefined, 'a yes before the tap');
-    await page.waitForTimeout(400);
-    await page.screenshot({ path: `${OUT}/app-2b-offers.png` });
-    await page.click('.pmodal [data-oa=no]');
-    await page.waitForSelector('.pmodal', { state: 'detached' });
-    eq(yes(), 0, 'the no kept');
-  } else { await page.waitForTimeout(600); eq(await page.locator('.pmodal').count(), 0, 'offers asked on an APK without Firebase'); }
+  eq(yes(), undefined, 'a yes before the tap');
+  eq(/отстъпки/.test(await page.innerText('.pmodal')), !OLD_APK, 'the offers named (never on an APK without Firebase)');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: `${OUT}/app-2b-connect.png` });
+  await page.click('.pmodal [data-info]');   // the details behind (i), over the window
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${OUT}/app-2c-info.png` });
+  await page.click('.imodal [data-ix]');
+  await page.click('.pmodal [data-oa=yes]');
+  await page.waitForSelector('.pmodal', { state: 'detached' });
+  eq((await ln()).asked, 1, 'asked');
+  eq(yes(), OLD_APK ? undefined : 1, 'the yes kept');
   const ck = [...store.keys()].find((k) => k.startsWith('studio:consent:burgas:'));
   if (!ck) throw new Error('the acceptance of the rules was not recorded');
   const rec = JSON.parse(store.get(ck));
@@ -547,11 +549,11 @@ await step('ПИН студио: регистрация с ПИН, после п
   await page.waitForSelector('text=Записани');
   const m = db.prepare("SELECT b.end_ms - b.start_ms AS len, m.service_name FROM bookings b JOIN booking_meta m ON m.booking_id = b.id WHERE b.studio_id = 'ergoline'").get();
   eq(m.len, 30 * 60000, 'length'); eq(m.service_name, 'Лимфодренаж', 'service');
-  if (!OLD_APK) {   // another studio, notifications already allowed: only the offers are asked; the yes is this studio's own
-    await page.click('.pmodal [data-oa=yes]');
+  if (!OLD_APK) {   // another studio, notifications already allowed: only the offers are asked; the answer is this studio's own
+    await page.click('.pmodal [data-oa=no]');
     await page.waitForSelector('.pmodal', { state: 'detached' });
-    eq(db.prepare("SELECT yes FROM promo_optin WHERE studio_id = 'ergoline'").get().yes, 1, 'the yes kept');
-    eq(db.prepare('SELECT COUNT(*) AS n FROM promo_optin WHERE yes = 1').get().n, 1, 'the yes went to another studio too');
+    eq(db.prepare("SELECT yes FROM promo_optin WHERE studio_id = 'ergoline'").get().yes, 0, 'the no kept');
+    eq(db.prepare('SELECT COUNT(*) AS n FROM promo_optin WHERE yes = 1').get().n, 0, 'the yes went to another studio too');
   }
   await page.click('.sheet [data-close]');
   // the profile: no "Смени студио", a PIN to change

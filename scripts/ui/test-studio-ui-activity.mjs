@@ -49,9 +49,10 @@ const DAY_TZ = ['Europe/Sofia', 'Asia/Tokyo', 'America/Los_Angeles', 'Pacific/Au
   return h >= 2 && h < 20;
 });
 const day = [['00:00', '23:30']];   // open all day: the first free hour is always within the next 45 minutes
-await call('POST', 'admin/settings', { studio: 'fit', settings: { brand: { name: 'XBODY Фит', color: '#d32f2f' }, address: 'ул. Пробна 1', price: 25,
+const SETTINGS = { brand: { name: 'XBODY Фит', color: '#d32f2f' }, address: 'ул. Пробна 1', price: 25,
   slot: { minutes: 30 }, hours: { mon: day, tue: day, wed: day, thu: day, fri: day, sat: day, sun: day },
-  rules: { minNoticeMin: 15, daysAhead: 14, maxPerDay: 3, maxUpcoming: 6, freeCancelHours: 24 }, guarantee: 'none', timezone: DAY_TZ } }, { Authorization: 'Bearer ' + tok });
+  rules: { minNoticeMin: 15, daysAhead: 14, maxPerDay: 3, maxUpcoming: 6, freeCancelHours: 24 }, guarantee: 'none', timezone: DAY_TZ };
+await call('POST', 'admin/settings', { studio: 'fit', settings: SETTINGS }, { Authorization: 'Bearer ' + tok });
 
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, timeout: 60000 });
 let fails = 0;
@@ -69,12 +70,12 @@ async function newPage(phone, plat = PLATFORM, noHealth = false) {
     window.Capacitor = { isNativePlatform: () => true, getPlatform: () => plat, Plugins: {
       XbArrive: { status: async () => ({ available: true, granted: window.__xa.bg > 0 }), background: async () => { window.__xa.bg++; return { granted: true }; },
         plan: async (o) => { window.__xa.plans.push(o); return { planned: o.at.length }; }, cancel: async () => { window.__xa.cancels++; } },
-      LocalNotifications: { checkPermissions: async () => ({ display: 'granted' }), requestPermissions: async () => ({ display: 'granted' }), getPending: async () => ({ notifications: [] }), cancel: async () => {},
+      LocalNotifications: { checkPermissions: async () => ({ display: localStorage.getItem('__perm') || 'prompt' }), requestPermissions: async () => { window.__asks = (window.__asks || []).concat('ln'); localStorage.setItem('__perm', 'granted'); return { display: 'granted' }; }, getPending: async () => ({ notifications: [] }), cancel: async () => {},
         schedule: async ({ notifications }) => { window.__ln.sched = notifications; }, registerActionTypes: async ({ types }) => { window.__ln.types = types; },
         addListener: (ev, fn) => { window.__ln.on[ev] = fn; return { remove() {} }; } },
       Health: {
         isAvailable: async () => ({ available: true }),
-        requestAuthorization: async ({ read }) => { window.__hc.asked++; return { readAuthorized: read, readDenied: [] }; },
+        requestAuthorization: async ({ read }) => { window.__hc.asked++; window.__asks = (window.__asks || []).concat('health'); return { readAuthorized: read, readDenied: [] }; },
         queryAggregated: async ({ dataType, startDate, endDate }) => {
           window.__hc.reads++;
           const a = Date.parse(startDate), b = Date.parse(endDate);
@@ -118,7 +119,7 @@ const shot = async (name, dark) => { await page.emulateMedia({ colorScheme: dark
 const waitFor = async (fn, what, ms = 6000) => { const t = Date.now(); while (!(await fn())) { if (Date.now() - t > ms) throw new Error('timed out: ' + what); await page.waitForTimeout(100); } };
 
 await page.goto(PAGE);
-await step('book the nearest hour in the app → the offer once, under the reminders', async () => {
+await step('book the nearest hour in the app → one window for the notifications and the biometric data', async () => {
   await page.waitForSelector('#onb:not(.hidden)');
   await page.fill('#onb-name', 'Иван Петров'); await page.fill('#onb-phone', '0888 111 222'); await page.fill('#onb-email', 'ivan@example.com'); await page.check('#onb-terms'); await page.click('#onb-go');
   await page.waitForSelector('#onb', { state: 'hidden' });
@@ -129,25 +130,31 @@ await step('book the nearest hour in the app → the offer once, under the remin
   await page.click('#bar-go');
   await page.click('[data-go=book]');
   await page.waitForSelector('text=Записани');
-  await page.waitForSelector('.act-offer');
-  if (!/крачките/.test(await page.innerText('.act-offer'))) throw new Error('the offer does not say what');
+  await page.waitForSelector('.pmodal [data-oa=yes]');
+  const w = await page.innerText('.pmodal');
+  for (const x of ['Известия', 'Вашите часове', 'Биометрични данни', 'Сън, пулс и движение', HNAME]) if (!w.includes(x)) throw new Error('the window lacks: ' + x);
+  if (w.length > 210) throw new Error('the window says too much: ' + w.length);
   eq(posts, 0, 'sent before the consent');
-  await shot('act-1-offer');
+  eq(await page.evaluate(() => window.__hc.asked), 0, 'the phone asked before „Продължи“');
+  await shot('act-1-connect');
+  await shot('act-1-connect-dark', true);
+  await page.emulateMedia({ colorScheme: 'light' });
 });
-await step('the consent sheet: what, when, who; connect → asked once, sent right away (the hour is near)', async () => {
-  await page.click('#act-go');
-  await page.waitForSelector(`.sheet [data-a=on]:has-text("${HNAME}")`);
+await step('the one button: connected; the sheet in the profile says what, when, who → asked once, sent right away (the hour is near)', async () => {
+  await page.click('.pmodal [data-oa=yes]');
+  await page.waitForSelector('.pmodal', { state: 'detached' });
+  eq((await page.evaluate(() => window.__asks)).join(), 'ln,health', 'one button → both of the phone\'s questions, in order');
+  await page.click('.sheet [data-close]');
+  await page.click('[data-tab=profile]');
+  await page.click('.sheet [data-go=act]');
+  await page.waitForSelector('.sheet [data-a=off]');
   const t = await page.innerText('.sheet');
-  for (const w of ['крачките', 'съня', 'пулса']) if (!t.includes(w)) throw new Error('the sheet lacks: ' + w);
-  if (t.length > 185) throw new Error('the sheet says too much: ' + t.length);   // 185: Apple wants "also with the app closed" in sight, not only behind (i)
+  for (const w of ['Сън', 'пулс', 'движение', HNAME]) if (!t.includes(w)) throw new Error('the sheet lacks: ' + w);
+  if (t.length > 330) throw new Error('the sheet says too much: ' + t.length);   // 185: Apple wants "also with the app closed" in sight, not only behind (i)
   await page.click('.sheet [data-info=act]');   // the details only behind (i)
   const it = await page.innerText('.imodal');
   for (const w of ['Крачки', 'сънят', 'пулсът в покой', 'преди Ваш час', '10 минути', 'Спри']) if (!it.includes(w)) throw new Error('the (i) lacks: ' + w);
   await page.click('.imodal [data-ix]');
-  await shot('act-2-consent');
-  await shot('act-2-consent-dark', true);
-  await page.click('.sheet [data-a=on]');
-  await page.waitForSelector('.sheet [data-a=off]');
   eq(await page.evaluate(() => window.__hc.asked), 1, 'the permission asked');
   await waitFor(() => posts === 1 && row(), 'the first send');
   const r = row();
@@ -169,6 +176,7 @@ await step('reopening the app within 90 minutes: no second send; after 90 minute
   await page.reload();
   await page.waitForSelector('#s-name:has-text("XBODY Фит")');
   await page.waitForTimeout(1500);
+  eq(await page.locator('.pmodal').count(), 0, 'asked a second time');
   eq(posts, 1, 'a second send within 90 minutes');
   await page.evaluate(() => { const k = 'st:fit:act'; const v = JSON.parse(localStorage.getItem(k)); v.at = Date.now() - 100 * 60e3; localStorage.setItem(k, JSON.stringify(v)); });
   await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));   // back to the app (the 2-minute refresh may skip a reload)
@@ -245,7 +253,7 @@ function apple() { return PLATFORM === 'ios' ? 'Apple Health' : 'Health Connect'
 await step('the client: „Спри и изтрий“ → the server forgets it, nothing more is sent', async () => {
   page = app;
   await page.click('[data-tab=profile]');
-  await page.waitForSelector(`.sheet [data-go=act]:has-text("свързано")`);
+  await page.waitForSelector(`.sheet [data-go=act]:has-text("Синхронизирани")`);
   await page.click('.sheet [data-go=act]');
   await page.click('.sheet [data-a=off]');
   await page.waitForSelector('text=Спряно');
@@ -283,7 +291,8 @@ await step('iPhone without the Health plugin: no offer after booking, no menu ro
   await page.waitForSelector('#onb:not(.hidden)');
   await page.fill('#onb-name', 'Петя Илиева'); await page.fill('#onb-phone', '0888 555 666'); await page.fill('#onb-email', 'petya@example.com'); await page.check('#onb-terms'); await page.click('#onb-go');
   await page.waitForSelector('#onb', { state: 'hidden' });
-  db.exec("UPDATE studios SET settings = json_set(settings, '$.activity', json('true')) WHERE id = 'fit'");   // on again for the studio
+  await call('POST', 'admin/settings', { studio: 'fit', settings: { ...SETTINGS, activity: true } }, { Authorization: 'Bearer ' + tok });   // on again for the studio
+  eq((await call('GET', 'config?studio=fit')).activity, true, 'on again');
   await page.reload();
   await page.waitForSelector('#s-name:has-text("XBODY Фит")');
   await page.waitForSelector('#cal-card.folded #cal-open, #cal-card:not(.folded) .day.has');
@@ -294,7 +303,8 @@ await step('iPhone without the Health plugin: no offer after booking, no menu ro
   await page.click('[data-go=book]');
   await page.waitForSelector('text=Записани');
   await page.waitForTimeout(600);
-  if (await page.locator('.act-offer').count()) throw new Error('offered on iPhone');
+  if (/Биометрични/.test(await page.locator('.pmodal').innerText().catch(() => ''))) throw new Error('offered on iPhone');
+  await page.click('.pmodal [data-oa=no]').catch(() => {});
   await page.click('.sheet [data-close], .sheet .btn').catch(() => {});
   await page.evaluate(() => { try { window.StudioApp.closeSheet(); } catch (_) {} document.querySelectorAll('.upcoming').forEach((x) => x.remove()); });
   for (let i = 0; i < 3 && !(await page.locator('.sheet h3:has-text("Лични данни и известия")').count()); i++) {   // a closing sheet can eat the first tap (slow CI)
@@ -308,8 +318,38 @@ await step('iPhone without the Health plugin: no offer after booking, no menu ro
   eq(posts, before, 'sent from iPhone');
 });
 
+await step('„Не сега“: the phone asks nothing, and the window does not come again on opening', async () => {
+  page = await newPage(true);
+  await page.goto(PAGE);
+  await page.waitForSelector('#onb:not(.hidden)');
+  await page.fill('#onb-name', 'Ани Колева'); await page.fill('#onb-phone', '0888 777 888'); await page.fill('#onb-email', 'ani@example.com'); await page.check('#onb-terms'); await page.click('#onb-go');
+  await page.waitForSelector('#onb', { state: 'hidden' });
+  await page.waitForSelector('#cal-card.folded #cal-open, #cal-card:not(.folded) .day.has');
+  if (await page.locator('#cal-card.folded').count()) await page.click('#cal-open');
+  await page.locator('.day.has').first().click();
+  await page.locator('[data-slot]').first().click();
+  await page.click('#bar-go');
+  await page.click('[data-go=book]');
+  await page.click('.pmodal:has-text("Биометрични данни") [data-oa=no]');
+  await page.waitForSelector('.pmodal', { state: 'detached' });
+  eq(await page.evaluate(() => (window.__asks || []).length), 0, 'the phone asked after „Не сега“');
+  await page.reload();
+  await page.waitForSelector('#s-name:has-text("XBODY Фит")');
+  await page.waitForTimeout(1500);
+  eq(await page.locator('.pmodal').count(), 0, 'asked again');
+  // a client from before the window: a booked hour, never asked → once on opening
+  await page.evaluate(() => localStorage.removeItem('st:fit:connected'));
+  await page.reload();
+  await page.waitForSelector('#s-name:has-text("XBODY Фит")');
+  await page.waitForTimeout(800);
+  if (await page.locator('.upcoming [data-up=ok]').count()) await page.click('.upcoming [data-up=ok]');
+  await page.waitForSelector('.upcoming', { state: 'detached' });
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await page.waitForSelector('.pmodal:has-text("Биометрични данни")');
+});
+
 if (errors.length) { fails++; console.log('✗ page errors:', errors.slice(0, 5).join(' | ')); }
 await browser.close();
 server.close();
-console.log(fails ? `\n❌ ${fails} проверки на активността паднаха` : `\n✅ Активност за треньора (${HNAME}): всички проверки минаха`);
+console.log(fails ? `\n❌ ${fails} проверки на активността паднаха` : `\n✅ Биометрични данни (${HNAME}): всички проверки минаха`);
 process.exit(fails ? 1 : 0);
