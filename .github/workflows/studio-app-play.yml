@@ -2,6 +2,7 @@ name: Студио приложение — Google Play
 
 # Версията на XB-Studio за Google Play: без наши обновления (STUDIO_STORE=play), подписана със същия ключ като APK-то.
 # Не прави GitHub Release и не пипа APK-то на клиентите. Качва най-много във вътрешния тест; production няма тук.
+#   key      — само шифрованият ключ за Play App Signing (play-signing-key.zip); нищо не качва (така тръгва и при push)
 #   check    — само какви права има сервизният акаунт
 #   internal — сглобява, качва във вътрешния тест и обновява страницата в магазина
 #   listing  — текстовете и снимките на страницата в магазина (studio-app/play/)
@@ -10,7 +11,7 @@ on:
     inputs:
       action:
         type: choice
-        options: [check, internal, listing]
+        options: [check, key, internal, listing]
         default: internal
       version:
         description: 'Версия, напр. 1.8.0'
@@ -26,7 +27,7 @@ permissions:
 concurrency: studio-app-play
 
 env:
-  ACTION: ${{ inputs.action || 'internal' }}
+  ACTION: ${{ inputs.action || 'key' }}
   V_NAME: ${{ inputs.version || '1.8.0' }}
 
 jobs:
@@ -53,7 +54,7 @@ jobs:
         run: node scripts/play-connect.mjs listing
 
       - uses: actions/setup-java@v4
-        if: env.ACTION == 'internal'
+        if: env.ACTION == 'internal' || env.ACTION == 'key'
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -80,16 +81,21 @@ jobs:
           (cd android && ./gradlew --no-daemon bundleRelease)
           cp android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/XB-Studio.aab"
 
-      - name: Инструментът на Google за ключа (проба с временен ключ)
-        if: env.ACTION == 'internal'
+      - name: Шифрован ключ за Play App Signing (само Google го отваря)
+        if: env.ACTION == 'key'
+        env:
+          KS: ${{ secrets.KEYSTORE_BASE64 }}
+          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          KPASS: ${{ secrets.KEY_PASSWORD }}
         run: |
-          cd "$RUNNER_TEMP"
-          curl -fsSL -o pepk.jar https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar
-          keytool -genkeypair -keystore try.ks -storepass test1234 -keypass test1234 -alias nutriplan -keyalg RSA -keysize 2048 -validity 9999 -dname CN=try 2>/dev/null
-          openssl genrsa 4096 2>/dev/null | openssl rsa -pubout -out try.pem 2>/dev/null
-          java -jar pepk.jar --keystore=try.ks --alias=nutriplan --output=try.zip --include-cert --rsa-aes-encryption --encryption-key-path=try.pem --keystore-pass=test1234 --key-pass=test1234
-          echo "BUILD pepk $(unzip -Z1 try.zip | tr '\n' ' ')"
-          rm -f try.*
+          curl -fsSL -o "$RUNNER_TEMP/pepk.jar" https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar
+          printf '%s' "$KS" | base64 --decode > "$RUNNER_TEMP/ks"
+          java -jar "$RUNNER_TEMP/pepk.jar" --keystore="$RUNNER_TEMP/ks" --alias=nutriplan --output="$RUNNER_TEMP/play-signing-key.zip" \
+            --include-cert --rsa-aes-encryption --encryption-key-path=studio-app/play/encryption_public_key.pem --keystore-pass="$PASS" --key-pass="${KPASS:-$PASS}"
+          rm -f "$RUNNER_TEMP/ks"
+          unzip -p "$RUNNER_TEMP/play-signing-key.zip" certificate.pem | openssl x509 -noout -fingerprint -sha256 | sed 's/^/BUILD /'
+          echo "BUILD sha256 $(sha256sum "$RUNNER_TEMP/play-signing-key.zip" | cut -d' ' -f1)"
+          echo "ZIP64 $(base64 -w0 "$RUNNER_TEMP/play-signing-key.zip")"
 
       - name: Подпис (същият ключ като APK-то)
         if: env.ACTION == 'internal'
@@ -105,11 +111,6 @@ jobs:
           FP=$(keytool -printcert -jarfile "$RUNNER_TEMP/XB-Studio.aab" | grep 'SHA256:' | head -1 | tr -d ' ')
           echo "BUILD $FP"
           echo "$FP" | grep -q '4D:C9:E4:90:B9:8B' || { echo "::error::Подписът не е този на APK-то при клиентите"; exit 1; }
-          # първото качване: ключът за Play App Signing, шифрован с публичния ключ от Play Console (само Google го отваря)
-          if [ -f studio-app/play/encryption_public_key.pem ]; then
-            java -jar "$RUNNER_TEMP/pepk.jar" --keystore="$RUNNER_TEMP/ks" --alias=nutriplan --output="$RUNNER_TEMP/play-signing-key.zip" \
-              --include-cert --rsa-aes-encryption --encryption-key-path=studio-app/play/encryption_public_key.pem --keystore-pass="$PASS" --key-pass="$KPASS"
-          fi
           rm -f "$RUNNER_TEMP/ks"
 
       - name: Проверка на пакета
@@ -131,7 +132,6 @@ jobs:
           name: XB-Studio-Google-Play
           path: |
             ${{ runner.temp }}/XB-Studio.aab
-            ${{ runner.temp }}/play-signing-key.zip
           retention-days: 30
 
       - name: Качване във вътрешния тест
