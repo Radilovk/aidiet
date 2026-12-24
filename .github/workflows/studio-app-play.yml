@@ -2,16 +2,16 @@ name: Студио приложение — Google Play
 
 # Версията на XB-Studio за Google Play: без наши обновления (STUDIO_STORE=play), подписана със същия ключ като APK-то.
 # Не прави GitHub Release и не пипа APK-то на клиентите. Качва най-много във вътрешния тест; production няма тук.
-#   key      — само шифрованият ключ за Play App Signing (play-signing-key.zip); нищо не качва (така тръгва и при push)
-#   check    — само какви права има сервизният акаунт
+#   check    — само какви права има сервизният акаунт (така тръгва и при push)
 #   internal — сглобява, качва във вътрешния тест и обновява страницата в магазина
+#   closed   — версията от вътрешния тест като ЧЕРНОВА в закрития (alpha); пуска я собственикът в Play Console
 #   listing  — текстовете и снимките на страницата в магазина (studio-app/play/)
 on:
   workflow_dispatch:
     inputs:
       action:
         type: choice
-        options: [check, key, internal, listing]
+        options: [check, internal, closed, listing]
         default: internal
       version:
         description: 'Версия, напр. 1.8.0'
@@ -27,7 +27,7 @@ permissions:
 concurrency: studio-app-play
 
 env:
-  ACTION: ${{ inputs.action || 'key' }}
+  ACTION: ${{ inputs.action || 'check' }}
   V_NAME: ${{ inputs.version || '1.8.0' }}
 
 jobs:
@@ -47,14 +47,14 @@ jobs:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: node scripts/play-connect.mjs check
 
-      - name: Страницата в магазина
-        if: env.ACTION == 'listing'
+      - name: Страницата в магазина / закритият тест
+        if: env.ACTION == 'listing' || env.ACTION == 'closed'
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-        run: node scripts/play-connect.mjs listing
+        run: node scripts/play-connect.mjs "$ACTION"
 
       - uses: actions/setup-java@v4
-        if: env.ACTION == 'internal' || env.ACTION == 'key'
+        if: env.ACTION == 'internal'
         with:
           java-version: '21'
           distribution: 'temurin'
@@ -80,22 +80,6 @@ jobs:
           npx cap sync android
           (cd android && ./gradlew --no-daemon bundleRelease)
           cp android/app/build/outputs/bundle/release/app-release.aab "$RUNNER_TEMP/XB-Studio.aab"
-
-      - name: Шифрован ключ за Play App Signing (само Google го отваря)
-        if: env.ACTION == 'key'
-        env:
-          KS: ${{ secrets.KEYSTORE_BASE64 }}
-          PASS: ${{ secrets.KEYSTORE_PASSWORD }}
-          KPASS: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          curl -fsSL -o "$RUNNER_TEMP/pepk.jar" https://www.gstatic.com/play-apps-publisher-rapid/signing-tool/prod/pepk.jar
-          printf '%s' "$KS" | base64 --decode > "$RUNNER_TEMP/ks"
-          java -jar "$RUNNER_TEMP/pepk.jar" --keystore="$RUNNER_TEMP/ks" --alias=nutriplan --output="$RUNNER_TEMP/play-signing-key.zip" \
-            --include-cert --rsa-aes-encryption --encryption-key-path=studio-app/play/encryption_public_key.pem --keystore-pass="$PASS" --key-pass="${KPASS:-$PASS}"
-          rm -f "$RUNNER_TEMP/ks"
-          unzip -p "$RUNNER_TEMP/play-signing-key.zip" certificate.pem | openssl x509 -noout -fingerprint -sha256 | sed 's/^/BUILD /'
-          echo "BUILD sha256 $(sha256sum "$RUNNER_TEMP/play-signing-key.zip" | cut -d' ' -f1)"
-          echo "ZIP64 $(base64 -w0 "$RUNNER_TEMP/play-signing-key.zip")"
 
       - name: Подпис (същият ключ като APK-то)
         if: env.ACTION == 'internal'

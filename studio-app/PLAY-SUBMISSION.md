@@ -1,7 +1,7 @@
 # XB-Studio в Google Play
 
 Пакет `com.biocode.studios`. Workflow „Студио приложение — Google Play“ (`studio-app-play.yml`): `check` (права), `internal`
-(сглобяване + вътрешен тест), `listing` (текстове и снимки от `studio-app/play/`). Production се пуска само по изрично „да“.
+(сглобяване + вътрешен тест), `closed` (същата версия като чернова в закрития тест), `listing` (текстове и снимки от `studio-app/play/`). Production се пуска само по изрично „да“.
 APK-то от GitHub (`studio-app-android.yml`) остава отделно; версията за Play се познава по `XBStudioPlay` в user agent и не
 предлага наш APK (`checkApkUpdate`). Кодовете са 1000 + номер на пускането — над тези на APK-то.
 Снимките: `node studio-app/scripts/play-pictures.mjs`.
@@ -14,6 +14,12 @@ APK-то от GitHub (`studio-app-android.yml`) остава отделно; в�
    **Не приемай нов ключ от Google**: телефоните с нашето APK няма да могат да минат към Play без изтриване.
    Отпечатък, който трябва да се вижда после: `4D:C9:E4:90:B9:8B:D2:78:…:C2:76`.
 3. Качи `XB-Studio.aab` от Artifacts. Оттук нататък качва workflow-ът.
+
+## Закрит тест (личен акаунт: 12 тестери, 14 дни без прекъсване)
+1. Попълнени са всички формуляри от „App content“ по-долу.
+2. `closed` слага черновата. В Play Console → Closed testing → Alpha: държава България, списък с имейли на тестерите, Start rollout.
+3. Google преглежда версията; после тестерите отварят връзката, приемат и инсталират. Вътрешният тест не се брои.
+4. След 14 дни с поне 12 записани: Dashboard → Apply for production.
 
 ## App content (Policy) — отговори
 - **Privacy policy:** `https://biocode.website/studio-privacy.html`

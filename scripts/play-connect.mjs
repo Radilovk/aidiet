@@ -1,6 +1,7 @@
 /* Google Play (Android Publisher API) with the secret PLAY_SERVICE_ACCOUNT_JSON.
      check    — what this account may do; the only write is an empty draft, deleted at once
      internal — AAB_PATH → the internal testing track (nobody but the testers in Play Console sees it)
+     closed   — the build of the internal track → a DRAFT in the closed track (alpha); the owner starts it in Play Console
      listing  — the store page: texts (studio-app/play/listing.json) and pictures (studio-app/play/*.png)
    There is no "production" here on purpose: that is the owner's decision each time.
    The key and the account's e-mail are never printed (the repository and its logs are public). */
@@ -53,6 +54,19 @@ try {
       await put('draft'); await call('POST', `${API}/edits/${edit}:commit`); say('internal', 'saved as a DRAFT (the app is not set up in Play Console yet)');
     }
     edit = '';
+  } else if (action === 'closed') {
+    const rel = (name) => (tracks.find((x) => x.track === name) || {}).releases || [];
+    const from = rel('internal').find((r) => r.status === 'completed' && (r.versionCodes || []).length);
+    if (!from) throw new Error('no released build in the internal track');
+    const code = from.versionCodes[0], live = rel('alpha').filter((r) => r.status !== 'draft');
+    if (live.some((r) => (r.versionCodes || []).includes(code))) say('closed', `${code} is already there`);
+    else {
+      const notes = JSON.parse(readFileSync(DIR + 'listing.json', 'utf8'));
+      await call('PUT', `${API}/edits/${edit}/tracks/alpha`, { track: 'alpha', releases: [...live, { name: from.name, versionCodes: [code], status: 'draft',
+        releaseNotes: Object.entries(notes).map(([language, x]) => ({ language, text: x.news })) }] });
+      await call('POST', `${API}/edits/${edit}:commit`); edit = '';
+      say('closed', `${from.name} [${code}] saved as a draft`);
+    }
   } else if (action === 'listing') {
     const L = JSON.parse(readFileSync(DIR + 'listing.json', 'utf8'));
     const shots = readdirSync(DIR).filter((f) => /^shot-\d.*\.png$/.test(f)).sort();
