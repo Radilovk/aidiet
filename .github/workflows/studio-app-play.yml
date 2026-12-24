@@ -5,7 +5,7 @@ name: Студио приложение — Google Play
 #   check    — само какви права има сервизният акаунт (така тръгва и при push)
 #   internal — сглобява, качва във вътрешния тест и обновява страницата в магазина
 #   closed   — версията от вътрешния тест като ЧЕРНОВА в закрития (alpha); пуска я собственикът в Play Console
-#   testers  — групата xbstudio@googlegroups.com като тестери на закрития тест
+#   testers  — групата xbstudio@googlegroups.com като тестери на вътрешния и закрития тест
 #   listing  — текстовете и снимките на страницата в магазина (studio-app/play/)
 on:
   workflow_dispatch:
