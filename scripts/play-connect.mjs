@@ -2,7 +2,7 @@
      check    — what this account may do; the only write is an empty draft, deleted at once
      internal — AAB_PATH → the internal testing track (nobody but the testers in Play Console sees it)
      closed   — the build of the internal track → a DRAFT in the closed track (alpha); the owner starts it in Play Console
-     testers  — the Google group of the internal and the closed track (the owner's choice of group; TESTERS_GROUP)
+     testers  — the Google group of the closed track (Play refuses groups on the internal one) (the owner's choice of group; TESTERS_GROUP)
      listing  — the store page: texts (studio-app/play/listing.json) and pictures (studio-app/play/*.png)
    There is no "production" here on purpose: that is the owner's decision each time.
    The key and the account's e-mail are never printed (the repository and its logs are public). */
@@ -70,7 +70,7 @@ try {
     }
   } else if (action === 'testers') {
     const group = process.env.TESTERS_GROUP || 'xbstudio@googlegroups.com';
-    for (const track of ['internal', 'alpha']) {
+    for (const track of ['alpha']) {
       const had = (await call('GET', `${API}/edits/${edit}/testers/${track}`)).googleGroups || [];
       if (!had.includes(group)) await call('PUT', `${API}/edits/${edit}/testers/${track}`, { googleGroups: [...had, group] });
       say('testers ' + track, `${new Set([...had, group]).size} group(s), ours is in`);
