@@ -2,6 +2,7 @@
      check    — what this account may do; the only write is an empty draft, deleted at once
      internal — AAB_PATH → the internal testing track (nobody but the testers in Play Console sees it)
      closed   — the build of the internal track → a DRAFT in the closed track (alpha); the owner starts it in Play Console
+     testers  — the Google group of the closed track (the owner's choice of group; TESTERS_GROUP)
      listing  — the store page: texts (studio-app/play/listing.json) and pictures (studio-app/play/*.png)
    There is no "production" here on purpose: that is the owner's decision each time.
    The key and the account's e-mail are never printed (the repository and its logs are public). */
@@ -67,6 +68,12 @@ try {
       await call('POST', `${API}/edits/${edit}:commit`); edit = '';
       say('closed', `${from.name} [${code}] saved as a draft`);
     }
+  } else if (action === 'testers') {
+    const group = process.env.TESTERS_GROUP || 'xbstudio@googlegroups.com';
+    const had = (await call('GET', `${API}/edits/${edit}/testers/alpha`)).googleGroups || [];
+    if (!had.includes(group)) await call('PUT', `${API}/edits/${edit}/testers/alpha`, { googleGroups: [...had, group] });
+    await call('POST', `${API}/edits/${edit}:commit`); edit = '';
+    say('testers', `closed track: ${[...new Set([...had, group])].length} group(s), ours is in`);
   } else if (action === 'listing') {
     const L = JSON.parse(readFileSync(DIR + 'listing.json', 'utf8'));
     const shots = readdirSync(DIR).filter((f) => /^shot-\d.*\.png$/.test(f)).sort();

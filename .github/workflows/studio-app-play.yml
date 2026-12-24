@@ -5,13 +5,14 @@ name: Студио приложение — Google Play
 #   check    — само какви права има сервизният акаунт (така тръгва и при push)
 #   internal — сглобява, качва във вътрешния тест и обновява страницата в магазина
 #   closed   — версията от вътрешния тест като ЧЕРНОВА в закрития (alpha); пуска я собственикът в Play Console
+#   testers  — групата xbstudio@googlegroups.com като тестери на закрития тест
 #   listing  — текстовете и снимките на страницата в магазина (studio-app/play/)
 on:
   workflow_dispatch:
     inputs:
       action:
         type: choice
-        options: [check, internal, closed, listing]
+        options: [check, internal, closed, testers, listing]
         default: internal
       version:
         description: 'Версия, напр. 1.8.0'
@@ -48,7 +49,7 @@ jobs:
         run: node scripts/play-connect.mjs check
 
       - name: Страницата в магазина / закритият тест
-        if: env.ACTION == 'listing' || env.ACTION == 'closed'
+        if: env.ACTION == 'listing' || env.ACTION == 'closed' || env.ACTION == 'testers'
         env:
           PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: node scripts/play-connect.mjs "$ACTION"

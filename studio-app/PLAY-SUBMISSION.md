@@ -17,7 +17,7 @@ APK-то от GitHub (`studio-app-android.yml`) остава отделно; в�
 
 ## Закрит тест (личен акаунт: 12 тестери, 14 дни без прекъсване)
 1. Попълнени са всички формуляри от „App content“ по-долу.
-2. `closed` слага черновата. В Play Console → Closed testing → Alpha: държава България, списък с имейли на тестерите, Start rollout.
+2. `closed` слага черновата. В Play Console → Closed testing → Alpha: държава България, тестери — групата xbstudio@googlegroups.com (`testers`), Start rollout.
 3. Google преглежда версията; после тестерите отварят връзката, приемат и инсталират. Вътрешният тест не се брои.
 4. След 14 дни с поне 12 записани: Dashboard → Apply for production.
 
