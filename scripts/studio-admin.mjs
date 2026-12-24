@@ -15,7 +15,8 @@
  *                                                           does not have, gives the ones it has their look and empty texts, removes `remove`
  *                                                           does not have yet (by id); its own services and settings stay
  *   node scripts/studio-admin.mjs flag <id> <name=on|off>    one switch of the studio's settings, nothing else touched
- *                                                           (guestBrowse, pinLogin, locked, nutrition, activity)
+ *                                                           (guestBrowse, pinLogin, locked, nutrition, activity); also
+ *                                                           xems=<tablet's code> and close=YYYY-MM-DD,… (days off, added)
  *   node scripts/studio-admin.mjs stripe-env <id>            the studio takes cards with the Stripe keys already in the worker
  *                                                           (STRIPE_PUBLISHABLE_KEY / STRIPE_SECRET_KEY — the owner's own account)
  *
@@ -303,13 +304,17 @@ try {
   } else if (action === 'flag') {   // one switch (as admin → Настройки would set it); the rest of the settings stay as they are
     const id = String(a1 || '').toLowerCase();
     const m = /^(guestBrowse|pinLogin|locked|nutrition|activity)=(on|off)$/.exec(String(a2 || '').trim());
-    if (!m) fail('Формат: <ключ>=on|off, ключ: guestBrowse, pinLogin, locked, nutrition, activity.');
+    const xems = /^xems=([a-z0-9][a-z0-9-]{3,23})$/.exec(String(a2 || '').trim());
+    const close = /^close=(\d{4}-\d{2}-\d{2}(?:,\d{4}-\d{2}-\d{2})*)$/.exec(String(a2 || '').trim());
+    if (!m && !xems && !close) fail('Формат: <ключ>=on|off, ключ: guestBrowse, pinLogin, locked, nutrition, activity; или xems=<код>; или close=2026-12-25,2026-12-26.');
     const row = sql(`SELECT settings FROM studios WHERE id = ${q(id)}`)[0];
     if (!row) fail(`Няма студио ${id}.`);
     const cur = JSON.parse(row.settings || '{}');
-    cur[m[1]] = m[2] === 'on';
+    if (m) cur[m[1]] = m[2] === 'on';
+    if (xems) cur.xems = xems[1];
+    if (close) cur.closed = [...new Set([...(Array.isArray(cur.closed) ? cur.closed : []), ...close[1].split(',')])].sort();
     sql(`UPDATE studios SET settings = ${q(JSON.stringify(cur))}, version = version + 1 WHERE id = ${q(id)}`);
-    summary.push(`✓ ${id}: ${m[1]} = ${m[2]} (до минута се вижда в приложението)`);
+    summary.push(`✓ ${id}: ${m ? `${m[1]} = ${m[2]}` : xems ? `xems = ${xems[1]}` : `затворени дни + ${close[1]}`} (до минута се вижда в приложението)`);
   } else if (action === 'stripe-env') {
     const id = String(a1 || '').toLowerCase();
     if (!sql(`SELECT id FROM studios WHERE id = ${q(id)}`).length) fail(`Няма студио ${id}.`);
