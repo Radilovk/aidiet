@@ -116,7 +116,7 @@ const first = await page.textContent('[data-meal$=".1"] b');
 await page.click('[data-meal$=".1"]'); await page.waitForSelector('.sheet .mn-rec'); await shot('6-dish', false); await noSideScroll('dish');
 await page.click('.sheet [data-alt]'); await page.click('.sheet .btn.quiet[data-close], .sheet [data-close]');
 assert.notEqual(await page.textContent('[data-meal$=".1"] b'), first);
-const wd = (new Date().getDay() + 6) % 7, od = wd === 2 ? 3 : 2; await page.click(`[data-day="${od}"]`); assert.equal(await page.locator('[data-eat]').count(), 0); await shot('7-other-day', false); await page.click(`[data-day="${wd}"]`);
+const wd = (new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(new Date()) + 'T12:00:00Z').getUTCDay() + 6) % 7, od = wd === 2 ? 3 : 2; await page.click(`[data-day="${od}"]`); assert.equal(await page.locator('[data-eat]').count(), 0); await shot('7-other-day', false); await page.click(`[data-day="${wd}"]`);
 await page.click('[data-mn=shop]'); await page.click('.sheet [data-buy] >> nth=0'); await shot('8-shop', false); await noSideScroll('shop'); assert.match(await page.textContent('#mn-bn'), /^1 от/); await page.click('.sheet [data-close]'); assert.match(await page.textContent('[data-mn=shop] small'), /^1 от/);
 const before = hits.filter((x) => x.startsWith('menu')).length;
 await page.reload(); await page.waitForSelector(MODE === 'first' ? '.mn-ring' : '#menu-entry:not(.hidden)'); await page.waitForTimeout(500);

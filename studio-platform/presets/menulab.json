@@ -11,6 +11,7 @@
   "currency": "EUR",
   "timezone": "Europe/Sofia",
   "listed": false,
+  "pinLogin": true,
   "xems": "",
   "menu": "only",
   "menuName": "Menu Lab"

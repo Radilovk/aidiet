@@ -4167,7 +4167,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   function openPinLogin(o) {
     sheet(`<h3>Вход с ПИН</h3>
-      <p class="small muted">${o.known ? canBook() ? 'Този телефон вече има профил в студиото. ' : 'Този телефон вече има профил. ' : ''}Въведете ПИН-а, който избрахте при регистрацията. Ако сте го забравили, студиото ще го нулира и ще изберете нов.</p>
+      <p class="small muted">${o.known ? canBook() ? 'Този телефон вече има профил в студиото. ' : 'Този телефон вече има профил. ' : ''}Въведете ПИН-а, който избрахте при регистрацията. ${alone() ? 'Ако сте го забравили, пишете ни и ще изберете нов.' : 'Ако сте го забравили, студиото ще го нулира и ще изберете нов.'}</p>
       <label class="f">Телефон<input id="v-phone" type="tel" value="${esc(o.phone || me.phone || '')}" placeholder="0888 123 456"></label>
       <label class="f">ПИН<input id="v-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
       <p class="err" id="v-err">${o.bad ? 'Грешен ПИН.' : ''}</p><button class="btn" data-go="pin">Влез</button><button class="btn sec" data-close>Затвори</button>
@@ -4182,7 +4182,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const r = await api('POST', 'pin-login', { phone, pin }).catch(() => ({ status: 0 }));
       unbusy(go);
       if (r.status !== 200) {
-        $('v-err').textContent = r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Твърде много опити — опитайте след 15 минути.' : 'Грешен телефон или ПИН. Забравен ПИН — обадете се на студиото.';
+        $('v-err').textContent = r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Твърде много опити — опитайте след 15 минути.' : alone() ? 'Грешен телефон или ПИН. Забравен ПИН — пишете ни.' : 'Грешен телефон или ПИН. Забравен ПИН — обадете се на студиото.';
         return;
       }
       signedIn(r.d, phone);
@@ -4193,7 +4193,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     });
   }
   function openPinChange() {
-    sheet(`<h3>ПИН за вход</h3><p class="small muted">С телефона и този ПИН влизате в студиото от всяко устройство.</p>
+    sheet(`<h3>ПИН за вход</h3><p class="small muted">С телефона и този ПИН влизате ${alone() ? '' : 'в студиото '}от всяко устройство.</p>
       <label class="f">Нов ПИН (4 цифри)<input id="pc-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="new-password"></label>
       <p class="err" id="pc-err"></p><button class="btn" data-go="save">Запази</button><button class="btn sec" data-close>Затвори</button>`, async (e) => {
       const go = e.target.closest('[data-go]');

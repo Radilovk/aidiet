@@ -261,7 +261,7 @@ await t('the week: the review makes the next menu — from the scale, the booked
   book(Date.now() - 2 * D, 1); book(Date.now() - 5 * D, 2); book(Date.now() + 2 * D, 3);
   const l4 = (await api('POST', 'menu/week', { ...me, look: true })).d; assert.equal(l4.w, 69.8); assert.equal(l4.count, 2);
   const r4 = (await week({ hunger: 1, energy: 1, hard: 'none', eaten: { days: 6, pct: 90 } })).d; assert.equal(r4.next, false); assert.match(r4.rev.h, /достигнато/);
-  const m5 = (await api('POST', 'menu', me)).d; assert.equal(m5.menuAt, r4.menuAt); assert.equal(m5.menu.week.n, 5); assert.ok(m5.menu.kcal > m1.kcal); assert.deepEqual(m5.menu.train, [(new Date(Date.now() + 2 * D).getUTCDay() + 6) % 7]);
+  const m5 = (await api('POST', 'menu', me)).d; assert.equal(m5.menuAt, r4.menuAt); assert.equal(m5.menu.week.n, 5); assert.ok(m5.menu.kcal > m1.kcal); assert.deepEqual(m5.menu.train, [(new Date(new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Sofia' }).format(Date.now() + 2 * D) + 'T12:00:00Z').getUTCDay() + 6) % 7]);
   const k = m5.menu.days.map((x) => x.reduce((n, m) => n + m.k, 0)), tr = m5.menu.train[0]; assert.ok(k[tr] > k.filter((_, i) => i !== tr).reduce((a, b) => a + b, 0) / 6, 'more on the training day');
   assert.ok(m5.menu.body.length >= 3);   // the typed weights are in the picture too
   await api('POST', 'forget', me); assert.equal(db.prepare('SELECT COUNT(*) n FROM menu_weeks WHERE phone = ?').get(ph).n, 0);
