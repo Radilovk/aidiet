@@ -11,7 +11,7 @@
   const key = (k) => `studio:${A.studio()}:menu:${k}`;
   const load = (k, d) => { try { const v = localStorage.getItem(key(k)); return v ? JSON.parse(v) : d; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v)); } catch (_) {} };
-  const KEYS = ['state', 'swap', 'eaten', 'cart', 'draft', 'log', 'days', 'own', 'talk', 'feet', 'feeton'];
+  const KEYS = ['state', 'swap', 'eaten', 'cart', 'draft', 'log', 'days', 'own', 'talk', 'feet', 'feeton', 'plus', 'free', 'sos'];
   const num = (v) => String(v).replace('.', ',');
   const thou = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
   const date = (ms) => new Date(ms).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
@@ -51,8 +51,8 @@
     ['pregnancy', 'Бременност или кърмене'], ['kidney', 'Бъбречно заболяване'], ['eating', 'Хранително разстройство']];
   /* the habits: the same answers as Nutriin's, in taps (studio-platform/menu-habits.js) */
   const SLEEP = [['4', 'Под 5 ч'], ['5', '5–6 ч'], ['6', '6–7 ч'], ['7', '7–8 ч'], ['8', 'Над 8 ч']], STRESS = [['1', 'Ниско'], ['2', 'Средно'], ['3', 'Високо']], WATER = [['0', 'Под 1 л'], ['1', '1–1,5 л'], ['2', '1,5–2 л'], ['3', 'Над 2 л']];
-  const WANT = [['sweet', 'Сладко'], ['dough', 'Тестено'], ['burger', 'Бургер или дюнер'], ['salty', 'Чипс и солено']], TRIG = [['stress', 'Напрежение'], ['bored', 'Скука'], ['sad', 'Тъга'], ['party', 'Празници и гости']];
-  const HAB = [['evening', 'Ям най-много вечер'], ['between', 'Сладко между храненията'], ['irregular', 'Ям нередовно'], ['run', 'Ям на крак'], ['tv', 'Ям пред екран'], ['out', 'Ям навън или поръчвам'], ['over', 'Често преяждам'], ['starve', 'Гладувам след преяждане'], ['drinks', 'Сладки напитки'], ['alcohol', 'Алкохол няколко пъти седмично']];
+  const WANT = [['sweet', 'Сладко'], ['dough', 'Тестено'], ['burger', 'Бургер или дюнер'], ['salty', 'Чипс и солено']], TRIG = [['stress', 'При напрежение'], ['bored', 'От скука'], ['sad', 'При тъга'], ['party', 'На гости и празници']];
+  const HAB = [['evening', 'Храня се предимно вечер'], ['irregular', 'Храня се нередовно'], ['run', 'Храня се набързо'], ['tv', 'Храня се пред екран'], ['out', 'Храня се навън или поръчвам'], ['over', 'Често преяждам'], ['starve', 'Гладувам след преяждане'], ['drinks', 'Пия сладки напитки'], ['alcohol', 'Пия алкохол няколко пъти седмично']];
   /* the tests: [code, name, unit, a usual value, the other unit of our laboratories] */
   const LABS = [['Кръвна захар', [['glucose', 'Глюкоза на гладно', 'mmol/L'], ['hba1c', 'HbA1c', '%']]], ['Холестерол', [['tchol', 'Общ', 'mmol/L'], ['ldl', 'LDL', 'mmol/L'], ['hdl', 'HDL', 'mmol/L'], ['tg', 'Триглицериди', 'mmol/L']]],
     ['Желязо и витамини', [['hgb', 'Хемоглобин', 'g/L'], ['ferritin', 'Феритин', 'µg/L'], ['vitd', 'Витамин D', 'nmol/L', 'ng/mL'], ['b12', 'Витамин B12', 'pmol/L', 'pg/mL']]], ['Органи', [['tsh', 'TSH', 'mIU/L'], ['alt', 'ALT (АЛАТ)', 'U/L'], ['ggt', 'GGT', 'U/L'], ['uric', 'Пикочна киселина', 'µmol/L'], ['egfr', 'eGFR', 'mL/min'], ['potassium', 'Калий', 'mmol/L']]]];
@@ -99,6 +99,10 @@
   const own = () => { const o = load('own', {}); return o.day === A.todayYmd() ? o.l || {} : {}; };
   const planned = (d, i) => { const m = st.menu.days[d][i], k = swaps()[d + '.' + i]; return k >= 0 && m.alt[k] ? { ...m.alt[k], s: m.s } : m; };
   const mealAt = (d, i) => (d === todayIx() && own()[i] ? { ...own()[i], s: st.menu.days[d][i].s, alt: [], own: true } : planned(d, i));
+  /* the free meal of the week (the menu says it is allowed): Sunday's lunch, or Saturday's if the client prefers */
+  const freeIn = (d, i) => { const f = st.menu.free; if (!f) return false; const n = Number(f.split('.')[1]), sat = load('free', '') === 'sat' && st.menu.days[5].findIndex((m) => m.s === 'Обяд'); return sat >= 0 && sat !== false ? d === 5 && i === sat : d === 6 && i === n; };
+  /* eaten besides the menu today: on this phone; the weekly review gets only the average of the calories */
+  const plus = () => { const p = load('plus', {}); return p.day === A.todayYmd() ? p.l || [] : []; };
   const dayMeals = (d) => st.menu.days[d].map((_, i) => mealAt(d, i));
   const eatenOf = () => { const e = load('eaten', {}); return e.day === A.todayYmd() ? (e.l || []).filter((i) => i < st.menu.days[todayIx()].length) : []; };
 
@@ -114,39 +118,44 @@
   const MAC = [['Белтъчини', 4], ['Въглехидрати', 4], ['Мазнини', 9]];
   const arc = (from, part, cls) => { const r0 = 42, c = 2 * Math.PI * r0; return part > 0.002 ? `<circle class="${cls}" cx="50" cy="50" r="${r0}" stroke-dasharray="${Math.max(0.1, c * part).toFixed(1)} ${c.toFixed(1)}" stroke-dashoffset="${(-c * from).toFixed(1)}"/>` : ''; };
   /* the day: eaten (a number) → how far it has come; null → what it is made of, in the colours of the three macros */
-  function hero(ms, eaten) {
-    const all = sum(ms, (m) => m.k), g = MAC.map((_, k) => sum(ms, (m) => m.m[k])), e = MAC.map(([, x], k) => g[k] * x), t = e[0] + e[1] + e[2] || 1;
-    const got = eaten ? sum(eaten.map((i) => ms[i]).filter(Boolean), (m) => m.k) : 0, full = eaten && eaten.length >= ms.length;
+  function hero(ms, eaten, more = []) {
+    const all = sum(ms, (m) => m.k), g = MAC.map((_, k) => sum(ms, (m) => m.m[k])), ate = eaten ? [...eaten.map((i) => ms[i]).filter(Boolean), ...more] : [], e = MAC.map(([, x], k) => g[k] * x), t = e[0] + e[1] + e[2] || 1;
+    const got = sum(ate, (m) => m.k), full = eaten && eaten.length >= ms.length;
     const gap = 0.018;
     const rings = eaten ? arc(0, Math.min(1, got / (all || 1)), 'on') : e.map((x, k) => arc(e.slice(0, k).reduce((a, b) => a + b, 0) / t + gap / 2, x / t - gap, 'm' + k)).join('');
     return `<div class="mn-hero"><div class="mn-rw${full ? ' full' : ''}"><svg class="mn-ring" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42"/>${rings}</svg>
       <div class="mn-rt">${full ? ic('check') : `<b>${thou(eaten ? got : all)}</b><small>${eaten ? `от ${thou(all)}` : 'kcal'}</small>`}</div></div>
-      <div class="mn-bars">${MAC.map(([n], k) => `<div class="m${k}"><span>${n}</span><b>${Math.round(g[k])} г</b><i><em style="width:${Math.round(eaten ? (100 * sum(eaten.map((i) => ms[i]).filter(Boolean), (m) => m.m[k])) / (g[k] || 1) : (100 * e[k]) / t)}%"></em></i></div>`).join('')}</div></div>`;
+      <div class="mn-bars">${MAC.map(([n], k) => `<div class="m${k}"><span>${n}</span><b>${Math.round(g[k])} г</b><i><em style="width:${Math.min(100, Math.round(eaten ? (100 * sum(ate, (m) => m.m[k])) / (g[k] || 1) : (100 * e[k]) / t))}%"></em></i></div>`).join('')}</div></div>`;
   }
   const strip = (on, attr, now, nums, train) => `<div class="mn-strip" role="group" aria-label="Ден">${DAYS.map((t, i) => `<button type="button" ${attr}="${i}" aria-pressed="${i === on}"${i === now ? ' class="now"' : ''}><small>${t}</small>${nums ? `<b>${nums[i]}</b>` : ''}${(train || []).includes(i) ? `<i class="tr" aria-label="тренировка">${BELL}</i>` : ''}</button>`).join('')}</div>`;
-  const meal = (m, attr, o = {}) => `<div class="mn-meal${o.done ? ' done' : ''}${o.now ? ' now' : ''}"><button type="button" class="mn-open" ${attr}>${plate(m)}
-      <span class="mn-t"><small>${o.now ? '<em>Сега</em>' : ''}${esc(m.s)}</small><b>${esc(m.n)}</b><small class="mn-meta"><i>${ic('fire')}${thou(m.k)}</i>${m.t ? `<i>${ic('clock')}${esc(m.t)} мин</i>` : ''}</small></span></button>${o.end || ''}</div>`;
+  const meal = (m, attr, o = {}) => `<div class="mn-meal${o.done ? ' done' : ''}${o.now ? ' now' : ''}"><button type="button" class="mn-open" ${attr}>${o.free ? `<span class="xf-ic xf-goals ml-fr">${ic('gift')}</span>` : plate(m)}
+      <span class="mn-t"><small>${o.now ? '<em>Сега</em>' : ''}${esc(m.s)}${o.tag ? ' · ' + o.tag : ''}</small><b>${o.free ? 'Свободно хранене' : esc(m.n)}</b><small class="mn-meta">${o.free ? 'Ястие по Ваш избор' : `<i>${ic('fire')}${thou(m.k)}</i>${m.t ? `<i>${ic('clock')}${esc(m.t)} мин</i>` : ''}`}</small></span></button>${o.end || ''}</div>`;
   /* the app's own rows: a colour tile, a title, one line */
   const line = (go, tile, icon, title, sub, more = '') => `<button type="button" class="xfood mn-line" data-mn="${go}"><span class="xf-ic ${tile}">${ic(icon)}</span><span><b>${title}</b>${sub ? `<small>${sub}</small>` : ''}${more}</span>${ic('chev')}</button>`;
 
   /* ── the client's page ── */
-  const SLOT_H = { 'Закуска': 10.5, 'Обяд': 15, 'Следобедна закуска': 18, 'Вечеря': 22, 'Късна закуска': 24 };   // until when it is this meal's time
+  const SLOT_H0 = { 'Закуска': 10.5, 'Обяд': 15, 'Следобедна закуска': 18, 'Вечеря': 22, 'Късна закуска': 24 };   // until when it is this meal's time
+  /* the client's own hours of eating (Напомняния); nothing set → the usual ones */
+  const MEAL_AT = { 'Закуска': '08:00', 'Обяд': '12:30', 'Следобедна закуска': '16:00', 'Вечеря': '19:00', 'Късна закуска': '21:00' };
+  const mealHour = (s) => load('times', {})[s] || MEAL_AT[s] || '12:30';
+  const hm = (t) => Number(t.slice(0, 2)) + Number(t.slice(3)) / 60;
+  const until = (s) => { const t = load('times', {})[s]; return t ? hm(t) + 2.5 : SLOT_H0[s] || 24; };
   const hourNow = () => { const p = A.zonedParts ? A.zonedParts(Date.now(), A.tz()) : null; return p && p.hm ? Number(p.hm.slice(0, 2)) + Number(p.hm.slice(3)) / 60 : new Date().getHours() + new Date().getMinutes() / 60; };
   function nowMeal(ms, eaten) {
     const h = hourNow(), left = ms.map((m, i) => i).filter((i) => !eaten.includes(i));
-    return left.find((i) => h <= (SLOT_H[ms[i].s] || 24)) ?? left[left.length - 1] ?? -1;
+    return left.find((i) => h <= until(ms[i].s)) ?? left[left.length - 1] ?? -1;
   }
   function dayHtml() {
     const t = todayIx(), d = day < 0 ? t : day, ms = dayMeals(d), today = d === t, e = today ? eatenOf() : null, at = today ? nowMeal(ms, e) : -1;
     const mon = new Date(week() + 'T12:00:00Z'), nums = DAYS.map((_, i) => new Date(mon.getTime() + i * 864e5).getUTCDate());
-    return `${strip(d, 'data-day', t, nums, st.menu.train)}<div class="card mn-card">${hero(ms, e)}</div>
+    return `${strip(d, 'data-day', t, nums, st.menu.train)}<div class="card mn-card">${hero(ms, e, today ? plus() : [])}</div>
       ${today && st.next ? `<div class="mn-note">${ic('plate')}<span>Менюто за следващата седмица се подготвя.</span></div>` : today && st.menu.rev && Date.now() - weekIn(st.menu, st.menuAt).at < 2 * 864e5 ? revHtml(st.menu.rev) : ''}
       ${today && st.at > st.menuAt ? `<div class="mn-note">${ic('plate')}<span>По новите Ви отговори се подготвя ново меню.</span></div>` : ''}
-      ${today && st.menu.breakfast ? `<div class="mn-note">${ic('sun')}<span>Закуската е добавена, за да не стават другите порции твърде големи.</span></div>` : ''}
+      ${today && st.menu.breakfast ? `<div class="mn-note">${ic('sun')}<span>Добавена е закуска, за да не са твърде големи другите порции.</span></div>` : ''}
       ${today && st.menu.note ? `<div class="mn-note">${ic('chat')}<span>${esc(st.menu.note)}</span></div>` : ''}
-      ${today ? dailyHtml() : ''}
-      <div class="mn-list">${ms.map((m, i) => meal(m, `data-meal="${d}.${i}"`, { now: i === at, done: today && e.includes(i),
-        end: today ? `<button type="button" class="mn-ck" data-eat="${i}" aria-pressed="${e.includes(i)}" aria-label="Изядох го: ${esc(m.s)}"><i>${ic('check')}</i></button>` : `<span class="mn-go">${ic('chev')}</span>` })).join('')}</div>${st.ai !== undefined ? `<div class="mn-two"><button type="button" data-mn="photo"><span class="xf-ic xf-goals">${ic('camera')}</span><b>Снимка на храна</b></button><button type="button" data-mn="chat"><span class="xf-ic mn-vio">${ic('chat')}</span><b>Попитай</b></button></div>` : ''}`;
+      ${today ? dailyHtml() || sosHtml() : ''}
+      <div class="mn-list">${ms.map((m, i) => meal(m, `data-meal="${d}.${i}"`, { now: i === at, free: freeIn(d, i) && !m.own, done: today && e.includes(i),
+        end: today ? `<button type="button" class="mn-ck" data-eat="${i}" aria-pressed="${e.includes(i)}" aria-label="Изядох го: ${esc(m.s)}"><i>${ic('check')}</i></button>` : `<span class="mn-go">${ic('chev')}</span>` })).join('')}</div>${today ? `${plus().map((x, i) => `<div class="mn-meal done ml-x"><span class="mn-open">${plate(x)}<span class="mn-t"><small>Допълнително</small><b>${esc(x.n)}</b><small class="mn-meta"><i>${ic('fire')}~${thou(x.k)}</i></small></span></span><button type="button" class="ibtn" data-px="${i}" aria-label="Изтрий: ${esc(x.n)}">${ic('x')}</button></div>`).join('')}<button type="button" class="ml-add" data-mn="else">${ic('pen')}Хапнах нещо друго</button>` : ''}${st.ai !== undefined ? `<div class="mn-two"><button type="button" data-mn="photo"><span class="xf-ic xf-goals">${ic('camera')}</span><b>Снимка на храна</b></button><button type="button" data-mn="chat"><span class="xf-ic mn-vio">${ic('chat')}</span><b>Съветник</b></button></div>` : ''}`;
   }
 
   /* ── the day's questions, as in Nutriin: one at a time, a tap each; what the phone or the booked hours know is not asked ── */
@@ -154,10 +163,10 @@
   const ASK = {
     s: ['moon', 'xf-body', 'Как спахте?', [[1, 'Добре'], [2, 'Средно'], [3, 'Зле']]],
     t: ['', 'xf-train', 'Тренирахте ли днес?', [[1, 'Да'], [0, 'Не']]],
-    e: ['sun', 'xf-goals', 'Каква беше енергията днес?', [[1, 'Добра'], [2, 'Средна'], [3, 'Ниска']]],
+    e: ['sun', 'xf-goals', 'Каква беше енергията Ви днес?', [[1, 'Добра'], [2, 'Средна'], [3, 'Ниска']]],
     w: ['drop', 'mn-blu', 'Пихте ли достатъчно вода?', [[1, 'Да'], [0, 'Не']]],
   };
-  const SAID = { s3: 'След лош сън гладът е по-силен. Не пропускайте хранене днес.', w0: 'Утре започнете с чаша вода преди закуска.', e3: 'Записано. Ще го вземем предвид в прегледа.' };
+  const SAID = { s3: 'След лош сън гладът е по-силен. Не пропускайте хранене днес.', w0: 'Утре започнете с чаша вода преди закуска.', e3: 'Записано. Ще се вземе предвид в седмичния преглед.' };
   const feet = () => { const f = load('feet', null); return f && load('feeton', false) ? f : null; };
   function askNow() {
     const d = days()[A.todayYmd()] || {}, h = hourNow(), f = feet(), ph = (f && (f.days || []).find((x) => x.d === A.todayYmd())) || {};
@@ -177,6 +186,36 @@
     save('days', Object.fromEntries(Object.entries(all).sort().slice(-28))); if (A.haptic) A.haptic(); draw();
     if (SAID[k + v]) A.toast(SAID[k + v], 3500);
   }
+  /* ── the hard hour (studio-platform/menu-habits.js → hardHour): three short steps, once a day, never beside another question ── */
+  function sosHtml() {
+    const L = life(), x = L && L.sos, h = hourNow();
+    if (!x || h < x.from || h >= x.to || load('sos', '') === A.todayYmd()) return '';
+    const e = eatenOf(); if (dayMeals(todayIx()).some((m, i) => { const t = hm(mealHour(m.s)); return !e.includes(i) && t >= h - 1 && t <= h + 1.5; })) return '';   // a meal is on its way
+    return `<div class="mn-daily ml-so"><p><span class="xf-ic mn-vio">${ic('heart')}</span><b>Яде ли Ви се нещо?</b><button type="button" class="ibtn" data-so aria-label="Скрий за днес">${ic('x')}</button></p><ol>${[['drop', 'Изпийте чаша вода.'], ['clock', 'Изчакайте 10 минути.'], ['apple', x.x]].map(([i, t]) => `<li>${ic(i)}<span>${esc(t)}</span></li>`).join('')}</ol></div>`;
+  }
+
+  /* ── „Хапнах нещо друго“: a picture, how much, instead of what — without AI. [name, kcal, protein, carbs, fat, not for, its picture] of a usual portion (USDA FoodData Central, rounded) ── */
+  const ELSE = [['Плод', 80, 1, 20, 0], ['Кисело мляко', 120, 7, 9, 6, 'vegan lactose'], ['Ядки', 180, 6, 6, 16, 'nuts'], ['Сандвич', 350, 16, 40, 14, 'gluten', 'Хляб'], ['Баница', 420, 12, 40, 24, 'vegan gluten lactose eggs'], ['Бургер или дюнер', 600, 30, 50, 31, 'vegan vegetarian gluten', 'Бургер'],
+    ['Пица, 2 парчета', 560, 24, 68, 20, 'vegan gluten lactose', 'Пица'], ['Пържени картофи', 350, 4, 44, 17], ['Чипс', 160, 2, 16, 10], ['Десерт', 350, 5, 46, 16], ['Шоколад', 160, 2, 18, 9, 'vegan lactose'], ['Сладолед', 210, 4, 24, 11, 'vegan lactose'], ['Сладка напитка', 140, 0, 35, 0, '', 'Сок'], ['Бира или вино', 150, 1, 10, 0, '', 'Вино'], ['Домашно ястие', 450, 22, 45, 20, '', 'Ориз']];
+  const canEat = (x) => { const no = (x[5] || '').split(' '), a = st.a; return !no.includes(a.diet) && !a.intol.some((k) => no.includes(k)) && !(a.cond.includes('celiac') && no.includes('gluten')); };
+  const HOW = [['0.5', 'Малко'], ['1', 'Обичайно'], ['1.5', 'Много']];
+  function openElse() {
+    A.sheet(`<h3>Какво хапнахте?</h3><div class="mn-tiles">${ELSE.map((x, i) => (canEat(x) ? `<button type="button" data-el="${i}">${Art.art(x[6] || x[0])}<b>${x[0]}</b></button>` : '')).join('')}</div>`, (e) => { const b = e.target.closest('[data-el]'); if (b) elseFor(ELSE[Number(b.dataset.el)]); });
+  }
+  function elseFor(x) {
+    const list = st.menu.days[todayIx()]; let how = '1', at = -1;
+    const show = () => A.sheet(`<div class="mn-dish">${plate({ d: [x[6] || x[0]] }, 'big')}<h3>${x[0]}</h3></div>${T('Колко?')}<div class="xchips">${HOW.map(([v, t]) => `<button type="button" class="xchip" data-hw="${v}" aria-pressed="${v === how}">${t}</button>`).join('')}</div>
+      <p class="mn-q"></p><div class="xchips">${[[-1, 'Допълнително'], ...list.map((m, i) => [i, 'Вместо ' + m.s.toLowerCase()])].map(([v, t]) => `<button type="button" class="xchip" data-at="${v}" aria-pressed="${v === at}">${esc(t)}</button>`).join('')}</div><button class="btn" data-save>Запиши</button>`, (e) => {
+      const h = e.target.closest('[data-hw]'), a = e.target.closest('[data-at]');
+      if (h) how = h.dataset.hw; if (a) at = Number(a.dataset.at);
+      if (h || a) { show(); document.querySelector('.sheet').classList.remove('swap'); return; }
+      if (!e.target.closest('[data-save]')) return;
+      const by = (v) => Math.round(v * Number(how)), m = { n: x[0], k: Math.round(by(x[1]) / 10) * 10, m: [by(x[2]), by(x[3]), by(x[4])], d: [x[6] || x[0]], quick: true };
+      if (at < 0) { save('plus', { day: A.todayYmd(), l: [...plus(), m].slice(-8) }); setEaten(eatenOf()); } else { save('own', { day: A.todayYmd(), l: { ...own(), [at]: m } }); setEaten([...new Set([...eatenOf(), at])]); }
+      if (A.haptic) A.haptic(); A.closeSheet(); draw(); A.toast('Записано');
+    });
+    show();
+  }
   const daily = () => Object.entries(days()).map(([d, x]) => ({ d, ...x }));
 
   /* ── „Движение и сън“: the phone's own numbers for the menu, switched on separately from the ones for the trainer ── */
@@ -193,13 +232,13 @@
   function feetHtml() {
     const p = st.a && st.a.ph, l = p ? feetNums(p) : [], on = load('feeton', false);
     if (l.length) return `<button type="button" class="mn-feet" data-mn="feet" aria-label="Движение и сън">${l.map(([i, v, t]) => `<span>${ic(i)}<b>${v}</b><small>${t}</small></span>`).join('')}</button>`;
-    return canFeet() || on ? line('feet', 'xf-train', 'steps', 'Движение и сън', on ? 'Включено. Събират се данни' : 'За калории по Вашия ден') : '';
+    return canFeet() || on ? line('feet', 'xf-train', 'steps', 'Движение и сън', on ? 'Включено. Данните се събират.' : 'За по-точни калории') : '';
   }
   function openFeet() {
     const on = load('feeton', false) || Boolean(st.a && st.a.ph);
     A.sheet(`<h3>Движение и сън</h3>${on ? `<div class="mn-known">${ic('check')}<span>Менюто се съобразява с тях.</span></div>` : `<div class="mn-tiles see mn-ic">${[['steps', 'Крачки'], ['moon', 'Сън'], ['heart', 'Пулс и HRV'], ['fire', 'Тренировки'], ['scale', 'Тегло']].map(([i, t]) => `<div>${ic(i)}<b>${t}</b></div>`).join('')}</div>
       <p>От ${esc(A.health.name())} за последните 28 дни. ${esc(A.cfg().brand.name)} ги ползва за калориите и седмичния преглед. Записват се средните стойности и дните с тренировка.</p>`}
-      <p class="muted small">Виждат ги специалистът и треньорът Ви. Не отиват към изкуствен интелект и не се ползват за реклама.</p><p class="err" id="mn-err"></p>
+      <p class="muted small">Виждат ги специалистът и треньорът Ви. Не се изпращат към изкуствен интелект и не се използват за реклама.</p><p class="err" id="mn-err"></p>
       ${on ? '<button class="btn sec" data-ft="off">Изключи и изтрий</button>' : `<button class="btn" data-ft="on">${ic('check')}Разреши и включи</button>`}`, async (e) => {
       const b = e.target.closest('[data-ft]'); if (!b) return;
       A.busy(b, '…');
@@ -229,7 +268,7 @@
     A.sheet(`<h3>Съветник</h3><p>Отговаря изкуствен интелект — <b>Gemini на Google</b>. Може да греши.</p>
       <div class="mn-goes"><p><b>Изпраща се</b></p><p>${ic('check')}въпросът или снимката Ви</p><p>${ic('check')}днешното меню и храните, които не ядете</p></div>
       <div class="mn-goes no"><p><b>Не се изпраща</b></p><p>${ic('x')}име, телефон, тегло</p><p>${ic('x')}заболявания, лекарства, данни от телефона</p></div>
-      <p class="muted small">Не пишете за здравето си. За това е лекарят.</p><p class="err" id="mn-err"></p><button class="btn" data-ok>${st.a.sex === 'F' ? 'Съгласна' : 'Съгласен'} съм</button><button class="btn quiet" data-no>Не сега</button>`, async (e) => {
+      <p class="muted small">Не споделяйте здравни данни. С тях се обърнете към лекар.</p><p class="err" id="mn-err"></p><button class="btn" data-ok>${st.a.sex === 'F' ? 'Съгласна' : 'Съгласен'} съм</button><button class="btn quiet" data-no>Не сега</button>`, async (e) => {
       if (e.target.closest('[data-no]')) { A.closeSheet(); return; }
       const b = e.target.closest('[data-ok]'); if (!b) return;
       A.busy(b, '…');
@@ -239,14 +278,14 @@
       st.ai = r.d.at; save('state', st); then();
     });
   }
-  const aiErr = (r, photo) => (!r ? 'Няма връзка. Опитайте отново.' : r.status === 429 ? (photo ? 'За днес снимките свършиха. Утре пак.' : 'За днес въпросите свършиха. Утре пак.') : r.status === 422 ? 'Не се вижда ясно. Снимайте чинията отгоре, на светло.' : r.status === 403 || r.status === 404 ? AI_OFF : 'Съветникът не отговаря в момента. Опитайте след малко.');
+  const aiErr = (r, photo) => (!r ? 'Няма връзка. Опитайте отново.' : r.status === 429 ? (photo ? 'Достигнахте броя снимки за днес. Опитайте утре.' : 'Достигнахте броя въпроси за днес. Опитайте утре.') : r.status === 422 ? 'Снимката не е ясна. Снимайте чинията отгоре, на добро осветление.' : r.status === 403 || r.status === 404 ? AI_OFF : 'Съветникът не отговаря в момента. Опитайте след малко.');
   const TRY = ['С какво да заменя обяда?', 'Ще ям навън. Какво да избера?', 'Нямам време да готвя'];
   const talk = () => load('talk', []);
   let asking = '';
   function openChat() { asking = ''; aiAsk(drawChat); }
   function drawChat(err, keep) {
     const l = talk(), ms = dayMeals(todayIx());
-    A.sheet(`<h3>Попитай</h3><div class="mn-chat">${l.map((x, i) => `<p class="me">${esc(x.q)}</p><div class="ai"><p>${esc(x.t)}</p>${x.day === A.todayYmd() && ms[x.m] ? `<button type="button" data-go="${x.m}">${plate(ms[x.m])}<span>${esc(ms[x.m].n)}</span>${ic('chev')}</button>` : ''}${x.own ? '' : `<small>${x.bad ? 'Докладвано' : `<button type="button" data-bad="${i}">Докладвай</button>`}</small>`}</div>`).join('')}${asking ? `<p class="me">${esc(asking)}</p><div class="ai wait" role="status" aria-label="Отговаря"><i></i><i></i><i></i></div>` : ''}</div>
+    A.sheet(`<h3>Съветник</h3><div class="mn-chat">${l.map((x, i) => `<p class="me">${esc(x.q)}</p><div class="ai"><p>${esc(x.t)}</p>${x.day === A.todayYmd() && ms[x.m] ? `<button type="button" data-go="${x.m}">${plate(ms[x.m])}<span>${esc(ms[x.m].n)}</span>${ic('chev')}</button>` : ''}${x.own ? '' : `<small>${x.bad ? 'Докладвано' : `<button type="button" data-bad="${i}">Докладвай</button>`}</small>`}</div>`).join('')}${asking ? `<p class="me">${esc(asking)}</p><div class="ai wait" role="status" aria-label="Отговаря"><i></i><i></i><i></i></div>` : ''}</div>
       ${!l.length && !asking ? `<div class="mn-try">${TRY.map((t) => `<button type="button" data-try>${t}</button>`).join('')}</div>` : ''}
       <p class="err" id="mn-err">${err || ''}</p><div class="mn-say"><input id="mn-in" maxlength="300" placeholder="За ястие, продукт или порция" aria-label="Въпрос" enterkeyhint="send" value="${esc(keep || '')}"><button type="button" data-say aria-label="Изпрати"${asking ? ' disabled' : ''}>${ic('chev')}</button></div>
       <p class="mn-fine">Отговаря изкуствен интелект, може да греши. <button type="button" data-stop>Изключи</button></p>`, chatClick);
@@ -297,7 +336,7 @@
   }
   function openPhoto() { aiAsk(() => drawPhoto()); }
   function drawPhoto(err) {
-    A.sheet(`<h3>Снимка на храна</h3><label class="mn-cam"><span class="mn-okb">${ic('camera')}</span><b>Снимай или избери</b><small>Цялата чиния, отгоре</small><input type="file" accept="image/*" id="mn-pic"></label><p class="err" id="mn-err">${err || ''}</p>
+    A.sheet(`<h3>Снимка на храна</h3><label class="mn-cam"><span class="mn-okb">${ic('camera')}</span><b>Снимайте или изберете</b><small>Цялата чиния, отгоре</small><input type="file" accept="image/*" id="mn-pic"></label><p class="err" id="mn-err">${err || ''}</p>
       <p class="mn-fine">Оценката е приблизителна. Снимката не се пази. <button type="button" data-stop>Изключи</button></p>`, (e) => { if (e.target.closest('[data-stop]')) aiStop(); });
     $('mn-pic').onchange = async (e) => {
       const f = e.target.files[0]; if (!f) return;
@@ -318,7 +357,7 @@
       A.sheet(`<div class="mn-dish"><img class="mn-ph" src="${img}" alt=""><h3>${esc(m.n)}</h3><div class="mn-kpi"><div><b>~${thou(m.k)}</b><small>kcal</small></div>${MAC.map(([n], k) => `<div class="m${k}"><b>${m.m[k]} г</b><small>${n}</small></div>`).join('')}</div></div>
         ${r.no ? `<div class="mn-note warn">${ic('info')}<span>Възможно е да има нещо, което не ядете: ${esc(r.no)}. Проверете, преди да ядете.</span></div>` : ''}${things(m)}
         ${T('Вместо кое хранене?')}<div class="xchips">${list.map((x, i) => `<button type="button" class="xchip" data-at="${i}" aria-pressed="${i === at}">${esc(x.s)}</button>`).join('')}</div>
-        <p class="mn-k">${Math.abs(diff) <= p.k * 0.15 ? 'Колкото е по менюто' : `${thou(Math.abs(diff))} kcal ${diff > 0 ? 'повече' : 'по-малко'} от менюто`}${r.sure === 'low' ? ' · снимката не е ясна' : ''}</p>
+        <p class="mn-k">${Math.abs(diff) <= p.k * 0.15 ? 'Колкото в менюто' : `${thou(Math.abs(diff))} kcal ${diff > 0 ? 'повече' : 'по-малко'} от менюто`}${r.sure === 'low' ? ' · снимката не е съвсем ясна' : ''}</p>
         <div class="mn-nav"><button class="btn sec" data-x>Отказ</button><button class="btn" data-save>Запиши</button></div>`, (ev) => {
         const c = ev.target.closest('[data-at]');
         if (c) { const y = document.querySelector('.sheet').scrollTop; at = Number(c.dataset.at); show(); const sh = document.querySelector('.sheet'); sh.classList.remove('swap'); sh.scrollTop = y; return; }
@@ -332,9 +371,9 @@
   }
   /* what counts for the week: a dish of the menu, or something else of about the same size */
   function setEaten(l) {
-    const log = load('log', {}), o = own(), d = todayIx(), good = l.filter((i) => !o[i] || Math.abs(o[i].k - planned(d, i).k) <= planned(d, i).k * 0.25).length;
+    const log = load('log', {}), o = own(), d = todayIx(), out = sum(plus(), (x) => x.k) + sum(l.filter((i) => o[i] && !freeIn(d, i)), (i) => Math.max(0, o[i].k - planned(d, i).k)), good = l.filter((i) => freeIn(d, i) || !o[i] || Math.abs(o[i].k - planned(d, i).k) <= planned(d, i).k * 0.25).length;
     save('eaten', { day: A.todayYmd(), l });
-    log[A.todayYmd()] = [good, st.menu.days[d].length, l.length]; save('log', Object.fromEntries(Object.entries(log).sort().slice(-14)));
+    log[A.todayYmd()] = [good, st.menu.days[d].length, l.length, out]; save('log', Object.fromEntries(Object.entries(log).sort().slice(-14)));
   }
   const revHtml = (v) => `<div class="mn-note mn-rev">${ic('spark')}<span><b>${esc(v.h)}</b>${v.c.length ? `<span class="mn-tags">${v.c.map((x) => `<em>${esc(x)}</em>`).join('')}</span>` : ''}</span></div>`;
   const delta = (x) => { const v = Math.round(x * 10) / 10; return (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v)); };
@@ -344,15 +383,15 @@
   const life = () => (st && st.life && st.life.guide ? st.life : null);
   const sec = (t, i) => `<h3 class="ml-h">${t}${i ? `<button type="button" class="ibtn" data-why="${i}" aria-label="Повече">${ic('info')}</button>` : ''}</h3>`;
   const WHY = {
-    weight: ['Здравословно тегло', () => `<p>Ивицата е за индекс на телесната маса от 18,5 до 24,9 при Вашия ръст. При спортуващи с повече мускули теглото може да е над нея и да е здравословно.</p>${life().go ? '<p>Времето до целта е по разликата между изразходваната енергия и менюто. Ориентировъчно е и се променя с всеки преглед.</p>' : ''}<p class="small muted">Източник: <a href="https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight" target="_blank" rel="noopener">СЗО</a></p>`],
-    week: ['Последните 7 дни', () => `<p>Храненето е по отметките в менюто. Сънят, движението и водата са по отговорите от деня${feet() ? ` и по ${esc(A.health.name())}` : ''}.</p><p>Ориентири: поне 7 часа сън и около ${thou(stepsGoal())} крачки на ден.</p><p class="small muted">Източници: <a href="https://pubmed.ncbi.nlm.nih.gov/26039963/" target="_blank" rel="noopener">AASM, 2015</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/40713949/" target="_blank" rel="noopener">Lancet Public Health, 2025</a></p>`],
-    energy: ['Енергия', () => `<p>Изразходваното е по пол, възраст, ръст, тегло и движение. Менюто е съобразено с целта Ви и никога не пада под безопасния минимум.</p><p class="small muted">Източник: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin–St Jeor, 1990</a></p>`],
-    gives: ['Какво дава менюто', () => '<p>Средно за ден спрямо препоръчителния прием за Вашия пол и възраст. Докоснете ред с удивителен знак, за да видите откъде да го набавите.</p><p class="small muted">Източник: <a href="https://www.efsa.europa.eu/en/topics/topic/dietary-reference-values" target="_blank" rel="noopener">EFSA</a></p>'],
-    score: ['Обща оценка', () => '<p>Смята се от отговорите Ви: тегло, сън, напрежение, вода, движение и навици. Състоянията, които сте отбелязали, също влизат в нея. Расте, когато се променят отговорите.</p><p>Не е медицинска оценка и не замества преглед.</p>'],
-    sup: ['Добавки', () => '<p>Предложени са по отговорите и изследванията Ви. Не са лекарства и не заместват храната. Дозите са обичайни за възрастни.</p><p><b>Преди прием попитайте лекар или фармацевт</b>, особено ако приемате лекарства.</p><p class="small muted">Източници: <a href="https://ods.od.nih.gov/factsheets/list-all/" target="_blank" rel="noopener">NIH ODS</a> · <a href="https://www.efsa.europa.eu/en/topics/topic/food-supplements" target="_blank" rel="noopener">EFSA</a></p>'],
-    move: ['Движение', () => '<p>Целите са по възрастта, целта и състоянията, които сте отбелязали.</p><p class="small muted">Източници: <a href="https://www.who.int/news-room/fact-sheets/detail/physical-activity" target="_blank" rel="noopener">СЗО</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/40713949/" target="_blank" rel="noopener">Lancet Public Health, 2025</a></p>'],
+    weight: ['Здравословно тегло', () => `<p>Ивицата е за индекс на телесната маса от 18,5 до 24,9 при Вашия ръст. При спортуващи с повече мускули теглото може да е над нея и да е здравословно.</p>${life().go ? '<p>Времето до целта е по разликата между изразходваната енергия и калориите в менюто. Ориентировъчно е и се обновява след всеки седмичен преглед.</p>' : ''}<p class="small muted">Източник: <a href="https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight" target="_blank" rel="noopener">СЗО</a></p>`],
+    week: ['Последните 7 дни', () => `<p>Храненето се изчислява по отметките в менюто, а сънят, движението и водата: по ежедневните Ви отговори${feet() ? ` и по ${esc(A.health.name())}` : ''}.</p><p>Ориентири: поне 7 часа сън и около ${thou(stepsGoal())} крачки на ден.</p><p class="small muted">Източници: <a href="https://pubmed.ncbi.nlm.nih.gov/26039963/" target="_blank" rel="noopener">AASM, 2015</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/40713949/" target="_blank" rel="noopener">Lancet Public Health, 2025</a></p>`],
+    energy: ['Енергия', () => `<p>Изразходваната енергия се изчислява по пол, възраст, ръст, тегло и движение. Менюто е съобразено с целта Ви и калориите му никога не са под безопасния минимум.</p><p class="small muted">Източник: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin–St Jeor, 1990</a></p>`],
+    gives: ['Какво дава менюто', () => '<p>Средно за ден спрямо препоръчителния прием за Вашия пол и възраст. Докоснете ред със знак (i), за да видите с кои храни да го набавите.</p><p class="small muted">Източник: <a href="https://www.efsa.europa.eu/en/topics/topic/dietary-reference-values" target="_blank" rel="noopener">EFSA</a></p>'],
+    top: ['Какво да подобрим', () => '<p>Най-важното според отговорите Ви: тегло, сън, напрежение, вода, движение и навици. Когато ги обновите, се обновява и списъкът.</p><p>Не е медицинска оценка и не замества преглед.</p>'],
+    sup: ['Добавки', () => '<p>Предложени са според отговорите и изследванията Ви. Не са лекарства и не заместват храната. Дозите са обичайните за възрастни.</p><p><b>Преди прием попитайте лекар или фармацевт</b>, особено ако приемате лекарства.</p><p class="small muted">Източници: <a href="https://ods.od.nih.gov/factsheets/list-all/" target="_blank" rel="noopener">NIH ODS</a> · <a href="https://www.efsa.europa.eu/en/topics/topic/food-supplements" target="_blank" rel="noopener">EFSA</a></p>'],
+    move: ['Движение', () => '<p>Съобразено е с възрастта, целта и здравето Ви.</p><p class="small muted">Източници: <a href="https://www.who.int/news-room/fact-sheets/detail/physical-activity" target="_blank" rel="noopener">СЗО</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/40713949/" target="_blank" rel="noopener">Lancet Public Health, 2025</a></p>'],
     labs: ['Изследвания', () => '<p>Границите са общоприетите за възрастни. Вашата лаборатория може да ползва малко по-различни.</p><p>Това не е диагноза. Стойност извън границата се обсъжда с лекар.</p>'],
-    habits: ['Навици', () => '<p>Водата е по теглото и движението Ви. При сърдечно или бъбречно заболяване количеството се определя от лекар.</p><p class="small muted">Източници: <a href="https://www.who.int/news-room/fact-sheets/detail/healthy-diet" target="_blank" rel="noopener">СЗО</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/26039963/" target="_blank" rel="noopener">AASM, 2015</a></p>'],
+    habits: ['Всеки ден', () => '<p>Количеството вода се изчислява по теглото и движението Ви. При сърдечно или бъбречно заболяване количеството се определя от лекар.</p><p class="small muted">Източници: <a href="https://www.who.int/news-room/fact-sheets/detail/healthy-diet" target="_blank" rel="noopener">СЗО</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/26039963/" target="_blank" rel="noopener">AASM, 2015</a></p>'],
   };
   function weightCard(L) {
     const b = (st.menu && st.menu.body) || [], last = b[b.length - 1], w = last ? last.w : L.w, tw = L.go ? L.go.w : 0;
@@ -375,13 +414,12 @@
     ];
   }
   const weekRings = () => `<div class="card mn-card ml-r">${lastWeek().map(([t, i, v, say]) => `<div class="${v === null ? 'no' : v >= 0.8 ? '' : 'low'}"><span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42"/>${v ? arc(0, Math.min(1, v), 'on') : ''}</svg>${ic(i)}</span><b>${v === null ? '–' : say}</b><small>${t}</small></div>`).join('')}</div>`;
-  const energyCard = (L) => { const m = Math.max(L.need, L.kcal), d = L.kcal - L.need; return `<div class="card mn-card ml-e">${[['Изразходвате', L.need, 'a'], [st.menu ? 'Менюто дава' : 'Менюто ще дава', L.kcal, 'b']].map(([t, v, c]) => `<div class="${c}"><span>${t}</span><b>${thou(v)} kcal</b><i><em style="width:${Math.round((100 * v) / m)}%"></em></i></div>`).join('')}${Math.abs(d) >= 100 ? `<p>${ic('swap')}<span>${d < 0 ? `${thou(-d)} kcal по-малко на ден, за плавно отслабване` : `${thou(d)} kcal повече на ден, за покачване`}</span></p>` : ''}</div>`; };
+  const energyCard = (L) => { const m = Math.max(L.need, L.kcal), d = L.kcal - L.need; return `<div class="card mn-card ml-e">${[['Изразходвате', L.need, 'a'], [st.menu ? 'Менюто дава' : 'Менюто ще дава', L.kcal, 'b']].map(([t, v, c]) => `<div class="${c}"><span>${t}</span><b>${thou(v)} kcal</b><i><em style="width:${Math.round((100 * v) / m)}%"></em></i></div>`).join('')}${Math.abs(d) >= 100 ? `<p>${ic('swap')}<span>${d < 0 ? `${thou(-d)} kcal по-малко на ден за плавно отслабване` : `${thou(d)} kcal повече на ден за плавно покачване`}</span></p>` : ''}</div>`; };
   const givesCard = (L) => `<div class="card mn-card ml-g">${L.q.map((x) => `<${x.t ? `button type="button" data-q1="${x.c}"` : 'div'} class="${x.t ? 'low' : ''}"><span>${x.n}</span><i><em style="width:${Math.min(100, x.p)}%"></em></i>${ic(x.t ? 'info' : 'check')}</${x.t ? 'button' : 'div'}>`).join('')}</div>`;
   const careList = (L) => `<div class="ml-c">${L.care.map(([i, t, x]) => `<div><span class="xf-ic">${ic(i)}</span><span><b>${esc(t)}</b><small>${esc(x)}</small></span></div>`).join('')}</div>`;
   const soon = (t) => `${head2(t)}${seg()}${empty(st.menu ? 3 : 1, '', '<p class="muted">Зареждане…</p>')}`;
   const head2 = (t) => `<h2 class="mn-h"><span>${t}</span></h2>`;
-  const scoreCard = (S) => `<div class="card mn-card ml-o"><div class="ml-og"><span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42"/>${arc(0, S.n / 100, 'on')}</svg><b>${S.n}<small>от 100</small></b></span><div><b>${S.n >= 75 ? 'Много добре' : S.n >= 55 ? 'Добра основа' : 'Има какво да спечелите'}</b><small>Обща оценка</small></div><button type="button" class="ibtn" data-why="score" aria-label="Повече">${ic('info')}</button></div>
-      ${S.top.length ? `<div class="ml-ot">${S.top.map((x) => `<div class="s${x.s}"><span>${ic(x.i)}</span><div><b>${esc(x.t)}</b><small>${esc(x.x)}</small></div></div>`).join('')}</div>` : ''}</div>`;
+  const topCard = (l) => `<div class="card mn-card ml-ot">${l.map((x) => `<div class="s${x.s}"><span>${ic(x.i)}</span><div><b>${esc(x.t)}</b><small>${esc(x.x)}</small></div></div>`).join('')}</div>`;
   /* one value on its norm: the green part is the norm, the dot is the person */
   const labRow = (x) => {
     const lo = x.lo === null ? 0 : x.lo, hi = x.hi === null ? Math.max(lo * 2.5, x.v * 1.15) : x.hi, a = x.lo === null ? 0 : Math.min(lo * 0.4, x.v * 0.8), z = x.hi === null ? hi : Math.max(hi * 1.6, x.v * 1.15), at = (v) => Math.round((1000 * (v - a)) / (z - a)) / 10;
@@ -394,35 +432,27 @@
   const progCard = (l) => `<div class="ml-n ml-pg n${Math.min(4, l.length)}">${l.slice(0, 4).map((x) => { const [i, t, u] = PROG[x.k], up = x.was ? x.v < x.was : 0; return `<div><span class="xf-ic ${x.k === 'energy' ? 'xf-goals' : 'mn-blu'}">${ic(i)}</span><b>${typeof u === 'string' ? delta(x.d) + u : u[x.v]}${up ? `<em>${ic('check')}</em>` : ''}</b><small>${t}</small></div>`; }).join('')}</div>`;
   function lookHtml() {
     const L = life(); if (!L) return soon('Анализ');
-    return `${head2('Анализ')}${seg()}${L.score ? scoreCard(L.score) : ''}${weightCard(L)}${L.prog && L.prog.length ? sec('От началото') + progCard(L.prog) : ''}${sec('Последните 7 дни', 'week')}${weekRings()}${sec('Енергия на ден', 'energy')}${energyCard(L)}${L.q && L.q.length ? sec('Какво дава менюто', 'gives') + givesCard(L) : ''}${L.labs ? sec('Изследвания', 'labs') + labsCard(L.labs) : ''}${L.care.length ? sec('Съобразено с Вас') + careList(L) : ''}`;
+    return `${head2('Анализ')}${seg()}${weightCard(L)}${L.top && L.top.length ? sec('Какво да подобрим', 'top') + topCard(L.top) : ''}${L.prog && L.prog.length ? sec('От началото') + progCard(L.prog) : ''}${sec('Последните 7 дни', 'week')}${weekRings()}${sec('Енергия на ден', 'energy')}${energyCard(L)}${L.q && L.q.length ? sec('Какво дава менюто', 'gives') + givesCard(L) : ''}${L.labs ? sec('Изследвания', 'labs') + labsCard(L.labs) : ''}${L.care.length ? sec('Съобразено с Вашето здраве') + careList(L) : ''}`;
   }
 
   /* ── „Съвети“: the foods by how freely, what instead of what, what to do when, the habits ── */
-  const LEVELS = [['free', 'g1', 'Свободно'], ['moderate', 'g2', 'С мярка'], ['rare', 'g3', 'Рядко'], ['no', 'g4', 'Без']];
+  const LEVELS = [['free', 'g1', 'Свободно'], ['moderate', 'g2', 'С мярка'], ['rare', 'g3', 'Рядко'], ['no', 'g4', 'Избягвайте']];
   const cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
   const level = (k) => (k === 'no' ? [...life().guide.no, ...split(st.a.avoid).map((f) => ({ food: f, reason: 'Ваш избор' }))] : life().guide[k]);
   const nameOf = (x) => (typeof x === 'string' ? x : x.food);
-  const WHEN_IC = { 'Хранене навън': ['plate', ''], 'Празник или гости': ['gift', 'xf-goals'], 'Път или натоварен ден': ['nav', 'xf-body'], 'След преяждане': ['heart', 'mn-vio'], 'Когато теглото стои': ['scale', 'mn-blu'], 'Силен глад вечер': ['moon', 'mn-vio'], 'Внезапно желание за храна': ['bolt', 'xf-goals'] };
-  const swapCard = (x, big) => `<div class="ml-s${big ? ' big' : ''}"><div>${Art.art(x.from)}<small>${esc(x.from)}</small></div>${ic('chev')}<div>${Art.art(x.to)}<b>${esc(x.to)}</b></div></div>`;
+  const swapCard = (x) => `<div class="ml-s"><div>${Art.art(x.from)}<small>${esc(x.from)}</small></div>${ic('chev')}<div>${Art.art(x.to)}<b>${esc(x.to)}</b></div></div>`;
   function tipsHtml() {
     const L = life(); if (!L) return soon('Съвети');
-    const g = L.guide, n = Math.floor(Date.parse(A.todayYmd() + 'T12:00:00Z') / 864e5) % g.swaps.length, rest = g.swaps.filter((_, i) => i !== n);
-    const habits = [['drop', 'mn-blu', num(L.water) + ' л', 'вода на ден'], ['apple', '', '400 г', 'зеленчуци и плодове'], ['moon', 'mn-vio', '7–9 ч', 'сън'], ['steps', 'xf-goals', thou(stepsGoal()), 'крачки на ден']];
-    const tiles = (l, k) => `<div class="ml-q">${l.map((x, i) => `<button type="button" data-${k}="${i}"><span class="xf-ic ${TILE[i % 4]}">${ic(x.i)}</span><b>${esc(x.t)}</b></button>`).join('')}</div>`;
-    return `${head2('Съвети')}${seg()}<p class="ml-th">${THOUGHT[Math.floor(Date.parse(A.todayYmd() + 'T12:00:00Z') / 864e5) % THOUGHT.length]}</p>${g.swaps.length ? `${sec('Смяна за днес')}<div class="card mn-card">${swapCard(g.swaps[n], true)}</div>` : ''}
-      ${sec('Храни')}<div class="ml-l">${LEVELS.filter(([k]) => level(k).length).map(([k, c, t]) => `<button type="button" class="${c}" data-lv="${k}"><span>${level(k).slice(0, 3).map((x) => Art.art(nameOf(x))).join('')}</span><b>${t}</b></button>`).join('')}</div>
-      ${L.mind ? sec('Спокойно хранене') + tiles(L.mind, 'mi') : ''}
-      ${L.sup && L.sup.length ? `${sec('Добавки', 'sup')}<div class="card mn-card ml-sp">${L.sup.map((x, i) => `<button type="button" data-su="${i}"><span class="xf-ic ${TILE[(i + 1) % 4]}">${ic('pill')}</span><span><b>${esc(x.n)}</b><small>${esc(x.d)}, ${esc(x.t.split(',')[0])}</small></span>${ic('chev')}</button>`).join('')}<p>${ic('shield')}<span>Преди прием попитайте лекар или фармацевт.</span></p></div>` : ''}
-      ${L.move ? `${sec('Движение', 'move')}<button type="button" class="card mn-card ml-mv" data-mn="move">${[['steps', thou(L.move.st), 'крачки на ден'], ...(L.move.f ? [['lift', L.move.f, 'пъти сила седмично']] : []), ['clock', L.move.m, 'минути седмично']].map(([i, b, t]) => `<span>${i === 'lift' ? BELL : ic(i)}<b>${b}</b><small>${t}</small></span>`).join('')}${ic('chev')}</button>` : ''}
-      ${sec('Навици', 'habits')}<div class="ml-n">${habits.map(([i, c, b, t]) => `<div><span class="xf-ic ${c}">${ic(i)}</span><b>${b}</b><small>${t}</small></div>`).join('')}</div>
-      ${sec('Какво да правя, когато…')}<div class="ml-q">${g.when.map((x, i) => { const [k, c] = WHEN_IC[x.title] || ['help', '']; return `<button type="button" data-wh="${i}"><span class="xf-ic ${c}">${ic(k)}</span><b>${esc(x.title)}</b></button>`; }).join('')}</div>
-      ${rest.length ? `${sec('Вместо това')}<div class="ml-car">${rest.map((x) => swapCard(x)).join('')}</div>` : ''}`;
+    const g = L.guide, n = g.swaps.length ? Math.floor(Date.parse(A.todayYmd() + 'T12:00:00Z') / 864e5) % g.swaps.length : 0, swap = [...g.swaps.slice(n), ...g.swaps.slice(0, n)];   // another one is first every day
+    const habits = [['drop', 'mn-blu', num(L.water) + ' л', 'вода на ден'], ['apple', '', '400 г', 'зеленчуци и плодове'], ['moon', 'mn-vio', '7–9 ч', 'сън']];
+    return `${head2('Съвети')}${seg()}${sec('Храни')}<div class="ml-l">${LEVELS.filter(([k]) => level(k).length).map(([k, c, t]) => `<button type="button" class="${c}" data-lv="${k}"><span>${level(k).slice(0, 3).map((x) => Art.art(nameOf(x))).join('')}</span><b>${t}</b></button>`).join('')}</div>
+      ${swap.length ? `${sec('Полезни замени')}<div class="ml-car">${swap.map(swapCard).join('')}</div>` : ''}
+      ${L.hard ? `${sec('Когато е трудно')}<div class="ml-q">${L.hard.map((x, i) => `<button type="button" data-hd="${i}"><span class="xf-ic ${TILE[i % 4]}">${ic(x.i)}</span><b>${esc(x.t)}</b></button>`).join('')}</div>` : ''}
+      ${sec('Всеки ден', 'habits')}<div class="ml-n n3">${habits.map(([i, c, b, t]) => `<div><span class="xf-ic ${c}">${ic(i)}</span><b>${b}</b><small>${t}</small></div>`).join('')}</div>
+      ${L.move ? `${sec('Движение', 'move')}<button type="button" class="card mn-card ml-mv" data-mn="move">${[['steps', thou(L.move.st), 'крачки на ден'], ...(L.move.f ? [['lift', L.move.f, 'силови тренировки седмично']] : []), ['clock', L.move.m, 'минути движение седмично']].map(([i, b, t]) => `<span>${i === 'lift' ? BELL : ic(i)}<b>${b}</b><small>${t}</small></span>`).join('')}${ic('chev')}</button>` : ''}
+      ${L.sup && L.sup.length ? `${sec('Добавки', 'sup')}<div class="card mn-card ml-sp">${L.sup.map((x, i) => `<button type="button" data-su="${i}"><span class="xf-ic ${TILE[(i + 1) % 4]}">${ic('pill')}</span><span><b>${esc(x.n)}</b><small>${esc(x.d)}, ${esc(x.t.split(',')[0])}</small></span>${ic('chev')}</button>`).join('')}<p>${ic('shield')}<span>Преди прием попитайте лекар или фармацевт.</span></p></div>` : ''}`;
   }
   const TILE = ['', 'mn-vio', 'xf-goals', 'mn-blu'];
-  const THOUGHT = ['Увереността невинаги предхожда действието. Понякога се ражда именно от него.', 'Когато целта е устойчивост, посоката има по-голямо значение от скоростта.', 'Впечатляващото усилие привлича погледа; повторимото усилие променя живота.', 'Умереното усилие, което остава, често стига по-далеч от крайността.',
-    'Големите промени често се крепят на действия, които изглеждат твърде малки, за да бъдат забелязани.', 'Постоянството става по-възможно, когато планът е достатъчно прост за обикновен ден.', 'Гладът и ситостта са важни сигнали, но върху тях влияят и сънят, стресът и средата.', 'Подготовката на храната днес е жест към човека, който утре ще има по-малко време.',
-    'Здравословното хранене губи смисъл, ако отнеме радостта от споделената трапеза.', 'Голямата цел става по-близка, когато следващата стъпка престане да бъде абстрактна.', 'Идеалните условия рядко идват. Истинското начало е действието, което е възможно сега.', 'Действието често намалява несигурността по-добре от още един кръг планиране.',
-    'Истинската устойчивост се изгражда в обикновените дни.', 'Съвършеното меню е абстракция; изпълнимото е онова, което променя ежедневието.'];   // from Nutriin's „Мисъл за деня“: the ones that address nobody
   function openMove() { const m = life().move; A.sheet(`<h3>Движение</h3><div class="ml-v ml-hw">${m.how.map(([i, t, x]) => `<div><span class="xf-ic ${i === 'shield' ? 'xf-goals' : ''}">${ic(i)}</span><span><b>${esc(t)}</b><small>${esc(x)}</small></span></div>`).join('')}</div>`); }
   /* the tests: typed from the laboratory's sheet; kept with the answers, never sent to AI */
   function openLabs() {
@@ -454,24 +484,25 @@
     });
   }
   /* the phone's own reminders for the day: each one a switch, off until turned on */
-  const REM = [['meals', 'plate', '', 'Хранения', 'В часа на всяко хранене'], ['water', 'drop', 'mn-blu', 'Вода', 'В 11:00, 15:00 и 18:00'], ['sleep', 'moon', 'mn-vio', 'Сън', 'В 22:15'], ['sup', 'pill', 'xf-goals', 'Добавки', 'В 9:00']];
-  const MEAL_AT = { 'Закуска': '08:00', 'Обяд': '12:30', 'Следобедна закуска': '16:00', 'Вечеря': '19:00', 'Късна закуска': '21:00' };
+  const REM = [['meals', 'plate', '', 'Хранения', 'В удобно за Вас време'], ['water', 'drop', 'mn-blu', 'Вода', 'В 11:00, 15:00 и 18:00'], ['sleep', 'moon', 'mn-vio', 'Сън', 'В 22:15'], ['sup', 'pill', 'xf-goals', 'Добавки', 'В 9:00']];
   const remOn = () => load('rem', {});
   function openRem() {
-    const o = remOn(), L = life();
-    A.sheet(`<h3>Напомняния</h3>${REM.filter(([k]) => k !== 'sup' || (L && L.sup && L.sup.length)).map(([k, i, c, t, x]) => `<button type="button" class="xfood mn-line ml-sw" data-rm="${k}" role="switch" aria-checked="${Boolean(o[k])}"><span class="xf-ic ${c}">${ic(i)}</span><span><b>${t}</b><small>${x}</small></span><i></i></button>`).join('')}`, async (e) => {
+    const o = remOn(), L = life(), slots = [...new Set(st.menu.days.flat().map((m) => m.s))].sort((a, b) => mealHour(a).localeCompare(mealHour(b)));
+    A.sheet(`<h3>Напомняния</h3>${REM.filter(([k]) => k !== 'sup' || (L && L.sup && L.sup.length)).map(([k, i, c, t, x]) => `<button type="button" class="xfood mn-line ml-sw" data-rm="${k}" role="switch" aria-checked="${Boolean(o[k])}"><span class="xf-ic ${c}">${ic(i)}</span><span><b>${t}</b><small>${x}</small></span><i></i></button>${k === 'meals' ? `<div class="ml-tm${o.meals ? '' : ' hidden'}" id="ml-tm">${slots.map((m) => `<label><span>${esc(m)}</span><input type="time" data-tm="${esc(m)}" value="${mealHour(m)}"></label>`).join('')}</div>` : ''}`).join('')}`, async (e) => {
       const b = e.target.closest('[data-rm]'); if (!b) return;
       const on = b.getAttribute('aria-checked') !== 'true';
       b.setAttribute('aria-checked', on); save('rem', { ...remOn(), [b.dataset.rm]: on });
+      if (b.dataset.rm === 'meals') $('ml-tm').classList.toggle('hidden', !on);
       if (A.notify) await A.notify(on);
     });
+    document.querySelectorAll('.sheet [data-tm]').forEach((i) => { i.onchange = () => { if (!/^\d\d:\d\d$/.test(i.value)) { i.value = mealHour(i.dataset.tm); return; } save('times', { ...load('times', {}), [i.dataset.tm]: i.value }); draw(); if (A.notify) A.notify(false); }; });
   }
   /* what the phone repeats every day: [hour, minute, title, text] */
   function daily24() {
     if (!st || !st.menu || st.stop.length || !signed() || st.who !== A.me().phone || A.cfg().menu === 'off') return [];
     const o = remOn(), hm = (t) => t.split(':').map(Number), L = life();
-    return [...(o.meals ? st.menu.days[0].map((m) => [...hm(MEAL_AT[m.s] || '12:30'), m.s, 'Вижте ястието в менюто и отбележете, когато сте готови.']) : []), ...(o.water ? ['11:00', '15:00', '18:00'].map((t) => [...hm(t), 'Вода', 'Време е за една чаша.']) : []),
-      ...(o.sleep ? [[22, 15, 'Време за почивка', 'Оставете екрана и се пригответе за сън.']] : []), ...(o.sup && L && L.sup && L.sup.length ? [[9, 0, 'Добавки', 'Вижте за днес в „Съвети“.']] : [])];
+    return [...(o.meals ? st.menu.days[0].map((m) => [...hm(mealHour(m.s)), m.s, 'Вижте какво има в менюто.']) : []), ...(o.water ? ['11:00', '15:00', '18:00'].map((t) => [...hm(t), 'Вода', 'Време е за чаша вода.']) : []),
+      ...(o.sleep ? [[22, 15, 'Време за почивка', 'Оставете телефона и се пригответе за сън.']] : []), ...(o.sup && L && L.sup && L.sup.length ? [[9, 0, 'Добавки', 'Вижте ги в „Съвети“.']] : [])];
   }
   function openLevel(k) {
     const g = level(k), [, c, t] = LEVELS.find((x) => x[0] === k);
@@ -489,15 +520,23 @@
     const pills = a ? [...(a.diet !== 'omni' ? [`<span>${Art.art('Спанак')}${esc(name(DIET, a.diet))}</span>`] : []), ...no.map(([x, n]) => `<span><i class="no">${Art.art(x)}</i>${esc(n)}</span>`), ...a.cond.map((x) => `<span>${ic('heart')}${esc(name(COND, x))}</span>`)].join('') : '';
     return `${head2('Профил')}<div class="card mn-card ml-me"><div class="ml-who">${face(A.me().name)}<div><b>${esc(A.me().name || '')}</b>${a ? `<small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г. · ${esc(name(GOAL, a.goal))}</small>` : ''}</div></div>
       ${a ? `<div class="mn-3k wk"><div><b>${num(a.h)}</b><small>см</small></div><div><b>${num(last ? last.w : a.w)}</b><small>кг</small></div><div><b>${a.goal === 'loss' && a.tw ? num(a.tw) : esc(a.meals)}</b><small>${a.goal === 'loss' && a.tw ? 'кг цел' : 'хранения'}</small></div></div>${pills ? `<div class="ml-p">${pills}</div>` : ''}` : ''}</div>
-      ${line('ask', 'xf-goals', 'idcard', a ? 'Моите отговори' : 'Въпросник', a ? 'Промяна на храни, тегло и цел' : 'За да получите меню')}${a && !st.stop.length ? extras() : ''}${t ? `<div class="xfood mn-line mn-w">${face(t.name)}<span><b>${esc(t.name)}</b><small>Вашият специалист</small></span></div>` : ''}
+      ${line('ask', 'xf-goals', 'idcard', a ? 'Моите отговори' : 'Въпросник', a ? 'Промяна на храни, тегло и цел' : 'Първата стъпка към менюто')}${a && !st.stop.length ? extras() : ''}${t ? `<div class="xfood mn-line mn-w">${face(t.name)}<span><b>${esc(t.name)}</b><small>Вашият специалист</small></span></div>` : ''}
       ${line('mine', 'mn-gry', 'user', 'Лични данни', '')}${line('about', 'mn-gry', 'info', 'Информация и помощ', '')}`;
   }
   /* the week's foods added up on the phone; what is ticked stays ticked until Monday */
+  /* cooking for more people: the amounts only; the calories stay for one */
+  const people = () => Math.min(6, Math.max(1, Number(load('ppl', 1)) || 1));
+  const folks = () => { const n = people(); return `<div class="mn-por ml-pp"><span>Готвя за</span><button type="button" data-pp="-1"${n <= 1 ? ' disabled' : ''} aria-label="За по-малко хора">−</button><b>${n === 1 ? 'един човек' : `${['', '', 'двама', 'трима', 'четирима', 'петима', 'шестима'][n]}`}</b><button type="button" data-pp="1"${n >= 6 ? ' disabled' : ''} aria-label="За повече хора">+</button></div>`; };
+  function folksTap(e, again) {
+    const b = e.target.closest('[data-pp]'); if (!b) return false;
+    if (!b.disabled) { save('ppl', people() + Number(b.dataset.pp)); const y = document.querySelector('.sheet').scrollTop; again(); const sh = document.querySelector('.sheet'); sh.classList.remove('swap'); sh.scrollTop = y; draw(); }
+    return true;
+  }
   const SHELF = ['Плодове и зеленчуци', 'Месо, риба, яйца', 'Млечни', 'Зърнени и бобови', 'Друго'];
   const cart = () => { const c = load('cart', null); return c && c.week === week() ? c.l : []; };
   function toBuy() {
     const tot = {};
-    for (let d = todayIx(); d < 7; d++) for (const m of st.menu.days[d].map((_, i) => planned(d, i))) for (const l of m.d) { const [n, g] = grams(l); tot[n] = (tot[n] || 0) + g * (READY[n] || 1); }
+    for (let d = todayIx(); d < 7; d++) for (const m of st.menu.days[d].map((_, i) => (freeIn(d, i) ? null : planned(d, i))).filter(Boolean)) for (const l of m.d) { const [n, g] = grams(l); tot[n] = (tot[n] || 0) + g * (READY[n] || 1) * people(); }
     return tot;
   }
   const bought = () => { const l = Object.keys(toBuy()), c = cart(); return [l.filter((n) => c.includes(n)).length, l.length]; };
@@ -506,8 +545,9 @@
     const tot = toBuy(), got = cart(), by = SHELF.map(() => []);
     const kg = (n, g) => (!g ? '' : /^Яйца$/.test(n) ? Math.ceil(g / 50) + ' бр.' : g >= 1000 ? num(Math.round(g / 100) / 10) + ' кг' : Math.ceil(g / 10) * 10 + ' г');
     Object.keys(tot).sort((a, b) => a.localeCompare(b, 'bg')).forEach((n) => by[(st.menu.shelf || {})[n] ?? 4].push(n));
-    A.sheet(`<h3>Пазаруване</h3><p class="mn-k">${todayIx() === 6 ? 'За днес' : 'До неделя'} · <span id="mn-bn">${bought().join(' от ')}</span></p><div id="mn-bb">${bar(bought())}</div>${by.map((l, i) => (l.length ? `<p class="sec-title">${SHELF[i]}</p><div class="mn-tiles">${l.map((n) =>
+    A.sheet(`<h3>Пазаруване</h3><p class="mn-k">${todayIx() === 6 ? 'За днес' : 'До неделя'} · <span id="mn-bn">${bought().join(' от ')}</span></p><div id="mn-bb">${bar(bought())}</div>${folks()}${by.map((l, i) => (l.length ? `<p class="sec-title">${SHELF[i]}</p><div class="mn-tiles">${l.map((n) =>
       `<button type="button" data-buy="${esc(n)}" aria-pressed="${got.includes(n)}">${Art.art(n)}<b>${esc(n)}</b><small>${kg(n, tot[n])}${/^(Леща|Нахут|Бял боб|Черен боб)$/.test(n) ? ' сух' + (n === 'Леща' ? 'а' : '') : ''}</small><i>${ic('check')}</i></button>`).join('')}</div>` : '')).join('')}`, (e) => {
+      if (folksTap(e, openShop)) return;
       const b = e.target.closest('[data-buy]'); if (!b) return;
       const n = b.dataset.buy, l = cart(), on = !l.includes(n);
       save('cart', { week: week(), l: on ? [...l, n] : l.filter((x) => x !== n) });
@@ -525,8 +565,8 @@
     if (pg === 'me') return meHtml();
     if (!signed()) return head1(title()) + empty(0, '<button class="btn" data-mn="sign">Вход или регистрация</button>');
     if (!st) return head1(title()) + empty(0, '<p class="muted">Зареждане…</p>');
-    if (!st.a) return head1(title()) + empty(0, '<button class="btn" data-mn="ask">Попълни въпросника</button>');
-    if (st.stop.length) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя с лекар.</div></div>${st.a.labs ? labsLine() : ''}${again}`;
+    if (!st.a) return head1(title()) + empty(0, '<button class="btn" data-mn="ask">Попълнете въпросника</button>');
+    if (st.stop.length) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя от лекар.</div></div>${st.a.labs ? labsLine() : ''}${again}`;
     if (pg === 'look') return lookHtml();
     if (pg === 'tips') return tipsHtml();
     if (!st.menu) return head1('Менюто се подготвя') + seg() + empty(1) + (food() ? '' : feetHtml()) + again;
@@ -543,7 +583,7 @@
     $('menu-entry').classList.toggle('hidden', !on || isOpen());
     $('menu-home').classList.toggle('hidden', !on || !isOpen());
     const ms = has ? dayMeals(todayIx()) : [], at = has ? nowMeal(ms, eatenOf()) : -1, m = ms[at];
-    $('menu-entry').innerHTML = `${plate(m || SHOW)}<span class="mn-t"><small>${title()}${has && due() ? '' : m ? ' · сега' : ''}</small><b>${has && due() ? 'Как мина седмицата?' : m ? esc(m.n) : has ? 'Денят е изпълнен' : st && st.a && !st.stop.length ? 'Подготвя се' : 'Меню по Вашите цели'}</b></span><span class="mn-go">${ic('chev')}</span>`;
+    $('menu-entry').innerHTML = `${plate(m || SHOW)}<span class="mn-t"><small>${title()}${has && due() ? '' : m ? ' · сега' : ''}</small><b>${has && due() ? 'Как мина седмицата?' : m ? esc(m.n) : has ? 'Всичко за днес е отбелязано' : st && st.a && !st.stop.length ? 'Подготвя се' : 'Меню по Вашите цели'}</b></span><span class="mn-go">${ic('chev')}</span>`;
     if (isOpen()) $('menu-home').innerHTML = body() + (food() || pg !== 'day' ? '' : line('cal', 'xf-train', 'cal', first() ? 'Запази консултация' : 'Към часовете', ''));
     if (food() && A.tabs) A.tabs();
   }
@@ -553,16 +593,17 @@
   function onClick(e) {
     const q = (s) => e.target.closest(s);
     const go = q('[data-mn]'), d = q('[data-day]'), m = q('[data-meal]'), eat = q('[data-eat]');
-    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek, feet: openFeet, chat: openChat, photo: openPhoto, mine: A.openMe, about: A.info, move: openMove, labs: openLabs, rem: openRem })[go.dataset.mn](); return; }
-    const p = q('[data-pg]'), why = q('[data-why]'), lv = q('[data-lv]'), wh = q('[data-wh]'), q1 = q('[data-q1]');
+    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek, feet: openFeet, chat: openChat, photo: openPhoto, mine: A.openMe, about: A.info, move: openMove, labs: openLabs, rem: openRem, else: openElse })[go.dataset.mn](); return; }
+    const p = q('[data-pg]'), why = q('[data-why]'), lv = q('[data-lv]'), q1 = q('[data-q1]');
     if (p) { show(p.dataset.pg); return; }
     if (why) { const [t, f] = WHY[why.dataset.why]; note(t, f()); return; }
     if (lv) { openLevel(lv.dataset.lv); return; }
-    if (wh) { const x = life().guide.when[Number(wh.dataset.wh)]; note(x.title, `<p>${esc(x.text)}</p>`); return; }
-    const mi = q('[data-mi]'), su = q('[data-su]');
-    if (mi) { const x = life().mind[Number(mi.dataset.mi)]; note(x.t, `<p>${esc(x.x)}</p>`); return; }
+    const hd = q('[data-hd]'), su = q('[data-su]'), px = q('[data-px]');
+    if (hd) { const x = life().hard[Number(hd.dataset.hd)]; note(x.t, `<p>${esc(x.x)}</p>`); return; }
+    if (px) { save('plus', { day: A.todayYmd(), l: plus().filter((_, i) => i !== Number(px.dataset.px)) }); setEaten(eatenOf()); draw(); return; }
+    if (q('[data-so]')) { save('sos', A.todayYmd()); draw(); return; }
     if (su) { const x = life().sup[Number(su.dataset.su)]; note(x.n, `<p>${esc(x.x)}</p><p><b>${esc(x.d)}</b><br>${esc(x.t.charAt(0).toUpperCase() + x.t.slice(1))}</p><p class="small muted">Преди прием попитайте лекар или фармацевт.</p>`); return; }
-    if (q1) { const x = life().q.find((y) => y.c === q1.dataset.q1); note(x.n, `<p>Менюто дава около ${x.p}% от нужното.</p><p>${esc(x.t)}</p>`); return; }
+    if (q1) { const x = life().q.find((y) => y.c === q1.dataset.q1); note(x.n, `<p>Менюто осигурява около ${x.p}% от препоръчителното количество.</p><p>${esc(x.t)}</p>`); return; }
     const dq = q('[data-dq]');
     if (dq) { dailyTap(dq.dataset.dq, dq.dataset.v); return; }
     if (d) { day = Number(d.dataset.day) === todayIx() ? -1 : Number(d.dataset.day); draw(); return; }
@@ -584,27 +625,40 @@
     document.body.appendChild(w);
     w.querySelector('[data-ix]').focus();
   }
-  const showInfo = () => note(A.cfg().menuName || 'Моето меню', `<p>Отговаряте на няколко въпроса, специалистът съставя менюто и го изпраща тук.</p>
-    <p>Калориите са по пол, възраст, ръст, тегло и движение. Ястията — по целта, режима и храните, които избягвате.</p>
-    <p>След 7 дни отговаряте на кратък преглед. По него, по кантара, по отметките и по отговорите от деня следващото меню се настройва. С „Движение и сън“ калориите са по истинските Ви крачки. Дните с гиричка са тренировъчните Ви дни.</p>
-    <p>„Готово“ е теглото след готвене. Пазаруването е вече преизчислено за суров продукт.</p>
-    <p>Примерно меню, не лечение. При заболяване, лекарства или тежка алергия — първо с лекаря Ви.</p>
+  const showInfo = () => note(A.cfg().menuName || 'Моето меню', `<p>Попълвате въпросник, а специалистът одобрява менюто и го изпраща тук.</p>
+    <p>Калориите се изчисляват по пол, възраст, ръст, тегло и движение. Ястията се подбират според целта Ви и храните, които избягвате.</p>
+    <p>Всяка седмица има кратък преглед. Според отговорите, теглото и отметките Ви се съставя следващото меню. Дните с гиричка са тренировъчните Ви дни.</p>
+    <p>„Готово“ означава теглото след готвене. В „Пазаруване“ количествата са за суров продукт.</p>
+    <p>Менюто е примерно и не е лечение. При заболяване, прием на лекарства или тежка алергия се посъветвайте първо с лекар.</p>
     <p class="small muted">Източници: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin–St Jeor, 1990</a> · <a href="https://ncpha.government.bg" target="_blank" rel="noopener">НЦОЗА</a></p>`);
 
   /* ── one dish: the plate, what goes in it, how it is made, the others ── */
-  const things = (m) => `<div class="mn-tiles see">${m.d.map((l) => { const [n, g, x] = grams(l); return `<div>${Art.art(n)}<b>${esc(n)}</b><small>${g ? g + ' г' : ''}${READY[n] ? ' готово' : ''}${esc(x.replace(/^\s*—\s*/, ' · '))}</small></div>`; }).join('')}</div>`;
+  const things = (m, n1 = 1) => `<div class="mn-tiles see">${m.d.map((l) => { const [n, g, y] = grams(l), x = y.replace(/(\d+) яйц[еа]/, (_, c) => `${c * n1} ${c * n1 === 1 ? 'яйце' : 'яйца'}`); return `<div>${Art.art(n)}<b>${esc(n)}</b><small>${g ? g * n1 + ' г' : ''}${READY[n] ? ' готово' : ''}${esc(x.replace(/^\s*—\s*/, ' · '))}</small></div>`; }).join('')}</div>`;
   const recipe = (m) => (m.r && m.r.length ? `<p class="sec-title">Приготвяне${m.t ? ` · ${esc(m.t)} мин` : ''}</p><div class="nf-day mn-rec">${m.r.map((x, i) => `<div><i class="ico">${i + 1}</i><span>${esc(x)}</span></div>`).join('')}</div>` : '') + (m.tip ? `<div class="mn-note">${ic('spark')}<span>${esc(m.tip)}</span></div>` : '');
   const head = (m) => `<div class="mn-dish">${plate(m, 'big')}<small>${esc(m.s)}</small><h3>${esc(m.n)}</h3><div class="mn-kpi"><div><b>${thou(m.k)}</b><small>kcal</small></div>${MAC.map(([n], k) => `<div class="m${k}"><b>${Math.round(m.m[k])} г</b><small>${n}</small></div>`).join('')}</div></div>`;
   const others = (l, t) => (l.length ? `<p class="sec-title">${t}</p><div class="mn-car">${l.map(([x, j]) => `<button type="button" data-alt="${j}">${plate(x)}<b>${esc(x.n)}</b><small>${thou(x.k)} kcal</small></button>`).join('')}</div>` : '');
   function openMeal(d, i) {
     const base = st.menu.days[d][i], m = mealAt(d, i), now = m.own ? -2 : swaps()[d + '.' + i] ?? -1;
-    A.sheet(`${head(m)}${things(m)}${recipe(m)}${others([base, ...base.alt].map((x, j) => [x, j - 1]).filter(([, j]) => j !== now), 'Друго ястие')}`, (e) => {
+    if (freeIn(d, i) && !m.own) { openFree(d, i, base); return; }
+    dishSheet(d, i, base, m, now);
+  }
+  function openFree(d, i, base) {
+    const sat = d === 5, can = st.menu.days[5].some((m) => m.s === 'Обяд');
+    A.sheet(`<div class="mn-dish"><span class="xf-ic xf-goals ml-fr">${ic('gift')}</span><h3>Свободно хранене</h3><p class="muted">Хапнете каквото Ви се яде. Една порция, без да броите калориите.</p></div>${can ? `${T('Ден')}<div class="xchips">${[['sat', 'Събота'], ['sun', 'Неделя']].map(([k, t]) => `<button type="button" class="xchip" data-fd="${k}" aria-pressed="${(k === 'sat') === sat}">${t}</button>`).join('')}</div>` : ''}<button type="button" class="btn sec" data-dish>Ястие от менюто</button>`, (e) => {
+      const f = e.target.closest('[data-fd]');
+      if (f) { save('free', f.dataset.fd); A.closeSheet(); day = f.dataset.fd === 'sat' ? 5 : 6; if (day === todayIx()) day = -1; draw(); A.toast(f.dataset.fd === 'sat' ? 'Свободното хранене е в събота' : 'Свободното хранене е в неделя'); return; }
+      if (e.target.closest('[data-dish]')) dishSheet(d, i, base, mealAt(d, i), swaps()[d + '.' + i] ?? -1);
+    });
+  }
+  function dishSheet(d, i, base, m, now) {
+    A.sheet(`${head(m)}${m.quick ? '' : folks() + things(m, people()) + recipe(m)}${others([base, ...base.alt].map((x, j) => [x, j - 1]).filter(([, j]) => j !== now), 'Друго ястие')}`, (e) => {
+      if (folksTap(e, () => dishSheet(d, i, base, m, now))) return;
       const b = e.target.closest('[data-alt]');
       if (!b) return;
       const s = swaps(), j = Number(b.dataset.alt);
       if (m.own) { const o = own(); delete o[i]; save('own', { day: A.todayYmd(), l: o }); setEaten(eatenOf()); }
       if (j < 0) delete s[d + '.' + i]; else s[d + '.' + i] = j;
-      save('swap', s); draw(); openMeal(d, i);
+      save('swap', s); draw(); dishSheet(d, i, base, mealAt(d, i), j);
     });
   }
 
@@ -633,12 +687,12 @@
   const T = (t) => `<p class="mn-q">${t}</p>`;
   const askHtml = () => [
     () => `${T('Пол')}${chips('sex', [['F', 'Жена'], ['M', 'Мъж']])}<div class="mn-3">${field('by', 'Година на раждане', 'inputmode="numeric" maxlength="4" placeholder="1985"')}${field('h', 'Ръст, см', 'inputmode="numeric" maxlength="3" placeholder="170"')}${field('w', 'Тегло, кг', 'inputmode="decimal" maxlength="5" placeholder="70"')}</div>${st && st.trainers && st.trainers.length ? `<label class="f">Треньор<select data-f="coach"><option value="">Без треньор</option>${st.trainers.map((t) => `<option value="${esc(t.id)}"${q.coach === t.id ? ' selected' : ''}>${esc(t.n + (t.p ? ' · ' + t.p : ''))}</option>`).join('')}</select></label>` : ''}`,
-    () => `${T('Цел')}${pics('goal', GOAL)}${q.goal === 'loss' ? field('tw', 'Желано тегло, кг (по желание)', 'inputmode="decimal" maxlength="5"') : ''}${T('През деня')}${pics('move', MOVE)}${T('Тренировки седмично')}${chips('sport', SPORT)}`,
+    () => `${T('Цел')}${pics('goal', GOAL)}${q.goal === 'loss' ? field('tw', 'Желано тегло, кг (по желание)', 'inputmode="decimal" maxlength="5"') : ''}${T('Движение през деня')}${pics('move', MOVE)}${T('Тренировки седмично')}${chips('sport', SPORT)}`,
     () => `${T('Закусвате ли?')}${chips('breakfast', [['true', 'Да'], ['false', 'Не']])}${T('Хранения на ден')}${chips('meals', places(q.breakfast))}${T('Режим')}${pics('diet', DIET)}`,
     () => `${T('Непоносимост или алергия')}${chips('intol', INTOL, true)}${field('avoid', 'Други храни, които не ядете', 'maxlength="200" placeholder="напр. гъби, черен дроб"')}${field('loves', 'Любими храни (по желание)', 'maxlength="200"')}`,
-    () => `${T('Сън на нощ')}${chips('sleep', SLEEP)}${T('Будите ли се през нощта?')}${chips('wake', [['true', 'Да'], ['false', 'Не']])}${T('Напрежение')}${chips('stress', STRESS)}${T('Вода на ден')}${chips('water', WATER)}`,
-    () => `<p class="muted mn-sm">Отбележете само каквото се отнася за Вас.</p>${T('Често Ви се яде')}${chips('want', WANT, true)}${T('Какво отключва желанието за храна?')}${chips('trig', TRIG, true)}${T('Познато ли Ви е?')}${chips('hab', HAB, true)}`,
-    () => `${T('Имате ли някое от тези?')}${chips('cond', COND, true)}${field('meds', 'Лекарства, които приемате', 'maxlength="200" placeholder="празно, ако не приемате"')}${field('note', 'Друго, което да знаем (по желание)', 'maxlength="300"')}
+    () => `${T('Колко спите?')}${chips('sleep', SLEEP)}${T('Будите ли се през нощта?')}${chips('wake', [['true', 'Да'], ['false', 'Не']])}${T('Напрежение в ежедневието')}${chips('stress', STRESS)}${T('Колко вода пиете на ден?')}${chips('water', WATER)}`,
+    () => `<p class="muted mn-sm">Отбележете само каквото важи за Вас.</p>${T('Какво Ви се яде най-често?')}${chips('want', WANT, true)}${T('Кога Ви се яде, без да сте гладни?')}${chips('trig', TRIG, true)}${T('Кое важи за Вас?')}${chips('hab', HAB, true)}`,
+    () => `${T('Имате ли някое от тези състояния?')}${chips('cond', COND, true)}${field('meds', 'Лекарства, които приемате', 'maxlength="200" placeholder="Оставете празно, ако не приемате"')}${field('note', 'Нещо друго, което е важно да знаем (по желание)', 'maxlength="300"')}
       <label class="tick"><input type="checkbox" id="mn-ok" ${agree ? 'checked' : ''}><span>Съгласен съм ${esc(A.cfg().brand.name)}${coached() ? ' и треньорът ми' : ''} да ${coached() ? 'ползват' : 'ползва'} тези отговори, включително за здравето ми, за менюто.</span></label>`,
   ][step]();
   const AGREE = () => (q.sex === 'F' ? 'Съгласна' : 'Съгласен');
@@ -690,7 +744,7 @@
     const r = await A.api('POST', 'menu/intake', { ...who(), ...(f ? { health: f } : {}), consent: true, a: q, ...(st && st.trainers && st.trainers.length ? { trainer: q.coach || '' } : {}) }).catch(() => null);
     A.unbusy(b);
     if (r && r.status === 400 && r.d && r.d.error === 'trainer') { await refresh(true); q.coach = ''; step = 0; drawAsk(); $('mn-err').textContent = 'Този треньор вече не е в списъка. Изберете друг.'; return; }
-    if (!r || r.status !== 200) { $('mn-err').textContent = r && r.status === 401 ? 'Влезте отново в профила си и опитайте пак.' : 'Няма връзка. Отговорите са запазени на телефона — опитайте отново.'; return; }
+    if (!r || r.status !== 200) { $('mn-err').textContent = r && r.status === 401 ? 'Влезте отново в профила си и опитайте пак.' : 'Няма връзка. Отговорите са запазени на телефона. Опитайте отново.'; return; }
     const keep = Boolean(st && st.menu && r.d.menuAt);   // something new that is not eaten: the menu the client had is taken back
     st = { ...(st || { who: A.me().phone }), ...(keep ? {} : { menu: null, menuAt: 0, known: Math.max(st ? known() : 0, A.menuAt()) }), at: r.d.at, a: r.d.a, stop: r.d.stop, trainer: r.d.trainer || '', got: Date.now() };
     delete st.life;   // „Анализ“ and „Съвети“ are made again from the new answers
@@ -707,14 +761,16 @@
   }
 
   /* ── the week: three short steps; what the scale, the booked hours and the ticks already say is not asked ── */
-  const HARD = [['none', 'Нищо'], ['time', 'Готвенето отнема време'], ['big', 'Порциите са големи'], ['same', 'Еднообразно е'], ['gut', 'Тежест или подуване']];
+  const HARD = [['none', 'Нищо'], ['time', 'Готвенето отнема време'], ['big', 'Големи порции'], ['same', 'Еднообразни ястия'], ['gut', 'Тежест или подуване']];
   const ADH = [['all', 'Почти всички'], ['most', 'Повечето'], ['half', 'Около половината'], ['few', 'Малко']];
   const OFTEN = [['1', 'Рядко'], ['2', 'Понякога'], ['3', 'Често']], POWER = [['1', 'Добра'], ['2', 'Средна'], ['3', 'Ниска']], WORK = [['0', 'Нито една'], ['1', '1'], ['2', '2'], ['3', '3 и повече']];
   let wk = null;   // what is known: { w, t, was, count, eaten }
   /* how much of the week was eaten, by the ticks */
   function ticked() {
     const from = A.zonedParts ? A.zonedParts(weekIn(st.menu, st.menuAt).at, A.tz()).ymd : '', l = Object.entries(load('log', {})).filter(([d, [n, , all]]) => d >= from && d !== A.todayYmd() && (n || all)).slice(-7).map((x) => x[1]);
-    return { days: l.length, pct: Math.round((100 * sum(l, (x) => x[0])) / (sum(l, (x) => x[1]) || 1)) };
+    /* what was eaten besides counts against the week by its size: food as big as a meal takes one meal away; a bite does not */
+    const one = sum(st.menu.days.flat(), (m) => m.k) / st.menu.days.flat().length, kept = sum(l, (x) => Math.max(0, x[0] - ((x[3] || 0) > 100 ? x[3] / one : 0)));
+    return { days: l.length, pct: Math.round((100 * kept) / (sum(l, (x) => x[1]) || 1)), out: l.length ? Math.round(sum(l, (x) => x[3] || 0) / l.length / 10) * 10 : 0 };
   }
   async function openWeek(e) {
     const b = document.querySelector('[data-mn=week]');
@@ -733,8 +789,8 @@
       ${['loss', 'muscle'].includes(st.a.goal) ? field('waist', 'Талия, см (по желание)', 'inputmode="decimal" maxlength="5"') : ''}
       ${wk.count ? `<div class="mn-known"><span class="xf-ic xf-train">${BELL}</span><b>${wk.count}</b><span>${wk.count === 1 ? 'тренировка' : 'тренировки'} в студиото</span></div>` : st.a.goal === 'muscle' ? T('Силови тренировки тази седмица') + chips('work', WORK) : ''}`,
     () => `${knows() ? `<div class="mn-known"><span class="xf-ic">${ic('check')}</span><b>${wk.eaten.pct}%</b><span>от храненията по менюто</span></div>` : T('Колко от храненията бяха по менюто?') + chips('adh', ADH)}
-      ${T('Глад между храненията')}${chips('hunger', OFTEN)}${wk.felt ? '' : T('Енергия през деня') + chips('energy', POWER)}`,
-    () => `${T('Кое беше най-трудно?')}${pics('hard', HARD)}${field('drop', 'Какво да отпадне от менюто? (по желание)', 'maxlength="80" placeholder="напр. тиквички"')}${field('note', 'Друго, което да знаем (по желание)', 'maxlength="300"')}
+      ${T('Колко често огладнявахте между храненията?')}${chips('hunger', OFTEN)}${wk.felt ? '' : T('Каква беше енергията Ви?') + chips('energy', POWER)}`,
+    () => `${T('Кое беше най-трудно?')}${pics('hard', HARD)}${field('drop', 'Продукт, който да отпадне (по желание)', 'maxlength="80" placeholder="напр. тиквички"')}${field('note', 'Нещо друго, което е важно да знаем (по желание)', 'maxlength="300"')}
       <button type="button" class="mn-lnk" data-q="health">${ic('heart')}Нова алергия, заболяване или лекарство</button>`,
   ][step]();
   const WEEK = ['Тяло', 'Как мина седмицата?', 'Следващата седмица'];
@@ -765,20 +821,20 @@
     const r = await A.api('POST', 'menu/week', { ...who(), a: { ...q, eaten: wk.eaten }, swaps: swaps(), daily: daily(), ...(wk.feet ? { health: wk.feet } : {}) }).catch(() => null);
     A.unbusy(b);
     if (!r || r.status !== 200) {
-      if (r && r.status === 409) { A.closeSheet(); refresh(true); A.toast('Менюто междувременно е променено.'); return; }
-      $('mn-err').textContent = r && r.status === 422 ? 'Новото меню не се събра. Опитайте без продукта, който да отпадне.' : r && r.status === 401 ? 'Влезте отново в профила си и опитайте пак.' : 'Няма връзка. Опитайте отново.'; return;
+      if (r && r.status === 409) { A.closeSheet(); refresh(true); A.toast('Менюто вече е обновено.'); return; }
+      $('mn-err').textContent = r && r.status === 422 ? 'Менюто не може да се състави без този продукт. Изтрийте го и опитайте отново.' : r && r.status === 401 ? 'Влезте отново в профила си и опитайте пак.' : 'Няма връзка. Опитайте отново.'; return;
     }
     const v = r.d.rev;
     if (r.d.next) { st.next = true; save('state', st); }
     await refresh(true); draw();
-    if (v) A.sheet(`<div class="mn-dish mn-done"><span class="mn-okb">${ic('check')}</span><h3>${esc(v.h)}</h3><p>${esc(v.t)}</p>${v.c.length ? `<span class="mn-tags">${v.c.map((x) => `<em>${esc(x)}</em>`).join('')}</span>` : ''}</div>${r.d.next ? '<p class="muted mn-ctr">Ще получите известие, когато менюто е готово.</p>' : ''}<button class="btn" data-go>${r.d.next ? 'Готово' : 'Виж менюто'}</button>`, (x) => { if (x.target.closest('[data-go]')) { A.closeSheet(); window.scrollTo(0, 0); } });
+    if (v) A.sheet(`<div class="mn-dish mn-done"><span class="mn-okb">${ic('check')}</span><h3>${esc(v.h)}</h3><p>${esc(v.t)}</p>${v.c.length ? `<span class="mn-tags">${v.c.map((x) => `<em>${esc(x)}</em>`).join('')}</span>` : ''}</div>${r.d.next ? '<p class="muted mn-ctr">Ще получите известие, когато менюто е готово.</p>' : ''}<button class="btn" data-go>${r.d.next ? 'Готово' : 'Вижте менюто'}</button>`, (x) => { if (x.target.closest('[data-go]')) { A.closeSheet(); window.scrollTo(0, 0); } });
     else A.closeSheet();
   }
   /* the phone's own reminder, seven days after the menu began (studio.html sets it with the others) */
   function reminder(now) {
     if (!st || !st.menu || st.next || st.stop.length || !signed() || st.who !== A.me().phone || A.cfg().menu === 'off') return null;
     const at = A.zonedMs(A.zonedParts(weekIn(st.menu, st.menuAt).at + 7 * 864e5, A.tz()).ymd, '10:00', A.tz());
-    return at > now + 30e3 ? { at, title: 'Как мина седмицата?', body: 'Кратък преглед и ново меню за следващата.' } : null;
+    return at > now + 30e3 ? { at, title: 'Как мина седмицата?', body: 'Отговорете на няколко въпроса за новото меню.' } : null;
   }
 
   /* ── the specialist: admin → Клиенти → Менюта ── */
@@ -805,10 +861,12 @@
     const mine = adm.list.filter((m) => { const t = coachOf(m.trainer); return !f || (f === '-' ? !m.trainer : f[0] === 'p' ? t && t.place === f.slice(1) : m.trainer === f.slice(1)); });
     const opt = (v, t) => `<option value="${esc(v)}"${f === v ? ' selected' : ''}>${esc(t)}</option>`;
     const of = (k) => mine.filter((m) => status(m)[0] === k), list = adm.kind ? of(adm.kind) : ['warn', 'ok', 'bad'].flatMap(of);
+    const now1 = list.filter((m) => (m.need || []).length), rest = list.filter((m) => !(m.need || []).length);
+    const row = (m) => { const [c, t] = status(m), why = (m.need || []).join(' · '); return `<button type="button" class="xfood mn-line mn-adm ${c}" data-mc="${esc(m.phone)}">${face(m.name)}<span><b>${esc(m.name || m.phone)}</b><small${why ? ' class="ml-nd"' : ''}>${esc(why || [name(GOAL, m.goal), coachOf(m.trainer) ? coachOf(m.trainer).name : ''].filter(Boolean).join(' · '))}</small></span><em class="mn-st">${esc(t)}</em></button>`; };
     adm.box.innerHTML = `<div class="mn-3k">${[['warn', 'За изпращане'], ['ok', 'Изпратени'], ['bad', 'Към лекар']].map(([k, t]) => `<button type="button" class="${k}" data-kind="${k}" aria-pressed="${adm.kind === k}"><b>${of(k).length}</b><small>${t}</small></button>`).join('')}</div>
       ${adm.names.length ? `<label class="f mn-flt"><select id="ma-f" aria-label="Покажи">${opt('', 'Всички клиенти')}${places.length ? `<optgroup label="Студио">${places.map((p) => opt('p' + p, p)).join('')}</optgroup>` : ''}<optgroup label="Треньор">${adm.names.map((t) => opt('t' + t.id, t.name)).join('')}${opt('-', 'Без треньор')}</optgroup></select></label>` : ''}
-      ${list.length ? list.map((m) => { const [c, t] = status(m); return `<button type="button" class="xfood mn-line mn-adm ${c}" data-mc="${esc(m.phone)}">${face(m.name)}<span><b>${esc(m.name || m.phone)}</b><small>${esc([name(GOAL, m.goal), coachOf(m.trainer) ? coachOf(m.trainer).name : ''].filter(Boolean).join(' · '))}</small></span><em class="mn-st">${esc(t)}</em></button>`; }).join('')
-      : `<div class="mn-none">${plate(SHOW, 'big')}<p>${adm.list.length ? 'Няма клиенти тук.' : 'Клиентите се появяват, щом попълнят въпросника.'}</p></div>`}`;
+      ${list.length ? (now1.length ? `<p class="sec-title">Имат нужда от внимание</p>${now1.map(row).join('')}${rest.length ? '<p class="sec-title">Останалите</p>' : ''}` : '') + rest.map(row).join('')
+      : `<div class="mn-none">${plate(SHOW, 'big')}<p>${adm.list.length ? 'Няма клиенти тук.' : 'Клиентите се появяват тук, след като попълнят въпросника.'}</p></div>`}`;
     if ($('ma-f')) $('ma-f').onchange = (e) => { adm.show = e.target.value; admListDraw(); };
   }
   const split = (t) => String(t || '').split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
@@ -823,33 +881,33 @@
     const odd = [...(moved ? [pill(ic('scale'), `ново тегло ${num(last.w)} кг`, true)] : []), ...(d && d.goal ? [pill(ic('scale'), d.goal === 'keep' ? 'желаното тегло е достигнато' : 'без промяна на теглото', true)] : []),
       ...(d && d.more ? [pill(ic('plate'), `${d.more} хранения вместо ${o.meals || a.meals}${d.breakfast ? ', със закуска' : ''}`, d.more > Number(o.meals || a.meals) || d.breakfast)] : []), ...((d && d.unread) || []).map((x) => pill(ic('info'), `проверете: ${x}`, true))];
     const pillsAdd = [];
-    const look = c.cautions.length ? 'Има важно за лекарствата' : a.note ? 'Има бележка от клиента' : odd.some((x) => x.includes('class="warn"')) ? 'Обърнете внимание' : '';
-    const pills = [...odd, pill(ic('scale'), `${num(w)} кг${scaled || o.w ? '' : ' по думи'}`), ...(a.diet !== 'omni' ? [pill(Art.art('Спанак'), name(DIET, a.diet))] : []), ...no.map(([x, t]) => pill(`<i class="no">${Art.art(x)}</i>`, t)),
+    const look = c.cautions.length ? 'Важно за лекарствата' : a.note ? 'Има бележка от клиента' : odd.some((x) => x.includes('class="warn"')) ? 'Има нещо за проверка' : '';
+    const pills = [...odd, pill(ic('scale'), `${num(w)} кг${scaled || o.w ? '' : ' по въпросника'}`), ...(a.diet !== 'omni' ? [pill(Art.art('Спанак'), name(DIET, a.diet))] : []), ...no.map(([x, t]) => pill(`<i class="no">${Art.art(x)}</i>`, t)),
       ...a.cond.map((x) => pill(ic('heart'), name(COND, x), true)), ...split(a.meds).map((x) => pill(ic('pill'), x, true)), ...(a.note ? [pill(ic('chat'), a.note.length > 60 ? a.note.slice(0, 58) + '…' : a.note, true)] : [])].join('');
     const top = `<div class="mn-top"><button type="button" class="ibtn mn-back" data-ma="list" aria-label="Всички">${ic('chev')}</button>${face(c.name)}<div><b>${esc(c.name || c.phone)}</b><small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г.${coach ? ` · ${esc(coach.name)}` : ''}</small></div></div>`;
     if (!(c.weeks || []).length) pillsAdd.push(...feetSaid(a.ph).filter(Boolean).map((t) => pill(ic('steps'), t)));
     if ((c.bad || []).length) pillsAdd.push(pill(ic('chat'), 'докладван отговор на съветника', true));
     const known = `<button type="button" class="mn-chk${look ? ' warn' : ''}" data-ma="ans"><b>${ic(look ? 'info' : 'shield')}${look || 'Съобразено в менюто'}${ic('chev')}</b><span>${pills}${pillsAdd.join('')}</span></button>`;
     if (c.stop.length || !d) {
-      adm.box.innerHTML = `${top}${c.stop.length ? `<div class="policy">${ic('heart')}<div><b>Насочете към лекар</b><br>При ${esc(c.stop.join(', '))} меню не се съставя.</div></div>` : `<div class="policy">${ic('info')}<div>С тези ограничения менюто не се събира. Махнете някое от тях.</div></div><button class="btn" data-ma="set">Нагласи</button>`}${known}${hoursRow(c)}`;
+      adm.box.innerHTML = `${top}${c.stop.length ? `<div class="policy">${ic('heart')}<div><b>Насочете към лекар</b><br>При ${esc(c.stop.join(', '))} меню не се съставя.</div></div>` : `<div class="policy">${ic('info')}<div>С тези ограничения меню не може да се състави. Махнете някое от тях.</div></div><button class="btn" data-ma="set">Настройки</button>`}${known}${hoursRow(c)}`;
       return;
     }
     const sent = ready(c) && adm.note === c.note;
     adm.box.innerHTML = `${top}${weekCard(c)}${look ? known : ''}${strip(adm.day, 'data-md', -1, null, d.train)}<div class="card mn-card">${hero(d.days[adm.day], null)}</div>
-      <div class="mn-list">${d.days[adm.day].map((m, i) => meal(m, `data-mm="${i}"`, { end: `<span class="mn-go">${ic('pen')}</span>` })).join('')}</div>
+      <div class="mn-list">${d.days[adm.day].map((m, i) => meal(m, `data-mm="${i}"`, { tag: d.free === `${adm.day}.${i}` ? 'свободно хранене' : '', end: `<span class="mn-go">${ic('pen')}</span>` })).join('')}</div>
       ${look ? '' : known}
-      ${(c.sups || []).length ? `<button type="button" class="xfood mn-line" data-ma="sups"><span class="xf-ic mn-vio">${ic('pill')}</span><span><b>Добавки</b><small>${esc(c.sups.filter((x) => !(o.nosup || []).includes(x.k)).map((x) => x.n).join(', ') || 'Няма')}</small></span>${ic('chev')}</button>` : ''}${hoursRow(c)}<div class="mn-nav"><button class="btn sec" data-ma="set">${ic('gear')}Нагласи</button><button class="btn sec" data-ma="other">${ic('swap')}Друго меню</button></div>
+      ${(c.sups || []).length ? `<button type="button" class="xfood mn-line" data-ma="sups"><span class="xf-ic mn-vio">${ic('pill')}</span><span><b>Добавки</b><small>${esc(c.sups.filter((x) => !(o.nosup || []).includes(x.k)).map((x) => x.n).join(', ') || 'Няма')}</small></span>${ic('chev')}</button>` : ''}${hoursRow(c)}<div class="mn-nav"><button class="btn sec" data-ma="set">${ic('gear')}Настройки</button><button class="btn sec" data-ma="other">${ic('swap')}Друго меню</button></div>
       <div class="mn-send${adm.trainer ? ' low' : ''}"><button type="button" class="mn-nt${adm.note ? ' on' : ''}" data-ma="note" aria-label="Бележка към клиента">${ic('chat')}</button>${sent ? `<span class="mn-ok">${ic('check')}${c.seenAt ? 'Видяно' : 'Изпратено'} · ${date(c.menuAt)}</span>` : '<button class="btn" data-ma="send">Одобри и изпрати</button>'}</div>`;
   }
   /* the last review: three numbers and what it changed; a tap → all the weeks */
-  const FEEL = { hunger: ['', 'рядко гладува', 'понякога гладува', 'често гладува'], energy: ['', 'добра енергия', 'средна енергия', 'ниска енергия'] };
+  const FEEL = { hunger: ['', 'рядко огладнява', 'понякога огладнява', 'често огладнява'], energy: ['', 'добра енергия', 'средна енергия', 'ниска енергия'] };
   const feetSaid = (p) => (p ? [p.steps ? `${thou(p.steps)} крачки на ден` : '', p.sleep ? `${num(p.sleep)} ч сън` : '', p.tired ? 'пулсът показва умора' : ''] : []);
   const said = (x) => [FEEL.hunger[x.hunger], FEEL.energy[x.energy], x.hard !== 'none' ? name(HARD, x.hard).toLowerCase() : '', ...feetSaid(x.ph)].filter(Boolean);
   const nums = (x) => `<div class="mn-3k wk"><div><b>${x.chg == null ? (x.w ? num(x.w) : '–') : delta(x.chg)}</b><small>${x.chg == null ? 'кг' : 'кг за седмица'}</small></div><div><b>${x.adh == null ? '–' : x.adh + '%'}</b><small>по менюто</small></div><div><b>${x.d ? (x.d > 0 ? '+' : '−') + Math.abs(x.d) : '0'}</b><small>kcal</small></div></div>`;
   function weekCard(c) {
     const x = (c.weeks || [])[(c.weeks || []).length - 1];
     if (!x) return '';
-    return `<button type="button" class="mn-chk mn-wk" data-ma="weeks"><b>${ic('spark')}Седмица ${x.n}${ic('chev')}</b>${nums(x)}<span>${[...said(x), ...(x.trained ? [`${x.trained} ${x.trained === 1 ? 'тренировка' : 'тренировки'}`] : [])].map((t) => `<span>${esc(t)}</span>`).join('')}${x.note ? `<span class="warn">${ic('chat')}${esc(x.note)}</span>` : ''}</span></button>`;
+    return `<button type="button" class="mn-chk mn-wk" data-ma="weeks"><b>${ic('spark')}Седмица ${x.n}${ic('chev')}</b>${nums(x)}<span>${[...said(x), ...(x.trained ? [`${x.trained} ${x.trained === 1 ? 'тренировка' : 'тренировки'}`] : []), ...(x.out ? [`~${thou(x.out)} kcal на ден извън менюто`] : [])].map((t) => `<span>${esc(t)}</span>`).join('')}${x.note ? `<span class="warn">${ic('chat')}${esc(x.note)}</span>` : ''}</span></button>`;
   }
   function admWeeks() {
     A.sheet(`<h3>Седмиците</h3>${[...adm.cur.weeks].reverse().map((x) => `<p class="sec-title">Седмица ${x.n} · ${date(x.at)}</p>${nums(x)}<p class="mn-why">${esc(x.why)}</p>${x.c.length ? `<span class="mn-tags">${x.c.map((t) => `<em>${esc(t)}</em>`).join('')}</span>` : ''}${x.note ? `<div class="mn-note">${ic('chat')}<span>${esc(x.note)}</span></div>` : ''}`).join('')}`);
@@ -877,21 +935,23 @@
     const c = adm.cur, d = c.draft, o = c.opts || {}, a = c.a, r50 = (x) => Math.round(x / 50) * 50, out = new Set(split(o.exclude));
     const K = d ? [['less', 'По-малко', Math.max(d.lo, r50(d.auto * 0.9))], ['rec', 'Препоръчано', d.auto], ['more', 'Повече', Math.min(d.hi, r50(d.auto * 1.1))]].filter(([k, , v]) => k === 'rec' || Math.abs(v - d.auto) >= 50) : [];
     const k0 = !d ? 'rec' : o.kcal ? (K.find((x) => x[2] === d.kcal) || [''])[0] : o.level || 'rec';
-    let k = k0, meals = o.meals || a.meals;
+    let k = k0, meals = o.meals || a.meals, nofree = Boolean(o.nofree);
     const n = {};
     if (d) for (const m of d.days.flat()) for (const l of m.d) { const x = grams(l)[0]; if (Art.kind(x) !== 'oil') n[x] = (n[x] || 0) + 1; }
     const list = [...new Set([...out, ...Object.keys(n).sort((x, y) => n[y] - n[x]).slice(0, 12)])];
-    A.sheet(`<h3>Нагласи<button type="button" class="ibtn" data-i aria-label="Подробно">${ic('info')}</button></h3>
+    A.sheet(`<h3>Настройки<button type="button" class="ibtn" data-i aria-label="Подробно">${ic('info')}</button></h3>
       ${K.length ? `<p class="sec-title">Калории на ден</p><div class="mn-3k pick">${K.map(([x, t, v]) => `<button type="button" data-kc="${x}" aria-pressed="${x === k}"><b>${thou(v)}</b><small>${t}</small></button>`).join('')}</div>` : ''}
       <p class="sec-title">Хранения</p><div class="seg">${places(a.breakfast).map(([v]) => `<button type="button" data-ml="${v}" aria-pressed="${v === meals}">${v}</button>`).join('')}</div>
-      <p class="sec-title">Махни продукт</p><div class="mn-tiles out">${list.map((x) => `<button type="button" data-ex="${esc(x)}" aria-pressed="${out.has(x)}">${Art.art(x)}<b>${esc(x)}</b><i>${ic('x')}</i></button>`).join('')}</div>
+      <p class="sec-title">Без тези продукти</p><div class="mn-tiles out">${list.map((x) => `<button type="button" data-ex="${esc(x)}" aria-pressed="${out.has(x)}">${Art.art(x)}<b>${esc(x)}</b><i>${ic('x')}</i></button>`).join('')}</div>
       <label class="f"><input id="ma-x" maxlength="80" placeholder="Друг продукт" aria-label="Друг продукт"></label>
       <p class="sec-title">Тегло</p><div class="mn-wt"><label class="f"><input id="ma-w" inputmode="decimal" maxlength="5" value="${num(o.w || a.w)}" aria-label="Тегло, кг"></label><span>кг</span><button type="button" class="btn sec" data-sc>${ic('scale')}От кантара</button></div>
+      ${d && d.freeOk ? `<button type="button" class="xfood mn-line ml-sw" data-nf role="switch" aria-checked="${!o.nofree}"><span class="xf-ic xf-goals">${ic('gift')}</span><span><b>Свободно хранене</b><small>Веднъж седмично, в събота или неделя</small></span><i></i></button>` : ''}
       ${adm.names.length ? `<p class="sec-title">Треньор</p><label class="f"><select id="ma-t" aria-label="Треньор"><option value="">Без треньор</option>${adm.names.map((t) => `<option value="${esc(t.id)}"${t.id === c.trainer ? ' selected' : ''}>${esc(t.name + (t.place ? ' · ' + t.place : ''))}</option>`).join('')}</select></label>` : ''}
       <button class="btn" data-go>Готово</button>`, async (e) => {
       const q1 = (s) => e.target.closest(s), on = (s, b) => document.querySelectorAll(`.sheet ${s}`).forEach((x) => x.setAttribute('aria-pressed', x === b));
       const kc = q1('[data-kc]'), ml = q1('[data-ml]'), ex = q1('[data-ex]'), sc = q1('[data-sc]'), go = q1('[data-go]');
-      if (q1('[data-i]')) note('Калории и тегло', `<p>„Препоръчано“ се смята от теглото, ръста, възрастта, движението и целта.${d ? ` Безопасни граници: ${thou(d.lo)}–${thou(d.hi)} kcal.` : ''}</p>${d && d.more ? `<p>${d.more > Number(meals) ? `Тук има ${d.more} хранения: калориите не се събират в по-малко${d.breakfast ? ', затова има и закуска' : ''}.` : `Тук има ${d.more} хранения: при рефлукс късната закуска отпада.`}</p>` : ''}`);
+      if (q1('[data-i]')) note('Калории и тегло', `<p>„Препоръчано“ се смята от теглото, ръста, възрастта, движението и целта.${d ? ` Безопасни граници: ${thou(d.lo)}–${thou(d.hi)} kcal.` : ''}</p>${d && d.more ? `<p>${d.more > Number(meals) ? `Тук има ${d.more} хранения: при по-малко порциите стават твърде големи${d.breakfast ? ', затова има и закуска' : ''}.` : `Тук има ${d.more} хранения: при рефлукс късната закуска отпада.`}</p>` : ''}`);
+      const nf = q1('[data-nf]'); if (nf) { nofree = !nofree; nf.setAttribute('aria-checked', !nofree); }
       if (kc) { k = kc.dataset.kc; on('[data-kc]', kc); }
       if (ml) { meals = ml.dataset.ml; on('[data-ml]', ml); }
       if (ex) { const x = ex.dataset.ex; if (out.has(x)) out.delete(x); else out.add(x); ex.setAttribute('aria-pressed', out.has(x)); }
@@ -899,10 +959,10 @@
       if (!go) return;
       const w = Number($('ma-w').value.replace(',', '.')) || 0, t = $('ma-t') ? $('ma-t').value : c.trainer, exclude = [...out, ...split($('ma-x').value)].join(', ');
       if (t !== c.trainer && !(await admDo(go, 'admin/menu-trainer', { trainer: t }))) return;
-      const same = d && k === k0 && meals === (o.meals || a.meals) && exclude === split(o.exclude).join(', ') && w === (o.w || a.w);
+      const same = d && k === k0 && meals === (o.meals || a.meals) && exclude === split(o.exclude).join(', ') && w === (o.w || a.w) && nofree === Boolean(o.nofree);
       if (same) { A.closeSheet(); return; }
       if (!lose()) return;
-      if (await admDo(go, 'admin/menu-make', { w, meals, exclude, ...(k ? { level: k } : {}) })) A.closeSheet();
+      if (await admDo(go, 'admin/menu-make', { w, meals, exclude, nofree, ...(k ? { level: k } : {}) })) A.closeSheet();
     });
   }
   const lose = () => !(adm.cur.opts || {}).hand || confirm('Ръчните промени по ястията ще се изгубят. Да продължа ли?');
@@ -924,12 +984,12 @@
     if (r.status === 409 && r.d.error === 'stale') {   // the other person was first: what is there now
       const x = await adm.api('GET', 'admin/menu?phone=' + encodeURIComponent(at.phone));
       if (x.status === 200) { A.closeSheet(); adm.cur = x.d; admDraw(); }
-      A.toast('Менюто вече е променено. Това е последното.'); return false;
+      A.toast('Менюто вече е променено. Показана е последната версия.'); return false;
     }
     if (r.status === 404) { A.closeSheet(); admList(); A.toast('Клиентът вече не е във Вашата група.'); return false; }
-    if (r.status === 409 && (r.d.error === 'changed' || r.d.error === 'stop')) { A.closeSheet(); A.toast(r.d.error === 'stop' ? 'Клиентът отбеляза нещо, при което меню не се съставя.' : 'Има нови отговори. Менюто е съставено наново.'); await admOpen(at.phone); return false; }
+    if (r.status === 409 && (r.d.error === 'changed' || r.d.error === 'stop')) { A.closeSheet(); A.toast(r.d.error === 'stop' ? 'Клиентът отбеляза състояние, при което меню не се съставя.' : 'Има нови отговори. Менюто е съставено наново.'); await admOpen(at.phone); return false; }
     if (r.status === 409 && r.d.error === 'range') { A.toast(`Денят трябва да остане между ${thou(r.d.lo)} и ${thou(r.d.hi)} kcal.`); return false; }
-    if (r.status !== 200) { A.toast(r.status === 422 ? 'Менюто не се събира — махнете част от ограниченията.' : 'Не успя. Опитайте отново.'); return false; }
+    if (r.status !== 200) { A.toast(r.status === 422 ? 'Меню не може да се състави. Махнете част от ограниченията.' : 'Не се получи. Опитайте отново.'); return false; }
     adm.cur = r.d; admDraw();
     if (say) A.toast(say(r.d));
     return true;
@@ -938,7 +998,7 @@
     adm.box.innerHTML = `<div class="mn-none">${plate(SHOW, 'big wait')}<p>Съставяне на менюто…</p></div>`;   // made by itself from the answers and the scale
     const r = await adm.api('GET', 'admin/menu?phone=' + encodeURIComponent(phone)).catch(() => ({ status: 0 }));
     if (!adm || !adm.box.isConnected) return;
-    if (r.status !== 200) { A.toast('Не успя. Опитайте отново.'); admList(); return; }
+    if (r.status !== 200) { A.toast('Не се получи. Опитайте отново.'); admList(); return; }
     adm.cur = r.d; adm.day = 0; adm.note = r.d.note || ''; admDraw(); const s = adm.box.closest('.adm'); if (s) s.scrollTop = 0;
   }
   async function admClick(e) {
@@ -967,7 +1027,7 @@
   function admMeal(i) {
     const at = adm.cur, x = at.draft.days[adm.day][i], p = x.p || 100;
     A.sheet(`${head(x)}<div class="mn-por"><span>Порция</span><button type="button" data-p="${p - 10}"${p <= 50 ? ' disabled' : ''} aria-label="По-малко">−</button><b>${p}%</b><button type="button" data-p="${p + 10}"${p >= 150 ? ' disabled' : ''} aria-label="Повече">+</button></div>
-      ${others(x.alt.map((y, j) => [y, j]), 'Смени с')}<button type="button" class="btn sec" data-find>${ic('search')}Търси друго</button><p class="sec-title">Продукти</p>${things(x)}${recipe(x)}`, async (e) => {
+      ${others(x.alt.map((y, j) => [y, j]), 'Друго ястие')}<button type="button" class="btn sec" data-find>${ic('search')}Всички ястия</button><p class="sec-title">Продукти</p>${things(x)}${recipe(x)}`, async (e) => {
       const b = e.target.closest('[data-alt]'), s = e.target.closest('[data-p]'), f = e.target.closest('[data-find]');
       if (b && (await admDo(null, 'admin/menu-swap', { day: adm.day, i, alt: Number(b.dataset.alt) }))) A.closeSheet();
       if (s && !s.disabled) { document.querySelectorAll('.sheet [data-p]').forEach((y) => { y.disabled = true; }); await admDo(null, 'admin/menu-portion', { day: adm.day, i, p: Number(s.dataset.p) }); if (adm && adm.cur && document.querySelector('.sheet .mn-por')) { const sh = document.querySelector('.sheet'), y = sh.scrollTop; admMeal(i); sh.classList.remove('swap'); sh.scrollTop = y; } }
@@ -980,11 +1040,11 @@
     const r = await adm.api('POST', 'admin/menu-dishes', { phone: at.phone, v: at.draftAt, day: adm.day, i }).catch(() => ({ status: 0 }));
     A.unbusy(b);
     if (!adm || adm.cur !== at) return;
-    if (r.status === 409) { A.closeSheet(); A.toast('Менюто вече е променено. Това е последното.'); admOpen(at.phone); return; }
-    if (r.status !== 200) { A.toast('Не успя. Опитайте отново.'); return; }
+    if (r.status === 409) { A.closeSheet(); A.toast('Менюто вече е променено. Показана е последната версия.'); admOpen(at.phone); return; }
+    if (r.status !== 200) { A.toast('Не се получи. Опитайте отново.'); return; }
     const x = at.draft.days[adm.day][i];
     const rows = (w) => { const l = r.d.dishes.filter((d) => d.n.toLowerCase().includes(w)); return l.length ? l.map((d) => `<button type="button" class="mn-alt" data-n="${esc(d.n)}">${plate(d)}<span><b>${esc(d.n)}</b><small>${thou(d.k)} kcal${d.t ? ` · ${esc(d.t)} мин` : ''}</small></span></button>`).join('') : '<p class="empty">Няма такова ястие за този клиент.</p>'; };
-    A.sheet(`<h3>${esc(x.s)}<button type="button" class="ibtn" data-fi aria-label="Кои ястия са тук">${ic('info')}</button></h3><label class="f"><input id="ma-q" placeholder="Търси ястие или продукт" autocomplete="off"></label><div id="ma-r">${rows('')}</div>`, async (e) => {
+    A.sheet(`<h3>${esc(x.s)}<button type="button" class="ibtn" data-fi aria-label="Кои ястия са тук">${ic('info')}</button></h3><label class="f"><input id="ma-q" placeholder="Ястие или продукт" autocomplete="off"></label><div id="ma-r">${rows('')}</div>`, async (e) => {
       if (e.target.closest('[data-fi]')) { note('Ястия', '<p>Само ястия, които отговарят на целта, режима и ограниченията на клиента. Най-горе са с най-близки калории.</p>'); return; }
       const c = e.target.closest('[data-n]');
       if (c && (await admDo(null, 'admin/menu-pick', { day: adm.day, i, n: c.dataset.n }))) A.closeSheet();
@@ -1001,7 +1061,7 @@
       A.busy(b, '…');
       const r = await api('POST', 'admin/trainer', data).catch(() => ({ status: 0, d: {} }));
       A.unbusy(b);
-      if (r.status !== 200) { A.toast(r.d && r.d.error === 'name' ? 'Напишете име.' : 'Не успя. Опитайте отново.'); return null; }
+      if (r.status !== 200) { A.toast(r.d && r.d.error === 'name' ? 'Напишете име.' : 'Не се получи. Опитайте отново.'); return null; }
       list = r.d.trainers; draw(); return r.d;
     };
     const showCode = (t, code) => A.sheet(`<h3>${esc(t.name)}</h3><p class="small muted">Кодът се показва само сега.</p><p class="mn-code">${code.slice(0, 3)} ${code.slice(3)}</p><button class="btn" data-c>Копирай за треньора</button>`, async (e) => {
@@ -1034,7 +1094,7 @@
 .ml-e { display: grid; gap: 14px; } .ml-e > div { display: grid; grid-template-columns: 1fr auto; gap: 6px; font-size: 15px; } .ml-e span { color: var(--muted); } .ml-e > div i { grid-column: 1 / -1; display: block; height: 12px; border-radius: 12px; background: var(--soft); } .ml-e em { display: block; height: 100%; border-radius: 12px; } .ml-e .a em { background: linear-gradient(90deg, #F59E0B, #EA580C); } .ml-e .b em { background: linear-gradient(90deg, #2fbf71, #118a4e); } .ml-e p { display: flex; align-items: center; gap: 9px; margin: 0; font-size: 15px; } .ml-e p span { color: var(--text); } .ml-e p .i { flex: none; width: 19px; height: 19px; color: var(--food); }
 .ml-g { display: grid; padding-top: 6px !important; padding-bottom: 6px !important; } .ml-g > * { display: grid; grid-template-columns: 112px 1fr 22px; align-items: center; gap: 12px; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-size: 15px; text-align: left; } .ml-g i { display: block; height: 8px; border-radius: 8px; background: var(--soft); } .ml-g em { display: block; height: 100%; border-radius: 8px; background: var(--food); } .ml-g .i { width: 20px; height: 20px; color: var(--food); } .ml-g .low { cursor: pointer; } .ml-g .low em { background: var(--supp); } .ml-g .low .i { color: var(--supp); }
 .ml-c { display: grid; gap: 10px; margin-bottom: 12px; } .ml-c > div { display: flex; align-items: center; gap: 13px; padding: 14px; border-radius: 22px; background: var(--card); } .ml-c b { display: block; font-size: 16px; } .ml-c small { display: block; margin-top: 2px; font-size: 14px; line-height: 1.35; color: var(--muted); }
-.ml-s { display: grid; grid-template-columns: 1fr 22px 1fr; align-items: center; gap: 8px; text-align: center; } .ml-s > div { display: grid; justify-items: center; align-content: center; gap: 6px; } .ml-s .fa-art { width: 48px; height: 48px; } .ml-s > div:first-child .fa-art { opacity: .55; filter: grayscale(.5); } .ml-s small { color: var(--muted); font-size: 13.500px; line-height: 1.25; } .ml-s b { font-size: 14px; line-height: 1.25; } .ml-s > .i { width: 22px; height: 22px; color: var(--food); } .ml-s.big .fa-art { width: 76px; height: 76px; } .ml-s.big b { font-size: 16px; } .ml-s.big small { font-size: 15px; }
+.ml-s { display: grid; grid-template-columns: 1fr 22px 1fr; align-items: center; gap: 8px; text-align: center; } .ml-s > div { display: grid; justify-items: center; align-content: center; gap: 6px; } .ml-s .fa-art { width: 48px; height: 48px; } .ml-s > div:first-child .fa-art { opacity: .55; filter: grayscale(.5); } .ml-s small { color: var(--muted); font-size: 13.500px; line-height: 1.25; } .ml-s b { font-size: 14px; line-height: 1.25; } .ml-s > .i { width: 22px; height: 22px; color: var(--food); }
 .ml-l { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 8px; } .ml-l button { display: grid; gap: 10px; padding: 15px 15px 13px; border: 0; border-radius: 22px; background: linear-gradient(160deg, color-mix(in srgb, var(--g) 22%, var(--card)), var(--card)); color: inherit; font: inherit; text-align: left; cursor: pointer; } .ml-l span { display: flex; } .ml-l .fa-art { width: 44px; height: 44px; margin-right: -7px; } .ml-l b { display: flex; align-items: center; gap: 8px; font-size: 17px; } .ml-l b::before { content: ""; width: 11px; height: 11px; border-radius: 50%; background: var(--g); } .g1 { --g: #22A55E; } .g2 { --g: #F2B01E; } .g3 { --g: #F2792B; } .g4 { --g: #DC4040; }
 .ml-t { display: flex; align-items: center; gap: 9px; } .ml-t i { width: 13px; height: 13px; border-radius: 50%; background: var(--g); } .ml-v { display: grid; gap: 4px; } .ml-v > div { display: flex; align-items: center; gap: 14px; min-height: 60px; padding: 6px 0; } .ml-v > div + div { border-top: 1px solid var(--line); } .ml-v .fa-art { flex: none; width: 42px; height: 42px; } .ml-v b { display: block; font-size: 16px; line-height: 1.25; } .ml-v small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.35; color: var(--muted); }
 .ml-n { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 8px; } .ml-n > div { display: grid; justify-items: center; align-content: start; padding: 13px 4px 12px; border-radius: 20px; background: var(--card); text-align: center; } .ml-n .xf-ic { width: 40px; height: 40px; margin-bottom: 8px; } .ml-n b { font-size: 15.500px; white-space: nowrap; } .ml-n small { font-size: 12px; line-height: 1.2; color: var(--muted); }
@@ -1044,11 +1104,14 @@
 .ml-p { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; } .ml-p > span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px 6px 8px; border-radius: 999px; background: var(--soft); font-size: 14px; font-weight: 600; } .ml-p .i { width: 16px; height: 16px; color: var(--food); } .ml-p .fa-art { width: 20px; height: 20px; } .ml-p .no { position: relative; display: inline-grid; } .ml-p .no::after { content: ""; position: absolute; left: 9px; top: -1px; width: 2px; height: 23px; border-radius: 2px; background: var(--stop); transform: rotate(45deg); }
 .ml-sw > i { flex: none; position: relative; width: 50px; height: 30px; border-radius: 30px; background: var(--slot-line); transition: background .2s; } .ml-sw > i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); transition: transform .2s; } .ml-sw[aria-checked="true"] > i { background: var(--food); } .ml-sw[aria-checked="true"] > i::after { transform: translateX(20px); }
 .mn-sm { margin: 0 0 4px; font-size: 14px; } .xchip .fa-art { width: 22px; height: 22px; }
-.ml-og { display: flex; align-items: center; gap: 15px; } .ml-og > span { position: relative; flex: none; width: 92px; height: 92px; } .ml-og > span svg { width: 100%; height: 100%; transform: rotate(-90deg); } .ml-og > span circle { fill: none; stroke: var(--soft); stroke-width: 10; } .ml-og > span .on { stroke: var(--food); stroke-linecap: round; } .ml-og > span b { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 27px; font-weight: 800; line-height: 1; letter-spacing: -.02em; } .ml-og > span small { margin-top: 3px; font-size: 11.500px; font-weight: 500; letter-spacing: 0; color: var(--muted); } .ml-og > div { flex: 1; } .ml-og > div b { display: block; font-size: 19px; line-height: 1.2; } .ml-og > div small { font-size: 14px; color: var(--muted); } .ml-og .ibtn { align-self: flex-start; }
-.ml-ot { display: grid; gap: 12px; margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line); } .ml-ot > div { display: flex; align-items: center; gap: 12px; } .ml-ot > div > span { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--food); background: color-mix(in srgb, currentColor 14%, transparent); } .ml-ot .i { width: 19px; height: 19px; } .ml-ot .s1 > span { color: var(--supp); } .ml-ot .s2 > span { color: #EA6A2C; } .ml-ot b { display: block; font-size: 15.500px; line-height: 1.25; } .ml-ot small { display: block; margin-top: 1px; font-size: 13.500px; line-height: 1.3; color: var(--muted); }
+.ml-ot { display: grid; gap: 13px; } .ml-ot > div { display: flex; align-items: center; gap: 12px; } .ml-ot > div > span { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--food); background: color-mix(in srgb, currentColor 14%, transparent); } .ml-ot .i { width: 19px; height: 19px; } .ml-ot .s1 > span { color: var(--supp); } .ml-ot .s2 > span { color: #EA6A2C; } .ml-ot b { display: block; font-size: 15.500px; line-height: 1.25; } .ml-ot small { display: block; margin-top: 1px; font-size: 13.500px; line-height: 1.3; color: var(--muted); }
 .ml-pg.n1 { grid-template-columns: 1fr 1fr; } .ml-pg.n2 { grid-template-columns: 1fr 1fr; } .ml-pg.n3 { grid-template-columns: repeat(3, 1fr); } .ml-pg em { display: inline-grid; margin-left: 4px; vertical-align: -2px; color: var(--food); } .ml-pg em .i { width: 15px; height: 15px; }
 .ml-b > div { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; padding: 11px 0 13px; font-size: 15px; } .ml-b > div + div { border-top: 1px solid var(--line); } .ml-b b { font-variant-numeric: tabular-nums; } .ml-b b small { font-size: 12.500px; font-weight: 500; color: var(--muted); } .ml-b i { position: relative; grid-column: 1 / -1; display: block; height: 8px; margin-top: 7px; border-radius: 8px; background: color-mix(in srgb, var(--supp) 24%, var(--soft)); } .ml-b u { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: var(--food); } .ml-b em { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--food); border: 4px solid var(--card); box-shadow: 0 1px 5px rgba(0, 0, 0, .3); } .ml-b .low b { color: var(--supp); } .ml-b .low em { background: var(--supp); } .ml-b p { display: flex; gap: 9px; margin: 4px 0 0; padding-top: 13px; border-top: 1px solid var(--line); font-size: 14.500px; } .ml-b p .i { flex: none; width: 19px; height: 19px; color: var(--supp); }
-.ml-th { margin: 2px 4px 8px; font-size: 16px; line-height: 1.45; color: var(--muted); }
+.ml-fr { display: grid; place-items: center; flex: none; width: 64px; height: 64px; border-radius: 50%; } .ml-fr .i { width: 28px; height: 28px; } .mn-dish .ml-fr { width: 96px; height: 96px; margin: 4px auto 10px; } .mn-dish .ml-fr .i { width: 42px; height: 42px; }
+.ml-add { display: flex; align-items: center; justify-content: center; gap: 9px; width: 100%; min-height: 48px; margin: 0 0 12px; border: 0; border-radius: 18px; background: none; color: var(--food); font: inherit; font-size: 15.500px; font-weight: 600; cursor: pointer; } .ml-add .i { width: 18px; height: 18px; } .ml-x .mn-open { cursor: default; } .ml-x .ibtn { flex: none; margin-right: 8px; }
+.ml-so p { margin-bottom: 8px !important; } .ml-so p b { flex: 1; } .mn-daily.ml-so button { min-height: 0; } .ml-so ol { display: grid; gap: 2px; margin: 0; padding: 0; list-style: none; } .ml-so li { display: flex; align-items: center; gap: 12px; min-height: 38px; font-size: 15.500px; } .ml-so li .i { flex: none; width: 20px; height: 20px; margin: 0 10px; color: var(--food); }
+.ml-tm { display: grid; gap: 2px; margin: -4px 0 12px; padding: 4px 16px; border-radius: 20px; background: var(--card); } .ml-tm.hidden { display: none; } .ml-tm label { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 50px; font-size: 15.500px; } .ml-tm label + label { border-top: 1px solid var(--line); } .ml-tm input { width: auto; min-width: 104px; min-height: 40px; padding: 6px 10px; border: 0; border-radius: 12px; background: var(--soft); color: var(--text); font: inherit; font-size: 16px; text-align: center; }
+.mn-por.ml-pp { margin: 14px 0 12px; } .ml-pp b { min-width: 92px; } .ml-pp button { width: 44px; height: 44px; } .ml-n.n3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } .mn-adm small.ml-nd { color: #C2571B; } @media (prefers-color-scheme: dark) { .mn-adm small.ml-nd { color: #F5A06B; } }
 .ml-sp { display: grid; padding-top: 4px !important; } .ml-sp button { display: flex; align-items: center; gap: 13px; min-height: 64px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .ml-sp button > span:nth-child(2) { flex: 1; } .ml-sp b { display: block; font-size: 16px; } .ml-sp small { font-size: 14px; color: var(--muted); } .ml-sp > button > .i { width: 18px; height: 18px; color: var(--muted); } .ml-sp p { display: flex; align-items: center; gap: 9px; margin: 13px 0 0; font-size: 14px; } .ml-sp p .i { flex: none; width: 18px; height: 18px; color: var(--supp); }
 .ml-mv { display: flex; align-items: center; width: 100%; border: 0; color: inherit; font: inherit; text-align: center; cursor: pointer; } .ml-mv > span { flex: 1; display: grid; justify-items: center; gap: 2px; } .ml-mv > span .i { width: 23px; height: 23px; margin-bottom: 4px; color: var(--food); } .ml-mv b { font-size: 19px; letter-spacing: -.01em; white-space: nowrap; } .ml-mv small { font-size: 12.500px; line-height: 1.2; color: var(--muted); } .ml-mv > .i { flex: none; width: 18px; height: 18px; color: var(--muted); }
 .ml-hw .xf-ic { flex: none; width: 42px; height: 42px; } .ml-hw > div { align-items: flex-start; padding: 12px 0; }

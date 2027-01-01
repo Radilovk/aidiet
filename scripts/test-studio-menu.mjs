@@ -276,7 +276,7 @@ await t('the phone: its days become averages; real steps move the calories withi
   const a = normalizeIntake({ ...base, w: 80, move: 'low', sport: '1' }).a, calm = { at: now, steps: 12000, trained: [] };
   const sit = makeMenu(a), walk = makeMenu(a, { ph: calm }); assert.ok(walk.kcal >= sit.kcal + 150, sit.kcal + ' ' + walk.kcal);
   const rv = (menu, o, p, w = 80, x = {}) => reviewWeek({ a, o, r: { scale: [], intake_at: now - 8 * D }, prev: { w: 80, t: now - 7 * D }, menu, n: 1, x: normalizeWeek({ w, adh: 'all', hunger: 1, energy: 1, hard: 'none', ...x }), weeks: [], swaps: {}, count: 0, ph: p, daily: readDaily([]), now });
-  let v = rv(sit, {}, calm), m = makeMenu(a, v.opts), rec = v.record(m.kcal); assert.ok(m.kcal > sit.kcal && m.kcal - sit.kcal <= 250); assert.equal(rec.h, 'По Вашето движение'); assert.match(rec.why, /Крачките от телефона са ~12000/);
+  let v = rv(sit, {}, calm), m = makeMenu(a, v.opts), rec = v.record(m.kcal); assert.ok(m.kcal > sit.kcal && m.kcal - sit.kcal <= 250); assert.equal(rec.h, 'Според движението Ви'); assert.match(rec.why, /Крачките от телефона са ~12000/);
   v = rv(m, v.opts, { ...calm }); assert.ok(Math.abs(makeMenu(a, v.opts).kcal - m.kcal) <= 50);   // the same steps again: nothing new
   const lazy = { at: now, steps: 2500, trained: [] }; v = rv(walk, { ph: calm }, lazy); assert.ok(makeMenu(a, v.opts).kcal < walk.kcal && walk.kcal - makeMenu(a, v.opts).kcal <= 250);
   v = rv(walk, { ph: calm }, { ...lazy, tired: true }); assert.ok(makeMenu(a, v.opts).kcal >= walk.kcal); assert.ok(v.record(walk.kcal).c.includes('По-леки тренировки'));
@@ -411,10 +411,10 @@ await t('само меню: без часове, докато админът н�
   const r1 = (await api('POST', 'menu', { ...w, lf: '' })).d; assert.ok(r1.life.guide.swaps.length > 5); assert.equal(r1.life.q, undefined); assert.equal((await api('POST', 'menu', { ...w, lf: r1.life.v })).d.life, undefined); assert.equal((await api('POST', 'menu', w)).d.life, undefined);
   const Y = new Date().getFullYear(), P = { m30: { sex: 'M', by: Y - 30, h: 180, w: 84, goal: 'muscle' }, f30: { sex: 'F', by: Y - 30, h: 168, w: 72, goal: 'loss', tw: 63, intol: ['nuts'], cond: ['bp'] }, f60: { sex: 'F', by: Y - 60, h: 162, w: 80, goal: 'loss', tw: 70, cond: ['menopause', 'celiac', 'diabetes'], intol: ['lactose'] },
     vegan: { sex: 'F', by: Y - 28, h: 170, w: 60, goal: 'keep', diet: 'vegan' }, thin: { sex: 'F', by: Y - 25, h: 172, w: 52, goal: 'muscle', cond: ['ibs'] }, gerd: { sex: 'M', by: Y - 45, h: 178, w: 92, goal: 'loss', tw: 82, cond: ['reflux', 'gout'] } };
-  const NOT = { f30: /бадем|ядки \(20|Мазнини и ядки/, f60: /една филия|кисело мляко с чесън|баница|ръжен|сирене(?! без)/, vegan: /баница|кисело мляко(?! или)|с месо|месо или/, thin: /с чесън|печен нахут|ръжен|Силен глад/, gerd: /лимон и мента|чесън|скумрия|Черен шоколад/ };
+  const NOT = { f30: /бадем|ядки \(20|Мазнини и ядки/, f60: /една филия|кисело мляко с чесън|баница|ръжен|сирене(?! без)/, vegan: /баница|кисело мляко|с месо|месо или|месо,/, thin: /с чесън|печен нахут|ръжен|Силен глад/, gerd: /лимон и мента|чесън|скумрия|Черен шоколад/ };
   for (const [k, b] of Object.entries(P)) {
     const { a } = normalizeIntake({ move: 'low', sport: '1', meals: '4', breakfast: true, diet: 'omni', ...b }), d = menuUserData(a), l = lifeOf(a, d, { kcal: menuKcal(d), hasMenu: true }), gd = l.guide;
-    const say = JSON.stringify([gd.free, gd.moderate, gd.rare, gd.swaps, gd.when, l.q]);
+    const say = JSON.stringify([gd.free, gd.moderate, gd.rare, gd.swaps, l.hard, l.q]);
     if (NOT[k]) assert.doesNotMatch(say, NOT[k], k);
     assert.doesNotMatch(JSON.stringify(l), /приемаш|твой|свободното хранене|undefined|FODMAP|[Пп]лан[аъ]/, k);
     assert.ok(l.lo < l.hi && l.kcal >= 1200 && l.need > 1000 && l.water >= 1.5, k); assert.equal(Boolean(l.go), ['f30', 'f60', 'gerd'].includes(k), k); if (l.go) assert.ok(l.go.m >= 2 && l.go.m < 30, k + l.go.m);
@@ -427,7 +427,7 @@ await t('навици, добавки, движение, изследвания:
   assert.deepEqual(new Function('return ' + /const LAB_IN = (\{.*?\});/.exec(client)[1])(), H.LAB_IN); for (const k of Object.keys(H.LAB_IN)) assert.ok(client.includes(`['${k}', '`), k);
   const now = Date.now(), day = new Date(now).toISOString().slice(0, 10), make = (x) => { const a = normalizeIntake({ ...base, sleep: '7', wake: false, stress: '1', water: '2', ...x }).a, d = menuUserData(a); return { a, d, l: lifeOf(a, d, { kcal: menuKcal(d), hasMenu: true }) }; };
   // an intake from before these questions still works
-  const old = normalizeIntake(base).a; assert.equal(lifeOf(old, menuUserData(old), { kcal: 1700, hasMenu: true }).score, undefined);
+  const old = normalizeIntake(base).a; assert.equal(lifeOf(old, menuUserData(old), { kcal: 1700, hasMenu: true }).top, undefined);
   // every problem Nutriin can name has a short form here
   const all = { sleep: '4', wake: true, stress: '3', water: '0', want: H.MENU_WANT, trig: H.MENU_TRIG, hab: H.MENU_HAB, move: 'low', sport: '0', w: 90 };
   for (const x of [all, { ...all, trig: [] }, { ...all, sleep: '7', w: 50, goal: 'muscle', diet: 'vegan' }, { goal: 'keep', diet: 'vegan' }, {}]) { const { d } = make(x); for (const q of analyzeProfile({ ...compileProfile(d), clinical: [] }, { tdee: 2000, Final_Calories: 1600 }).keyProblems) assert.ok(H.TOP.some(([re]) => re.test(q.title)), q.title); }
@@ -435,10 +435,10 @@ await t('навици, добавки, движение, изследвания:
   assert.match(sup({ diet: 'vegan', goal: 'keep' }), /B12/); assert.doesNotMatch(sup({ diet: 'vegan', goal: 'keep' }), /EPA\+DHA|рибе/i);
   assert.match(sup({ meds: 'метформин', cond: ['diabetes'] }), /B12/); assert.match(sup({ cond: ['anemia'] }), /Желязо.*след изследване/);
   for (const [who, x] of Object.entries({ m30: { sex: 'M', h: 180, w: 84 }, f30: { ...all, cond: ['bp', 'anemia'] }, f60: { ...all, by: Y - 60, cond: ['menopause', 'celiac', 'diabetes'], meds: 'инсулин, варфарин' }, vegan: { diet: 'vegan', goal: 'keep' }, thin: { h: 172, w: 52, goal: 'muscle' }, labs: { labAt: day, labs: { ferritin: 20, vitd: { v: 18, u: 'ng/mL' }, ldl: 4.1 } } })) {
-    const { l } = make(x), say = JSON.stringify([l.mind, l.sup, l.move, l.care, l.score]);
-    assert.doesNotMatch(say, /(^|[^а-я])(ти|те|теб|твой|твоя|твоето|твоите)([^а-я]|$)|undefined|NaN|null|приемаш|[а-я]еш[ .,]|Затлъстяване/i, who); assert.ok(l.mind.length >= 3 && l.sup.length <= 5, who); assert.equal(new Set(l.sup.map((s) => s.n)).size, l.sup.length, who);
+    const { l } = make(x), say = JSON.stringify([l.hard, l.sup, l.move, l.care, l.top]);
+    assert.doesNotMatch(say, /(^|[^а-я])(ти|те|теб|твой|твоя|твоето|твоите)([^а-я]|$)|undefined|NaN|null|приемаш|[а-я]еш[ .,]|Затлъстяване/i, who); assert.ok(l.hard.length >= 4 && l.hard.length <= 8 && new Set(l.hard.map((h) => h.t)).size === l.hard.length && l.top.every((q) => q && q.x) && !('score' in l) && l.sup.length <= 5, who); assert.equal(new Set(l.sup.map((s) => s.n)).size, l.sup.length, who);
   }
-  assert.match(JSON.stringify(make({ hab: ['starve'], meds: 'инсулин' }).l.mind), /опасно/); assert.doesNotMatch(JSON.stringify(make({ want: ['dough'], cond: ['celiac'] }).l.mind), /Тестени/);
+  assert.match(JSON.stringify(make({ hab: ['starve'], meds: 'инсулин' }).l.hard), /опасно/); assert.doesNotMatch(JSON.stringify(make({ want: ['dough'], cond: ['celiac'] }).l.hard), /Тестени/);
   const page = readFileSync(new URL('../studio.html', import.meta.url), 'utf8'), src = readFileSync(new URL('../studio-platform/menu-habits.js', import.meta.url), 'utf8');
   for (const m of src.matchAll(/(?:\[|\/, )'([a-z]+)', '[А-Я]/g)) assert.ok(new RegExp(`\\b${m[1]}: '<`).test(page), 'icon ' + m[1]);
   // each medicine the engine knows has its line
@@ -451,5 +451,25 @@ await t('навици, добавки, движение, изследвания:
   assert.ok(H.condsOf(lab({ uric: 480 })).includes('gout'));
   // the specialist takes one away
   const v = make({ diet: 'vegan', goal: 'keep' }), k0 = v.l.sup[0].k; assert.ok(!lifeOf(v.a, v.d, { kcal: 1800, hasMenu: true, opts: { nosup: [k0] } }).sup.some((x) => x.k === k0));
+});
+await t('свободно хранене, труден час, храна извън менюто, кой има нужда от внимание', async () => {
+  const { lifeOf } = await import('../studio-platform/menu-life.js'), { hardHour } = await import('../studio-platform/menu-habits.js'), { normalizeWeek } = await import('../studio-platform/menu-week.js');
+  const A1 = (x) => normalizeIntake({ ...base, cond: [], meds: '', ...x }).a, free = (x, o) => makeMenu(A1(x), o).free;
+  // the rule is Nutriin's own; the dish stays under it and the specialist may take it away
+  assert.equal(free({}), '6.1'); assert.equal(makeMenu(A1({})).days[6][1].s, 'Обяд'); assert.ok(makeMenu(A1({})).days[6][1].d.length);
+  for (const x of [{ cond: ['diabetes'] }, { cond: ['celiac'] }, { intol: ['nuts'] }, { hab: ['starve'] }]) assert.equal(free(x), undefined, JSON.stringify(x));
+  assert.equal(free({}, { nofree: true }), undefined); assert.equal(makeMenu(A1({}), { nofree: true }).freeOk, true);
+  // the hard hour: only who has said so; never where waiting with the food is a risk
+  assert.deepEqual([hardHour(A1({ hab: ['evening'] })).from, hardHour(A1({ want: ['sweet'] })).from, hardHour(A1({}))], [20, 15, null]);
+  assert.equal(hardHour(A1({ hab: ['evening'], meds: 'инсулин' })), null); assert.equal(hardHour(A1({ hab: ['evening'], w: 48, goal: 'keep' })), null);
+  const a = A1({ hab: ['evening'], sleep: '5', wake: false, stress: '3', water: '0' }), d = menuUserData(a); assert.equal(lifeOf(a, d, { kcal: 1700, hasMenu: true }).sos.from, 20);
+  assert.equal(normalizeWeek({ eaten: { days: 5, pct: 80, out: 260 } }).eaten.out, 260); assert.equal(normalizeWeek({ eaten: { out: -9 } }).eaten.out, 0);
+  // the list: who needs a word, and why
+  await api('POST', 'master/studio', { id: 'need', name: 'Н', pin: '12345' }, { 'X-Master-Key': 'm'.repeat(20) }); const H1 = { Authorization: 'Bearer ' + (await api('POST', 'admin/login', { studio: 'need', pin: '12345' })).d.token }, D = 864e5, now = Date.now();
+  await api('POST', 'admin/settings', { studio: 'need', settings: { menu: 'on' } }, H1);
+  const put = (p, { at = 2, seen = 1, week = null }) => { db.prepare('INSERT INTO menus (studio_id, phone, intake, intake_at, consent_at, draft_at, menu_at, seen_at) VALUES (?, ?, ?, 1, 1, 2, ?, ?)').run('need', p, JSON.stringify(A1({ goal: 'loss' })), now - at * D, seen); if (week) db.prepare('INSERT INTO menu_weeks (studio_id, phone, n, at, data) VALUES (?, ?, 1, ?, ?)').run('need', p, now - D, JSON.stringify({ at: now - D, ...week })); };
+  put('1', {}); put('2', { at: 12 }); put('3', { at: 4, seen: 0 }); put('4', { week: { w: 70, chg: -1.6, adh: 40, energy: 3, hunger: 1 } }); put('5', { week: { w: 70, chg: -0.5, adh: 90, energy: 1, hunger: 1 } });
+  const l = Object.fromEntries((await api('GET', 'admin/menus?studio=need', null, H1)).d.menus.map((m) => [m.phone, m.need]));
+  assert.deepEqual(l, { 1: [], 2: ['Без седмичен преглед от 12 дни'], 3: ['Не е отворено менюто'], 4: ['Теглото намалява твърде бързо', 'Трудно спазва менюто', 'Ниска енергия'], 5: [] });
 });
 console.log(`\nМоето меню: ${n} проверки`);

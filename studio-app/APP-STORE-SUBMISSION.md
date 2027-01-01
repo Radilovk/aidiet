@@ -153,11 +153,11 @@ Contact: radilov.k@gmail.com
 > The data is deleted with "Изтрий данните ми".
 > "Движение и сън" (optional switch inside the menu): steps, sleep, resting pulse, HRV, workouts and weight of the last 28 days from Apple Health
 > tune the calories and the weekly review. Only averages are kept. Never sent to AI or used for ads. "Изключи и изтрий" deletes them.
-> "Попитай" and "Снимка на храна" (optional): answers by Google Gemini after a separate consent screen that names Google and lists what is sent
+> "Съветник" and "Снимка на храна" (optional): answers by Google Gemini after a separate consent screen that names Google and lists what is sent
 > (the question or photo, today's dishes, foods the person does not eat) and what is not (name, phone, weight, diseases, medicines, Apple Health data).
 > Questions about health are answered by the app itself with "ask your doctor" and are not sent. Every AI answer has "Докладвай" (report).
 
-> The questionnaire also asks about sleep, stress, water and eating habits. "Analysis" shows a wellness score from these answers (not a medical
+> The questionnaire also asks about sleep, stress, water and eating habits. "Analysis" shows what to improve from these answers (no score, not a medical
 > assessment) and, if the client types them, blood test values beside the usual adult range with "show them to your doctor". "Tips" shows general
 > eating-habit, activity and food-supplement suggestions with sources (WHO, EFSA, NIH ODS) and "ask a doctor or pharmacist before taking".
 > All of it is rule based on our server, without AI. Low eGFR or high potassium: no menu, the client is sent to a doctor.

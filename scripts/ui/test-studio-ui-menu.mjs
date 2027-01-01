@@ -97,7 +97,7 @@ const sheetOk = async (w, n) => assert.ok(await w.evaluate(() => [...document.qu
 await snap(ad, '4-adm-list'); await ad.click('[data-mc]'); await ad.waitForSelector('[data-ma=send]'); await snap(ad, '4-adm-menu-top'); await ashot('4-adm-menu');   // opened = already made
 const kcal = () => ad.textContent('.mn-rt b'), k0 = await kcal();
 await ad.click('[data-ma=ans]'); await ad.waitForSelector('.mn-ans >> text=еналаприл'); await snap(ad, '4-adm-answers'); await sheetOk(ad, 'answers'); await ad.click('.sheet [data-close], .sheet .x');
-await ad.click('[data-ma=set]'); await ad.waitForSelector('[data-kc]'); assert.equal(await ad.inputValue('#ma-w'), '71,3'); await snap(ad, '4-adm-settings'); await sheetOk(ad, 'settings');
+await ad.click('[data-ma=set]'); await ad.waitForSelector('[data-kc]'); assert.equal(await ad.inputValue('#ma-w'), '71,3'); await snap(ad, '4-adm-settings'); await sheetOk(ad, 'settings'); await ad.locator('.sheet [data-nf]').count().then((n) => assert.equal(n, 1)); await ad.evaluate(() => document.querySelector('.sheet').scrollTo(0, 9999)); await snap(ad, '4-adm-settings2'); await ad.evaluate(() => document.querySelector('.sheet').scrollTo(0, 0));
 await ad.click('.sheet [data-i]'); await snap(ad, '4-adm-info'); await ad.click('[data-ix]');
 await ad.click('[data-kc=less]'); await ad.click('.sheet [data-ex] >> nth=0'); const gone = await ad.textContent('.sheet [data-ex] >> nth=0 >> b'); await ad.click('.sheet [data-go]');
 await ad.waitForFunction((k) => !document.querySelector('.sheet') && document.querySelector('.mn-rt b').textContent !== k, k0); assert.ok(await ad.isVisible(`.mn-chk >> text=без ${gone.toLowerCase()}`));
@@ -175,9 +175,12 @@ const older = async () => { db.prepare("UPDATE menus SET intake_at = intake_at -
 body.push({ t: now - 36e5, w: 70.4, fat: 30.8 }); await older(); await shot('W1-due', false);
 await page.click('[data-mn=week]'); await page.waitForSelector('.mn-big >> text=70,4'); assert.equal(await page.locator('.sheet [data-f=w]').count(), 0); await shot('W2-body', false); await noSideScroll('w1'); await next();
 await next(); assert.match(await page.textContent('#mn-err'), /по менюто/); await chip('Почти всички'); await chip('Рядко'); await chip('Добра'); await shot('W3-week', false); await next();
-await pic('Еднообразно е'); await page.fill('[data-f=note]', 'В сряда пътувам.'); await shot('W4-next', false); await noSideScroll('w3'); await next();
+await pic('Еднообразни ястия'); await page.fill('[data-f=note]', 'В сряда пътувам.'); await shot('W4-next', false); await noSideScroll('w3'); await next();
 await page.waitForSelector('.mn-okb'); await shot('W5-done', false); await page.click('.sheet [data-go]'); await page.waitForSelector('text=Менюто за следващата седмица се подготвя.'); assert.equal(await page.locator('[data-mn=week]').count(), 0); await shot('W6-wait', false);
-await ad.click('[data-ma=list]'); await ad.waitForSelector('text=Нова седмица'); await snap(ad, 'W7-adm-list'); await ad.click('[data-mc]'); await ad.waitForSelector('.mn-wk'); await snap(ad, 'W8-adm'); await ad.click('.mn-wk'); await ad.waitForSelector('.mn-why'); await snap(ad, 'W9-adm-weeks'); await sheetOk(ad, 'weeks'); await ad.click('.sheet [data-close], .sheet .x');
+await ad.click('[data-ma=list]'); await ad.waitForSelector('text=Нова седмица'); await snap(ad, 'W7-adm-list');
+// who needs a word is first, with the reason
+const wkRow = db.prepare('SELECT data FROM menu_weeks').get().data; db.prepare('UPDATE menu_weeks SET data = ?').run(JSON.stringify({ ...JSON.parse(wkRow), chg: -1.9, energy: 3 })); await ad.click('[data-mc]'); await ad.click('[data-ma=list]'); await ad.waitForSelector('.ml-nd >> text=Ниска енергия'); await ad.waitForTimeout(3200); await snap(ad, 'W7-need'); db.prepare('UPDATE menu_weeks SET data = ?').run(wkRow);
+await ad.click('[data-mc]'); await ad.waitForSelector('.mn-wk'); await snap(ad, 'W8-adm'); await ad.click('.mn-wk'); await ad.waitForSelector('.mn-why'); await snap(ad, 'W9-adm-weeks'); await sheetOk(ad, 'weeks'); await ad.click('.sheet [data-close], .sheet .x');
 await ad.click('[data-ma=send]'); await ad.waitForSelector('.mn-ok');
 await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=·'); await page.click('#menu-entry'); } await page.waitForSelector('.mn-rev'); await page.waitForSelector('text=Седмица 2'); assert.equal(await page.locator('.mn-strip .tr').count(), 3); await shot('W10-new', false);
 await page.evaluate(() => StudioMenu.show('look')); await page.waitForSelector('.ml-pg'); await shot('W11-look'); await noSideScroll('look'); await page.evaluate(() => StudioMenu.show('day')); await page.waitForSelector('.mn-rev');
@@ -205,7 +208,7 @@ await ad.click('[data-ma=list]'); await ad.click('[data-mc]'); await ad.waitForS
 await page.click('[data-mn=feet]'); await page.click('[data-ft=off]'); await page.waitForSelector('.mn-feet', { state: 'detached' });
 // pregnancy: no menu beside „see a doctor“, on both sides
 await ask(async (k) => { if (k === 6) await chip('Бременност или кърмене'); });
-await page.waitForSelector('text=храненето се определя с лекар'); assert.equal(await page.locator('.mn-meal').count(), 0); await shot('U2-stop', false);
+await page.waitForSelector('text=храненето се определя от лекар'); assert.equal(await page.locator('.mn-meal').count(), 0); await shot('U2-stop', false);
 await ad.click('[data-ma=other]'); await ad.waitForSelector('text=Насочете към лекар'); assert.equal(await ad.locator('[data-ma=send]').count(), 0); await snap(ad, 'U3-adm-stop');
 assert.deepEqual(errors, []);
 console.log('✓ Моето меню на екрана', TAG, MODE, '→', OUT);

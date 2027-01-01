@@ -31,7 +31,7 @@ export function normalizeWeek(x = {}) {
   const e = x.eaten && typeof x.eaten === 'object' ? x.eaten : {};
   return { w: num(x.w, 35, 250), waist: num(x.waist, 40, 200), adh: has(ADH, x.adh) ? String(x.adh) : '', hunger: has(HUNGER, x.hunger) ? Number(x.hunger) : 0, energy: has(ENERGY, x.energy) ? Number(x.energy) : 0,
     hard: has(HARD, x.hard) ? String(x.hard) : '', work: has(WORK, x.work) ? Number(x.work) : -1, drop: line(x.drop, 80), note: line(x.note, 300),
-    eaten: { days: Math.min(7, Math.max(0, Number(e.days) | 0)), pct: Math.min(100, Math.max(0, Number(e.pct) | 0)) } };
+    eaten: { days: Math.min(7, Math.max(0, Number(e.days) | 0)), pct: Math.min(100, Math.max(0, Number(e.pct) | 0)), out: Math.min(3000, Math.max(0, Number(e.out) | 0)) } };
 }
 
 /** the hours booked in this studio → which days of the week are training days, and how many trainings there were in the last 7 days */
@@ -82,16 +82,16 @@ function words(d, x, kcal, goal, losing, moved) {
   if (goal === 'keep') return ['Желаното тегло е достигнато', 'Новото меню е за поддържане.'];
   if (goal === 'health') return ['Теглото вече е достатъчно ниско', 'Новото меню не е за отслабване.'];
   if (d.adherence != null && d.adherence < 60) return ['По-лесна седмица', 'Ястията са по-прости и по-бързи.'];
-  if (kcal && moved && Math.sign(kcal) === Math.sign(moved)) return ['По Вашето движение', `Според крачките от телефона калориите са ${kcal > 0 ? 'повече' : 'по-малко'}.`];
+  if (kcal && moved && Math.sign(kcal) === Math.sign(moved)) return ['Според движението Ви', `Според крачките от телефона калориите са ${kcal > 0 ? 'повече' : 'по-малко'}.`];
   if (kcal && Math.sign(kcal) !== Math.sign(d.calorieAdjust)) return ['Нова седмица', 'Калориите са преизчислени по новото тегло.'];   // the safe range moved with the weight
   if (kcal < 0) return ['Малка корекция', losing ? 'Калориите намаляват леко, защото теглото пада по-бавно от очакваното.' : 'Калориите намаляват леко, защото теглото расте по-бързо от нужното.'];
-  if (kcal > 0) return ['По-щедра седмица', 'Калориите се увеличават леко, за да имате енергия и да пазите мускулите.'];
-  if (d.onTrack) return ['Вървите по план', 'Същите калории, нови ястия.'];
+  if (kcal > 0) return ['Малко повече храна', 'Калориите се увеличават леко, за да имате енергия и да запазите мускулите си.'];
+  if (d.onTrack) return ['Вървите добре', 'Калориите остават същите. Ястията са нови.'];
   if (!d.weight && !x.weightKg) return ['Нова седмица', 'Без претегляне калориите остават същите.'];
   return ['Нова седмица', 'Калориите остават същите. Ястията са нови.'];
 }
 /** @type {Array<[RegExp, string]>} */
-const CHANGE = [[/^По-прости/, 'По-прости ястия'], [/^По-бързи/, 'По-бързо готвене'], [/^Повече зеленчуци/, 'Повече зеленчуци'], [/^Повече разнообразие/, 'Повече разнообразие'], [/^Порциите/, 'По-малки порции'], [/^Щадящи/, 'Леки за стомаха'], [/^Повече белтък/, 'Повече белтъчини'], [/^По-лека седмица/, 'По-леки тренировки']];
+const CHANGE = [[/^По-прости/, 'По-прости ястия'], [/^По-бързи/, 'По-бързо готвене'], [/^Повече зеленчуци/, 'Повече зеленчуци'], [/^Повече разнообразие/, 'Повече разнообразие'], [/^Порциите/, 'По-малки порции'], [/^Щадящи/, 'Ястия, леки за стомаха'], [/^Повече белтък/, 'Повече белтъчини'], [/^По-лека седмица/, 'По-леки тренировки']];
 
 /**
  * The review: what the week was → the settings of the next menu.
@@ -130,7 +130,7 @@ export function reviewWeek({ a, o, r, prev, menu, n, x, weeks, swaps, count, ph 
   const record = (kcal) => {
     const diff = kcal - menu.kcal, [h, t] = words(dec, checkin, diff, turned ? goal : '', p.direction === 'lose', walked);
     const short = (ph && ph.sleep && ph.sleep < 6.5) || (!(ph && ph.sleep) && daily.sleepBad);
-    return { n, at: now, w: w || 0, wt: w ? wt : 0, scale: Boolean(got && !got.phone), ...(ph ? { ph: { steps: ph.steps, sleep: ph.sleep, rhr: ph.rhr, tired: ph.tired } } : {}), chg: checkin.weeklyChangeKg, waist: x.waist, adh: checkin.adherence, hunger: x.hunger, energy: x.energy, hard: x.hard, drop: x.drop, note: x.note, trained: count,
+    return { n, at: now, w: w || 0, wt: w ? wt : 0, scale: Boolean(got && !got.phone), ...(ph ? { ph: { steps: ph.steps, sleep: ph.sleep, rhr: ph.rhr, tired: ph.tired } } : {}), chg: checkin.weeklyChangeKg, waist: x.waist, adh: checkin.adherence, hunger: x.hunger, energy: x.energy, hard: x.hard, drop: x.drop, note: x.note, trained: count, ...(x.eaten.out >= 50 ? { out: x.eaten.out } : {}),
       d: diff, kcal, cls: dec.weight, ok: dec.followed, h, t, why: (walked ? `Крачките от телефона са ~${(feet || {}).steps || 0} на ден: енергията е преизчислена с ${walked > 0 ? '+' : '−'}${Math.abs(walked)} kcal. ` : '') + dec.reasoning.replace(/претегли се/g, 'необходимо е претегляне'),
       c: [...(diff ? [`${diff > 0 ? '+' : '−'}${Math.abs(diff)} kcal на ден`] : []), ...dec.changeSummary.map((s) => (CHANGE.find(([re]) => re.test(s)) || ['', ''])[1]).filter(Boolean), ...(x.drop ? [`Без ${x.drop.toLowerCase()}`] : []), ...(short ? ['Повече сън'] : []), ...(daily.dry ? ['Повече вода'] : [])].slice(0, 5) };
   };
