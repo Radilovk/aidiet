@@ -91,14 +91,17 @@ await ad.click('.adm [data-tab=clients]');  await ad.waitForTimeout(400); await 
 const ashot = async (n) => { await ad.evaluate(() => { const x = document.getElementById('adm'); x.style.position = 'absolute'; x.style.height = 'auto'; x.style.overflow = 'visible'; x.style.inset = '0 0 auto 0'; document.body.style.overflow = 'visible'; }); await ad.screenshot({ path: join(OUT, `menu-${n}-${TAG}.png`), fullPage: true }); };
 await ashot('4-adm-list'); await ad.click('[data-mc]'); await ad.waitForSelector('[data-ma=make]'); await ashot('4-adm-answers');
 await ad.click('[data-ma=make]'); await ad.waitForSelector('[data-ma=send]'); await ashot('4-adm-menu');
+const fold = async () => { if (!(await ad.isVisible('#ma-w'))) await ad.click('[data-fold=set] summary'); };
+await fold(); await ashot('4-adm-settings'); await ad.click('[data-ma=calc]'); await ad.screenshot({ path: join(OUT, `menu-4-adm-info-${TAG}.png`) }); await ad.click('[data-ix]');
 assert.equal(await ad.inputValue('#ma-w'), '71,3');
 const k0 = await ad.inputValue('#ma-k');
 await ad.fill('#ma-w', '90'); await ad.click('[data-ma=apply]'); await ad.waitForFunction((k) => document.getElementById('ma-k') && document.getElementById('ma-k').value !== k, k0);   // another weight → its own calories
 await ad.click('[data-ma=scale]'); await ad.waitForFunction((k) => document.getElementById('ma-k') && document.getElementById('ma-k').value === k, k0);
+await ad.fill('#ma-x', 'нахут'); await ad.click('[data-md="1"]'); assert.equal(await ad.inputValue('#ma-x'), 'нахут'); await ad.click('[data-md="0"]');   // typed, another day: it stays
 await ad.fill('#ma-n', 'Пийте вода преди всяко хранене.'); await ad.click('[data-mm="1"]'); await ad.waitForSelector('.sheet [data-alt]'); await ad.screenshot({ path: join(OUT, `menu-4-adm-dish-${TAG}.png`) });
 const other = await ad.textContent('.sheet [data-alt="0"] b'); await ad.click('.sheet [data-alt="0"]'); await ad.waitForSelector(`[data-mm="1"] >> text=${other}`);
 assert.equal(await ad.inputValue('#ma-n'), 'Пийте вода преди всяко хранене.');
-await ad.click('[data-ma=send]'); await ad.waitForSelector('text=Изпратено на');
+await ad.click('[data-ma=send]'); await ad.waitForSelector('text=Изпратено ·');
 assert.equal(await ad.evaluate(() => document.getElementById('adm').scrollWidth <= innerWidth), true, 'admin: side scroll');
 
 // the menu comes by itself: the client opens the app again — with the hours' answer, no waiting
@@ -116,11 +119,11 @@ await page.reload(); await page.waitForSelector(MODE === 'first' ? '.mn-ring' : 
 if (MODE === 'on') await page.click('#menu-entry');
 assert.equal(await page.getAttribute('[data-eat="0"]', 'aria-pressed'), 'true');
 assert.equal(hits.filter((x) => x.startsWith('menu')).length, before, 'a reopened app asks the server again only after hours');
-await page.click('[data-mn=info]'); await shot('9-info', false); await page.click('.sheet .btn[data-close]');
+await page.click('[data-mn=info]'); await shot('9-info', false); await page.click('[data-ix]');
 await page.click('[data-mn=cal]'); assert.equal(await page.isVisible('#cal-card'), true); await shot('9-hours', false); await page.click('#menu-entry'); assert.equal(await page.isVisible('.mn-ring'), true);
 // another menu while the first one is on the phone: it is there at the next opening, one request for it
 const k1 = await page.evaluate(() => JSON.parse(localStorage.getItem('studio:food:menu:state')).menuAt);
-await ad.click('[data-ma=other]'); await ad.waitForTimeout(600); await ad.click('[data-ma=send]'); await ad.waitForTimeout(600);
+await fold(); await ad.click('[data-ma=other]'); await ad.waitForTimeout(600); await ad.click('[data-ma=send]'); await ad.waitForTimeout(600);
 const n1 = hits.filter((x) => x === 'menu').length;
 await page.reload(); await page.waitForFunction((t) => JSON.parse(localStorage.getItem('studio:food:menu:state')).menuAt > t, k1);
 await page.waitForTimeout(400); assert.equal(hits.filter((x) => x === 'menu').length, n1 + 1);

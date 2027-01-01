@@ -90,17 +90,17 @@
     const m = mealAt(d, i), on = check && eatenOf().includes(i);
     return `<div class="mn-meal${on ? ' done' : ''}"><button type="button" class="mn-open" data-meal="${d}.${i}"><span class="mn-ic">${ic(IC[m.s] || 'plate')}</span>
       <span class="mn-t"><small>${esc(m.s)}</small><b>${esc(m.n)}</b><small>${thou(m.k)} kcal${m.t ? ` · ${esc(m.t)} мин` : ''}</small></span></button>
-      ${check ? `<button type="button" class="mn-ck" data-eat="${i}" aria-pressed="${on}" aria-label="Изядох го: ${esc(m.s)}">${ic('check')}</button>` : `<span class="mn-go">${ic('chev')}</span>`}</div>`;
+      ${check ? `<button type="button" class="mn-ck" data-eat="${i}" aria-pressed="${on}" aria-label="Изядох го: ${esc(m.s)}"><i>${ic('check')}</i></button>` : `<span class="mn-go">${ic('chev')}</span>`}</div>`;
   };
   const DAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'];
   const sum = (ms, f) => ms.reduce((x, m) => x + f(m), 0);
-  const macros = (ms) => `<div class="mn-mac">${[['Белтъчини', 0], ['Въглехидрати', 1], ['Мазнини', 2]].map(([t, k]) => `<div><b>${Math.round(sum(ms, (m) => m.m[k]))} г</b><small>${t}</small></div>`).join('')}</div>`;
+  const macros = (ms) => `<div class="mn-mac">${[['Белтъчини', 0], ['Въглехидрати', 1], ['Мазнини', 2]].map(([t, k]) => `<div class="m${k}"><b>${Math.round(sum(ms, (m) => m.m[k]))} г</b><small>${t}</small></div>`).join('')}</div>`;
 
   function todayHtml() {
     const d = todayIx(), ms = dayMeals(d), e = eatenOf(), all = sum(ms, (m) => m.k), eaten = ms.reduce((x, m, i) => x + (e.includes(i) ? m.k : 0), 0);
     const body = st.menu.body || [], last = body[body.length - 1];
     return `<div class="mn-hero"><div class="mn-rw">${ring(eaten, all)}<div class="mn-rt"><b>${thou(eaten)}</b><small>от ${thou(all)} kcal</small></div></div>${macros(ms)}</div>
-      ${st.menu.note ? `<div class="mn-note">${ic('chat')}<span><b>От Вашия специалист</b>${esc(st.menu.note)}</span></div>` : ''}
+      ${st.menu.note ? `<div class="mn-note">${ic('chat')}<span>${esc(st.menu.note)}</span></div>` : ''}
       <div class="mn-list">${ms.map((_, i) => mealRow(d, i, true)).join('')}</div>
       ${last ? `<div class="mn-w">${ic('scale')}<span><b>${num(last.w)} кг</b><small>на кантара, ${date(last.t)}</small></span>${body.length > 1 ? `<span class="mn-wd"><b>${delta(last.w - body[0].w)} кг</b><small>от ${date(body[0].t)}</small></span>` : ''}</div>` : ''}`;
   }
@@ -122,17 +122,17 @@
     return `<p class="mn-sum">${todayIx() === 6 ? 'За днес' : 'От днес до неделя'}</p>${by.map((l, i) => (l.length ? `<p class="sec-title">${SHELF[i]}</p><div class="mn-shop">${l.map((n) =>
       `<button type="button" data-buy="${esc(n)}" aria-pressed="${got.includes(n)}"><i>${ic('check')}</i><span>${esc(n)}</span><small>${/^Яйца$/.test(n) ? Math.ceil(tot[n] / 50) + ' бр.' : kg(tot[n])}</small></button>`).join('')}</div>` : '')).join('')}`;
   }
-  const info = `<button type="button" class="ibtn" data-mn="info" aria-label="Как е съставено менюто">${ic('info')}</button>`;
+  const head1 = (t, edit) => `<h2 class="mn-h"><span>${t}</span>${edit ? `<button type="button" class="ibtn" data-mn="ask" aria-label="Промени отговорите">${ic('pen')}</button>` : ''}<button type="button" class="ibtn" data-mn="info" aria-label="Как работи">${ic('info')}</button></h2>`;
 
   function body() {
     const steps = (n) => `<ol class="mn-steps">${[['doc', 'Въпросник'], ['scale', 'Кантар'], ['plate', 'Меню']].map(([i, t], k) => `<li class="${k < n ? 'done' : k === n ? 'on' : ''}"><i>${ic(k < n ? 'check' : i)}</i>${t}</li>`).join('')}</ol>`;
-    if (!signed()) return `<h2 class="mn-h">Моето меню${info}</h2><p class="mn-p">Меню за седмицата по Вашите цели — с грамажи, рецепти и списък за пазаруване.</p>${steps(0)}<button class="btn" data-mn="sign">Вход или регистрация</button>`;
+    if (!signed()) return `${head1('Моето меню')}${steps(0)}<button class="btn" data-mn="sign">Вход или регистрация</button>`;
     if (!st) return '<p class="muted" style="padding:30px 0;text-align:center">Зареждане…</p>';
-    if (!st.a) return `<h2 class="mn-h">Моето меню${info}</h2><p class="mn-p">Отговорете на няколко въпроса. Специалистът съставя менюто Ви и го изпраща тук.</p>${steps(0)}<button class="btn" data-mn="ask">Попълни въпросника</button><p class="mn-s">около 3 минути</p>`;
-    if (st.stop.length && !st.menu) return `<h2 class="mn-h">Моето меню${info}</h2><div class="policy">${ic('info')}<div>При ${esc(st.stop.join(', '))} храненето се определя с лекар или диетолог. Затова тук не съставяме меню.</div></div><button class="btn sec" data-mn="ask">Промени отговорите</button>`;
-    if (!st.menu) return `<h2 class="mn-h">Менюто се подготвя${info}</h2><p class="mn-p">Отговорите Ви са получени. Ще видите менюто тук, щом специалистът го изпрати.</p>${steps(1)}<button class="btn sec" data-mn="ask">Промени отговорите</button>`;
-    return `<h2 class="mn-h">Моето меню${info}</h2><div class="seg mn-seg">${[['today', 'Днес'], ['week', 'Седмица'], ['shop', 'Пазаруване']].map(([k, t]) => `<button type="button" data-tab2="${k}" aria-pressed="${tab === k}">${t}</button>`).join('')}</div>
-      <div class="mn-body">${tab === 'today' ? todayHtml() : tab === 'week' ? weekHtml() : shopHtml()}</div><p class="mn-s"><button class="link" data-mn="ask">Промени отговорите</button></p>`;
+    if (!st.a) return `${head1('Моето меню')}${steps(0)}<button class="btn" data-mn="ask">Попълни въпросника</button>`;
+    if (st.stop.length && !st.menu) return `${head1('Моето меню', true)}<p class="mn-p">При ${esc(st.stop.join(', '))} храненето се определя с лекар.</p>`;
+    if (!st.menu) return `${head1('Менюто се подготвя', true)}${steps(1)}`;
+    return `${head1('Моето меню', true)}<div class="seg mn-seg">${[['today', 'Днес'], ['week', 'Седмица'], ['shop', 'Пазаруване']].map(([k, t]) => `<button type="button" data-tab2="${k}" aria-pressed="${tab === k}">${t}</button>`).join('')}</div>
+      <div class="mn-body">${tab === 'today' ? todayHtml() : tab === 'week' ? weekHtml() : shopHtml()}</div>`;
   }
   const isOpen = () => document.body.classList.contains('menu-open');
   function draw() {
@@ -160,12 +160,19 @@
     if (buy) { const n = buy.dataset.buy, l = cart(); save('cart', { week: week(), l: l.includes(n) ? l.filter((x) => x !== n) : [...l, n] }); draw(); return; }
     if (m) openMeal(...m.dataset.meal.split('.').map(Number));
   }
-  function showInfo() {
-    A.sheet(`<h3>Как е съставено менюто</h3><p>Калориите се изчисляват по пол, възраст, ръст, тегло и движение. Ястията се подбират по целта, режима и храните, които избягвате. Специалистът преглежда менюто, преди да го получите.</p>
-      <p>Това е примерно меню, не лечение и не медицински съвет. При заболяване, лекарства или алергия с тежка реакция говорете първо с лекаря си.</p>
-      <p class="small muted">Източници: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">формула на Mifflin–St Jeor (1990)</a> · <a href="https://ncpha.government.bg" target="_blank" rel="noopener">НЦОЗА, препоръки за хранене</a></p>
-      <button class="btn quiet" data-close>Затвори</button>`);
+  /* the app's own (i) window: every explanation lives there, not on the screen */
+  function note(title, html) {
+    const w = document.createElement('div');
+    w.className = 'imodal';
+    w.innerHTML = `<div class="imodal-card" role="dialog" aria-modal="true"><h4>${esc(title)}</h4>${html}<button class="btn" data-ix>Разбрах</button></div>`;
+    w.addEventListener('click', (e) => { if (e.target === w || e.target.closest('[data-ix]')) w.remove(); });
+    document.body.appendChild(w);
+    w.querySelector('[data-ix]').focus();
   }
+  const showInfo = () => note('Моето меню', `<p>Отговаряте на няколко въпроса, специалистът съставя менюто и го изпраща тук.</p>
+    <p>Калориите са по пол, възраст, ръст, тегло и движение. Ястията — по целта, режима и храните, които избягвате.</p>
+    <p>Примерно меню, не лечение. При заболяване, лекарства или тежка алергия — първо с лекаря Ви.</p>
+    <p class="small muted">Източници: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin–St Jeor, 1990</a> · <a href="https://ncpha.government.bg" target="_blank" rel="noopener">НЦОЗА</a></p>`);
 
   /* ── one meal: the amounts, the recipe, the other dishes ── */
   const mealHtml = (m) => `<div class="mn-amt">${m.d.map((l) => { const [n, g, x] = grams(l); return `<div><span>${esc(n)}</span><b>${g ? g + ' г' : ''}${esc(x.replace(/^\s*—\s*/, ' · '))}</b></div>`; }).join('')}</div>
@@ -253,7 +260,7 @@
     if (!r || r.status !== 200) { $('mn-err').textContent = r && r.status === 401 ? 'Влезте отново в профила си и опитайте пак.' : 'Няма връзка. Отговорите са запазени на телефона — опитайте отново.'; return; }
     st = { ...(st || { who: A.me().phone, menuAt: 0, menu: null }), at: r.d.at, a: r.d.a, stop: r.d.stop, got: Date.now() };
     save('state', st); save('draft', {});
-    A.closeSheet(); draw(); A.toast(st.stop.length ? 'Отговорите са запазени' : 'Изпратено. Менюто се подготвя.');
+    A.closeSheet(); draw(); A.toast(st.stop.length ? 'Отговорите са запазени' : 'Изпратено');
   }
   function collectKeep() {   // the same step again, without jumping to its top
     for (const k of ['intol', 'cond']) q[k] = (q[k] || []).filter((x) => applies(x, q));
@@ -265,7 +272,7 @@
   /* ── the specialist: admin → Клиенти → Менюта ── */
   let adm = null;   // { box, api, list, cur, day }
   async function admin(box, api) {
-    adm = { box, api, list: null, cur: null, day: 0 };
+    adm = { box, api, list: null, cur: null, day: 0, open: {} };
     box.innerHTML = '<p class="muted">Зареждане…</p>';
     box.onclick = admClick;
     await admList();
@@ -279,35 +286,36 @@
     const rank = (m) => (['warn', 'ok', 'bad'].indexOf(status(m)[0]));
     adm.box.innerHTML = `<div class="card">${adm.list.length ? [...adm.list].sort((a, b) => rank(a) - rank(b) || b.at - a.at).map((m) => { const [c, t] = status(m);
       return `<button type="button" class="mn-adm" data-mc="${esc(m.phone)}"><span><b>${esc(m.name || m.phone)}</b><small>${esc(name(GOAL, m.goal))} · ${date(m.at)}${m.cond ? ' · здраве' : ''}</small></span><span class="chip ${c}">${esc(t)}</span></button>`; }).join('')
-      : '<p class="empty">Още няма попълнени въпросници. Клиентът го попълва от „Моето меню“ в приложението.</p>'}</div>`;
+      : '<p class="empty">Няма попълнени въпросници.</p>'}</div>`;
   }
   function admDraw() {
     const c = adm.cur, a = c.a, d = c.draft, y = new Date().getFullYear(), o = c.opts || {}, last = c.scale[c.scale.length - 1];
     const line = (t, v) => (v ? `<div><span>${t}</span><b>${esc(v)}</b></div>` : '');
     const conds = a.cond.map((x) => name(COND, x)).join(', ');
-    const changed = c.at > c.draftAt;
-    adm.box.innerHTML = `<button class="link mn-back" data-ma="list">‹ Всички</button><h3 class="mn-an">${esc(c.name || c.phone)}</h3>
-      <div class="card"><p class="sec-title">Отговори · ${date(c.at)}</p><div class="mn-amt">
-        ${line('За човека', `${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г., ${a.h} см, ${num(a.w)} кг`)}${line('Цел', name(GOAL, a.goal) + (a.tw ? ` — до ${num(a.tw)} кг` : ''))}
-        ${line('Движение', `${name(MOVE, a.move)} · ${name(SPORT, a.sport).toLowerCase()}`)}${line('Хранене', `${a.meals} пъти · ${a.breakfast ? 'закусва' : 'не закусва'} · ${name(DIET, a.diet).toLowerCase()}`)}
-        ${line('Непоносимост или алергия', a.intol.map((x) => name(INTOL, x)).join(', '))}${line('Не яде', a.avoid)}${line('Любими', a.loves)}${line('Здраве', conds)}${line('Лекарства', a.meds)}${line('Бележка', a.note)}
-        ${last ? line('Кантар', `${num(last.w)} кг${last.fat ? `, мазнини ${num(last.fat)}%` : ''} · ${date(last.t)}`) : ''}</div>
-        ${c.cautions.map((x) => `<div class="mn-note warn">${ic('pill')}<span>${esc(x)}</span></div>`).join('')}</div>
-      ${c.stop.length ? `<div class="policy">${ic('info')}<div>При ${esc(c.stop.join(', '))} меню не се съставя. Насочете клиента към лекар.</div></div>`
-        : !d ? `<button class="btn" data-ma="make">${ic('plate')}Създай меню</button><p class="mn-s">Теглото се взема от кантара, ако има измерване.</p>`
-        : `${changed ? `<div class="mn-note warn">${ic('info')}<span>Има нови отговори след това меню. Създайте го отново, преди да го изпратите.</span></div>` : ''}
-      <div class="card"><p class="sec-title">Настройки на менюто</p><div class="mn-3"><label class="f">kcal на ден<input id="ma-k" inputmode="numeric" maxlength="4" value="${d.kcal}"></label>
-        <label class="f">Тегло, кг<input id="ma-w" inputmode="decimal" maxlength="5" value="${num(o.w || a.w)}"></label>
-        <label class="f">Хранения<select id="ma-m">${MEALS.map(([v]) => `<option${(o.meals || a.meals) === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
-        <label class="f">Без тези храни<input id="ma-x" maxlength="200" value="${esc(o.exclude || '')}" placeholder="напр. скумрия, нахут"></label>
-        <p class="small muted">Изчислени: ${thou(d.auto)} kcal. Допустими: ${thou(d.lo)}–${thou(d.hi)}.</p>
-        ${d.more ? `<p class="small muted">${d.more} хранения: калориите не се събират в по-малко.${d.breakfast ? ' Затова има и закуска, макар че клиентът не закусва.' : ''}</p>` : ''}
-        <div class="mn-nav"><button class="btn" data-ma="apply">Преизчисли</button><button class="btn sec" data-ma="other">Други ястия</button></div><button class="btn quiet" data-ma="scale">${ic('scale')}Ново тегло от кантара</button></div>
+    const changed = Boolean(d) && c.at > c.draftAt;
+    const fold = (k, t, more, inner) => `<details class="sec mn-sec" data-fold="${k}"${adm.open[k] ? ' open' : ''}><summary><span>${t}${more}</span></summary><div>${inner}</div></details>`;
+    const i1 = (k) => `<button type="button" class="ibtn" data-ma="${k}" aria-label="Подробно">${ic('info')}</button>`;
+    const answers = `<div class="mn-amt">${line('Тяло', `${a.h} см, ${num(a.w)} кг`)}${last ? line('Кантар', `${num(last.w)} кг${last.fat ? ` · мазнини ${num(last.fat)}%` : ''} · ${date(last.t)}`) : ''}${line('Движение', `${name(MOVE, a.move)} · ${name(SPORT, a.sport).toLowerCase()}`)}
+      ${line('Хранене', `${a.meals} пъти · ${a.breakfast ? 'закусва' : 'не закусва'} · ${name(DIET, a.diet).toLowerCase()}`)}${line('Непоносимост или алергия', a.intol.map((x) => name(INTOL, x)).join(', '))}${line('Не яде', a.avoid)}${line('Любими', a.loves)}${line('Здраве', conds)}
+      ${a.meds ? `<div><span>Лекарства${c.cautions.length ? i1('meds') : ''}</span><b>${esc(a.meds)}</b></div>` : ''}${line('Бележка', a.note)}</div>`;
+    const who = `${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г. · ${name(GOAL, a.goal).toLowerCase()}${a.tw ? ` до ${num(a.tw)} кг` : ''}`;
+    const top = `<button class="link mn-back" data-ma="list">‹ Всички</button><h3 class="mn-an">${esc(c.name || c.phone)}</h3><p class="mn-who">${esc(who)}</p>`;
+    if (!d || c.stop.length) {
+      adm.box.innerHTML = `${top}<div class="card">${answers}</div>${c.stop.length ? `<div class="policy">${ic('info')}<div>Без меню: ${esc(c.stop.join(', '))}. Насочете към лекар.</div></div>` : '<button class="btn" data-ma="make">Създай меню</button>'}`;
+      return;
+    }
+    adm.box.innerHTML = `${top}
       <div class="card"><div class="mn-days">${DAYS.map((t, i) => `<button type="button" data-md="${i}" aria-pressed="${i === adm.day}">${t}</button>`).join('')}</div>
         <p class="mn-sum"><b>${thou(sum(d.days[adm.day], (m) => m.k))} kcal</b></p>${macros(d.days[adm.day])}
-        <div class="mn-list">${d.days[adm.day].map((m, i) => `<div class="mn-meal"><button type="button" class="mn-open" data-mm="${i}"><span class="mn-ic">${ic(IC[m.s] || 'plate')}</span><span class="mn-t"><small>${esc(m.s)} · ${thou(m.k)} kcal</small><b>${esc(m.n)}</b><small>${esc(m.d.map((l) => l.replace(/(\d)g/, '$1 г')).join(', '))}</small></span></button><span class="mn-go">${ic('chev')}</span></div>`).join('')}</div></div>
-      <div class="card"><label class="f">Бележка към клиента (по желание)<textarea id="ma-n" maxlength="400"></textarea></label><button class="btn" data-ma="send"${changed ? ' disabled' : ''}>${c.menuAt ? 'Изпрати новото меню' : 'Одобри и изпрати'}</button>
-        ${c.menuAt ? `<p class="mn-s">Изпратено на ${date(c.menuAt)}${c.seenAt ? ' · видяно' : ''}</p>` : ''}</div>`}`;
+        <div class="mn-list">${d.days[adm.day].map((m, i) => `<div class="mn-meal"><button type="button" class="mn-open" data-mm="${i}"><span class="mn-ic">${ic(IC[m.s] || 'plate')}</span><span class="mn-t"><small>${esc(m.s)} · ${thou(m.k)} kcal</small><b>${esc(m.n)}</b></span></button><span class="mn-go">${ic('chev')}</span></div>`).join('')}</div></div>
+      ${fold('ans', 'Отговори', c.cautions.length || conds ? `<i class="mn-dot"></i>` : '', answers)}
+      ${fold('set', 'Настройки', '', `<div class="mn-3"><label class="f">kcal<input id="ma-k" inputmode="numeric" maxlength="4" value="${d.kcal}"></label>
+        <label class="f">Тегло, кг<input id="ma-w" inputmode="decimal" maxlength="5" value="${num(o.w || a.w)}"></label>
+        <label class="f">Хранения<select id="ma-m">${MEALS.map(([v]) => `<option${(o.meals || a.meals) === v ? ' selected' : ''}>${v}</option>`).join('')}</select></label></div>
+        <label class="f">Без тези храни<input id="ma-x" maxlength="200" value="${esc(o.exclude || '')}"></label>
+        <button class="btn" data-ma="apply">Приложи</button><div class="mn-nav"><button class="btn sec" data-ma="other">Други ястия</button><button class="btn sec" data-ma="scale">${ic('scale')}От кантара</button>${i1('calc')}</div>`)}
+      <div class="card">${changed ? '<button class="btn" data-ma="make">Нови отговори — създай наново</button>' : `<label class="f"><input id="ma-n" maxlength="400" aria-label="Бележка към клиента" placeholder="Бележка към клиента"></label><button class="btn" data-ma="send">Одобри и изпрати</button>${c.menuAt ? `<p class="mn-s">${c.draftAt > c.menuAt ? 'Има неизпратена промяна' : c.seenAt ? 'Видяно' : 'Изпратено'} · ${date(c.menuAt)}</p>` : ''}`}</div>`;
+    adm.box.querySelectorAll('[data-fold]').forEach((x) => { x.ontoggle = () => { adm.open[x.dataset.fold] = x.open; }; });
   }
   async function admDo(b, path, data, say) {
     const at = adm.cur;
@@ -316,7 +324,7 @@
     const r = await adm.api('POST', path, { phone: at.phone, ...data }).catch(() => ({ status: 0, d: {} }));
     if (b) A.unbusy(b);
     if (!adm || adm.cur !== at) return false;
-    if (r.status !== 200) { A.toast(r.status === 422 ? 'С тези ограничения менюто не се събира. Махнете част от храните или сменете калориите.' : r.status === 409 ? 'Има нови отговори. Създайте менюто отново.' : 'Не успя. Опитайте отново.'); return false; }
+    if (r.status !== 200) { A.toast(r.status === 422 ? 'Менюто не се събира — махнете част от ограниченията.' : r.status === 409 ? 'Има нови отговори. Създайте менюто отново.' : 'Не успя. Опитайте отново.'); return false; }
     adm.cur = r.d; admDraw();
     if ($('ma-n') && path !== 'admin/menu-send') $('ma-n').value = note;
     if (say) A.toast(say(r.d));
@@ -324,12 +332,17 @@
   }
   async function admClick(e) {
     const c = e.target.closest('[data-mc]'), a = e.target.closest('[data-ma]'), d = e.target.closest('[data-md]'), m = e.target.closest('[data-mm]');
-    if (c) { adm.box.innerHTML = '<p class="muted">Зареждане…</p>'; const r = await adm.api('GET', 'admin/menu?phone=' + encodeURIComponent(c.dataset.mc)); if (r.status !== 200) { admList(); return; } adm.cur = r.d; adm.day = 0; admDraw(); window.scrollTo(0, 0); return; }
-    if (d) { const n = $('ma-n').value; adm.day = Number(d.dataset.md); admDraw(); $('ma-n').value = n; return; }
+    if (c) { adm.box.innerHTML = '<p class="muted">Зареждане…</p>'; const r = await adm.api('GET', 'admin/menu?phone=' + encodeURIComponent(c.dataset.mc)); if (r.status !== 200) { admList(); return; } adm.cur = r.d; adm.day = 0; adm.open = {}; admDraw(); window.scrollTo(0, 0); return; }
+    if (d) {   // another day: what is typed and not applied yet stays
+      const typed = ['ma-k', 'ma-w', 'ma-m', 'ma-x', 'ma-n'].map((x) => [x, $(x) && $(x).value]);
+      adm.day = Number(d.dataset.md); admDraw(); typed.forEach(([x, v]) => { if ($(x)) $(x).value = v; }); return;
+    }
     if (m) { admMeal(Number(m.dataset.mm)); return; }
     if (!a) return;
     const k = a.dataset.ma;
     if (k === 'list') admList();
+    else if (k === 'meds') note('Лекарства', adm.cur.cautions.map((x) => `<p>${esc(x)}</p>`).join(''));
+    else if (k === 'calc') { const q1 = adm.cur.draft; note('Калории и тегло', `<p>Изчислени: ${thou(q1.auto)} kcal.<br>Безопасни граници: ${thou(q1.lo)}–${thou(q1.hi)} kcal.</p>${q1.more ? `<p>${q1.more} хранения: калориите не се събират в по-малко${q1.breakfast ? ', затова има и закуска' : ''}.</p>` : ''}<p>„От кантара“ взема последното измерване и смята наново. „Други ястия“ прави ново меню със същите калории.</p>`); }
     else if (k === 'make') admDo(a, 'admin/menu-make', { scale: true });
     else if (k === 'scale') admDo(a, 'admin/menu-make', { scale: true }, (x) => (x.scale.length ? 'Теглото е обновено от кантара' : 'Няма измерване на кантара за този телефон и имейл'));
     else if (k === 'other') admDo(a, 'admin/menu-make', { other: true });
@@ -356,15 +369,15 @@ body.menu-open #cal-card, body.menu-open #bnr, body.menu-open #sfoot, body.menu-
 .mn-ic { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--food); background: color-mix(in srgb, var(--food) 12%, transparent); } .mn-ic .i { width: 20px; height: 20px; }
 .mn-t { flex: 1; min-width: 0; display: grid; gap: 1px; } .mn-t b { font-size: 16px; font-weight: 650; line-height: 1.25; } .mn-t small { font-size: 13px; color: var(--muted); }
 .mn-go { color: var(--faint); flex: none; } .mn-go .i { width: 18px; height: 18px; }
-.mn-h { display: flex; align-items: center; justify-content: space-between; margin: 0 0 8px; font-size: 24px; letter-spacing: -.02em; } .mn-p { margin: 0 0 16px; color: var(--muted); line-height: 1.45; } .mn-s { text-align: center; font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.mn-h { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; font-size: 22px; letter-spacing: -.02em; } .mn-h span { flex: 1; } .mn-h .ibtn { margin: -6px 0; width: 36px; height: 36px; } .mn-h .ibtn .i { width: 20px; height: 20px; } .mn-p { margin: 0; color: var(--muted); line-height: 1.45; } .mn-s { text-align: center; font-size: 13px; color: var(--muted); margin: 10px 0 0; }
 .mn-steps { list-style: none; display: flex; justify-content: space-between; margin: 4px 0 20px; padding: 0 8px; } .mn-steps li { display: grid; justify-items: center; gap: 6px; flex: 1; font-size: 13px; color: var(--muted); } .mn-steps i { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--soft); } .mn-steps .i { width: 20px; height: 20px; }
 .mn-steps .on { color: var(--text); font-weight: 600; } .mn-steps .on i { color: var(--food); box-shadow: 0 0 0 2px var(--food); } .mn-steps .done i { background: color-mix(in srgb, var(--food) 16%, transparent); color: var(--food); }
 .mn-hero { display: grid; justify-items: center; margin: 18px 0 6px; } .mn-rw { position: relative; width: 148px; height: 148px; } .mn-rt { position: absolute; inset: 0; display: grid; align-content: center; justify-items: center; } .mn-rt b { font-size: 32px; letter-spacing: -.03em; line-height: 1.1; } .mn-rt small { color: var(--muted); font-size: 13px; }
 .mn-ring { width: 100%; height: 100%; transform: rotate(-90deg); } .mn-ring circle { fill: none; stroke: var(--soft); stroke-width: 8; } .mn-ring .on { stroke: var(--food); stroke-linecap: round; transition: stroke-dasharray .4s ease; } .mn-ring .on[stroke-dasharray^="0.0"] { stroke: none; }
-.mn-mac { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; margin: 12px 0 4px; text-align: center; } .mn-mac b { display: block; font-size: 17px; } .mn-mac small { font-size: 12px; color: var(--muted); }
+.mn-mac { display: grid; grid-template-columns: repeat(3, 1fr); width: 100%; margin: 12px 0 4px; text-align: center; } .mn-mac b { display: block; font-size: 17px; } .mn-mac small::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 5px; background: #6366F1; } .mn-mac .m1 small::before { background: #F59E0B; } .mn-mac .m2 small::before { background: #F43F5E; } .mn-mac small { font-size: 12px; color: var(--muted); }
 .mn-meal { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--line); } .mn-list { margin-top: 12px; }
 .mn-open { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 12px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.mn-ck { flex: none; width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--slot-line); background: none; color: transparent; display: grid; place-items: center; cursor: pointer; transform: scale(.82); } .mn-ck .i { width: 22px; height: 22px; stroke-width: 2.4; } .mn-ck[aria-pressed="true"] { background: var(--food); border-color: var(--food); color: var(--card-solid, #fff); } .mn-meal.done .mn-t b { color: var(--muted); }
+.mn-ck { flex: none; width: 44px; height: 44px; margin-right: -6px; padding: 0; border: 0; background: none; display: grid; place-items: center; cursor: pointer; } .mn-ck i { width: 32px; height: 32px; border-radius: 50%; border: 1.5px solid var(--slot-line); color: transparent; display: grid; place-items: center; } .mn-ck .i { width: 18px; height: 18px; stroke-width: 2.6; } .mn-ck[aria-pressed="true"] i { background: var(--food); border-color: var(--food); color: var(--card-solid, #fff); } .mn-meal.done .mn-t b { color: var(--muted); }
 .mn-note { display: flex; gap: 10px; padding: 12px 14px; border-radius: 16px; background: color-mix(in srgb, var(--food) 9%, transparent); margin: 12px 0; font-size: 14px; line-height: 1.45; } .mn-note .i { flex: none; width: 20px; height: 20px; color: var(--food); } .mn-note b { display: block; } .mn-note.warn { background: color-mix(in srgb, var(--supp) 12%, transparent); } .mn-note.warn .i { color: var(--supp); }
 .mn-w { display: flex; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding: 14px 0 2px; } .mn-w > .i { width: 22px; height: 22px; color: var(--muted); margin: 0 9px; } .mn-w span { display: grid; } .mn-w small { font-size: 13px; color: var(--muted); } .mn-wd { margin-left: auto; text-align: right; }
 .mn-days { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; margin: 14px 0 10px; } .mn-days button { min-height: 44px; border: 0; border-radius: 14px; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; } .mn-days .now { color: var(--food); } .mn-days button[aria-pressed="true"] { background: var(--food); color: var(--card-solid, #fff); }
@@ -376,7 +389,7 @@ body.menu-open #cal-card, body.menu-open #bnr, body.menu-open #sfoot, body.menu-
 .mn-alt, .mn-adm { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 0; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; } .mn-alt > span, .mn-adm > span:first-child { flex: 1; min-width: 0; display: grid; } .mn-alt small, .mn-adm small { font-size: 13px; color: var(--muted); } .mn-alt .i { width: 20px; height: 20px; color: var(--food); } .mn-adm:first-child { border-top: 0; } .mn-adm .chip { max-width: 46%; }
 .mn-prog { display: flex; gap: 6px; margin: 4px 44px 14px 0; } .mn-prog i { flex: 1; height: 4px; border-radius: 4px; background: var(--soft); } .mn-prog .on { background: var(--food); }
 .mn-q { font-weight: 600; margin: 16px 0 8px; } .mn-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; align-items: end; margin-top: 10px; } .mn-nav { display: flex; gap: 10px; margin-top: 8px; } .mn-nav .btn { margin: 0; }
-.mn-back { display: inline-block; padding: 10px 0; } .mn-an { margin: 0 0 4px; font-size: 22px; }`;
+.mn-back { display: inline-block; padding: 10px 0; } .mn-an { margin: 0; font-size: 22px; } .mn-who { margin: 2px 0 0; color: var(--muted); font-size: 15px; } .mn-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--supp); margin-left: 8px; } .mn-nav .ibtn { flex: none; width: 44px; height: 44px; margin: auto 0; }`;
 
   function init() {
     if (mounted) { draw(); return; }
