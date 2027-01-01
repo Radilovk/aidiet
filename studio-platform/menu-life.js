@@ -7,10 +7,11 @@
 import { buildNutritionPlan } from '../nutrition-engine/index.js';
 import { buildFoodGuide } from '../nutrition-engine/food-guide.js';
 import { waterNeedLiters } from '../analysis-deterministic.js';
+import { condsOf, medsOf, mindOf, moveOf, supsOf, scoreOf, labRows } from './menu-habits.js';
 import { calculateBMR, calculateActivityTDEE } from '../energy.js';
 
-const LIFE = 1;   // друга версия: телефоните го вземат наново
-export const lifeKey = (r) => `${LIFE}.${r.intake_at || 0}.${r.menu_at || 0}`;
+const LIFE = 2;   // друга версия: телефоните го вземат наново
+export const lifeKey = (r) => `${LIFE}.${r.intake_at || 0}.${r.menu_at || 0}.${(/"supAt":(\d+)/.exec(r.opts || '') || [0, 0])[1]}`;
 
 /* какво прави менюто за всяко състояние — по правилата и източниците в nutrition-engine/knowledge.js */
 const CARE = {
@@ -29,8 +30,19 @@ const CARE = {
 };
 const SHOW = { fiber: 'Фибри', fe: 'Желязо', ca: 'Калций', mg: 'Магнезий', k: 'Калий', b12: 'Витамин B12', o3: 'Омега-3' };
 
-/** @param {any} a отговорите @param {any} d същите за двигателя (menuUserData) @param {{ kcal: number, opts?: any, hasMenu: boolean }} o */
-export function lifeOf(a, d, { kcal, opts = {}, hasMenu }) {
+/** какво се е променило от началото: кантарът и седмичните прегледи */
+function progOf(weeks, scale) {
+  const r1 = (x) => Math.round(x * 10) / 10, out = [], w = scale.filter((x) => x.w), f = scale.filter((x) => x.fat), v = weeks.filter((x) => x.waist), e = weeks.filter((x) => x.energy), h = weeks.filter((x) => x.hunger);
+  const diff = (k, l, g) => { if (l.length > 1) out.push({ k, d: r1(g(l[l.length - 1]) - g(l[0])) }); };
+  diff('w', w, (x) => x.w); diff('fat', f, (x) => x.fat); diff('waist', v, (x) => x.waist);
+  if (e.length) out.push({ k: 'energy', v: e[e.length - 1].energy, ...(e.length > 1 ? { was: e[0].energy } : {}) });
+  if (h.length) out.push({ k: 'hunger', v: h[h.length - 1].hunger, ...(h.length > 1 ? { was: h[0].hunger } : {}) });
+  return weeks.length ? out : [];
+}
+
+/** @param {any} own отговорите @param {any} d същите за двигателя (menuUserData) @param {{ kcal: number, opts?: any, hasMenu: boolean, weeks?: any[], scale?: any[], now?: number }} o */
+export function lifeOf(own, d, { kcal, opts = {}, hasMenu, weeks = [], scale = [], now = Date.now() }) {
+  const a = { ...own, cond: condsOf(own, now) };
   const w = Number(d.weight), m2 = (a.h / 100) ** 2, { tdee } = calculateActivityTDEE(calculateBMR(d), d);
   const plan = buildNutritionPlan(d, { kcal, seed: String(opts.seed || 1), freeDayNumber: null, previousWeek: opts.prev || [], dishPreference: opts.pref || {} });
   const r1 = (x) => Math.round(x * 10) / 10, gap = tdee - kcal;
@@ -70,7 +82,10 @@ export function lifeOf(a, d, { kcal, opts = {}, hasMenu }) {
     water: waterNeedLiters(plan.profile),
     ...(a.goal === 'loss' && a.tw && a.tw < w && gap >= 100 ? { go: { w: a.tw, m: Math.max(1, Math.round(((w - a.tw) * 7700) / gap / 30.4)) } } : {}),   // 7700 kcal в килограм мазнини
     ...(hasMenu ? { q: q.filter((x) => SHOW[x.code] && x.target).map((x) => ({ c: x.code, n: SHOW[x.code], p: Math.round((100 * x.value) / x.target), ...(x.advice ? { t: source(x.advice) } : {}) })) } : {}),
-    care: a.cond.filter((c) => CARE[c]).map((c) => CARE[c]),
+    ...(a.sleep ? { score: scoreOf(plan.profile, { tdee, Final_Calories: kcal }) } : {}),
+    ...(hasMenu ? { sup: supsOf(a, d, { off: opts.nosup || [], now }) } : {}), ...(a.meds ? { meds: 1 } : {}),
+    mind: mindOf(a, plan.profile), move: moveOf(a, d), ...(a.labs ? { labs: labRows(a, now) } : {}), prog: progOf(weeks, scale),
+    care: [...a.cond.filter((c) => CARE[c]).map((c) => CARE[c]), ...medsOf(a)],
     guide: { free: clean(free), moderate: clean(moderate.map((x) => ({ ...x, amount: whole(x.amount) })), ['food', 'amount', 'example']), rare: clean(rare, ['food', 'portion', 'frequency', 'when']),
       no: clean(never, ['food', 'reason']), swaps: clean(swaps, ['from', 'to']), when },
   };

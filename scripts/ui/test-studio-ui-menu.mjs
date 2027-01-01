@@ -81,6 +81,7 @@ await chip('4'); await chip('Да'); await pic('Вегетарианско'); aw
 assert.equal(await page.locator('.sheet .xchip', { hasText: 'Риба и морски' }).count(), 0);   // a vegetarian is not asked about fish
 await page.click('.sheet [data-q=back]'); await pic('Ям всичко'); await next();
 await chip('Лактоза'); await page.fill('[data-f=avoid]', 'гъби'); await shot('2-q4', false); await next();
+await chip('7–8 ч'); await chip('Не'); await chip('Средно'); await chip('1,5–2 л'); await next(); await chip('Сладко'); await next();
 assert.equal(await page.locator('.sheet .xchip', { hasText: 'Менопауза' }).count(), 0);   // 34 years
 await chip('Високо кръвно налягане'); await page.fill('[data-f=meds]', 'еналаприл'); await next();
 assert.match(await page.textContent('#mn-err'), /съгласието/); await page.check('#mn-ok'); await shot('2-q5', false); await noSideScroll('q5'); await next();
@@ -157,7 +158,7 @@ await tr.reload(); await tr.waitForSelector('[data-mc]');   // stays signed in
 // the specialist opens it again: the note that was sent is still there, nothing to send
 await ad.click('[data-mc]'); await ad.waitForSelector('.mn-ok'); assert.ok(await ad.isVisible('.mn-nt.on'));
 // other answers that forbid nothing new: the menu stays, a line says a new one is coming
-const ask = async (edit) => { if (await page.isVisible('.sheet')) await page.click('.sheet [data-close], .sheet .x'); await page.click('#menu-home [data-mn=ask]'); for (let k = 0; k < 5; k++) { await edit(k); if (k === 4) await page.check('#mn-ok'); await next(); } await page.waitForFunction(() => !document.querySelector('.sheet')); };
+const ask = async (edit) => { if (await page.isVisible('.sheet')) await page.click('.sheet [data-close], .sheet .x'); await page.click('#menu-home [data-mn=ask]'); for (let k = 0; k < 7; k++) { await edit(k); if (k === 6) await page.check('#mn-ok'); await next(); } await page.waitForFunction(() => !document.querySelector('.sheet')); };
 await ask(async (k) => { if (k === 1) await chip('3–4 пъти'); if (k === 2) { await chip('Не'); assert.equal(await page.locator('.sheet [data-k=meals][data-v="5"]').count(), 0); await chip('Да'); } });
 await page.waitForSelector('text=По новите Ви отговори се подготвя ново меню.'); await shot('U1-changed', false);
 // a new allergy: the old menu goes at once, nothing loops
@@ -179,6 +180,7 @@ await page.waitForSelector('.mn-okb'); await shot('W5-done', false); await page.
 await ad.click('[data-ma=list]'); await ad.waitForSelector('text=Нова седмица'); await snap(ad, 'W7-adm-list'); await ad.click('[data-mc]'); await ad.waitForSelector('.mn-wk'); await snap(ad, 'W8-adm'); await ad.click('.mn-wk'); await ad.waitForSelector('.mn-why'); await snap(ad, 'W9-adm-weeks'); await sheetOk(ad, 'weeks'); await ad.click('.sheet [data-close], .sheet .x');
 await ad.click('[data-ma=send]'); await ad.waitForSelector('.mn-ok');
 await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=·'); await page.click('#menu-entry'); } await page.waitForSelector('.mn-rev'); await page.waitForSelector('text=Седмица 2'); assert.equal(await page.locator('.mn-strip .tr').count(), 3); await shot('W10-new', false);
+await page.evaluate(() => StudioMenu.show('look')); await page.waitForSelector('.ml-pg'); await shot('W11-look'); await noSideScroll('look'); await page.evaluate(() => StudioMenu.show('day')); await page.waitForSelector('.mn-rev');
 // the phone's numbers: an own switch; what is shown is the average
 await page.evaluate(() => { window.feet = () => ({ days: Array.from({ length: 28 }, (_, i) => ({ d: new Date(Date.now() - (i + 1) * 864e5).toISOString().slice(0, 10), steps: 8200, sleep: 7.2, rhr: 58 })), w: 70.1, wt: Date.now() - 36e5 });
   Object.assign(StudioApp.health, { offered: () => true, allow: async () => '', weeks: async () => window.feet(), name: () => 'Apple Health' }); StudioMenu.draw(); });
@@ -202,7 +204,7 @@ await page.click('[data-eat="1"]'); assert.equal(await page.locator('.mn-list >>
 await ad.click('[data-ma=list]'); await ad.click('[data-mc]'); await ad.waitForSelector('text=докладван отговор'); await snap(ad, 'A4-adm');
 await page.click('[data-mn=feet]'); await page.click('[data-ft=off]'); await page.waitForSelector('.mn-feet', { state: 'detached' });
 // pregnancy: no menu beside „see a doctor“, on both sides
-await ask(async (k) => { if (k === 4) await chip('Бременност или кърмене'); });
+await ask(async (k) => { if (k === 6) await chip('Бременност или кърмене'); });
 await page.waitForSelector('text=храненето се определя с лекар'); assert.equal(await page.locator('.mn-meal').count(), 0); await shot('U2-stop', false);
 await ad.click('[data-ma=other]'); await ad.waitForSelector('text=Насочете към лекар'); assert.equal(await ad.locator('[data-ma=send]').count(), 0); await snap(ad, 'U3-adm-stop');
 assert.deepEqual(errors, []);

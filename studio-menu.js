@@ -49,6 +49,14 @@
     ['reflux', 'Рефлукс'], ['ibs', 'Раздразнено черво'], ['celiac', 'Целиакия'], ['liver', 'Мастен черен дроб'], ['gout', 'Подагра'], ['anemia', 'Анемия'],
     ['pcos', 'Поликистозни яйчници'], ['menopause', 'Менопауза'], ['postpartum', 'Раждане през последната година'],
     ['pregnancy', 'Бременност или кърмене'], ['kidney', 'Бъбречно заболяване'], ['eating', 'Хранително разстройство']];
+  /* the habits: the same answers as Nutriin's, in taps (studio-platform/menu-habits.js) */
+  const SLEEP = [['4', 'Под 5 ч'], ['5', '5–6 ч'], ['6', '6–7 ч'], ['7', '7–8 ч'], ['8', 'Над 8 ч']], STRESS = [['1', 'Ниско'], ['2', 'Средно'], ['3', 'Високо']], WATER = [['0', 'Под 1 л'], ['1', '1–1,5 л'], ['2', '1,5–2 л'], ['3', 'Над 2 л']];
+  const WANT = [['sweet', 'Сладко'], ['dough', 'Тестено'], ['burger', 'Бургер или дюнер'], ['salty', 'Чипс и солено']], TRIG = [['stress', 'Напрежение'], ['bored', 'Скука'], ['sad', 'Тъга'], ['party', 'Празници и гости']];
+  const HAB = [['evening', 'Ям най-много вечер'], ['between', 'Сладко между храненията'], ['irregular', 'Ям нередовно'], ['run', 'Ям на крак'], ['tv', 'Ям пред екран'], ['out', 'Ям навън или поръчвам'], ['over', 'Често преяждам'], ['starve', 'Гладувам след преяждане'], ['drinks', 'Сладки напитки'], ['alcohol', 'Алкохол няколко пъти седмично']];
+  /* the tests: [code, name, unit, a usual value, the other unit of our laboratories] */
+  const LABS = [['Кръвна захар', [['glucose', 'Глюкоза на гладно', 'mmol/L'], ['hba1c', 'HbA1c', '%']]], ['Холестерол', [['tchol', 'Общ', 'mmol/L'], ['ldl', 'LDL', 'mmol/L'], ['hdl', 'HDL', 'mmol/L'], ['tg', 'Триглицериди', 'mmol/L']]],
+    ['Желязо и витамини', [['hgb', 'Хемоглобин', 'g/L'], ['ferritin', 'Феритин', 'µg/L'], ['vitd', 'Витамин D', 'nmol/L', 'ng/mL'], ['b12', 'Витамин B12', 'pmol/L', 'pg/mL']]], ['Органи', [['tsh', 'TSH', 'mIU/L'], ['alt', 'ALT (АЛАТ)', 'U/L'], ['ggt', 'GGT', 'U/L'], ['uric', 'Пикочна киселина', 'µmol/L'], ['egfr', 'eGFR', 'mL/min'], ['potassium', 'Калий', 'mmol/L']]]];
+  const LAB_IN = { glucose: [2, 30], hba1c: [3, 18], ldl: [0.3, 12], hdl: [0.2, 5], tchol: [1, 20], tg: [0.2, 30], uric: [50, 1200], ferritin: [1, 2000], hgb: [40, 220], vitd: [5, 400], b12: [30, 1500], alt: [1, 1000], ggt: [1, 1000], tsh: [0.01, 100], egfr: [5, 150], potassium: [2, 8] };
   const name = (list, k) => (list.find((x) => x[0] === k) || ['', ''])[1];
 
   let st = load('state', null);      // { at, a, stop, menuAt, menu } — the server's last word
@@ -332,13 +340,18 @@
   const delta = (x) => { const v = Math.round(x * 10) / 10; return (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v)); };
   /* ── „Анализ“: the weight on its way, the last seven days, the energy, what the menu gives (studio-platform/menu-life.js) ── */
   const STEPS_GOAL = 7000;
+  const stepsGoal = () => { const L = life(); return (L && L.move && L.move.st) || STEPS_GOAL; };
   const life = () => (st && st.life && st.life.guide ? st.life : null);
   const sec = (t, i) => `<h3 class="ml-h">${t}${i ? `<button type="button" class="ibtn" data-why="${i}" aria-label="Повече">${ic('info')}</button>` : ''}</h3>`;
   const WHY = {
     weight: ['Здравословно тегло', () => `<p>Ивицата е за индекс на телесната маса от 18,5 до 24,9 при Вашия ръст. При спортуващи с повече мускули теглото може да е над нея и да е здравословно.</p>${life().go ? '<p>Времето до целта е по разликата между изразходваната енергия и менюто. Ориентировъчно е и се променя с всеки преглед.</p>' : ''}<p class="small muted">Източник: <a href="https://www.who.int/news-room/fact-sheets/detail/obesity-and-overweight" target="_blank" rel="noopener">СЗО</a></p>`],
-    week: ['Последните 7 дни', () => `<p>Храненето е по отметките в менюто. Сънят, движението и водата са по отговорите от деня${feet() ? ` и по ${esc(A.health.name())}` : ''}.</p><p>Ориентири: поне 7 часа сън и около 7000 крачки на ден.</p><p class="small muted">Източници: <a href="https://pubmed.ncbi.nlm.nih.gov/26039963/" target="_blank" rel="noopener">AASM, 2015</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/40713949/" target="_blank" rel="noopener">Lancet Public Health, 2025</a></p>`],
+    week: ['Последните 7 дни', () => `<p>Храненето е по отметките в менюто. Сънят, движението и водата са по отговорите от деня${feet() ? ` и по ${esc(A.health.name())}` : ''}.</p><p>Ориентири: поне 7 часа сън и около ${thou(stepsGoal())} крачки на ден.</p><p class="small muted">Източници: <a href="https://pubmed.ncbi.nlm.nih.gov/26039963/" target="_blank" rel="noopener">AASM, 2015</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/40713949/" target="_blank" rel="noopener">Lancet Public Health, 2025</a></p>`],
     energy: ['Енергия', () => `<p>Изразходваното е по пол, възраст, ръст, тегло и движение. Менюто е съобразено с целта Ви и никога не пада под безопасния минимум.</p><p class="small muted">Източник: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin–St Jeor, 1990</a></p>`],
     gives: ['Какво дава менюто', () => '<p>Средно за ден спрямо препоръчителния прием за Вашия пол и възраст. Докоснете ред с удивителен знак, за да видите откъде да го набавите.</p><p class="small muted">Източник: <a href="https://www.efsa.europa.eu/en/topics/topic/dietary-reference-values" target="_blank" rel="noopener">EFSA</a></p>'],
+    score: ['Обща оценка', () => '<p>Смята се от отговорите Ви: тегло, сън, напрежение, вода, движение и навици. Състоянията, които сте отбелязали, също влизат в нея. Расте, когато се променят отговорите.</p><p>Не е медицинска оценка и не замества преглед.</p>'],
+    sup: ['Добавки', () => '<p>Предложени са по отговорите и изследванията Ви. Не са лекарства и не заместват храната. Дозите са обичайни за възрастни.</p><p><b>Преди прием попитайте лекар или фармацевт</b>, особено ако приемате лекарства.</p><p class="small muted">Източници: <a href="https://ods.od.nih.gov/factsheets/list-all/" target="_blank" rel="noopener">NIH ODS</a> · <a href="https://www.efsa.europa.eu/en/topics/topic/food-supplements" target="_blank" rel="noopener">EFSA</a></p>'],
+    move: ['Движение', () => '<p>Целите са по възрастта, целта и състоянията, които сте отбелязали.</p><p class="small muted">Източници: <a href="https://www.who.int/news-room/fact-sheets/detail/physical-activity" target="_blank" rel="noopener">СЗО</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/40713949/" target="_blank" rel="noopener">Lancet Public Health, 2025</a></p>'],
+    labs: ['Изследвания', () => '<p>Границите са общоприетите за възрастни. Вашата лаборатория може да ползва малко по-различни.</p><p>Това не е диагноза. Стойност извън границата се обсъжда с лекар.</p>'],
     habits: ['Навици', () => '<p>Водата е по теглото и движението Ви. При сърдечно или бъбречно заболяване количеството се определя от лекар.</p><p class="small muted">Източници: <a href="https://www.who.int/news-room/fact-sheets/detail/healthy-diet" target="_blank" rel="noopener">СЗО</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/26039963/" target="_blank" rel="noopener">AASM, 2015</a></p>'],
   };
   function weightCard(L) {
@@ -357,7 +370,7 @@
     return [
       ['Хранене', 'plate', food1, food1 === null ? '' : Math.round(food1 * 100) + '%'],
       ['Сън', 'moon', slept.length ? avg(slept) / 7 : s.length ? sl : null, slept.length ? num(Math.round(avg(slept) * 10) / 10) + ' ч' : sl > 0.8 ? 'добър' : sl > 0.5 ? 'среден' : 'лош'],
-      ['Движение', 'steps', walked.length ? avg(walked) / STEPS_GOAL : t.length ? done / aim : null, walked.length ? thou(Math.round(avg(walked) / 100) * 100) : done + '×'],
+      ['Движение', 'steps', walked.length ? avg(walked) / stepsGoal() : t.length ? done / aim : null, walked.length ? thou(Math.round(avg(walked) / 100) * 100) : done + '×'],
       ['Вода', 'drop', w.length ? sum(w, (x) => x.w) / w.length : null, w.length ? `${sum(w, (x) => x.w)} от ${w.length}` : ''],
     ];
   }
@@ -367,9 +380,21 @@
   const careList = (L) => `<div class="ml-c">${L.care.map(([i, t, x]) => `<div><span class="xf-ic">${ic(i)}</span><span><b>${esc(t)}</b><small>${esc(x)}</small></span></div>`).join('')}</div>`;
   const soon = (t) => `${head2(t)}${seg()}${empty(st.menu ? 3 : 1, '', '<p class="muted">Зареждане…</p>')}`;
   const head2 = (t) => `<h2 class="mn-h"><span>${t}</span></h2>`;
+  const scoreCard = (S) => `<div class="card mn-card ml-o"><div class="ml-og"><span><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42"/>${arc(0, S.n / 100, 'on')}</svg><b>${S.n}<small>от 100</small></b></span><div><b>${S.n >= 75 ? 'Много добре' : S.n >= 55 ? 'Добра основа' : 'Има какво да спечелите'}</b><small>Обща оценка</small></div><button type="button" class="ibtn" data-why="score" aria-label="Повече">${ic('info')}</button></div>
+      ${S.top.length ? `<div class="ml-ot">${S.top.map((x) => `<div class="s${x.s}"><span>${ic(x.i)}</span><div><b>${esc(x.t)}</b><small>${esc(x.x)}</small></div></div>`).join('')}</div>` : ''}</div>`;
+  /* one value on its norm: the green part is the norm, the dot is the person */
+  const labRow = (x) => {
+    const lo = x.lo === null ? 0 : x.lo, hi = x.hi === null ? Math.max(lo * 2.5, x.v * 1.15) : x.hi, a = x.lo === null ? 0 : Math.min(lo * 0.4, x.v * 0.8), z = x.hi === null ? hi : Math.max(hi * 1.6, x.v * 1.15), at = (v) => Math.round((1000 * (v - a)) / (z - a)) / 10;
+    return `<div class="${x.s ? 'low' : ''}"><span>${esc(x.n)}</span><b>${num(x.v)}<small> ${esc(x.u)}</small></b><i><u style="left:${at(lo)}%;width:${at(hi) - at(lo)}%"></u><em style="left:${Math.min(98, at(x.v))}%"></em></i></div>`;
+  };
+  const labsCard = (B) => `<div class="card mn-card ml-b"><small class="muted">${date(Date.parse(B.at + 'T12:00:00Z'))}</small>${[...B.l].sort((x, y) => y.s - x.s).map(labRow).join('')}${B.l.some((x) => x.s) ? `<p>${ic('heart')}<span>Покажете оцветените стойности на лекаря си.</span></p>` : ''}</div>`;
+  /* since the beginning: from the scale and the weekly reviews */
+  const PROG = { w: ['scale', 'Тегло', ' кг'], waist: ['body', 'Талия', ' см'], fat: ['drop', 'Мазнини', '%'], energy: ['bolt', 'Енергия', POWER_SAY()], hunger: ['plate', 'Глад', { 1: 'рядко', 2: 'понякога', 3: 'често' }] };
+  function POWER_SAY() { return { 1: 'добра', 2: 'средна', 3: 'ниска' }; }
+  const progCard = (l) => `<div class="ml-n ml-pg n${Math.min(4, l.length)}">${l.slice(0, 4).map((x) => { const [i, t, u] = PROG[x.k], up = x.was ? x.v < x.was : 0; return `<div><span class="xf-ic ${x.k === 'energy' ? 'xf-goals' : 'mn-blu'}">${ic(i)}</span><b>${typeof u === 'string' ? delta(x.d) + u : u[x.v]}${up ? `<em>${ic('check')}</em>` : ''}</b><small>${t}</small></div>`; }).join('')}</div>`;
   function lookHtml() {
     const L = life(); if (!L) return soon('Анализ');
-    return `${head2('Анализ')}${seg()}${weightCard(L)}${sec('Последните 7 дни', 'week')}${weekRings()}${sec('Енергия на ден', 'energy')}${energyCard(L)}${L.q && L.q.length ? sec('Какво дава менюто', 'gives') + givesCard(L) : ''}${L.care.length ? sec('Съобразено с Вас') + careList(L) : ''}`;
+    return `${head2('Анализ')}${seg()}${L.score ? scoreCard(L.score) : ''}${weightCard(L)}${L.prog && L.prog.length ? sec('От началото') + progCard(L.prog) : ''}${sec('Последните 7 дни', 'week')}${weekRings()}${sec('Енергия на ден', 'energy')}${energyCard(L)}${L.q && L.q.length ? sec('Какво дава менюто', 'gives') + givesCard(L) : ''}${L.labs ? sec('Изследвания', 'labs') + labsCard(L.labs) : ''}${L.care.length ? sec('Съобразено с Вас') + careList(L) : ''}`;
   }
 
   /* ── „Съвети“: the foods by how freely, what instead of what, what to do when, the habits ── */
@@ -382,12 +407,71 @@
   function tipsHtml() {
     const L = life(); if (!L) return soon('Съвети');
     const g = L.guide, n = Math.floor(Date.parse(A.todayYmd() + 'T12:00:00Z') / 864e5) % g.swaps.length, rest = g.swaps.filter((_, i) => i !== n);
-    const habits = [['drop', 'mn-blu', num(L.water) + ' л', 'вода на ден'], ['apple', '', '400 г', 'зеленчуци и плодове'], ['moon', 'mn-vio', '7–9 ч', 'сън'], ['steps', 'xf-goals', thou(STEPS_GOAL), 'крачки на ден']];
-    return `${head2('Съвети')}${seg()}${g.swaps.length ? `${sec('Смяна за днес')}<div class="card mn-card">${swapCard(g.swaps[n], true)}</div>` : ''}
+    const habits = [['drop', 'mn-blu', num(L.water) + ' л', 'вода на ден'], ['apple', '', '400 г', 'зеленчуци и плодове'], ['moon', 'mn-vio', '7–9 ч', 'сън'], ['steps', 'xf-goals', thou(stepsGoal()), 'крачки на ден']];
+    const tiles = (l, k) => `<div class="ml-q">${l.map((x, i) => `<button type="button" data-${k}="${i}"><span class="xf-ic ${TILE[i % 4]}">${ic(x.i)}</span><b>${esc(x.t)}</b></button>`).join('')}</div>`;
+    return `${head2('Съвети')}${seg()}<p class="ml-th">${THOUGHT[Math.floor(Date.parse(A.todayYmd() + 'T12:00:00Z') / 864e5) % THOUGHT.length]}</p>${g.swaps.length ? `${sec('Смяна за днес')}<div class="card mn-card">${swapCard(g.swaps[n], true)}</div>` : ''}
       ${sec('Храни')}<div class="ml-l">${LEVELS.filter(([k]) => level(k).length).map(([k, c, t]) => `<button type="button" class="${c}" data-lv="${k}"><span>${level(k).slice(0, 3).map((x) => Art.art(nameOf(x))).join('')}</span><b>${t}</b></button>`).join('')}</div>
+      ${L.mind ? sec('Спокойно хранене') + tiles(L.mind, 'mi') : ''}
+      ${L.sup && L.sup.length ? `${sec('Добавки', 'sup')}<div class="card mn-card ml-sp">${L.sup.map((x, i) => `<button type="button" data-su="${i}"><span class="xf-ic ${TILE[(i + 1) % 4]}">${ic('pill')}</span><span><b>${esc(x.n)}</b><small>${esc(x.d)}, ${esc(x.t.split(',')[0])}</small></span>${ic('chev')}</button>`).join('')}<p>${ic('shield')}<span>Преди прием попитайте лекар или фармацевт.</span></p></div>` : ''}
+      ${L.move ? `${sec('Движение', 'move')}<button type="button" class="card mn-card ml-mv" data-mn="move">${[['steps', thou(L.move.st), 'крачки на ден'], ...(L.move.f ? [['lift', L.move.f, 'пъти сила седмично']] : []), ['clock', L.move.m, 'минути седмично']].map(([i, b, t]) => `<span>${i === 'lift' ? BELL : ic(i)}<b>${b}</b><small>${t}</small></span>`).join('')}${ic('chev')}</button>` : ''}
       ${sec('Навици', 'habits')}<div class="ml-n">${habits.map(([i, c, b, t]) => `<div><span class="xf-ic ${c}">${ic(i)}</span><b>${b}</b><small>${t}</small></div>`).join('')}</div>
       ${sec('Какво да правя, когато…')}<div class="ml-q">${g.when.map((x, i) => { const [k, c] = WHEN_IC[x.title] || ['help', '']; return `<button type="button" data-wh="${i}"><span class="xf-ic ${c}">${ic(k)}</span><b>${esc(x.title)}</b></button>`; }).join('')}</div>
       ${rest.length ? `${sec('Вместо това')}<div class="ml-car">${rest.map((x) => swapCard(x)).join('')}</div>` : ''}`;
+  }
+  const TILE = ['', 'mn-vio', 'xf-goals', 'mn-blu'];
+  const THOUGHT = ['Увереността невинаги предхожда действието. Понякога се ражда именно от него.', 'Когато целта е устойчивост, посоката има по-голямо значение от скоростта.', 'Впечатляващото усилие привлича погледа; повторимото усилие променя живота.', 'Умереното усилие, което остава, често стига по-далеч от крайността.',
+    'Големите промени често се крепят на действия, които изглеждат твърде малки, за да бъдат забелязани.', 'Постоянството става по-възможно, когато планът е достатъчно прост за обикновен ден.', 'Гладът и ситостта са важни сигнали, но върху тях влияят и сънят, стресът и средата.', 'Подготовката на храната днес е жест към човека, който утре ще има по-малко време.',
+    'Здравословното хранене губи смисъл, ако отнеме радостта от споделената трапеза.', 'Голямата цел става по-близка, когато следващата стъпка престане да бъде абстрактна.', 'Идеалните условия рядко идват. Истинското начало е действието, което е възможно сега.', 'Действието често намалява несигурността по-добре от още един кръг планиране.',
+    'Истинската устойчивост се изгражда в обикновените дни.', 'Съвършеното меню е абстракция; изпълнимото е онова, което променя ежедневието.'];   // from Nutriin's „Мисъл за деня“: the ones that address nobody
+  function openMove() { const m = life().move; A.sheet(`<h3>Движение</h3><div class="ml-v ml-hw">${m.how.map(([i, t, x]) => `<div><span class="xf-ic ${i === 'shield' ? 'xf-goals' : ''}">${ic(i)}</span><span><b>${esc(t)}</b><small>${esc(x)}</small></span></div>`).join('')}</div>`); }
+  /* the tests: typed from the laboratory's sheet; kept with the answers, never sent to AI */
+  function openLabs() {
+    const own = st.a.labs || {}, today = A.todayYmd();
+    A.sheet(`<h3>Изследвания<button type="button" class="ibtn" data-why="labs" aria-label="Повече">${ic('info')}</button></h3><p class="muted mn-sm">Попълнете каквото имате. Сверете мерната единица.</p><label class="f">Дата<input type="date" id="lb-at" max="${today}" min="${new Date(Date.now() - 360 * 864e5).toISOString().slice(0, 10)}" value="${esc(st.a.labAt || '')}"></label>
+      ${LABS.map(([t, l]) => `<p class="sec-title">${t}</p><div class="ml-lb">${l.map(([k, n, u, u2]) => `<label><span>${n}</span><input data-lb="${k}" inputmode="decimal" maxlength="7" value="${own[k] ? num(own[k].v) : ''}" aria-label="${n}, ${u}">${u2 ? `<select data-lu="${k}" aria-label="Мерна единица за ${n}"><option>${u}</option><option${own[k] && own[k].u ? ' selected' : ''}>${u2}</option></select>` : `<small>${u}</small>`}</label>`).join('')}</div>`).join('')}
+      <label class="tick"><input type="checkbox" id="lb-ok"><span>${st.a.sex === 'F' ? 'Съгласна' : 'Съгласен'} съм ${esc(A.cfg().brand.name)}${coached() ? ' и треньорът ми' : ''} да ${coached() ? 'ползват' : 'ползва'} изследванията за менюто ми.</span></label>
+      <p class="err" id="lb-err"></p><button class="btn" data-save>Запази</button>`, async (e) => {
+      if (e.target.closest('[data-why]')) { const [t, f] = WHY.labs; note(t, f()); return; }
+      const b = e.target.closest('[data-save]'); if (!b) return;
+      const labs = {}, err = (t) => { $('lb-err').textContent = t; };
+      for (const i of document.querySelectorAll('.sheet [data-lb]')) {
+        const k = i.dataset.lb, v = i.value.trim(); if (!v) continue;
+        const n = Number(v.replace(',', '.')), s = document.querySelector(`.sheet [data-lu="${k}"]`), u = s && s.selectedIndex ? s.value : '', [lo, hi] = LAB_IN[k];
+        if (!(n >= lo * (u ? 0.4 : 1) && n <= hi * (u === 'pg/mL' ? 1.4 : 1))) { err(`Проверете „${i.getAttribute('aria-label').split(',')[0]}“: числото не отговаря на мерната единица.`); i.focus(); return; }
+        labs[k] = { v: n, ...(u ? { u } : {}) };
+      }
+      const at = $('lb-at').value, any = Object.keys(labs).length;
+      if (any && !at) { err('Изберете датата на изследването.'); return; }
+      if (!any && !st.a.labs) { err('Попълнете поне една стойност.'); return; }
+      if (any && !$('lb-ok').checked) { err('Без съгласието изследванията не се запазват.'); return; }
+      A.busy(b, 'Запазване…');
+      const r = await A.api('POST', 'menu/intake', { ...who(), consent: true, a: { ...st.a, labs, labAt: at } }).catch(() => null);
+      A.unbusy(b);
+      if (!r || r.status !== 200) { err('Няма връзка. Опитайте отново.'); return; }
+      const keep = Boolean(st.menu && r.d.menuAt);
+      st = { ...st, ...(keep ? {} : { menu: null, menuAt: 0, known: Math.max(known(), A.menuAt()) }), at: r.d.at, a: r.d.a, stop: r.d.stop, got: Date.now() }; delete st.life;
+      save('state', st); A.closeSheet(); show(r.d.stop.length ? 'day' : any ? 'look' : pg); refresh(true); A.toast(any ? 'Изследванията са запазени' : 'Изследванията са изтрити');
+    });
+  }
+  /* the phone's own reminders for the day: each one a switch, off until turned on */
+  const REM = [['meals', 'plate', '', 'Хранения', 'В часа на всяко хранене'], ['water', 'drop', 'mn-blu', 'Вода', 'В 11:00, 15:00 и 18:00'], ['sleep', 'moon', 'mn-vio', 'Сън', 'В 22:15'], ['sup', 'pill', 'xf-goals', 'Добавки', 'В 9:00']];
+  const MEAL_AT = { 'Закуска': '08:00', 'Обяд': '12:30', 'Следобедна закуска': '16:00', 'Вечеря': '19:00', 'Късна закуска': '21:00' };
+  const remOn = () => load('rem', {});
+  function openRem() {
+    const o = remOn(), L = life();
+    A.sheet(`<h3>Напомняния</h3>${REM.filter(([k]) => k !== 'sup' || (L && L.sup && L.sup.length)).map(([k, i, c, t, x]) => `<button type="button" class="xfood mn-line ml-sw" data-rm="${k}" role="switch" aria-checked="${Boolean(o[k])}"><span class="xf-ic ${c}">${ic(i)}</span><span><b>${t}</b><small>${x}</small></span><i></i></button>`).join('')}`, async (e) => {
+      const b = e.target.closest('[data-rm]'); if (!b) return;
+      const on = b.getAttribute('aria-checked') !== 'true';
+      b.setAttribute('aria-checked', on); save('rem', { ...remOn(), [b.dataset.rm]: on });
+      if (A.notify) await A.notify(on);
+    });
+  }
+  /* what the phone repeats every day: [hour, minute, title, text] */
+  function daily24() {
+    if (!st || !st.menu || st.stop.length || !signed() || st.who !== A.me().phone || A.cfg().menu === 'off') return [];
+    const o = remOn(), hm = (t) => t.split(':').map(Number), L = life();
+    return [...(o.meals ? st.menu.days[0].map((m) => [...hm(MEAL_AT[m.s] || '12:30'), m.s, 'Вижте ястието в менюто и отбележете, когато сте готови.']) : []), ...(o.water ? ['11:00', '15:00', '18:00'].map((t) => [...hm(t), 'Вода', 'Време е за една чаша.']) : []),
+      ...(o.sleep ? [[22, 15, 'Време за почивка', 'Оставете екрана и се пригответе за сън.']] : []), ...(o.sup && L && L.sup && L.sup.length ? [[9, 0, 'Добавки', 'Вижте за днес в „Съвети“.']] : [])];
   }
   function openLevel(k) {
     const g = level(k), [, c, t] = LEVELS.find((x) => x[0] === k);
@@ -396,6 +480,8 @@
   }
 
   /* ── „Профил“ of the app for the menu alone ── */
+  const labsLine = () => line('labs', 'mn-vio', 'doc', 'Изследвания', st.a.labs ? date(Date.parse(st.a.labAt + 'T12:00:00Z')) : 'За по-точно меню и съвети');
+  const extras = () => `${labsLine()}${st.menu && A.phone && A.phone() ? line('rem', 'mn-blu', 'clock', 'Напомняния', REM.filter(([k]) => remOn()[k]).map((x) => x[3]).join(', ') || 'Хранения, вода, сън') : ''}${feetHtml()}`;
   function meHtml() {
     if (!signed()) return `${head2('Профил')}${empty(0, '<button class="btn" data-mn="sign">Вход или регистрация</button>')}`;
     const a = st && st.a, t = a && st.trainer && (st.trainers || []).find((x) => x.id === st.trainer), last = st && st.menu && (st.menu.body || []).slice(-1)[0], y = new Date().getFullYear();
@@ -403,7 +489,7 @@
     const pills = a ? [...(a.diet !== 'omni' ? [`<span>${Art.art('Спанак')}${esc(name(DIET, a.diet))}</span>`] : []), ...no.map(([x, n]) => `<span><i class="no">${Art.art(x)}</i>${esc(n)}</span>`), ...a.cond.map((x) => `<span>${ic('heart')}${esc(name(COND, x))}</span>`)].join('') : '';
     return `${head2('Профил')}<div class="card mn-card ml-me"><div class="ml-who">${face(A.me().name)}<div><b>${esc(A.me().name || '')}</b>${a ? `<small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г. · ${esc(name(GOAL, a.goal))}</small>` : ''}</div></div>
       ${a ? `<div class="mn-3k wk"><div><b>${num(a.h)}</b><small>см</small></div><div><b>${num(last ? last.w : a.w)}</b><small>кг</small></div><div><b>${a.goal === 'loss' && a.tw ? num(a.tw) : esc(a.meals)}</b><small>${a.goal === 'loss' && a.tw ? 'кг цел' : 'хранения'}</small></div></div>${pills ? `<div class="ml-p">${pills}</div>` : ''}` : ''}</div>
-      ${line('ask', 'xf-goals', 'idcard', a ? 'Моите отговори' : 'Въпросник', a ? 'Промяна на храни, тегло и цел' : 'За да получите меню')}${a && !st.stop.length ? feetHtml() : ''}${t ? `<div class="xfood mn-line mn-w">${face(t.name)}<span><b>${esc(t.name)}</b><small>Вашият специалист</small></span></div>` : ''}
+      ${line('ask', 'xf-goals', 'idcard', a ? 'Моите отговори' : 'Въпросник', a ? 'Промяна на храни, тегло и цел' : 'За да получите меню')}${a && !st.stop.length ? extras() : ''}${t ? `<div class="xfood mn-line mn-w">${face(t.name)}<span><b>${esc(t.name)}</b><small>Вашият специалист</small></span></div>` : ''}
       ${line('mine', 'mn-gry', 'user', 'Лични данни', '')}${line('about', 'mn-gry', 'info', 'Информация и помощ', '')}`;
   }
   /* the week's foods added up on the phone; what is ticked stays ticked until Monday */
@@ -440,13 +526,13 @@
     if (!signed()) return head1(title()) + empty(0, '<button class="btn" data-mn="sign">Вход или регистрация</button>');
     if (!st) return head1(title()) + empty(0, '<p class="muted">Зареждане…</p>');
     if (!st.a) return head1(title()) + empty(0, '<button class="btn" data-mn="ask">Попълни въпросника</button>');
-    if (st.stop.length) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя с лекар.</div></div>${again}`;
+    if (st.stop.length) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя с лекар.</div></div>${st.a.labs ? labsLine() : ''}${again}`;
     if (pg === 'look') return lookHtml();
     if (pg === 'tips') return tipsHtml();
     if (!st.menu) return head1('Менюто се подготвя') + seg() + empty(1) + (food() ? '' : feetHtml()) + again;
     const b = bought();
     const wk = weekIn(st.menu, st.menuAt).n;
-    return `${head1(title() + (wk > 1 ? `<small>Седмица ${wk}</small>` : ''))}${seg()}${due() ? line('week', 'mn-vio', 'spark', 'Как мина седмицата?', 'Кратък преглед и ново меню') : ''}${dayHtml()}${line('shop', '', 'cart', 'Пазаруване', b[0] ? `${b[0]} от ${b[1]}` : `${b[1]} продукта`, bar(b))}${food() ? '' : feetHtml()}${again}`;
+    return `${head1(title() + (wk > 1 ? `<small>Седмица ${wk}</small>` : ''))}${seg()}${due() ? line('week', 'mn-vio', 'spark', 'Как мина седмицата?', 'Кратък преглед и ново меню') : ''}${dayHtml()}${line('shop', '', 'cart', 'Пазаруване', b[0] ? `${b[0]} от ${b[1]}` : `${b[1]} продукта`, bar(b))}${food() ? '' : extras()}${again}`;
   }
   const isOpen = () => document.body.classList.contains('menu-open');
   function draw() {
@@ -461,18 +547,21 @@
     if (isOpen()) $('menu-home').innerHTML = body() + (food() || pg !== 'day' ? '' : line('cal', 'xf-train', 'cal', first() ? 'Запази консултация' : 'Към часовете', ''));
     if (food() && A.tabs) A.tabs();
   }
-  function show(k) { if (!mounted || A.cfg().menu === 'off') return; pg = typeof k === 'string' && (k !== 'me' || food()) ? k : 'day'; A.closeSheet(); document.body.classList.add('menu-open'); draw(); window.scrollTo(0, 0); refresh(Boolean(st && ((st.menu && !st.saw && pg === 'day') || (st.a && !life() && !st.stop.length))), 30e3); }   // „Видяно“ is said only when it was opened
+  function show(k) { if (!mounted || A.cfg().menu === 'off') return; pg = typeof k === 'string' && (k !== 'me' || food()) ? k : 'day'; A.closeSheet(); document.body.classList.add('menu-open'); draw(); window.scrollTo(0, 0); refresh(Boolean(st && ((st.menu && !st.saw && pg === 'day') || (st.a && !st.stop.length && (!life() || (pg !== 'day' && Date.now() - st.got > 6 * 3600e3))))), 30e3); }   // „Видяно“ is said only when it was opened
   function hide() { if (!isOpen() || (A.canBook && !A.canBook())) return; document.body.classList.remove('menu-open'); draw(); window.scrollTo(0, 0); }
 
   function onClick(e) {
     const q = (s) => e.target.closest(s);
     const go = q('[data-mn]'), d = q('[data-day]'), m = q('[data-meal]'), eat = q('[data-eat]');
-    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek, feet: openFeet, chat: openChat, photo: openPhoto, mine: A.openMe, about: A.info })[go.dataset.mn](); return; }
+    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek, feet: openFeet, chat: openChat, photo: openPhoto, mine: A.openMe, about: A.info, move: openMove, labs: openLabs, rem: openRem })[go.dataset.mn](); return; }
     const p = q('[data-pg]'), why = q('[data-why]'), lv = q('[data-lv]'), wh = q('[data-wh]'), q1 = q('[data-q1]');
     if (p) { show(p.dataset.pg); return; }
     if (why) { const [t, f] = WHY[why.dataset.why]; note(t, f()); return; }
     if (lv) { openLevel(lv.dataset.lv); return; }
     if (wh) { const x = life().guide.when[Number(wh.dataset.wh)]; note(x.title, `<p>${esc(x.text)}</p>`); return; }
+    const mi = q('[data-mi]'), su = q('[data-su]');
+    if (mi) { const x = life().mind[Number(mi.dataset.mi)]; note(x.t, `<p>${esc(x.x)}</p>`); return; }
+    if (su) { const x = life().sup[Number(su.dataset.su)]; note(x.n, `<p>${esc(x.x)}</p><p><b>${esc(x.d)}</b><br>${esc(x.t.charAt(0).toUpperCase() + x.t.slice(1))}</p><p class="small muted">Преди прием попитайте лекар или фармацевт.</p>`); return; }
     if (q1) { const x = life().q.find((y) => y.c === q1.dataset.q1); note(x.n, `<p>Менюто дава около ${x.p}% от нужното.</p><p>${esc(x.t)}</p>`); return; }
     const dq = q('[data-dq]');
     if (dq) { dailyTap(dq.dataset.dq, dq.dataset.v); return; }
@@ -521,7 +610,7 @@
 
   /* ── the questionnaire: five short steps, kept on the phone until it is sent ── */
   let q = null, step = 0, tried = false, agree = false;
-  const STEPS = ['За Вас', 'Цел и движение', 'Хранене', 'Храни, които избягвате', 'Здраве'];
+  const STEPS = ['За Вас', 'Цел и движение', 'Хранене', 'Храни, които избягвате', 'Сън и вода', 'Навици', 'Здраве'];
   async function openAsk() {
     if (st && Date.now() - st.got > 60e3) await refresh(false, 60e3);   // the trainers as they are now
     const coach = (st && st.trainer) || '';
@@ -531,12 +620,13 @@
     if (!((st && st.trainers) || []).some((t) => t.id === q.coach)) q.coach = '';
     step = 0; tried = false; agree = false; drawAsk();
   }
-  const chips = (k, list, many) => `<div class="xchips">${list.filter((o) => applies(o[0], q)).map(([v, t]) => `<button type="button" class="xchip" data-k="${k}" data-v="${v}"${many ? ' data-m="1"' : ''} aria-pressed="${many ? (q[k] || []).includes(v) : String(q[k] ?? '') === v}">${k === 'intol' ? Art.art(INTOL_ART[v]) : ''}${t}</button>`).join('')}</div>`;
+  const chips = (k, list, many) => `<div class="xchips">${list.filter((o) => applies(o[0], q)).map(([v, t]) => `<button type="button" class="xchip" data-k="${k}" data-v="${v}"${many ? ' data-m="1"' : ''} aria-pressed="${many ? (q[k] || []).includes(v) : String(q[k] ?? '') === v}">${k === 'intol' ? Art.art(INTOL_ART[v]) : k === 'want' ? Art.art(WANT_ART[v]) : ''}${t}</button>`).join('')}</div>`;
   const BELL = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 6.500v11M17 6.500v11M3.500 9.500v5M20.500 9.500v5M7 12h10"/></svg>';
   const SEAT = '<svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="4.500" r="2"/><path d="M8.500 9v6h6l1.500 5M12 11.500h-3.500M5 9v9.500h6"/></svg>';
   const LOOK = { goal: { loss: ['xf-goals', ic('fire')], keep: ['xf-body', ic('scale')], muscle: ['mn-vio', BELL], health: ['', ic('heart')] }, hard: { none: ['', ic('check')], time: ['xf-goals', ic('clock')], big: ['xf-body', ic('plate')], same: ['mn-vio', ic('swap')], gut: ['mn-gry', ic('heart')] }, move: { low: ['mn-gry', SEAT], mid: ['xf-body', ic('steps')], high: ['xf-goals', ic('bolt')] } };
   const DISH = { omni: ['Сьомга 9g', 'Ориз 9g', 'Домати 9g'], vegetarian: ['Яйца 9g', 'Сирене 9g', 'Броколи 9g'], vegan: ['Нахут 9g', 'Моркови 9g', 'Спанак 9g'] };
   const pics = (k, list) => `<div class="mn-opt n${list.filter((o) => applies(o[0], q)).length}">${list.filter((o) => applies(o[0], q)).map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${q[k] === v}">${DISH[v] ? plate({ d: DISH[v] }) : `<span class="xf-ic ${LOOK[k][v][0]}">${LOOK[k][v][1]}</span>`}<b>${t}</b></button>`).join('')}</div>`;
+  const WANT_ART = { sweet: 'Десерт', dough: 'Хляб', burger: 'Бургер', salty: 'Чипс' };
   const INTOL_ART = { lactose: 'Мляко', gluten: 'Хляб', nuts: 'Орехи', eggs: 'Яйца', fish: 'Риба', soy: 'Тофу' };
   const field = (k, t, o = '') => `<label class="f">${t}<input data-f="${k}" value="${esc(typeof q[k] === 'number' ? num(q[k]) : q[k] || '')}" ${o}></label>`;
   const coached = () => Boolean(st && st.trainers && st.trainers.length);
@@ -546,6 +636,8 @@
     () => `${T('Цел')}${pics('goal', GOAL)}${q.goal === 'loss' ? field('tw', 'Желано тегло, кг (по желание)', 'inputmode="decimal" maxlength="5"') : ''}${T('През деня')}${pics('move', MOVE)}${T('Тренировки седмично')}${chips('sport', SPORT)}`,
     () => `${T('Закусвате ли?')}${chips('breakfast', [['true', 'Да'], ['false', 'Не']])}${T('Хранения на ден')}${chips('meals', places(q.breakfast))}${T('Режим')}${pics('diet', DIET)}`,
     () => `${T('Непоносимост или алергия')}${chips('intol', INTOL, true)}${field('avoid', 'Други храни, които не ядете', 'maxlength="200" placeholder="напр. гъби, черен дроб"')}${field('loves', 'Любими храни (по желание)', 'maxlength="200"')}`,
+    () => `${T('Сън на нощ')}${chips('sleep', SLEEP)}${T('Будите ли се през нощта?')}${chips('wake', [['true', 'Да'], ['false', 'Не']])}${T('Напрежение')}${chips('stress', STRESS)}${T('Вода на ден')}${chips('water', WATER)}`,
+    () => `<p class="muted mn-sm">Отбележете само каквото се отнася за Вас.</p>${T('Често Ви се яде')}${chips('want', WANT, true)}${T('Какво отключва желанието за храна?')}${chips('trig', TRIG, true)}${T('Познато ли Ви е?')}${chips('hab', HAB, true)}`,
     () => `${T('Имате ли някое от тези?')}${chips('cond', COND, true)}${field('meds', 'Лекарства, които приемате', 'maxlength="200" placeholder="празно, ако не приемате"')}${field('note', 'Друго, което да знаем (по желание)', 'maxlength="300"')}
       <label class="tick"><input type="checkbox" id="mn-ok" ${agree ? 'checked' : ''}><span>Съгласен съм ${esc(A.cfg().brand.name)}${coached() ? ' и треньорът ми' : ''} да ${coached() ? 'ползват' : 'ползва'} тези отговори, включително за здравето ми, за менюто.</span></label>`,
   ][step]();
@@ -567,7 +659,8 @@
       return !q.goal ? 'Изберете цел.' : q.goal === 'loss' && q.tw && !(q.tw >= lo && q.tw <= q.w) ? `Желаното тегло е между ${lo} и ${num(q.w)} кг.` : !q.move ? 'Изберете колко се движите през деня.' : !q.sport ? 'Изберете колко тренирате.' : '';
     }
     if (step === 2) return typeof q.breakfast !== 'boolean' ? 'Отбележете дали закусвате.' : !q.meals ? 'Изберете колко пъти се храните.' : !q.diet ? 'Изберете режим.' : '';
-    if (step === 4) return !agree ? 'Без съгласието менюто не може да се състави.' : '';
+    if (step === 4) return !q.sleep ? 'Изберете колко спите.' : typeof q.wake !== 'boolean' ? 'Отбележете дали се будите през нощта.' : !q.stress ? 'Изберете колко напрежение имате.' : !q.water ? 'Изберете колко вода пиете.' : '';
+    if (step === 6) return !agree ? 'Без съгласието менюто не може да се състави.' : '';
     return '';
   }
   function drawAsk() {
@@ -581,8 +674,8 @@
     if (c) {
       collect();
       const { k, v, m } = c.dataset;
-      if (m) q[k] = q[k].includes(v) ? q[k].filter((x) => x !== v) : [...q[k], v];
-      else q[k] = k === 'breakfast' ? v === 'true' : v;
+      if (m) q[k] = (q[k] || []).includes(v) ? q[k].filter((x) => x !== v) : [...(q[k] || []), v];
+      else q[k] = k === 'breakfast' || k === 'wake' ? v === 'true' : v;
       collectKeep(); return;
     }
     if (!b) { if (e.target.id === 'mn-ok') $('mn-err').textContent = ''; return; }
@@ -745,7 +838,7 @@
     adm.box.innerHTML = `${top}${weekCard(c)}${look ? known : ''}${strip(adm.day, 'data-md', -1, null, d.train)}<div class="card mn-card">${hero(d.days[adm.day], null)}</div>
       <div class="mn-list">${d.days[adm.day].map((m, i) => meal(m, `data-mm="${i}"`, { end: `<span class="mn-go">${ic('pen')}</span>` })).join('')}</div>
       ${look ? '' : known}
-      ${hoursRow(c)}<div class="mn-nav"><button class="btn sec" data-ma="set">${ic('gear')}Нагласи</button><button class="btn sec" data-ma="other">${ic('swap')}Друго меню</button></div>
+      ${(c.sups || []).length ? `<button type="button" class="xfood mn-line" data-ma="sups"><span class="xf-ic mn-vio">${ic('pill')}</span><span><b>Добавки</b><small>${esc(c.sups.filter((x) => !(o.nosup || []).includes(x.k)).map((x) => x.n).join(', ') || 'Няма')}</small></span>${ic('chev')}</button>` : ''}${hoursRow(c)}<div class="mn-nav"><button class="btn sec" data-ma="set">${ic('gear')}Нагласи</button><button class="btn sec" data-ma="other">${ic('swap')}Друго меню</button></div>
       <div class="mn-send${adm.trainer ? ' low' : ''}"><button type="button" class="mn-nt${adm.note ? ' on' : ''}" data-ma="note" aria-label="Бележка към клиента">${ic('chat')}</button>${sent ? `<span class="mn-ok">${ic('check')}${c.seenAt ? 'Видяно' : 'Изпратено'} · ${date(c.menuAt)}</span>` : '<button class="btn" data-ma="send">Одобри и изпрати</button>'}</div>`;
   }
   /* the last review: three numbers and what it changed; a tap → all the weeks */
@@ -768,7 +861,16 @@
     A.sheet(`<h3>${esc(c.name || 'Отговори')}</h3>${c.cautions.map((x) => `<div class="mn-note warn">${ic('pill')}<span>${esc(x)}</span></div>`).join('')}<div class="mn-ans">
       ${row('spark', 'Цел', name(GOAL, a.goal) + (a.tw ? ` до ${num(a.tw)} кг` : ''))}${row('body', 'Тяло', `${a.h} см, ${num(a.w)} кг`)}${last ? row('scale', 'Кантар', `${num(last.w)} кг${last.fat ? ` · мазнини ${num(last.fat)}%` : ''} · ${date(last.t)}`) : ''}
       ${row('steps', 'Движение', name(MOVE, a.move))}${row('lift', 'Тренировки', name(SPORT, a.sport))}${row('plate', 'Хранене', `${a.meals} пъти, ${a.breakfast ? 'закусва' : 'не закусва'}`)}${row('apple', 'Режим', name(DIET, a.diet))}
-      ${row('shield', 'Непоносимост или алергия', a.intol.map((x) => name(INTOL, x)).join(', '))}${row('x', 'Не яде', a.avoid)}${row('heart', 'Любими', a.loves)}${row('heart', 'Здраве', a.cond.map((x) => name(COND, x)).join(', '))}${row('pill', 'Лекарства', a.meds)}${row('steps', 'От телефона', a.ph ? feetSaid(a.ph).filter(Boolean).join(' · ') : '')}${row('chat', 'Бележка', a.note)}</div>${(c.bad || []).length ? `<p class="sec-title">Докладвани отговори на съветника</p>${c.bad.map((x) => `<div class="mn-note warn">${ic('chat')}<span>${esc(x.t)}</span></div>`).join('')}` : ''}`);
+      ${row('shield', 'Непоносимост или алергия', a.intol.map((x) => name(INTOL, x)).join(', '))}${row('x', 'Не яде', a.avoid)}${row('heart', 'Любими', a.loves)}${row('heart', 'Здраве', a.cond.map((x) => name(COND, x)).join(', '))}${row('moon', 'Сън', a.sleep ? name(SLEEP, a.sleep) + (a.wake ? ', с прекъсвания' : '') : '')}${row('bolt', 'Напрежение', name(STRESS, a.stress))}${row('drop', 'Вода', name(WATER, a.water))}${row('clock', 'Навици', [...(a.hab || []).map((x) => name(HAB, x)), ...(a.want || []).map((x) => name(WANT, x)), ...(a.trig || []).map((x) => name(TRIG, x))].join(', '))}${row('doc', 'Изследвания', a.labs ? `${date(Date.parse(a.labAt + 'T12:00:00Z'))}: ` + LABS.flatMap((x) => x[1]).filter((x) => a.labs[x[0]]).map((x) => `${x[1]} ${num(a.labs[x[0]].v)} ${a.labs[x[0]].u || x[2]}`).join(', ') : '')}${row('pill', 'Лекарства', a.meds)}${row('steps', 'От телефона', a.ph ? feetSaid(a.ph).filter(Boolean).join(' · ') : '')}${row('chat', 'Бележка', a.note)}</div>${(c.bad || []).length ? `<p class="sec-title">Докладвани отговори на съветника</p>${c.bad.map((x) => `<div class="mn-note warn">${ic('chat')}<span>${esc(x.t)}</span></div>`).join('')}` : ''}`);
+  }
+  /* what the client sees under „Добавки“: each one can be taken away */
+  function admSups() {
+    const c = adm.cur, off = (k) => ((c.opts || {}).nosup || []).includes(k);
+    A.sheet(`<h3>Добавки</h3>${c.sups.map((x) => `<button type="button" class="xfood mn-line ml-sw" data-sk="${esc(x.k)}" role="switch" aria-checked="${!off(x.k)}"><span class="xf-ic mn-vio">${ic('pill')}</span><span><b>${esc(x.n)}</b><small>${esc(x.d)}, ${esc(x.t)}</small><small>${esc(x.x)}</small></span><i></i></button>`).join('')}`, async (e) => {
+      const b = e.target.closest('[data-sk]'); if (!b) return;
+      const on = b.getAttribute('aria-checked') !== 'true';
+      if (await admDo(null, 'admin/menu-sup', { k: b.dataset.sk, on })) b.setAttribute('aria-checked', on);
+    });
   }
   /* „Нагласи“: three ready choices of calories, the meals, the products in the menu to take out by a tap */
   function admSet() {
@@ -850,6 +952,7 @@
     if (k === 'list') admList();
     else if (k === 'ans') admAnswers();
     else if (k === 'weeks') admWeeks();
+    else if (k === 'sups') admSups();
     else if (k === 'hours') {
       const on = !adm.cur.hours, r = await adm.api('POST', 'admin/client-hours', { phone: adm.cur.phone, on }).catch(() => ({ status: 0 }));
       if (r.status !== 200) { A.toast(r.d && r.d.error === 'has_hours' ? 'Клиентът има записан час. Първо се отказва той.' : 'Не се запази. Опитайте отново.'); return; }
@@ -940,6 +1043,16 @@
 .ml-who { display: flex; align-items: center; gap: 14px; margin-bottom: 14px; } .ml-who .mn-av { width: 56px; height: 56px; font-size: 19px; } .ml-who b { display: block; font-size: 20px; } .ml-who small { font-size: 15px; color: var(--muted); } .ml-me .mn-3k.wk { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; } .ml-me .mn-3k.wk div { background: var(--soft); }
 .ml-p { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 12px; } .ml-p > span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px 6px 8px; border-radius: 999px; background: var(--soft); font-size: 14px; font-weight: 600; } .ml-p .i { width: 16px; height: 16px; color: var(--food); } .ml-p .fa-art { width: 20px; height: 20px; } .ml-p .no { position: relative; display: inline-grid; } .ml-p .no::after { content: ""; position: absolute; left: 9px; top: -1px; width: 2px; height: 23px; border-radius: 2px; background: var(--stop); transform: rotate(45deg); }
 .ml-sw > i { flex: none; position: relative; width: 50px; height: 30px; border-radius: 30px; background: var(--slot-line); transition: background .2s; } .ml-sw > i::after { content: ""; position: absolute; left: 3px; top: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px rgba(0, 0, 0, .3); transition: transform .2s; } .ml-sw[aria-checked="true"] > i { background: var(--food); } .ml-sw[aria-checked="true"] > i::after { transform: translateX(20px); }
+.mn-sm { margin: 0 0 4px; font-size: 14px; } .xchip .fa-art { width: 22px; height: 22px; }
+.ml-og { display: flex; align-items: center; gap: 15px; } .ml-og > span { position: relative; flex: none; width: 92px; height: 92px; } .ml-og > span svg { width: 100%; height: 100%; transform: rotate(-90deg); } .ml-og > span circle { fill: none; stroke: var(--soft); stroke-width: 10; } .ml-og > span .on { stroke: var(--food); stroke-linecap: round; } .ml-og > span b { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; font-size: 27px; font-weight: 800; line-height: 1; letter-spacing: -.02em; } .ml-og > span small { margin-top: 3px; font-size: 11.500px; font-weight: 500; letter-spacing: 0; color: var(--muted); } .ml-og > div { flex: 1; } .ml-og > div b { display: block; font-size: 19px; line-height: 1.2; } .ml-og > div small { font-size: 14px; color: var(--muted); } .ml-og .ibtn { align-self: flex-start; }
+.ml-ot { display: grid; gap: 12px; margin-top: 16px; padding-top: 15px; border-top: 1px solid var(--line); } .ml-ot > div { display: flex; align-items: center; gap: 12px; } .ml-ot > div > span { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 50%; color: var(--food); background: color-mix(in srgb, currentColor 14%, transparent); } .ml-ot .i { width: 19px; height: 19px; } .ml-ot .s1 > span { color: var(--supp); } .ml-ot .s2 > span { color: #EA6A2C; } .ml-ot b { display: block; font-size: 15.500px; line-height: 1.25; } .ml-ot small { display: block; margin-top: 1px; font-size: 13.500px; line-height: 1.3; color: var(--muted); }
+.ml-pg.n1 { grid-template-columns: 1fr 1fr; } .ml-pg.n2 { grid-template-columns: 1fr 1fr; } .ml-pg.n3 { grid-template-columns: repeat(3, 1fr); } .ml-pg em { display: inline-grid; margin-left: 4px; vertical-align: -2px; color: var(--food); } .ml-pg em .i { width: 15px; height: 15px; }
+.ml-b > div { display: grid; grid-template-columns: 1fr auto; gap: 3px 10px; padding: 11px 0 13px; font-size: 15px; } .ml-b > div + div { border-top: 1px solid var(--line); } .ml-b b { font-variant-numeric: tabular-nums; } .ml-b b small { font-size: 12.500px; font-weight: 500; color: var(--muted); } .ml-b i { position: relative; grid-column: 1 / -1; display: block; height: 8px; margin-top: 7px; border-radius: 8px; background: color-mix(in srgb, var(--supp) 24%, var(--soft)); } .ml-b u { position: absolute; top: 0; bottom: 0; border-radius: 8px; background: var(--food); } .ml-b em { position: absolute; top: 50%; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: var(--food); border: 4px solid var(--card); box-shadow: 0 1px 5px rgba(0, 0, 0, .3); } .ml-b .low b { color: var(--supp); } .ml-b .low em { background: var(--supp); } .ml-b p { display: flex; gap: 9px; margin: 4px 0 0; padding-top: 13px; border-top: 1px solid var(--line); font-size: 14.500px; } .ml-b p .i { flex: none; width: 19px; height: 19px; color: var(--supp); }
+.ml-th { margin: 2px 4px 8px; font-size: 16px; line-height: 1.45; color: var(--muted); }
+.ml-sp { display: grid; padding-top: 4px !important; } .ml-sp button { display: flex; align-items: center; gap: 13px; min-height: 64px; padding: 8px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .ml-sp button > span:nth-child(2) { flex: 1; } .ml-sp b { display: block; font-size: 16px; } .ml-sp small { font-size: 14px; color: var(--muted); } .ml-sp > button > .i { width: 18px; height: 18px; color: var(--muted); } .ml-sp p { display: flex; align-items: center; gap: 9px; margin: 13px 0 0; font-size: 14px; } .ml-sp p .i { flex: none; width: 18px; height: 18px; color: var(--supp); }
+.ml-mv { display: flex; align-items: center; width: 100%; border: 0; color: inherit; font: inherit; text-align: center; cursor: pointer; } .ml-mv > span { flex: 1; display: grid; justify-items: center; gap: 2px; } .ml-mv > span .i { width: 23px; height: 23px; margin-bottom: 4px; color: var(--food); } .ml-mv b { font-size: 19px; letter-spacing: -.01em; white-space: nowrap; } .ml-mv small { font-size: 12.500px; line-height: 1.2; color: var(--muted); } .ml-mv > .i { flex: none; width: 18px; height: 18px; color: var(--muted); }
+.ml-hw .xf-ic { flex: none; width: 42px; height: 42px; } .ml-hw > div { align-items: flex-start; padding: 12px 0; }
+.ml-lb label { display: grid; grid-template-columns: 1fr 92px 82px; align-items: center; gap: 10px; min-height: 54px; font-size: 15.500px; } .ml-lb label + label { border-top: 1px solid var(--line); } .ml-lb input, .ml-lb select { width: 100%; min-height: 44px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: inherit; font: inherit; } .ml-lb input { padding: 0 11px; text-align: right; font-weight: 700; } .ml-lb input:focus, .ml-lb select:focus { outline: none; border-color: var(--food); } .ml-lb small { font-size: 13.500px; color: var(--muted); } .ml-lb select { padding: 0 4px; font-size: 13.500px; }
 body.menu-open #cal-card, body.menu-open #bnr, body.menu-open #sfoot, body.menu-open #bar, body.menu-open #next-btn { display: none !important; }
 body.menu-wait #cal-card { visibility: hidden; }
 #menu-home { --m0: #6366F1; --m1: #F59E0B; --m2: #F43F5E; } .mn-pl { --rim: #fff; --rim2: #E6E3EC; --in: #F8F7FB; }
@@ -1034,7 +1147,7 @@ body.menu-wait #cal-card { visibility: hidden; }
   setInterval(() => { if (!mounted || !isOpen() || !waits() || document.visibilityState !== 'visible') { looks = 0; return; } if (looks++ < 20) refresh(); }, 30e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mounted) { draw(); refresh(); } });
 
-  window.StudioMenu = { page: () => (isOpen() ? pg : ''), init, show, hide, draw, refresh: () => refresh(true), admin, trainers, APPLIES,
+  window.StudioMenu = { page: () => (isOpen() ? pg : ''), daily: daily24, init, show, hide, draw, refresh: () => refresh(true), admin, trainers, APPLIES,
     reminder, feetOff, forget: () => { KEYS.forEach((k) => { try { localStorage.removeItem(key(k)); } catch (_) {} }); st = null; } };
   if (A.cfg() && A.cfg().menu && A.cfg().menu !== 'off') init();
 })();

@@ -420,4 +420,36 @@ await t('само меню: без часове, докато админът н�
     assert.ok(l.lo < l.hi && l.kcal >= 1200 && l.need > 1000 && l.water >= 1.5, k); assert.equal(Boolean(l.go), ['f30', 'f60', 'gerd'].includes(k), k); if (l.go) assert.ok(l.go.m >= 2 && l.go.m < 30, k + l.go.m);
   }
 });
+await t('навици, добавки, движение, изследвания: правилата на Nutriin, на „Вие“, без опасни съвети', async () => {
+  const H = await import('../studio-platform/menu-habits.js'), { lifeOf } = await import('../studio-platform/menu-life.js'), I = await import('../drug-interactions.js');
+  const { analyzeProfile } = await import('../analysis-deterministic.js'), { compileProfile } = await import('../profile-code.js');
+  for (const k of [...H.MENU_HAB, ...H.MENU_WANT, ...H.MENU_TRIG]) assert.ok(client.includes(`['${k}', '`), k);
+  assert.deepEqual(new Function('return ' + /const LAB_IN = (\{.*?\});/.exec(client)[1])(), H.LAB_IN); for (const k of Object.keys(H.LAB_IN)) assert.ok(client.includes(`['${k}', '`), k);
+  const now = Date.now(), day = new Date(now).toISOString().slice(0, 10), make = (x) => { const a = normalizeIntake({ ...base, sleep: '7', wake: false, stress: '1', water: '2', ...x }).a, d = menuUserData(a); return { a, d, l: lifeOf(a, d, { kcal: menuKcal(d), hasMenu: true }) }; };
+  // an intake from before these questions still works
+  const old = normalizeIntake(base).a; assert.equal(lifeOf(old, menuUserData(old), { kcal: 1700, hasMenu: true }).score, undefined);
+  // every problem Nutriin can name has a short form here
+  const all = { sleep: '4', wake: true, stress: '3', water: '0', want: H.MENU_WANT, trig: H.MENU_TRIG, hab: H.MENU_HAB, move: 'low', sport: '0', w: 90 };
+  for (const x of [all, { ...all, trig: [] }, { ...all, sleep: '7', w: 50, goal: 'muscle', diet: 'vegan' }, { goal: 'keep', diet: 'vegan' }, {}]) { const { d } = make(x); for (const q of analyzeProfile({ ...compileProfile(d), clinical: [] }, { tdee: 2000, Final_Calories: 1600 }).keyProblems) assert.ok(H.TOP.some(([re]) => re.test(q.title)), q.title); }
+  const sup = (x) => make(x).l.sup.map((s) => s.n + ' ' + s.d + ' ' + s.t + ' ' + s.x).join('; ');
+  assert.match(sup({ diet: 'vegan', goal: 'keep' }), /B12/); assert.doesNotMatch(sup({ diet: 'vegan', goal: 'keep' }), /EPA\+DHA|рибе/i);
+  assert.match(sup({ meds: 'метформин', cond: ['diabetes'] }), /B12/); assert.match(sup({ cond: ['anemia'] }), /Желязо.*след изследване/);
+  for (const [who, x] of Object.entries({ m30: { sex: 'M', h: 180, w: 84 }, f30: { ...all, cond: ['bp', 'anemia'] }, f60: { ...all, by: Y - 60, cond: ['menopause', 'celiac', 'diabetes'], meds: 'инсулин, варфарин' }, vegan: { diet: 'vegan', goal: 'keep' }, thin: { h: 172, w: 52, goal: 'muscle' }, labs: { labAt: day, labs: { ferritin: 20, vitd: { v: 18, u: 'ng/mL' }, ldl: 4.1 } } })) {
+    const { l } = make(x), say = JSON.stringify([l.mind, l.sup, l.move, l.care, l.score]);
+    assert.doesNotMatch(say, /(^|[^а-я])(ти|те|теб|твой|твоя|твоето|твоите)([^а-я]|$)|undefined|NaN|null|приемаш|[а-я]еш[ .,]|Затлъстяване/i, who); assert.ok(l.mind.length >= 3 && l.sup.length <= 5, who); assert.equal(new Set(l.sup.map((s) => s.n)).size, l.sup.length, who);
+  }
+  assert.match(JSON.stringify(make({ hab: ['starve'], meds: 'инсулин' }).l.mind), /опасно/); assert.doesNotMatch(JSON.stringify(make({ want: ['dough'], cond: ['celiac'] }).l.mind), /Тестени/);
+  const page = readFileSync(new URL('../studio.html', import.meta.url), 'utf8'), src = readFileSync(new URL('../studio-platform/menu-habits.js', import.meta.url), 'utf8');
+  for (const m of src.matchAll(/(?:\[|\/, )'([a-z]+)', '[А-Я]/g)) assert.ok(new RegExp(`\\b${m[1]}: '<`).test(page), 'icon ' + m[1]);
+  // each medicine the engine knows has its line
+  for (const k of I.INTERACTION_RULES.map((r) => r.id)) assert.ok(H.MEDS[k], k);
+  // the tests: an impossible number is not kept; low kidney function or high potassium → a doctor, not a menu; the units are converted
+  assert.equal(make({ labAt: day, labs: { ldl: 400 } }).a.labs, undefined); assert.equal(make({ labAt: '2019-01-01', labs: { ldl: 4 } }).a.labs, undefined);
+  const { stopsOf } = await import('../studio-platform/menu.js'), lab = (labs) => normalizeIntake({ ...base, labAt: day, labs }).a;
+  assert.equal(stopsOf(lab({ egfr: 45 })).length, 1); assert.equal(stopsOf(lab({ potassium: 5.9 })).length, 1); assert.equal(stopsOf(lab({ egfr: 95, potassium: 4.2 })).length, 0);
+  const r = H.labRows(lab({ vitd: { v: 18, u: 'ng/mL' }, hdl: 1.6 })); assert.deepEqual(r.l.map((x) => [x.k, x.s]).sort(), [['hdl', 0], ['vitd', 1]]); assert.equal(r.l.find((x) => x.k === 'vitd').lo, 20);
+  assert.ok(H.condsOf(lab({ uric: 480 })).includes('gout'));
+  // the specialist takes one away
+  const v = make({ diet: 'vegan', goal: 'keep' }), k0 = v.l.sup[0].k; assert.ok(!lifeOf(v.a, v.d, { kcal: 1800, hasMenu: true, opts: { nosup: [k0] } }).sup.some((x) => x.k === k0));
+});
 console.log(`\nМоето меню: ${n} проверки`);

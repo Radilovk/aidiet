@@ -157,6 +157,11 @@ Contact: radilov.k@gmail.com
 > (the question or photo, today's dishes, foods the person does not eat) and what is not (name, phone, weight, diseases, medicines, Apple Health data).
 > Questions about health are answered by the app itself with "ask your doctor" and are not sent. Every AI answer has "Докладвай" (report).
 
+> The questionnaire also asks about sleep, stress, water and eating habits. "Analysis" shows a wellness score from these answers (not a medical
+> assessment) and, if the client types them, blood test values beside the usual adult range with "show them to your doctor". "Tips" shows general
+> eating-habit, activity and food-supplement suggestions with sources (WHO, EFSA, NIH ODS) and "ask a doctor or pharmacist before taking".
+> All of it is rule based on our server, without AI. Low eGFR or high potassium: no menu, the client is sent to a doctor.
+
 > The code "demo-menu" opens the same studio for a client who comes only for nutrition: My menu, Analysis, Tips, Profile, without booking.
 > Booking is a setting of the studio for each client (its admin turns it on); with the code "demo" everything is visible as before.
 

@@ -10,7 +10,7 @@ const reply = (data, status = 200) => ({ status, data });
 export const TRAINER_MARK = ':t:';   // admin_sessions.studio_id = '<studio>:t:<trainer>'
 const session = (sid, id) => sid + TRAINER_MARK + id;
 /* what a trainer's session may call */
-export const TRAINER_ALLOWED = new Set(['GET state', 'GET menus', 'GET menu', 'POST menu-make', 'POST menu-swap', 'POST menu-dishes', 'POST menu-pick', 'POST menu-portion', 'POST menu-send']);
+export const TRAINER_ALLOWED = new Set(['GET state', 'GET menus', 'GET menu', 'POST menu-make', 'POST menu-swap', 'POST menu-dishes', 'POST menu-pick', 'POST menu-sup', 'POST menu-portion', 'POST menu-send']);
 
 async function codeHash(env, sid, code) {
   const secret = String(env.STUDIO_SECRET_KEY || '');

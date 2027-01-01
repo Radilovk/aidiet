@@ -13,7 +13,7 @@
  * Кратко, колкото другите секции: целите в един ред, 4 съвета (+ до 2 лични от AI — plan_voice →
  * plan.personalActivity) и предупрежденията само за състоянията на човека.
  */
-(function (global) {
+(function (/** @type {any} */ global) {
     'use strict';
 
     var GF = global.NutriPlanGoalFocus || (typeof require === 'function' ? require('./goal-focus.js') : null);
@@ -162,4 +162,4 @@
     var api = { build: build, contextOf: contextOf };
     global.NutriPlanActivityGuide = api;
     if (typeof module !== 'undefined' && module.exports) module.exports = api;
-}(typeof window !== 'undefined' ? window : globalThis));
+}(typeof globalThis !== 'undefined' ? globalThis : this));

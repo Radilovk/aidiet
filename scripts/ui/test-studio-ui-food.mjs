@@ -79,6 +79,8 @@ await chip('Жена'); await page.fill('[data-f=by]', String(new Date().getFull
 await pic('Отслабване'); await page.fill('[data-f=tw]', '65'); await pic('Предимно седя'); await chip('1–2 пъти'); await clean('q2'); await next();
 await chip('4'); await chip('Да'); await pic('Ям всичко'); await next();
 await chip('Лактоза'); await page.fill('[data-f=avoid]', 'гъби'); await next();
+await next(); assert.match(await page.textContent('.sheet .err'), /колко спите/); await chip('5–6 ч'); await chip('Да'); await chip('Високо'); await chip('Под 1 л'); await shot('1-sleep', false); await clean('q sleep'); await next();
+await chip('Сладко'); await chip('Тестено'); await chip('Напрежение'); await chip('Ям най-много вечер'); await chip('Често преяждам'); await shot('1-habits', false); await clean('q habits'); await next();
 await chip('Високо кръвно налягане'); await page.check('#mn-ok'); await clean('q5'); await next();
 await page.waitForSelector('text=Менюто се подготвя'); await clean('wait');
 await tab('look'); await page.waitForSelector('.ml-w'); assert.equal(await page.locator('.ml-g').count(), 0); await clean('look before'); await shot('2-look-before');   // already useful before the approval
@@ -91,11 +93,23 @@ await ad.click('[data-clseg=menus]'); await ad.click('[data-mc]'); await ad.wait
 await page.reload(); await page.waitForSelector('.mn-ring'); await shot('3-day'); await clean('day');
 await page.click('[data-eat="0"]');
 await tab('look'); await page.waitForSelector('.ml-g'); await shot('4-look'); await clean('look');
-for (const k of ['weight', 'week', 'energy', 'gives']) { await page.click(`[data-why=${k}]`); await page.waitForSelector('.ibox, .sheet, [data-ix]'); if (k === 'week') await shot('4-why', false); await page.click('[data-ix]'); }
+assert.equal(await page.locator('.ml-ot > div').count(), 4); for (const k of ['score', 'weight', 'week', 'energy', 'gives']) { await page.click(`[data-why=${k}]`); await page.waitForSelector('.ibox, .sheet, [data-ix]'); if (k === 'week') await shot('4-why', false); await page.click('[data-ix]'); }
 if (await page.locator('[data-q1]').count()) { await page.click('[data-q1] >> nth=0'); await shot('4-low', false); await page.click('[data-ix]'); }
 await tab('tips'); await page.waitForSelector('.ml-l'); await shot('5-tips'); await clean('tips');
 for (const k of ['free', 'moderate', 'rare', 'no']) { await page.click(`[data-lv=${k}]`); await page.waitForSelector('.ml-v'); await shot('5-' + k, false); await clean(k); assert.equal(/гъби/i.test(await page.textContent('.ml-v')), k === 'no'); await close(); }
 await page.click('[data-wh="0"]'); await shot('5-when', false); await page.click('[data-ix]');
+await page.click('[data-mi="0"]'); await shot('5-mind', false); await clean('mind'); await page.click('[data-ix]'); await page.click('[data-su="0"]'); await shot('5-sup', false); await clean('sup'); await page.click('[data-ix]');
+for (const k of ['sup', 'move']) { await page.click(`[data-why=${k}]`); await page.click('[data-ix]'); }
+await page.click('.ml-mv'); await page.waitForSelector('.ml-hw'); await shot('5-move', false); await clean('move'); await close();
+// the specialist takes a supplement away: the client no longer sees it, the menu stays
+const sups = await page.locator('[data-su]').count(); await ad.click('[data-ma=sups]'); await ad.waitForSelector('[data-sk]'); await ad.screenshot({ path: join(OUT, `food-A3-sups-${TAG}.png`) }); await ad.click('[data-sk] >> nth=0'); await ad.waitForSelector('[data-sk][aria-checked=false]'); await ad.click('.sheet .x, .sheet [data-close]');
+await page.reload(); await page.waitForSelector('.mn-ring'); await page.waitForTimeout(900); await page.evaluate(() => StudioMenu.refresh(true)); await tab('tips'); await page.waitForFunction((n) => document.querySelectorAll('[data-su]').length === n, sups - 1);
+// the tests: a wrong number is caught, the right ones are on their norm
+await tab('me'); await page.click('[data-mn=labs]'); await page.fill('[data-lb=ldl]', '410'); await page.fill('#lb-at', new Date().toISOString().slice(0, 10)); await page.check('#lb-ok'); await page.click('.sheet [data-save]'); assert.match(await page.textContent('#lb-err'), /LDL/);
+await page.fill('[data-lb=ldl]', '4,1'); await page.fill('[data-lb=hdl]', '1,5'); await page.fill('[data-lb=vitd]', '18'); await page.selectOption('[data-lu=vitd]', 'ng/mL'); await page.evaluate(() => document.querySelector('.sheet').scrollTo(0, 0)); await shot('6-labs', false); await clean('labs'); await page.click('.sheet [data-save]');
+await page.waitForSelector('.ml-b'); assert.equal(await page.locator('.ml-b .low').count(), 2); await shot('6-labs-look'); await clean('labs look');
+// the daily reminders: only on a phone; each one a switch
+await page.evaluate(() => { StudioApp.phone = () => true; }); await tab('me'); await page.click('[data-mn=rem]'); await page.click('[data-rm=water]'); await page.click('[data-rm=meals]'); await shot('6-rem', false); assert.equal(await page.evaluate(() => StudioMenu.daily().length), 7); await page.click('[data-rm=water]'); await page.click('[data-rm=meals]'); assert.equal(await page.evaluate(() => StudioMenu.daily().length), 0); await close();
 await tab('me'); await page.waitForSelector('.ml-me'); await shot('6-me', false); await clean('me');
 await page.click('[data-mn=mine]'); await page.waitForSelector('.sheet'); await shot('6-data', false); await clean('data'); await close();
 await page.click('[data-mn=about]'); await page.waitForSelector('.sheet'); await shot('6-about', false); await clean('about'); await close();

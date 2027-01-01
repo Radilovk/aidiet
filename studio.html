@@ -2699,6 +2699,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   function remId(bookingId, k = 0) { return REM_BASE + (parseInt(String(bookingId).slice(0, 7), 16) % 300000000) * 3 + k; }   // k: 0 the main one, 1 the evening before, 2 an hour before
   const WEEK_BASE = 1950000000;   // the Sunday reminders (next to the hours' ids, which stay under 1.9e9)
+  const DAY_BASE = 1919999100;    // the menu's own daily reminders (meals, water, sleep), repeated by the phone
   const MENU_ID = 1919999001;     // the menu's weekly review (studio-menu.js), one at a time
   const PROFILE_ID = 1919999000;  // the training profile is not filled in yet (XEMS studios): one rare reminder
   const TIP_BASE = 1920000000;    // the advice (XEMS studios): after a training, when the rest is over — between the two
@@ -2893,6 +2894,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       }
       const wn = window.StudioMenu && StudioMenu.reminder ? StudioMenu.reminder(now) : null;   // the week's look back at the menu
       if (wn && (prefs.hours || prefs.weekly)) items.push({ id: MENU_ID, at: wn.at, kind: 'tip', title: wn.title, body: wn.body, menu: true });
+      const day24 = window.StudioMenu && StudioMenu.daily ? StudioMenu.daily() : [];
+      day24.forEach(([hour, minute, title, body], i) => items.push({ id: DAY_BASE + i, at: now, kind: 'tip', title, body, menu: true, on: { hour, minute } }));
       if (prefs.weekly) {
         let sun = zonedParts(now, tz()).ymd;
         while (new Date(sun + 'T12:00:00Z').getUTCDay() !== 0) sun = zonedParts(zonedMs(sun, '12:00', tz()) + 864e5, tz()).ymd;
@@ -2926,7 +2929,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         await ln.schedule({ notifications: items.map((x) => ({
           id: x.id, title: remTitle(x), body: remBody(x), actionTypeId: x.kind === 'arrive' ? 'ARRIVE' : 'HOUR', group: STUDIO, threadIdentifier: STUDIO, extra: x.kind === 'week' ? { weekly: true } : x.menu ? { tip: true, menu: true } : x.profile ? { tip: true, profile: true } : x.kind === 'tip' ? { tip: true } : { id: x.bid, ...(x.kind === 'arrive' ? { arrive: true } : {}), ...(isAndroid() ? { fullScreen: true } : {}) },   // Android: over the lock screen
           sound: remSound(), relevanceScore: 1, interruptionLevel: 'active', ...(isAndroid() ? { channelId: CHANNEL } : {}),   // a normal alert with sound — respects Focus / Do Not Disturb
-          schedule: { at: new Date(x.at), allowWhileIdle: true },
+          schedule: x.on ? { on: x.on, allowWhileIdle: true } : { at: new Date(x.at), allowWhileIdle: true },
         })) });
       }
     } catch (e) { console.warn('reminders', e); }
@@ -6500,7 +6503,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     menuAt: () => menuAt, haptic, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     signIn: () => { if (me.name && me.phone && me.termsV === termsVer() && !me.token) hello(true); else maybeOnboard(true); },
     health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, name: healthName }, food: foodApp, canBook, tabs: () => renderTabs(), info: () => openInfo(),
-    notify: askNotify,
+    notify: askNotify, phone: () => Boolean(nativeLN()),
     openProfile, openMe, showTerms, activityForFood, activityKnown, healthName, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {
       const since = Date.now() - 28 * 864e5;

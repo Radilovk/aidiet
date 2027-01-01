@@ -17,6 +17,7 @@ import { calculateBMR, calculateActivityTDEE, calculateSafeDeficit } from '../en
 import { interactionsFor } from '../drug-interactions.js';
 import { XEMS_API, xemsKeys } from './activity.js';
 import { lifeOf, lifeKey } from './menu-life.js';
+import { readHabits, habitsTo, condsOf, labStops, supsOf } from './menu-habits.js';
 import { trainerNames, trainerOf } from './trainers.js';
 
 const PICK = {
@@ -80,9 +81,9 @@ export function normalizeIntake(b, now = Date.now()) {
   a.loves = text(x.loves, 200);
   a.meds = text(x.meds, 200);
   a.note = text(x.note, 300);
-  return { a };
+  return { a: { ...a, ...readHabits(x, now) } };
 }
-export const stopsOf = (a) => a.cond.filter((c) => MENU_STOP[c]).map((c) => MENU_STOP[c]);
+export const stopsOf = (a) => [...a.cond.filter((c) => MENU_STOP[c]).map((c) => MENU_STOP[c]), ...labStops(a)];
 
 const COND_TO = {   // → Nutriin's own labels (profile-code.js)
   diabetes: ['', 'Диабет / Инсулинова резистентност'], thyroid: ['', 'Щитовидна жлеза (Хашимото и др.)'], anemia: ['', 'Анемия'], menopause: ['', 'Менопауза'],
@@ -158,7 +159,7 @@ export function menuUserData(a, opts = {}, now = Date.now()) {
   const gone = [...new Set([...exact, ...readAvoid(typed).foods])];
   if (gone.length) d.userFoodExclude = gone;
   if (a.intol.length) { d.medicalConditions.push('Алергии и хранителна непоносимост'); d['medicalConditions_Алергии'] = a.intol.map((x) => INTOL_TEXT[x]).join(', '); }
-  for (const c of a.cond) {
+  for (const c of condsOf(a, now)) {   // the tests count too: a value out of the norm → the same food rules
     const [field, label] = COND_TO[c] || [];
     if (!label) continue;
     if (field) (d['medicalConditions_' + field] ||= []).push(label); else d.medicalConditions.push(label);
@@ -166,6 +167,7 @@ export function menuUserData(a, opts = {}, now = Date.now()) {
   if (a.meds) { d.medications = a.meds; d.medicationsDetails = a.meds; }
   if (a.loves) d.dietLove = a.loves;
   if (opts.mods && opts.mods.length) d.planModifications = opts.mods;   // what the last week asked for (menu-week.js)
+  habitsTo(a, d);
   if (opts.ph && opts.ph.sleep) d.sleepHours = String(opts.ph.sleep);
   const moves = opts.ph && opts.ph.steps ? { activity: { steps: opts.ph.steps } } : null;   // the phone's steps instead of „Предимно седя“ (energy.js)
   if (moves) d._enrichment = moves;
@@ -396,7 +398,7 @@ export async function clientMenu(env, studio, phone, sub, b, client = { phone },
   let life = {};   // „Анализ“ and „Съвети“: only when the phone does not have them for this menu and these answers
   if (a && !stopsOf(a).length && 'lf' in b && b.lf !== lifeKey(r)) {
     const opts = J(r.opts, {}), d = menuUserData(a, { ...opts, ...(a.ph ? { ph: a.ph } : {}) }, now), menu = r.menu_at ? J(r.menu, null) : null;
-    try { life = { life: { v: lifeKey(r), ...lifeOf(a, d, { kcal: (menu && menu.kcal) || menuKcal(d), opts, hasMenu: Boolean(menu) }) } }; } catch (e) { console.error('[studio] menu life:', e.message); life = { life: { v: lifeKey(r) } }; }
+    try { life = { life: { v: lifeKey(r), ...lifeOf(a, d, { kcal: (menu && menu.kcal) || menuKcal(d), opts, hasMenu: Boolean(menu), weeks: menu ? await weeksOf(env, studio.id, phone) : [], scale: menu ? menu.body || [] : [], now }) } }; } catch (e) { console.error('[studio] menu life:', e.message); life = { life: { v: lifeKey(r) } }; }
   }
   return reply({ at: r.intake_at, a, stop: a ? stopsOf(a) : [], ...list, ...ai, ...life, ...(r.trainer ? { trainer: r.trainer } : {}), menuAt: r.menu_at || 0, ...(r.menu_at && (J(r.opts, {}).week || 1) > weekIn(J(r.menu, null), r.menu_at).n ? { next: true } : {}), ...(r.menu_at ? (same ? { same: true } : { menu: J(r.menu, null) }) : {}) });
 }
@@ -406,7 +408,7 @@ const detail = (r, c) => {
   return { phone: r.phone, name: c ? c.name : '', a, at: r.intake_at, stop: a ? stopsOf(a) : [], scale: J(r.scale, []), opts: J(r.opts, {}),
     draft: J(r.draft, null), draftAt: r.draft_at || 0, menuAt: r.menu_at || 0, seenAt: r.seen_at || 0, cautions: a ? interactionsFor({ medications: a.meds }).cautions : [],
     note: r.menu_at && (J(r.opts, {}).week || 1) === weekIn(J(r.menu, null), r.menu_at).n ? (J(r.menu, null) || {}).note || '' : '',   // another week: its own note
-    weeks: r.weeks || [], bad: r.bad || [], week: weekIn(J(r.menu, null), r.menu_at),
+    weeks: r.weeks || [], bad: r.bad || [], ...(a && !stopsOf(a).length ? { sups: supsOf(a, menuUserData(a, J(r.opts, {}))) } : {}), week: weekIn(J(r.menu, null), r.menu_at),
     trainer: r.trainer || '', by: r.by_name || '', byAt: r.by_at || 0 };
 };
 
@@ -448,7 +450,7 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     return reply(detail({ ...r, ...set, ...g }, client));
   };
   const fresh = !r.draft_at || r.intake_at > r.draft_at;   // nothing made from these answers yet
-  const o = fresh ? (({ exclude, week, pref, prev }) => JSON.parse(JSON.stringify({ exclude, week, pref, prev })))(J(r.opts, {})) : J(r.opts, {});   // new answers: their own calories and meals
+  const o = fresh ? (({ exclude, week, pref, prev, nosup, supAt }) => JSON.parse(JSON.stringify({ exclude, week, pref, prev, nosup, supAt })))(J(r.opts, {})) : J(r.opts, {});   // new answers: their own calories and meals
   if (open) {   // the menu is made by itself the first time somebody opens the client: there is always something ready to look at
     if (a && !stopsOf(a).length && !fresh && now - (o.looked || r.draft_at) > 12 * 3600e3) {   // has the client been on the scale since? shown, not applied by itself
       const got = await scaleOf(studio, client), set = { opts: JSON.stringify({ ...o, looked: now }), ...(got.length ? { scale: JSON.stringify(got) } : {}) };
@@ -465,7 +467,7 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     if (b.scale || fresh) { const got = await scaleOf(studio, client); if (got.length) scale = got; }   // the scale does not answer: what is known stays
     const last = scale[scale.length - 1];
     const now1 = last && now - last.t < 120 * 864e5 ? last.w : 0;   // the scale before the client's own number
-    const kept = Object.fromEntries(['shift', 'base', 'mods', 'pref', 'prev', 'week', 'trained'].filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));   // what the weeks have taught it
+    const kept = Object.fromEntries(['shift', 'base', 'mods', 'pref', 'prev', 'week', 'trained', 'nosup', 'supAt'].filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));   // what the weeks have taught it
     /** @type {Record<string, any>} */
     const opts = {
       ...kept, w: 'w' in b ? numIn(b.w, 35, 250, 1) : b.scale || fresh ? now1 : o.w || 0,
@@ -481,6 +483,10 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     try { draft = makeMenu(a, opts, now); } catch (e) { console.error('[studio] menu:', e.message); }
     if (!draft || !draft.days.length || draft.days.some((d) => !d.length)) return open ? reply({ ...detail({ ...r, draft: '', scale: JSON.stringify(scale) }, client), error: 'engine' }) : reply({ error: 'engine' }, 422);
     return put({ scale: JSON.stringify(scale), opts: JSON.stringify(opts), draft: JSON.stringify(draft), draft_at: now }, open ? { by_name: r.by_name || '', by_at: r.by_at || 0 } : {});
+  }
+  if (sub === 'menu-sup') {   // a supplement the client should not see: off or on again; what was sent stays as it is
+    const k = text(b.k, 60), off = (o.nosup || []).filter((x) => x !== k);
+    return put({ opts: JSON.stringify({ ...o, nosup: b.on ? off : [...off, k].slice(-20), supAt: now }) });
   }
   const draft = J(r.draft, null);
   if (!draft) return reply({ error: 'draft' }, 400);
