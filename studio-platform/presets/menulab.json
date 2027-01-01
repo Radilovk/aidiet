@@ -1,6 +1,5 @@
 {
-  "_note": "Menu Lab on its own: only menus and nutrition, no hours, no trainings, no studio (menu: only). Link: https://biocode.website/menu-lab.html. Created by scripts/studio-admin.mjs create menulab; no subdomain — xbody.online would name the studios.",
-  "noDomain": true,
+  "_note": "Menu Lab on its own: only menus and nutrition, no hours, no trainings, no studio (menu: only). Link: https://menulab.xbody.online (biocode.website/menu-lab.html leads there). Created by scripts/studio-admin.mjs create menulab.",
   "brand": { "name": "Menu Lab", "tagline": "Меню по Вашите цели", "color": "#1F8A53" },
   "texts": {
     "hero": "Седмично меню, съобразено с целите, вкуса и здравето Ви.",

@@ -521,7 +521,7 @@
     return `${head2('Профил')}<div class="card mn-card ml-me"><div class="ml-who">${face(A.me().name)}<div><b>${esc(A.me().name || '')}</b>${a ? `<small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г. · ${esc(name(GOAL, a.goal))}</small>` : ''}</div></div>
       ${a ? `<div class="mn-3k wk"><div><b>${num(a.h)}</b><small>см</small></div><div><b>${num(last ? last.w : a.w)}</b><small>кг</small></div><div><b>${a.goal === 'loss' && a.tw ? num(a.tw) : esc(a.meals)}</b><small>${a.goal === 'loss' && a.tw ? 'кг цел' : 'хранения'}</small></div></div>${pills ? `<div class="ml-p">${pills}</div>` : ''}` : ''}</div>
       ${line('ask', 'xf-goals', 'idcard', a ? 'Моите отговори' : 'Въпросник', a ? 'Промяна на храни, тегло и цел' : 'Първата стъпка към менюто')}${a && !st.stop.length ? extras() : ''}${t ? `<div class="xfood mn-line mn-w">${face(t.name)}<span><b>${esc(t.name)}</b><small>Вашият специалист</small></span></div>` : ''}
-      ${line('mine', 'mn-gry', 'user', 'Лични данни', '')}${line('about', 'mn-gry', 'info', 'Информация и помощ', '')}`;
+      ${A.getApp && A.getApp() ? line('app', 'mn-blu', 'bell', 'Приложението за телефон', 'С напомняния') : ''}${line('mine', 'mn-gry', 'user', 'Лични данни', '')}${line('about', 'mn-gry', 'info', 'Информация и помощ', '')}`;
   }
   /* the week's foods added up on the phone; what is ticked stays ticked until Monday */
   /* cooking for more people: the amounts only; the calories stay for one */
@@ -594,7 +594,7 @@
   function onClick(e) {
     const q = (s) => e.target.closest(s);
     const go = q('[data-mn]'), d = q('[data-day]'), m = q('[data-meal]'), eat = q('[data-eat]');
-    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek, feet: openFeet, chat: openChat, photo: openPhoto, mine: A.openMe, about: A.info, move: openMove, labs: openLabs, rem: openRem, else: openElse })[go.dataset.mn](); return; }
+    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek, feet: openFeet, chat: openChat, photo: openPhoto, mine: A.openMe, about: A.info, app: A.getApp && A.getApp(), move: openMove, labs: openLabs, rem: openRem, else: openElse })[go.dataset.mn](); return; }
     const p = q('[data-pg]'), why = q('[data-why]'), lv = q('[data-lv]'), q1 = q('[data-q1]');
     if (p) { show(p.dataset.pg); return; }
     if (why) { const [t, f] = WHY[why.dataset.why]; note(t, f()); return; }

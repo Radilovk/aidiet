@@ -74,6 +74,9 @@ await page.goto(PAGE + '?s=food-menu'); await page.waitForSelector('#onb-name');
 await page.click('#onb-rules'); await page.waitForSelector('.viewer'); await shot('0-terms', false); await clean('terms'); await page.keyboard.press('Escape'); if (await page.isVisible('.viewer')) await page.click('.viewer button >> nth=0'); await page.waitForSelector('.viewer', { state: 'detached' });
 await page.click('#onb-login'); await page.waitForSelector('.sheet #v-pin'); await shot('0-pin', false); await clean('pin login'); await page.fill('#v-phone', '0888999000'); await page.fill('#v-pin', '1111'); await page.click('.sheet [data-go=pin]'); await page.waitForFunction(() => /Грешен/.test(document.querySelector('#v-err').textContent)); await clean('wrong pin'); await close(); await page.waitForSelector('.sheet', { state: 'detached' });
 await page.fill('#onb-name', 'Мария Иванова'); await page.fill('#onb-phone', '0888111222'); await page.fill('#onb-pin', '4321'); await page.check('#onb-terms'); await page.click('#onb-go');
+if (MODE === 'only') {   // the app is offered once, right after the sign-up; the only place that says its name in the store
+  await page.waitForSelector('.sheet .sfa-s'); assert.equal(await page.locator('.sheet .sfa-s li').count(), 3); assert.ok(!/студио|час(?!т)/i.test(await page.innerText('.sheet'))); await page.waitForTimeout(300); await shot('0-app', false); await noSideScroll('app'); await close(); await page.waitForSelector('.sheet', { state: 'detached' });
+} else assert.equal(await page.locator('.sfa-s').count(), 0);
 await page.waitForSelector('#menu-home [data-mn=ask]'); assert.deepEqual(await page.locator('#tbar small').allTextContents(), ['Меню', 'Анализ', 'Съвети', 'Профил']); await shot('1-empty', false); await clean('empty');
 for (const k of ['look', 'tips', 'me', 'day']) { await tab(k); await clean('empty ' + k); }
 await page.click('#menu-home [data-mn=ask]');

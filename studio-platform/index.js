@@ -2007,6 +2007,11 @@ export async function handleStudioSite(request, env) {
   }
   const page = env.STUDIO_PAGE_URL || 'https://biocode.website/studio.html';
   const resp = await fetch(page, { cf: { cacheTtl: 300, cacheEverything: true } });
+  if (host.startsWith('menulab.') && resp.ok && !url.pathname.startsWith('/admin')) {   // its own name and picture where the link is shared (Viber, Messenger)
+    const t = 'Menu Lab — меню по Вашите цели', d = 'Седмично меню, съобразено с целите, вкуса и здравето Ви.', pic = `${ORIGIN}/studio-app/landing/menu-lab-og.png`;
+    return new Response((await resp.text()).replace('<title>Записване</title>', () => `<title>${t}</title>\n<meta name="description" content="${d}">\n<meta property="og:type" content="website">\n<meta property="og:title" content="${t}">\n<meta property="og:description" content="${d}">\n<meta property="og:url" content="https://${host}/">\n<meta property="og:image" content="${pic}">\n<meta name="twitter:card" content="summary_large_image">`),
+      { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
+  }
   return new Response(resp.body, {
     status: resp.status,
     headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' },

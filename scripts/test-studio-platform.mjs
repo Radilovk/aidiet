@@ -417,6 +417,10 @@ await t('xbody.online: / is the landing, the studio page and its files come from
     r = await go('https://www.xbody.online/studio.html?s=x'); assert.equal(r.status, 301); assert.equal(r.headers.get('Location'), 'https://xbody.online/studio.html?s=x');
     assert.equal(await go('https://xbody.online/api/s/list'), null);   // the API on the domain is the API
     r = await go('https://burgas.xbody.online/'); assert.equal(r.status, 200); assert.equal(asked.pop(), 'https://biocode.website/studio.html');
+    assert.ok(!(await r.text()).includes('Menu Lab'));
+    globalThis.fetch = async () => new Response('<head><title>Записване</title></head>', { status: 200 });
+    const ml = await (await go('https://menulab.xbody.online/')).text(); assert.ok(ml.includes('<title>Menu Lab') && ml.includes('og:image') && !ml.includes('Записване'));   // the link shared in Viber carries its own name
+    assert.ok((await (await go('https://menulab.xbody.online/admin')).text()).includes('Записване'));
     assert.equal(await go('https://www.biocode-bg.com/'), null);
     assert.equal(await go('https://aidiet.radilov-k.workers.dev/'), null);
   } finally { globalThis.fetch = before; }

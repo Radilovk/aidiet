@@ -17,7 +17,7 @@ if (/^\/admin\/?$/.test(location.pathname) && !window.Capacitor) {
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__admInstall = e; });
   addEventListener('appinstalled', () => { window.__admInstall = null; const c = document.querySelector('.adm-inst'); if (c) c.remove(); });
 }
-if (/[?&]s=menulab\b/.test(location.search) && !/[?&]admin\b/.test(location.search)) {   // its own name and icon from the first moment
+if ((/[?&]s=menulab\b/.test(location.search) || /^menulab\./.test(location.hostname)) && !/^\/admin/.test(location.pathname) && !/[?&]admin\b/.test(location.search)) {   // its own name and icon from the first moment
   document.title = 'Menu Lab';
   for (const rel of ['icon', 'apple-touch-icon']) document.head.appendChild(Object.assign(document.createElement('link'), { rel, href: 'https://biocode.website/studio-app/landing/menu-lab-icon.png' }));
   document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'apple-mobile-web-app-title', content: 'Menu Lab' }));
@@ -617,6 +617,8 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .sfa-btn span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; } .sfa-btn small { font-size: 11px; font-weight: 500; opacity: .85; }
 .sfa-code { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 12px 0 10px; padding: 12px 14px; border-radius: 14px; background: var(--soft); }
 .sfa-code small { font-size: 13.5px; color: var(--muted); } .sfa-code b { font-size: 17px; letter-spacing: .02em; }
+.sfa-s { margin: 14px 0 10px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; } .sfa-s li { counter-increment: s; display: flex; align-items: center; gap: 12px; font-size: 15px; line-height: 1.35; }
+.sfa-s li::before { content: counter(s); flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13.5px; font-weight: 700; color: var(--brand); background: var(--soft); }
 .sfa-how { margin-bottom: 10px; } .sfa-how p { margin: 0; padding: 0 14px 12px; }
 .sf-head { display: flex; align-items: center; gap: 14px; }
 .sf-logo { width: 56px; height: 56px; border-radius: 18px; overflow: hidden; }
@@ -1432,10 +1434,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   <section class="card hidden" id="pick-card">
     <div id="fd-form">
       <p class="sec-title">Вход</p>
-      <p class="small muted" style="margin:0 0 4px">Въведете данните, с които сте регистрирани във вашето студио.</p>
+      <p class="small muted" style="margin:0 0 4px">Въведете името и телефона, с които сте се регистрирали.</p>
       <label class="f">Име и фамилия<input id="fd-name" autocomplete="name"></label>
       <label class="f">Телефон<input id="fd-phone" type="tel" autocomplete="tel" placeholder="0888 123 456"></label>
-      <label class="f">Имейл<input id="fd-email" type="email" autocomplete="email"></label>
+      <label class="f hidden" id="fd-mail">Имейл<input id="fd-email" type="email" autocomplete="email"></label>
       <p class="err" id="fd-err"></p>
       <button class="btn" id="fd-go" type="button">Продължи</button>
     </div>
@@ -1448,11 +1450,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="fd-pin-code" type="button">Не помня ПИН-а — вход с код на имейла</button></p>
       <p class="small" style="text-align:center;margin-top:4px"><button class="link" id="fd-back" type="button" style="color:var(--muted)">Назад</button></p>
     </div>
-    <div id="fd-many" class="hidden"><p class="sec-title">Изберете студио</p><p class="small muted" style="margin:0 0 8px">Регистрирани сте в повече от едно.</p><div id="fd-list"></div></div>
+    <div id="fd-many" class="hidden"><p class="sec-title">Къде искате да влезете?</p><p class="small muted" style="margin:0 0 8px">Имате повече от една регистрация.</p><div id="fd-list"></div></div>
     <div id="fd-none" class="hidden">
       <div class="fd-none-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></svg></div>
       <h3 style="text-align:center;margin:6px 0 6px">Няма регистрация с тези данни</h3>
-      <p class="small" style="text-align:center;margin:0 0 12px">Моля, създайте регистрацията си в уебсайта на вашето студио или сканирайте QR кода в студиото с камерата на телефона.</p>
+      <p class="small" style="text-align:center;margin:0 0 12px">Моля, създайте регистрацията си в уебсайта на вашето студио, от връзката, която сте получили, или като сканирате QR кода в студиото с камерата на телефона.</p>
       <button class="btn sec" id="fd-again" type="button">Опитай с други данни</button>
     </div>
     <div id="fd-code">   <!-- always in sight: a studio's code (and the App Review demo, "demo") opens it straight away -->
@@ -1810,15 +1812,24 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     el.classList.remove('hidden');
     const oa = $('onb-app');   // the first screen: one quiet line
     if (oa) { oa.innerHTML = `<button type="button" class="link" id="onb-app-b">Или в приложението XB-Studio</button>`; oa.classList.remove('hidden'); $('onb-app-b').onclick = openApp; }
-    function openApp() {
-      const ios = `<a class="btn sfa-btn" href="${STORE_IOS}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg><span><small>Изтегли от</small>App Store</span></a>`;
-      const apk = `<a class="btn sfa-btn${os === 'desktop' ? ' sec' : ''}" href="${STORE_APK}" download><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 9.5l1.7-3a.4.4 0 00-.7-.4l-1.8 3A10.6 10.6 0 0012 8c-1.7 0-3.3.4-4.8 1.1l-1.8-3a.4.4 0 00-.7.4l1.7 3A9.8 9.8 0 002 17.5h20a9.8 9.8 0 00-4.4-8zM7 14.8a1 1 0 110-2 1 1 0 010 2zm10 0a1 1 0 110-2 1 1 0 010 2z"/></svg><span><small>Изтегли за</small>Android</span></a>`;
-      sheet(`<div class="sfa-h"><img src="https://biocode.website/studio-app/landing/icon.png" alt="" width="52" height="52"><div><h3>XB-Studio</h3><small>Часовете и напомнянията — в телефона</small></div></div>
+  }
+  function openApp() {
+    const os = appOs();
+    const ios = `<a class="btn sfa-btn" href="${STORE_IOS}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9-1.7 0-3.3 1-4.2 2.6-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4.1zM13.9 4.9c.7-.9 1.2-2 1.1-3.2-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.1 1.1.1 2.3-.6 3-1.5z"/></svg><span><small>Изтегли от</small>App Store</span></a>`;
+    const apk = `<a class="btn sfa-btn${os === 'desktop' ? ' sec' : ''}" href="${STORE_APK}" download><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 9.5l1.7-3a.4.4 0 00-.7-.4l-1.8 3A10.6 10.6 0 0012 8c-1.7 0-3.3.4-4.8 1.1l-1.8-3a.4.4 0 00-.7.4l1.7 3A9.8 9.8 0 002 17.5h20a9.8 9.8 0 00-4.4-8zM7 14.8a1 1 0 110-2 1 1 0 010 2zm10 0a1 1 0 110-2 1 1 0 010 2z"/></svg><span><small>Изтегли за</small>Android</span></a>`;
+    const how = os === 'ios' ? '' : `<details class="xadv sfa-how"><summary>${ic('info')}<span>Как се инсталира на Android</span>${ic('chev')}</summary><p class="small muted">Отворете изтегления файл XB-Studio.apk. Ако телефонът попита — разрешете инсталиране от браузъра (еднократно).</p></details>`;
+    if (alone()) {   // Menu Lab: offered once after the sign-up, then from Профил; the same name, phone and PIN open the same profile there
+      sheet(`<div class="sfa-h"><img src="https://biocode.website/studio-app/landing/menu-lab-icon.png" alt="" width="52" height="52"><div><h3>${esc(appName())} на телефона</h3><small>С напомняния за хранене, вода и сън</small></div></div>
         <div class="sfa-b">${os === 'ios' ? ios : os === 'android' ? apk : ios + apk}</div>
-        <div class="sfa-code"><small>Код на студиото в приложението</small><b>${esc(STUDIO)}</b></div>
-        ${os !== 'ios' ? `<details class="xadv sfa-how"><summary>${ic('info')}<span>Как се инсталира на Android</span>${ic('chev')}</summary><p class="small muted">Отворете изтегления файл XB-Studio.apk. Ако телефонът попита — разрешете инсталиране от браузъра (еднократно).</p></details>` : ''}
-        <button class="btn sec" data-close>Затвори</button>`);
+        <ol class="sfa-s"><li>Изтеглете приложението XB-Studio.</li><li>Въведете името и телефона си.</li><li>Въведете ПИН-а, който избрахте тук.</li></ol>
+        ${how}<button class="btn sec" data-close>Продължете тук</button>`);
+      return;
     }
+    sheet(`<div class="sfa-h"><img src="https://biocode.website/studio-app/landing/icon.png" alt="" width="52" height="52"><div><h3>XB-Studio</h3><small>Часовете и напомнянията — в телефона</small></div></div>
+      <div class="sfa-b">${os === 'ios' ? ios : os === 'android' ? apk : ios + apk}</div>
+      <div class="sfa-code"><small>Код на студиото в приложението</small><b>${esc(STUDIO)}</b></div>
+      ${os !== 'ios' ? `<details class="xadv sfa-how"><summary>${ic('info')}<span>Как се инсталира на Android</span>${ic('chev')}</summary><p class="small muted">Отворете изтегления файл XB-Studio.apk. Ако телефонът попита — разрешете инсталиране от браузъра (еднократно).</p></details>` : ''}
+      <button class="btn sec" data-close>Затвори</button>`);
   }
   /* „Информация“: the studio on one sheet — the icons, open now (the week under it), the services, about us, its pages, the rules */
   function openInfo() {
@@ -1914,13 +1925,15 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const er = (m) => { $('fd-err').textContent = m; };
       if (name.length < 2) return er('Въведете име и фамилия.');
       if (phone.replace(/\D/g, '').length < 9) return er('Въведете телефон.');
-      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return er('Въведете имейл.');
+      const mail = !$('fd-mail').classList.contains('hidden');   // asked only when the name and the phone found nobody
+      if (mail && email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return er('Проверете имейла.');
       er(''); busy($('fd-go'), '…');
       const r = await api('POST', 'find', { name, phone, email }).catch(() => ({ status: 0 }));
       unbusy($('fd-go'));
       if (r.status !== 200) return er(r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Твърде много опити — опитайте след малко.' : 'Проверете данните.');
       who = { name, phone, email };
       const f = r.d.found || [];
+      if (!f.length && !mail) { $('fd-mail').classList.remove('hidden'); $('fd-email').focus(); return er('Не намерихме профил. Добавете имейла, с който сте се регистрирали.'); }
       if (!f.length) { part('fd-none'); return; }
       if (f.length === 1) { pick(f[0]); return; }
       $('fd-list').innerHTML = f.map((x, i) => `<button class="btn sec" data-fd="${i}" style="justify-content:flex-start;text-align:left"><span class="logo" style="width:38px;height:38px;border-radius:10px;font-size:16px;background:${esc(x.color)}">${esc((x.name || '?').trim().charAt(0).toUpperCase())}</span><span><b>${esc(x.name)}</b></span></button>`).join('');
@@ -4091,6 +4104,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (sendTerms) { me.termsSent = true; tickedNow = false; }
       save('me', me);
       await refreshMine();
+      if (fromOnboarding && !APP && alone()) openApp();
       return;
     }
     if (r.d.known) {
@@ -6524,7 +6538,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   window.StudioApp = {
     menuAt: () => menuAt, haptic, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     signIn: () => { if (me.name && me.phone && me.termsV === termsVer() && !me.token) hello(true); else maybeOnboard(true); },
-    health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, name: healthName }, food: foodApp, canBook, tabs: () => renderTabs(), info: () => openInfo(),
+    health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, name: healthName }, food: foodApp, canBook, tabs: () => renderTabs(), info: () => openInfo(), getApp: () => (!APP && alone() ? openApp : null),
     notify: askNotify, phone: () => Boolean(nativeLN()),
     openProfile, openMe, showTerms, activityForFood, activityKnown, healthName, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {

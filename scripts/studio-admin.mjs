@@ -51,9 +51,8 @@ const fail = (msg) => { console.error(`::error::${msg}`); process.exit(1); };
 function presetOf(id) {
   const f = `studio-platform/presets/${id}.json`;
   if (!existsSync(f)) return null;
-  const { _note, logoFrom, noDomain, ...st } = JSON.parse(readFileSync(f, 'utf8'));
+  const { _note, logoFrom, ...st } = JSON.parse(readFileSync(f, 'utf8'));
   if (logoFrom) Object.defineProperty(st, 'logoFrom', { value: String(logoFrom), enumerable: false });
-  if (noDomain) Object.defineProperty(st, 'noDomain', { value: true, enumerable: false });   // opens only by its link: no <id>.xbody.online
   return st;
 }
 /** the logo of studio <from> becomes the logo of <to> (KV studio:logo:<id>); → its version for brand.logo, or 0 */
@@ -159,7 +158,7 @@ try {
       if (preset) summary.push(`✓ настройки от studio-platform/presets/${id}.json`);
       sql(`INSERT INTO studios (id, settings, secrets, pin_hash, version, created_at) VALUES (${q(id)}, ${q(settings)}, '{}', ${q(pinHash(pin))}, 1, ${Date.now()})`);
       summary.push(`✓ студио ${id} („${name}“)`);
-      if (!preset || !preset.noDomain) try { await domain(id); summary.push(`✓ адрес https://${id}.${ROOT}`); } catch (e) {
+      try { await domain(id); summary.push(`✓ адрес https://${id}.${ROOT}`); } catch (e) {
         summary.push(`! поддомейнът не се създаде: ${e.message} — пусни после действие "domain"`);
       }
     } else {

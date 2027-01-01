@@ -106,7 +106,9 @@ await step('app first screen: no studio is ever listed; a stranger is sent to th
   await page.waitForSelector('#pick-card:not(.hidden) #fd-go');
   await page.screenshot({ path: `${OUT}/app-0-find.png` });
   if (!(await page.isVisible('#pick-code')) || !(await page.isVisible('#pick-go'))) throw new Error('the studio code (App Review: "demo" → Отвори) must be in sight on the first screen');
-  await page.fill('#fd-name', 'Непознат Човек'); await page.fill('#fd-phone', '0899 000 111'); await page.fill('#fd-email', 'nobody@example.com');
+  await page.fill('#fd-name', 'Непознат Човек'); await page.fill('#fd-phone', '0899 000 111');
+  if (await page.isVisible('#fd-email')) throw new Error('the e-mail is asked only when the name and the phone are not enough');
+  await page.click('#fd-go'); await page.waitForSelector('#fd-email:visible'); await page.fill('#fd-email', 'nobody@example.com');
   await page.click('#fd-go');
   await page.waitForSelector('#fd-none:not(.hidden)');
   if (!(await page.innerText('#fd-none')).includes('уебсайта на вашето студио')) throw new Error('the message');
@@ -119,12 +121,12 @@ await step('app first screen: no studio is ever listed; a stranger is sent to th
   await page.waitForURL(/[?&]s=plovdiv/); await page.waitForLoadState('load');
   await page.waitForSelector('#s-name:has-text("EMS Пловдив")');
 });
-await step('app first screen: a client of ours (one of the three may be mistyped) → their own studio, its own first screen filled in', async () => {
+await step('app first screen: a client of ours (the name and the phone are enough) → their own studio, its own first screen filled in', async () => {
   await call('POST', 'hello', { studio: 'burgas', name: 'Мария Иванова', phone: '0888 121 212', email: 'maria.iv@example.com', terms: true });
   await page.evaluate(() => localStorage.clear());
   await page.goto(PAGE);
   await page.waitForSelector('#pick-card:not(.hidden) #fd-go');
-  await page.fill('#fd-name', 'Мария Иванова'); await page.fill('#fd-phone', '0888121212'); await page.fill('#fd-email', 'maria.iv@exampel.com');   // a typo in the e-mail
+  await page.fill('#fd-name', 'Мария Иванова'); await page.fill('#fd-phone', '0888121212');
   await page.click('#fd-go');
   await page.waitForURL(/[?&]s=burgas/); await page.waitForLoadState('load');
   await page.waitForSelector('#s-name:has-text("XBODY Бургас")');
@@ -134,8 +136,8 @@ await step('app first screen: a client of ours (one of the three may be mistyped
   await page.screenshot({ path: `${OUT}/app-1-found.png` });
   // only the name and the phone of somebody else: nothing shown
   await page.evaluate(() => localStorage.clear()); await page.goto(PAGE); await page.waitForSelector('#fd-go');
-  await page.fill('#fd-name', 'Друг Човек'); await page.fill('#fd-phone', '0888 121 212'); await page.fill('#fd-email', 'x@example.com');
-  await page.click('#fd-go'); await page.waitForSelector('#fd-none:not(.hidden)');
+  await page.fill('#fd-name', 'Друг Човек'); await page.fill('#fd-phone', '0888 121 212');
+  await page.click('#fd-go'); await page.waitForSelector('#fd-email:visible'); await page.fill('#fd-email', 'x@example.com'); await page.click('#fd-go'); await page.waitForSelector('#fd-none:not(.hidden)');
   db.exec("DELETE FROM clients WHERE phone = '+359888121212'");   // the later steps count Бургас's clients from zero
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('studio:current', 'burgas'); });
   await page.goto(PAGE);   // opens the last one without any address
@@ -482,6 +484,22 @@ await step('delete my data: server clean, reminders gone, the phone forgets', as
   eq(db.prepare("SELECT COUNT(*) n FROM bookings WHERE name = 'Иван Петров'").get().n, 0, 'names');
   await page.waitForFunction(() => !Object.keys(localStorage).some((k) => k.startsWith('st:burgas:me')));
 });
+await step('Menu Lab: регистрация от връзката, после приложението → име, телефон, ПИН → профилът в Menu Lab, без ново попълване', async () => {
+  await call('POST', 'master/studio', { id: 'menulab', name: 'Menu Lab', pin: '33333' }, M);
+  const mt = (await call('POST', 'admin/login', { studio: 'menulab', pin: '33333' })).token;
+  await call('POST', 'admin/settings', { studio: 'menulab', settings: { brand: { name: 'Menu Lab', color: '#1F8A53' }, pinLogin: true, menu: 'only', menuName: 'Menu Lab' } }, { Authorization: 'Bearer ' + mt });
+  await call('POST', 'hello', { studio: 'menulab', name: 'Ани Петрова', phone: '0888 313 131', terms: true, pin: '2468' });
+  await page.evaluate(() => { localStorage.clear(); localStorage.setItem('__ln', JSON.stringify({ perm: 'granted', pending: [], asked: 1, log: [] })); });
+  await page.goto(PAGE); await page.waitForSelector('#pick-card:not(.hidden) #fd-go');
+  await page.fill('#fd-name', 'Ани Петрова'); await page.fill('#fd-phone', '0888313131'); await page.click('#fd-go');
+  await page.waitForSelector('#fd-pin:not(.hidden)'); eq(await page.innerText('#fd-pin-t').then((x) => x.toLowerCase()), 'клиентски код · menu lab', 'whose PIN');
+  await page.fill('#fd-pin-v', '2468'); await page.click('#fd-pin-go');
+  await page.waitForURL(/[?&]s=menulab/); await page.waitForLoadState('load');
+  await page.waitForSelector('#menu-home [data-mn=ask]'); await page.waitForTimeout(300); await page.screenshot({ path: `${OUT}/app-menulab.png` });
+  eq(await page.locator('#onb:not(.hidden)').count(), 0, 'the sign-up again'); eq(await page.locator('.sfa-s').count(), 0, 'the app offered inside the app');
+  await page.click('#tbar [data-tab=me]'); await page.waitForSelector('.ml-who >> text=Ани Петрова'); eq(await page.locator('[data-mn=app]').count(), 0, 'the app offered inside the app');
+  await page.click('#tbar [data-tab=day]');
+});
 // ── a studio with "Вход с ПИН", services and "само това студио" (presets/ergoline.json): registered on its web page,
 //    the app after install opens it from phone + PIN alone — no studio to choose, no "Смени студио"
 await step('ПИН студио: регистрация с ПИН, после приложението без студио → телефон + ПИН → само това студио, с услугите', async () => {
@@ -499,7 +517,7 @@ await step('ПИН студио: регистрация с ПИН, после п
   await page.evaluate(() => { localStorage.clear(); localStorage.setItem('__ln', JSON.stringify({ perm: 'granted', pending: [], asked: 1, log: [] })); });
   await page.goto(PAGE);
   await page.waitForSelector('#pick-card:not(.hidden) #fd-go');
-  await page.fill('#fd-name', 'Елена'); await page.fill('#fd-phone', '0888 414 104'); await page.fill('#fd-email', 'elena@example.com');
+  await page.fill('#fd-name', 'Елена'); await page.fill('#fd-phone', '0888 414 104');
   await page.click('#fd-go');
   await page.waitForSelector('#fd-pin:not(.hidden)');   // registered with a PIN: the client's code is asked
   await page.screenshot({ path: `${OUT}/app-pin-ask.png` });
