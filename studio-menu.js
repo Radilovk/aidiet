@@ -200,7 +200,7 @@
     document.body.appendChild(w);
     w.querySelector('[data-ix]').focus();
   }
-  const showInfo = () => note(title(), `<p>Отговаряте на няколко въпроса, специалистът съставя менюто и го изпраща тук.</p>
+  const showInfo = () => note(A.cfg().menuName || 'Моето меню', `<p>Отговаряте на няколко въпроса, специалистът съставя менюто и го изпраща тук.</p>
     <p>Калориите са по пол, възраст, ръст, тегло и движение. Ястията — по целта, режима и храните, които избягвате.</p>
     <p>Примерно меню, не лечение. При заболяване, лекарства или тежка алергия — първо с лекаря Ви.</p>
     <p class="small muted">Източници: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin–St Jeor, 1990</a> · <a href="https://ncpha.government.bg" target="_blank" rel="noopener">НЦОЗА</a></p>`);
