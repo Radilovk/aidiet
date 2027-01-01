@@ -52,6 +52,7 @@
   let st = load('state', null);      // { at, a, stop, menuAt, menu } — the server's last word
   let day = -1, busy = false, mounted = false;
   const first = () => A.cfg().menu === 'first';
+  const title = () => esc(A.cfg().menuName || 'Моето меню');   // the studio's own name for it
   const signed = () => Boolean(A.me().token && A.me().phone);
   const who = () => ({ phone: A.me().phone, token: A.me().token });
   const todayIx = () => (new Date(A.todayYmd() + 'T12:00:00Z').getUTCDay() + 6) % 7;   // Monday = 0
@@ -154,13 +155,13 @@
   }
   function body() {
     const again = line('ask', 'xf-goals', 'idcard', 'Моите отговори', '');
-    if (!signed()) return head1('Моето меню') + empty(0, '<button class="btn" data-mn="sign">Вход или регистрация</button>');
-    if (!st) return head1('Моето меню') + empty(0, '<p class="muted">Зареждане…</p>');
-    if (!st.a) return head1('Моето меню') + empty(0, '<button class="btn" data-mn="ask">Попълни въпросника</button>');
-    if (st.stop.length && !st.menu) return `${head1('Моето меню')}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя с лекар.</div></div>${again}`;
+    if (!signed()) return head1(title()) + empty(0, '<button class="btn" data-mn="sign">Вход или регистрация</button>');
+    if (!st) return head1(title()) + empty(0, '<p class="muted">Зареждане…</p>');
+    if (!st.a) return head1(title()) + empty(0, '<button class="btn" data-mn="ask">Попълни въпросника</button>');
+    if (st.stop.length && !st.menu) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя с лекар.</div></div>${again}`;
     if (!st.menu) return head1('Менюто се подготвя') + empty(1) + again;
     const b = bought();
-    return `${head1('Моето меню')}${dayHtml()}${line('shop', '', 'cart', 'Пазаруване', b[0] ? `${b[0]} от ${b[1]}` : `${b[1]} продукта`, bar(b))}${weightHtml()}${again}`;
+    return `${head1(title())}${dayHtml()}${line('shop', '', 'cart', 'Пазаруване', b[0] ? `${b[0]} от ${b[1]}` : `${b[1]} продукта`, bar(b))}${weightHtml()}${again}`;
   }
   const isOpen = () => document.body.classList.contains('menu-open');
   function draw() {
@@ -171,7 +172,7 @@
     $('menu-entry').classList.toggle('hidden', !on || isOpen());
     $('menu-home').classList.toggle('hidden', !on || !isOpen());
     const ms = has ? dayMeals(todayIx()) : [], at = has ? nowMeal(ms, eatenOf()) : -1, m = ms[at];
-    $('menu-entry').innerHTML = `${plate(m || SHOW)}<span class="mn-t"><small>Моето меню${m ? ' · сега' : ''}</small><b>${m ? esc(m.n) : has ? 'Денят е изпълнен' : st && st.a && !st.stop.length ? 'Подготвя се' : 'Меню по Вашите цели'}</b></span><span class="mn-go">${ic('chev')}</span>`;
+    $('menu-entry').innerHTML = `${plate(m || SHOW)}<span class="mn-t"><small>${title()}${m ? ' · сега' : ''}</small><b>${m ? esc(m.n) : has ? 'Денят е изпълнен' : st && st.a && !st.stop.length ? 'Подготвя се' : 'Меню по Вашите цели'}</b></span><span class="mn-go">${ic('chev')}</span>`;
     if (isOpen()) $('menu-home').innerHTML = body() + line('cal', 'xf-train', 'cal', first() ? 'Запази консултация' : 'Към часовете', '');
   }
   function show() { if (!mounted || A.cfg().menu === 'off') return; A.closeSheet(); document.body.classList.add('menu-open'); draw(); window.scrollTo(0, 0); refresh(false, 30e3); }
@@ -199,7 +200,7 @@
     document.body.appendChild(w);
     w.querySelector('[data-ix]').focus();
   }
-  const showInfo = () => note('Моето меню', `<p>Отговаряте на няколко въпроса, специалистът съставя менюто и го изпраща тук.</p>
+  const showInfo = () => note(title(), `<p>Отговаряте на няколко въпроса, специалистът съставя менюто и го изпраща тук.</p>
     <p>Калориите са по пол, възраст, ръст, тегло и движение. Ястията — по целта, режима и храните, които избягвате.</p>
     <p>Примерно меню, не лечение. При заболяване, лекарства или тежка алергия — първо с лекаря Ви.</p>
     <p class="small muted">Източници: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin–St Jeor, 1990</a> · <a href="https://ncpha.government.bg" target="_blank" rel="noopener">НЦОЗА</a></p>`);

@@ -82,6 +82,7 @@ await t('settings: off unless turned on; the scales never go to the clients', ()
   const s = normalizeSettings({ menu: 'first', scales: ['xbody', 'ergoline', 'x', 'xbody'] });
   assert.deepEqual(s.scales, ['xbody', 'ergoline']);
   const pub = publicSettings(s, 1, false);
+  assert.equal(pub.menuName, ''); assert.equal(publicSettings(normalizeSettings({ menuName: ' Menu Lab ' }), 1, false).menuName, 'Menu Lab');
   assert.equal(pub.menu, 'first'); assert.equal(pub.scales, undefined);
 });
 

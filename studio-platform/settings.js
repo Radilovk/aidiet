@@ -29,6 +29,7 @@ export const DEFAULT_SETTINGS = {
   acuityCalendar: '',                           // its Acuity calendar id ('' = XBODY Burgas, 4715375); stored also as acuity: { calendar, type }
   acuityType: '',                               // its Acuity appointment type id ('' = the calendar's own, see the worker)
   xems: '',                                     // the studio's XEMS code (Моят прогрес, Хранене, Профил за тренировките); '' = off
+  menuName: '',                                 // what the studio calls it, e.g. Menu Lab ('' = Моето меню)
   menu: 'off',                                  // „Моето меню“ (menu.js): off | on (next to the hours) | first (the app opens on it)
   scales: [],                                   // more XEMS codes whose scales the clients are weighed on (menu.js); never sent to clients
   xemsKey: '',                                  // the report code from the XEMS admin (admin → Отчет); never sent to clients
@@ -211,6 +212,7 @@ export function normalizeSettings(raw) {
     acuityType: digits(s.acuity && typeof s.acuity === 'object' ? s.acuity.type : s.acuityType),
     xems: /^[a-z0-9][a-z0-9-]{3,23}$/.test(String(s.xems || '')) ? String(s.xems) : '',
     menu: ['on', 'first'].includes(s.menu) ? s.menu : 'off',
+    menuName: str(s.menuName, 24),
     scales: [...new Set((Array.isArray(s.scales) ? s.scales : []).map(String).filter((x) => /^[a-z0-9][a-z0-9-]{3,23}$/.test(x)))].slice(0, 6),
     xemsKey: /^[2-9A-HJ-NP-Z]{8}$/.test(String(s.xemsKey || '').trim().toUpperCase()) ? String(s.xemsKey).trim().toUpperCase() : '',
     links: (Array.isArray(s.links) ? s.links : []).map((l) => ({ title: str(l && l.title, 30), url: str(l && l.url, 500) }))

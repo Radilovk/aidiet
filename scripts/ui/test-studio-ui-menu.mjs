@@ -37,7 +37,7 @@ await call('POST', 'master/studio', { id: 'food', name: 'Център за хр�
 const A = { Authorization: 'Bearer ' + (await call('POST', 'admin/login', { studio: 'food', pin: '12345' })).token };
 const h = [['08:00', '20:00']];
 const MODE = process.env.MENU_MODE || 'first';
-await call('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Център за хранене', color: '#2E8B57' }, address: 'ул. Примерна 1', slot: { minutes: 30 }, pinLogin: true, xems: 'xbody', menu: MODE,
+await call('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Център за хранене', color: '#2E8B57' }, address: 'ул. Примерна 1', slot: { minutes: 30 }, pinLogin: true, xems: 'xbody', menu: MODE, menuName: 'Menu Lab',
   hours: { mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h } } }, A);
 
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined });
@@ -109,7 +109,7 @@ assert.equal(await ad.evaluate(() => document.getElementById('adm').scrollWidth 
 // the menu comes by itself: the client opens the app again — with the hours' answer, no waiting
 await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=·'); await shot('5-home', false); await page.click('#menu-entry'); }
 await page.waitForSelector('.mn-ring'); await noSideScroll('today');
-await page.click('[data-eat="0"]'); assert.equal(await page.getAttribute('[data-eat="0"]', 'aria-pressed'), 'true'); await shot('5-today-top', false); await shot('5-today'); assert.ok(await page.isVisible('text=Пийте вода преди всяко хранене.'));
+await page.click('[data-eat="0"]'); assert.equal(await page.getAttribute('[data-eat="0"]', 'aria-pressed'), 'true'); assert.equal(await page.textContent('.mn-h span'), 'Menu Lab'); await shot('5-today-top', false); await shot('5-today'); assert.ok(await page.isVisible('text=Пийте вода преди всяко хранене.'));
 const first = await page.textContent('[data-meal$=".1"] b');
 await page.click('[data-meal$=".1"]'); await page.waitForSelector('.sheet .mn-rec'); await shot('6-dish', false); await noSideScroll('dish');
 await page.click('.sheet [data-alt]'); await page.click('.sheet .btn.quiet[data-close], .sheet [data-close]');
@@ -130,7 +130,7 @@ const n1 = hits.filter((x) => x === 'menu').length;
 await page.reload(); await page.waitForFunction((t) => JSON.parse(localStorage.getItem('studio:food:menu:state')).menuAt > t, k1);
 await page.waitForTimeout(400); assert.equal(hits.filter((x) => x === 'menu').length, n1 + 1);
 // the trainers: Настройки → Треньори → a code, shown once → the client in the group → the trainer's own screen
-await ad.click('.adm [data-tab=settings]'); await ad.click('#s-coach summary'); await ad.click('#a-coach [data-t=""]');
+await ad.click('.adm [data-tab=settings]'); assert.equal(await ad.inputValue('#s-menuname'), 'Menu Lab'); await ad.click('#s-coach summary'); await ad.click('#a-coach [data-t=""]');
 await ad.fill('#mt-n', 'Иван Петров'); await ad.fill('#mt-p', 'XBody Младост'); await ad.click('[data-k=save]'); await ad.waitForSelector('.mn-code');
 const code = (await ad.textContent('.mn-code')).replace(/\D/g, ''); assert.equal(code.length, 6); await ad.waitForTimeout(300); await ad.screenshot({ path: join(OUT, `menu-T1-code-${TAG}.png`) });
 await ad.keyboard.press('Escape'); if (await ad.isVisible('.mn-code')) await ad.click('.sheet [data-close], .sheet .x');

@@ -90,7 +90,7 @@ biocode.website (`PLAN_APP_BASE_URL`); при изпращане `email-domain.j
 - `xbody.html` (+ `xbody-*`, `acuity/`), `studio.html` + `studio-platform/`, `emoeat.html`, `kids.html`,
   `longevity.html`, `protocols.html`, `protocol-landing.html`, `pep*.html`, `reta.html`, `aix.html`,
   `lqto2026.html`, `vaprosnikhomeo.html`, `dopamine-test.html`, `health.html`.
-- „Моето меню“ в XB-Studio (настройка `menu`: off | on | first): клиентът — `studio-menu.js` (зарежда се от `studio.html` само при включена
+- „Моето меню“ в XB-Studio (настройка `menu`: off | on | first; `menuName` — името пред клиента, в демото Menu Lab): клиентът — `studio-menu.js` (зарежда се от `studio.html` само при включена
   настройка; същият файл е и „Клиенти → Менюта“ в админа; рисунките на храните — `studio-food-art.js`, нов продукт → ред в `NAMES`), сървърът — `studio-platform/menu.js` с двигателя на Nutriin, без AI; менюто се
   съставя само при отварянето на клиента, специалистът или треньорът го одобрява. Без меню при бременност, бъбречно заболяване, хранително разстройство, под 18 г. Тестове: `test:studio-menu`,
   `scripts/ui/test-studio-ui-menu.mjs`. Треньорите (`studio-platform/trainers.js`, Настройки → Треньори): свой код, само своята група, но
