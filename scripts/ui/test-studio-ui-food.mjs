@@ -100,6 +100,9 @@ for (const k of ['free', 'moderate', 'rare', 'no']) { await page.click(`[data-lv
 await page.click('[data-hd="0"]'); await shot('5-hard', false); await clean('hard'); await page.click('[data-ix]'); await page.click('[data-su="0"]'); await shot('5-sup', false); await clean('sup'); await page.click('[data-ix]');
 for (const k of ['sup', 'move']) { await page.click(`[data-why=${k}]`); await page.click('[data-ix]'); }
 await page.click('.ml-mv'); await page.waitForSelector('.ml-hw'); await shot('5-move', false); await clean('move'); await close();
+// a phone with wider letters: nothing leaves the screen
+const wide = await page.addStyleTag({ content: '* { font-family: "DejaVu Sans", Verdana, sans-serif !important; }' });
+for (const k of ['day', 'look', 'tips', 'me']) { await tab(k); await page.waitForTimeout(150); if (k === 'tips') await shot('wide-tips'); await noSideScroll('wide ' + k); } await wide.evaluate((x) => x.remove()); await tab('tips');
 // food besides the menu: three taps, no request; it counts for the day and can be taken back
 await tab('day'); const h0 = hits.length, k0 = await page.textContent('.mn-rt b'); await page.click('[data-mn=else]'); await page.waitForSelector('[data-el]'); await shot('B1-else', false); await clean('else'); assert.equal(await page.locator('.sheet [data-el]').count(), 10); assert.equal(await page.locator('.sheet >> text=Сладолед').count(), 0);
 await page.click('.sheet >> text=Чипс'); await page.waitForSelector('[data-hw]'); await shot('B2-how', false); await clean('how'); await chip('Много'); await page.click('.sheet [data-save]'); await page.waitForSelector('.ml-x >> text=Чипс'); assert.notEqual(await page.textContent('.mn-rt b'), k0);
