@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { strict as assert } from 'node:assert';
-import { handleStudioApi, handleStudioSite, studioArrive } from '../studio-platform/index.js';
+import { handleStudioApi, handleStudioSite, studioArrive, studioGoogle } from '../studio-platform/index.js';
 import { slotsForMonth, zonedMs, zonedParts, tzOffset } from '../studio-platform/slots.js';
 import { normalizeSettings } from '../studio-platform/settings.js';
 import { growthStats, segmentOf } from '../studio-platform/growth.js';
@@ -1568,6 +1568,97 @@ await t('the staff\'s code (4 digits, set by the owner): only the schedule; no c
   assert.equal((await api('GET', 'admin/state?studio=staffy', null, O)).status, 200);
   assert.equal((await api('POST', 'admin/stripe', { studio: 'staffy', publishableKey: '', secretKey: '' }, O)).status, 200);   // Stripe off: the staff's code stays
   assert.equal((await api('POST', 'admin/login', { studio: 'staffy', pin: '4321' })).d.role, 'staff');
+});
+
+await t('an hour deleted in Google Calendar: gone here too, quietly; not within the first minute (its „Отмяна“), not when the calendar only stops answering', async () => {
+  const before = globalThis.fetch;
+  const q = [], calls = [];
+  let items = [], status = 200;
+  Object.assign(env, { PLAN_QUEUE: { send: async (m, o) => { q.push([m, o]); } }, STUDIO_LANDING_HOSTS: 'xbody.online' });
+  let watch = null, n = 0;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = String(input);
+    if (!url.startsWith('https://www.googleapis.com/calendar/')) return before(input, init);
+    calls.push(`${init.method || 'GET'} ${url}`);
+    const ok = (o) => new Response(JSON.stringify(o), { status: 200 });
+    if (url.endsWith('/watch')) { watch = JSON.parse(init.body); return ok({ expiration: String(Date.now() + 30 * 864e5) }); }
+    if (init.method === 'POST') return ok({ id: `g${++n}` });
+    if (init.method === 'DELETE') return new Response(null, { status: 204 });
+    return status === 200 ? ok({ items: url.includes('showDeleted=true') ? items : [] }) : new Response('{}', { status });
+  };
+  try {
+    await api('POST', 'master/studio', { id: 'gdel', name: 'Г', pin: '66666' }, { 'X-Master-Key': 'm'.repeat(20) });
+    const tok = (await api('POST', 'admin/login', { studio: 'gdel', pin: '66666' })).d.token;
+    await api('POST', 'admin/settings', { studio: 'gdel', settings: { brand: { name: 'Г' }, viber: true, guarantee: 'none', price: 20, slot: { minutes: 30, buffer: 0 },
+      hours: { [wd]: [['09:00', '18:00']] }, rules: { minNoticeMin: 60, daysAhead: 30, maxPerDay: 5, maxUpcoming: 9 }, google: { calendarId: 'g@x' } } }, H(tok));
+    await api('POST', 'admin/code', { studio: 'gdel', code: 'PACK', usesLeft: 5 }, H(tok));
+    const r = await api('POST', 'book', { studio: 'gdel', name: 'Ана', phone: '0888770011', terms: true, code: 'PACK', times: [`${day} 09:00`, `${day} 10:00`, `${day} 11:00`] });
+    assert.equal(r.d.booked.length, 3);
+    const st = (i) => db.prepare('SELECT status, gcal_event FROM bookings WHERE id = ?').get(r.d.booked[i].id);
+    const uses = () => db.prepare("SELECT uses_left FROM codes WHERE studio_id = 'gdel' AND code = 'PACK'").get().uses_left;
+    const out = (i) => [...store.keys()].filter((k) => k.startsWith('xbody:out:') && k.includes(`:s${r.d.booked[i].id}:`)).map((k) => k.split(':').pop());
+    assert.equal(uses(), 2);
+    assert.ok(out(0).includes('eve') || out(0).includes('soon'));
+    // the subscription: asked once, when the free hours are read
+    await api('GET', `availability?studio=gdel&month=${day.slice(0, 7)}`);
+    assert.equal(watch.address, 'https://xbody.online/api/s/google-hook');
+    assert.ok(watch.token.length <= 256);
+    const reads = calls.length;
+    await api('GET', `availability?studio=gdel&month=${day.slice(0, 7)}`);
+    assert.equal(calls.length, reads, 'no second request');
+    // Google's call: a wrong secret and the first "sync" do nothing; two changes in a row = one look
+    q.length = 0;
+    const hook = (token, state = 'exists') => api('POST', 'google-hook', null, { 'X-Goog-Channel-Token': token, 'X-Goog-Resource-State': state });
+    await hook(`gdel|${'0'.repeat(32)}|g@x`); await hook(watch.token, 'sync'); await hook('');
+    assert.equal(q.length, 0);
+    await hook(watch.token); await hook(watch.token);
+    assert.equal(q.length, 1); assert.ok(q[0][1].delaySeconds >= 60);
+    const msg = q[0][0];
+    // just deleted: waits (and looks again); after a minute: gone, quietly, its code use back
+    items = [{ id: st(0).gcal_event, status: 'cancelled', updated: new Date().toISOString() }];
+    q.length = 0;
+    await studioGoogle(env, msg);
+    assert.equal(st(0).status, 'booked'); assert.equal(q.length, 1);
+    items[0].updated = new Date(Date.now() - 90e3).toISOString();
+    assert.equal(await studioGoogle(env, q[0][0]), 'deleted 1');
+    assert.equal(st(0).status, 'canceled'); assert.equal(uses(), 3);
+    assert.ok(!out(0).some((k) => ['eve', 'soon', 'canceled'].includes(k)), 'no reminder, no message: ' + out(0));
+    assert.equal(st(1).status, 'booked');
+    await studioGoogle(env, msg);
+    assert.equal(uses(), 3, 'once');
+    // a missed call: the next read of the busy times brings it along (no extra request)
+    items.push({ id: st(1).gcal_event, status: 'cancelled', updated: new Date(Date.now() - 90e3).toISOString() });
+    await api('GET', 'admin/state?studio=gdel', null, H(tok));
+    assert.equal(st(1).status, 'canceled');
+    // an unshared calendar (404) deletes nothing
+    status = 404;
+    assert.match((await api('GET', 'admin/state?studio=gdel', null, H(tok))).d.google.calendarError, /404/);
+    assert.equal(st(2).status, 'booked');
+    status = 200;
+    // „Изтрий“ in the admin: also an hour that has passed or a no-show; the client is not told
+    const id = r.d.booked[2].id;
+    db.prepare("UPDATE bookings SET status = 'noshow', start_ms = ?, end_ms = ? WHERE id = ?").run(Date.now() - 3 * 3600e3, Date.now() - 2 * 3600e3, id);
+    assert.equal((await api('POST', 'admin/booking', { studio: 'gdel', id, action: 'delete' }, H(tok))).status, 200);
+    assert.equal(st(2).status, 'canceled'); assert.equal(uses(), 5);
+    assert.ok(!out(2).includes('canceled'));
+    assert.equal((await api('POST', 'admin/booking', { studio: 'gdel', id, action: 'delete' }, H(tok))).status, 400);
+  } finally { globalThis.fetch = before; delete env.PLAN_QUEUE; delete env.STUDIO_LANDING_HOSTS; }
+});
+
+await t('the admin stays signed in (keep): 90 days, prolonged; „Изход“ ends it; a new code signs the other devices out; its own manifest', async () => {
+  const A = (await api('POST', 'admin/login', { studio: 'gdel', pin: '66666', keep: true })).d;
+  const B = (await api('POST', 'admin/login', { studio: 'gdel', pin: '66666', keep: true })).d;
+  assert.ok(A.expires > Date.now() + 89 * 864e5);
+  db.prepare("UPDATE admin_sessions SET expires_ms = ? WHERE studio_id = 'gdel'").run(Date.now() + 20 * 864e5);
+  assert.equal((await api('GET', 'admin/state?studio=gdel', null, H(A.token))).status, 200);
+  assert.ok(db.prepare("SELECT MAX(expires_ms) AS m FROM admin_sessions WHERE studio_id = 'gdel'").get().m > Date.now() + 89 * 864e5);
+  assert.equal((await api('POST', 'admin/pin', { studio: 'gdel', pin: '66666', newPin: '77777' }, H(A.token))).status, 200);
+  assert.equal((await api('GET', 'admin/state?studio=gdel', null, H(B.token))).status, 401);
+  assert.equal((await api('GET', 'admin/state?studio=gdel', null, H(A.token))).status, 200);
+  await api('POST', 'admin/logout', { studio: 'gdel' }, H(A.token));
+  assert.equal((await api('GET', 'admin/state?studio=gdel', null, H(A.token))).status, 401);
+  const m = await (await handleStudioSite(new Request('https://gdel.xbody.online/admin.webmanifest'), { ...env, STUDIO_ROOT_DOMAIN: 'biocode-bg.com,xbody.online' })).json();
+  assert.equal(m.start_url, '/admin'); assert.equal(m.name, 'Админ · Г');
 });
 
 console.log(`\n${passed} проверки минаха`);

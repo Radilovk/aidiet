@@ -15,7 +15,7 @@ import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, t
 import { pushTo, pushReady, apnsReady, fcmReady, pushDevices, savePushToken, forgetPushTokens, wakeIos } from './push.js';
 export { fcmSetup } from './push.js';
 import { adminPromoCount, adminPromoCreate, adminPromoList, adminPromoStop, clientInbox, clientPromoSeen, clientPromoOptin, forgetPromos } from './promos.js';
-import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, checkCalendar, serviceAccountEmail } from './google.js';
+import { busyTimes, addEvent, moveEvent, deleteEvent, updateEventInfo, deletedSince, watchCalendar, serviceAccountEmail } from './google.js';
 import { adminGrowth } from './growth.js';
 import { adminUsage } from './usage.js';
 import { posState, posProduct, posStock, posShift, posSale, posStorno, posReport, posStockLog, posRecord, posClient, posPaidOf, forgetPos, posFiscal } from './pos.js';
@@ -34,6 +34,7 @@ const err = (error, status = 400) => json({ error }, status);
 
 const MAX_TIMES = 8;
 const ADMIN_SESSION_MS = 12 * 3600e3;
+const ADMIN_KEEP_MS = 90 * 864e5;   // the admin's own phone (login with keep): open until „Изход“, prolonged while it is used
 const BUSY_TTL = 300;        // s: Google's busy times kept in KV
 const AVAIL_TTL = 300;       // s: a month's free hours, cached per change
 
@@ -429,7 +430,8 @@ function whenText(ms, tz) {
 const outKey = (at, id, kind) => `xbody:out:${String(Math.floor(at)).padStart(13, '0')}:${id}:${kind}`;
 function viberOn(env, studio) { return Boolean(env.page_content) && studio.settings.viber && env.STUDIO_VIBER !== 'off'; }
 
-/** a booking's messages: now, the evening before (19:00) and 2 h before (only 08:00–21:00); old reminders go */
+/** event 'gone': the hour was deleted quietly — its reminders go, nothing is sent.
+ *  a booking's messages: now, the evening before (19:00) and 2 h before (only 08:00–21:00); old reminders go */
 async function viberBooking(env, studio, event, b, now = Date.now()) {
   if (!viberOn(env, studio)) return;
   const kv = env.page_content;
@@ -443,7 +445,8 @@ async function viberBooking(env, studio, event, b, now = Date.now()) {
   const sign = `\n— ${st.brand.name}`;
   const free = st.rules.freeCancelHours;
   const msgs = [];
-  if (event === 'canceled') msgs.push({ kind: 'canceled', at: now, text: `${hi} Часът Ви в ${st.brand.name} за ${at} е отказан.${sign}` });
+  if (event === 'gone') { /* nothing to say */ }
+  else if (event === 'canceled') msgs.push({ kind: 'canceled', at: now, text: `${hi} Часът Ви в ${st.brand.name} за ${at} е отказан.${sign}` });
   else {
     msgs.push({ kind: event === 'moved' ? 'moved' : 'booked', at: now, text: event === 'moved'
       ? `${hi} Часът Ви в ${st.brand.name}${where} е преместен за ${at}${sign}`
@@ -517,9 +520,93 @@ async function googleBusy(env, studio, ym, cal) {
   const [y, m] = ym.split('-').map(Number);
   const from = zonedMs(`${ym}-01`, '00:00', tz);
   const to = zonedMs(new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10), '00:00', tz);
-  const busy = await busyTimes(env, cal, from, to, tz);
+  const busy = await readBusy(env, studio, cal, from, to, tz);
+  await watchGoogle(env, studio);
   if (env.page_content) await env.page_content.put(key, JSON.stringify(busy), { expirationTtl: BUSY_TTL }).catch(() => {});
   return busy;
+}
+
+/* ── an hour deleted in Google Calendar is deleted here too, and the client is not messaged. Two ways, neither polls:
+      1. Google calls /api/s/google-hook when the calendar changes; a minute later (so its „Отмяна“ is respected) one
+         request reads what was deleted. The subscription is renewed when the free hours are read — no cron.
+      2. every read of the busy times brings the deleted events along (the same request) — if a call was missed.
+   Only an event Google itself says is deleted counts: a calendar that is unshared, changed or not answering deletes nothing. ── */
+const GONE_WAIT = 60e3;
+async function readBusy(env, studio, cal, from, to, tz) {
+  const gone = [];
+  const busy = await busyTimes(env, cal, from, to, tz, gone);
+  await dropGone(env, studio, gone).catch((e) => console.warn('[studio] google deleted:', e.message));   // never in the way of a booking
+  return busy;
+}
+/** the hours of these deleted events (ahead, or from the last 24 h) are canceled → { dropped, fresh: deleted just now, still waiting } */
+async function dropGone(env, studio, gone) {
+  const now = Date.now();
+  const at = new Map(gone.map((g) => [g.id, g.updated]));
+  const ids = [...at.keys()];
+  let dropped = 0, fresh = 0;
+  for (let i = 0; i < ids.length; i += 90) {
+    const part = ids.slice(i, i + 90);
+    const rows = (await env.STUDIO_DB.prepare(`SELECT * FROM bookings WHERE studio_id = ? AND status = 'booked' AND start_ms > ? AND gcal_event IN (${part.map(() => '?').join(',')})`)
+      .bind(studio.id, now - 864e5, ...part).all()).results || [];
+    for (const bk of rows) {
+      if (at.get(bk.gcal_event) > now - GONE_WAIT) { fresh++; continue; }
+      const r = await env.STUDIO_DB.prepare("UPDATE bookings SET status = 'canceled', changed_at = ? WHERE id = ? AND status = 'booked'").bind(now, bk.id).run();
+      if (!r.meta || !r.meta.changes) continue;
+      await giveBack(env, studio, bk);
+      await viberBooking(env, studio, 'gone', bk);
+      dropped++;
+    }
+  }
+  if (dropped) await bumpRev(env, studio.id);
+  return { dropped, fresh };
+}
+const googleCals = (st) => [...new Set([st.google.calendarId, ...st.calendars.map((c) => c.calendarId)].filter(Boolean))];
+const watchKey = (studioId, cal) => `studio:gwatch:${studioId}:${cal}`;
+const watchMemo = new Map();   // key → not looked at again before (ms), on this isolate
+async function watchGoogle(env, studio) {
+  const host = list(env.STUDIO_LANDING_HOSTS)[0];
+  if (!host || !env.page_content || !env.PLAN_QUEUE) return;
+  const now = Date.now();
+  for (const cal of googleCals(studio.settings)) {
+    const key = watchKey(studio.id, cal);
+    if (watchMemo.get(key) > now) continue;
+    watchMemo.set(key, now + 3600e3);
+    try {
+      const rec = JSON.parse((await env.page_content.get(key)) || 'null');
+      if (rec && rec.next > now) continue;
+      const secret = (rec && rec.secret) || randomToken(16);   // kept on a renewal: the last calls of the old subscription are good too
+      let next = now + 6 * 3600e3;   // refused: again in 6 hours
+      try {
+        // kept first: Google's calls may come before its answer is read
+        await env.page_content.put(key, JSON.stringify({ secret, next }), { expirationTtl: 60 * 86400 });
+        const end = await watchCalendar(env, cal, randomToken(16), `https://${host}/api/s/google-hook`, `${studio.id}|${secret}|${cal}`);
+        next = Math.max(next, end - Math.min(3 * 864e5, (end - now) / 3));
+        await env.page_content.put(key, JSON.stringify({ secret, next }), { expirationTtl: 60 * 86400 });
+      } catch (e) { console.warn('[studio] google watch failed:', e.message); }
+    } catch (e) { console.warn('[studio] google watch:', e.message); }
+  }
+}
+const hookMemo = new Map();   // studio + calendar → a look is already on its way until (ms)
+/** POST /api/s/google-hook — Google's call: no body, only "this calendar changed" */
+async function handleGoogleHook(env, request) {
+  const [studio, secret, cal] = String(request.headers.get('X-Goog-Channel-Token') || '').split('|');
+  const ok = json({ ok: true });
+  if (request.headers.get('X-Goog-Resource-State') === 'sync' || !/^[a-z0-9-]{2,40}$/.test(studio) || !/^[0-9a-f]{32}$/.test(secret || '') || !cal || !env.page_content || !env.PLAN_QUEUE) return ok;
+  const key = watchKey(studio, cal);
+  if (hookMemo.get(key) > Date.now()) return ok;   // several changes in a row: one look
+  const rec = JSON.parse((await env.page_content.get(key)) || 'null');
+  if (!rec || rec.secret !== secret) return ok;
+  await env.PLAN_QUEUE.send({ type: 'studio_google', jobId: 'google-' + studio, studio, cal }, { delaySeconds: GONE_WAIT / 1000 + 5 });
+  hookMemo.set(key, Date.now() + GONE_WAIT - 5e3);
+  return ok;
+}
+/** the queue's message (worker.entry.js queue()) → what happened */
+export async function studioGoogle(env, m) {
+  const studio = await loadStudio(env, m.studio);
+  if (!studio || !googleCals(studio.settings).includes(m.cal)) return 'off';
+  const r = await dropGone(env, studio, await deletedSince(env, m.cal, Date.now() - 3600e3));
+  if (r.fresh && (m.n || 0) < 5) await env.PLAN_QUEUE.send({ ...m, n: (m.n || 0) + 1 }, { delaySeconds: GONE_WAIT / 1000 + 5 });
+  return `deleted ${r.dropped}${r.fresh ? `, waiting ${r.fresh}` : ''}`;
 }
 
 async function bookedBetween(env, studio, from, to, exceptId = '', cal = null) {
@@ -806,7 +893,7 @@ async function handleBook(env, ctx, studio, b) {
   const gBusy = gcalBusy(st, cal);
   if (gBusy) {
     try {
-      busy = await busyTimes(env, gBusy, Math.min(...ok.map((x) => x.ms)) - 864e5, Math.max(...ok.map((x) => x.ms)) + 864e5, st.timezone);
+      busy = await readBusy(env, studio, gBusy, Math.min(...ok.map((x) => x.ms)) - 864e5, Math.max(...ok.map((x) => x.ms)) + 864e5, st.timezone);
     } catch (e) {
       console.error('[studio] google check failed:', e.message);
       return err('calendar', 503);
@@ -996,14 +1083,18 @@ async function ownBooking(env, studio, b) {
   return { client, bk };
 }
 
-/** a canceled booking: its code use back (in time), Google's event and the reminders go */
-async function afterCancel(env, ctx, studio, bk, late) {
-  if (bk.code && !late) await env.STUDIO_DB.prepare('UPDATE codes SET uses_left = uses_left + 1 WHERE studio_id = ? AND code = ? AND uses_left IS NOT NULL').bind(studio.id, bk.code).run();
-  if (!late) await releaseCard(env, bk.id);   // in time: the hour goes back to the client's card
+/** the canceled hour goes back to the client's code and card */
+async function giveBack(env, studio, bk) {
+  if (bk.code) await env.STUDIO_DB.prepare('UPDATE codes SET uses_left = uses_left + 1 WHERE studio_id = ? AND code = ? AND uses_left IS NOT NULL').bind(studio.id, bk.code).run();
+  await releaseCard(env, bk.id);
+}
+/** a canceled booking: its code use back (in time), Google's event and the reminders go; quiet: the client is not messaged */
+async function afterCancel(env, ctx, studio, bk, late, quiet = false) {
+  if (!late) await giveBack(env, studio, bk);
   const gcal = gcalWrite(studio.settings, await calOfBooking(env, studio, bk.id));
   await bumpRev(env, studio.id);
   ctx.waitUntil((async () => {
-    await viberBooking(env, studio, 'canceled', bk);
+    await viberBooking(env, studio, quiet ? 'gone' : 'canceled', bk);
     if (bk.gcal_event && gcal) {
       await deleteEvent(env, gcal, bk.gcal_event).catch((e) => console.warn('[studio] google delete failed:', e.message));
     }
@@ -1062,7 +1153,7 @@ async function moveAs(env, ctx, studio, b, o, st, cal = null) {
   const gBusy = gcalBusy(st, cal);
   if (gBusy) {
     try {
-      if (!isFree(st, ms, await busyTimes(env, gBusy, ms - 864e5, ms + 864e5, st.timezone))) return err('taken', 409);
+      if (!isFree(st, ms, await readBusy(env, studio, gBusy, ms - 864e5, ms + 864e5, st.timezone))) return err('taken', 409);
     } catch (e) { return err('calendar', 503); }
   }
   if (acuityHere(st, cal)) {
@@ -1313,6 +1404,9 @@ async function adminStudio(env, request, studio) {
   if (!/^[0-9a-f]{48}$/.test(token)) return false;
   const s = await env.STUDIO_DB.prepare('SELECT studio_id, expires_ms FROM admin_sessions WHERE token_hash = ?').bind(await sha256(token)).first();
   if (!s || s.expires_ms <= Date.now()) return false;
+  // a kept session (the admin's own phone): 90 days from its last use, written at most once a month
+  const left = s.expires_ms - Date.now();
+  if (left > ADMIN_SESSION_MS && left < ADMIN_KEEP_MS - 30 * 864e5) await env.STUDIO_DB.prepare('UPDATE admin_sessions SET expires_ms = ? WHERE token_hash = ?').bind(Date.now() + ADMIN_KEEP_MS, await sha256(token)).run();
   return s.studio_id === studio.id ? 'admin' : s.studio_id === `${studio.id}:staff` ? 'staff' : false;
 }
 
@@ -1329,22 +1423,29 @@ async function handleLogin(env, studio, b) {
   }
   if (env.page_content && fails) await env.page_content.delete(failKey);
   const token = randomToken();
+  const expires = Date.now() + (b.keep === true && !staff ? ADMIN_KEEP_MS : ADMIN_SESSION_MS);   // the staff's desk is shared: 12 hours
   await env.STUDIO_DB.batch([
     env.STUDIO_DB.prepare('DELETE FROM admin_sessions WHERE expires_ms < ?').bind(Date.now()),
-    env.STUDIO_DB.prepare('INSERT INTO admin_sessions (token_hash, studio_id, expires_ms) VALUES (?, ?, ?)').bind(await sha256(token), staff ? `${studio.id}:staff` : studio.id, Date.now() + ADMIN_SESSION_MS),
+    env.STUDIO_DB.prepare('INSERT INTO admin_sessions (token_hash, studio_id, expires_ms) VALUES (?, ?, ?)').bind(await sha256(token), staff ? `${studio.id}:staff` : studio.id, expires),
   ]);
-  return json({ token, expires: Date.now() + ADMIN_SESSION_MS, role: staff ? 'staff' : 'admin' });
+  return json({ token, expires, role: staff ? 'staff' : 'admin' });
 }
 
 async function adminState(env, studio, role = 'admin') {
   if (role === 'staff') return json({ role, settings: studio.settings, version: studio.version, stripe: { set: hasStripe(studio) }, google: { calendarError: 'none' }, codes: [] });
   const codes = (await env.STUDIO_DB.prepare('SELECT * FROM codes WHERE studio_id = ? ORDER BY created_at DESC LIMIT 200').bind(studio.id).all()).results || [];
   const cal = studio.settings.google.calendarId;
+  let calendarError = cal ? '' : 'none';
+  if (cal) {   // can we read it? (and the hours deleted there go at once)
+    const now = Date.now();
+    try { await readBusy(env, studio, cal, now - 864e5, now + 45 * 864e5, studio.settings.timezone); } catch (e) { calendarError = e.message; }
+    if (!calendarError) await watchGoogle(env, studio);
+  }
   return json({
     settings: studio.settings,
     version: studio.version,
     stripe: { set: hasStripe(studio), pk: studio.secrets.pk || '' },
-    google: { serviceAccount: serviceAccountEmail(env), calendarError: cal ? await checkCalendar(env, cal) : 'none' },
+    google: { serviceAccount: serviceAccountEmail(env), calendarError },
     codes,
     staffPin: Boolean(studio.secrets.staffPinHash),
     role,
@@ -1525,7 +1626,11 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
   }
   if (path === 'pin') {
     if (!/^\d{5}$/.test(String(b.newPin || '')) || !(await pinOk(String(b.pin || ''), studio.pinHash))) return err('pin');
-    await env.STUDIO_DB.prepare('UPDATE studios SET pin_hash = ? WHERE id = ?').bind(await pinHash(String(b.newPin)), studio.id).run();
+    const mine = String(request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
+    await env.STUDIO_DB.batch([   // a new code signs every other device out (they stay open for months)
+      env.STUDIO_DB.prepare('UPDATE studios SET pin_hash = ? WHERE id = ?').bind(await pinHash(String(b.newPin)), studio.id),
+      env.STUDIO_DB.prepare('DELETE FROM admin_sessions WHERE studio_id = ? AND token_hash <> ?').bind(studio.id, await sha256(mine)),
+    ]);
     studioMemo.delete(studio.id);
     return json({ ok: true });
   }
@@ -1557,7 +1662,7 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
       ...(act[r.id] ? { act: act[r.id] } : {}),
     })) });
   }
-  if (path === 'booking') {   // { id, action: cancel | noshow | restore }
+  if (path === 'booking') {   // { id, action: cancel | delete | noshow | restore } — delete: the client is not told (also an hour that has passed)
     const bk = await env.STUDIO_DB.prepare('SELECT * FROM bookings WHERE id = ? AND studio_id = ?').bind(String(b.id || ''), studio.id).first();
     if (!bk) return err('not_found', 404);
     if (b.action === 'cancel' && bk.status === 'booked') {
@@ -1566,6 +1671,9 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
       if (bk.start_ms > Date.now() && b.push !== false) {
         ctx.waitUntil(pushTo(env, studio, [bk.phone], { body: `Часът ти ${hourLabel(studio.settings, bk.start_ms)} е отменен. Избери нов, когато ти е удобно.`, extra: { kind: 'canceled' } }));
       }
+    } else if (b.action === 'delete' && ['booked', 'noshow'].includes(bk.status)) {
+      const r = await env.STUDIO_DB.prepare("UPDATE bookings SET status = 'canceled', changed_at = ? WHERE id = ? AND status = ?").bind(Date.now(), bk.id, bk.status).run();
+      if (r.meta && r.meta.changes) await afterCancel(env, ctx, studio, bk, false, true);
     } else if (b.action === 'noshow' && bk.status === 'booked') {
       await env.STUDIO_DB.prepare("UPDATE bookings SET status = 'noshow', changed_at = ? WHERE id = ?").bind(Date.now(), bk.id).run();
     } else if (b.action === 'restore' && bk.status === 'noshow') {
@@ -1819,6 +1927,15 @@ export async function handleStudioSite(request, env) {
   const root = list(env.STUDIO_ROOT_DOMAIN).find((r) => host.endsWith('.' + r));
   if (!root || url.pathname.startsWith('/api/')) return null;
   if (!/^[a-z0-9-]{2,40}$/.test(host.slice(0, -(root.length + 1))) || host.startsWith('www.')) return null;
+  if (url.pathname === '/admin.webmanifest') {   // the admin as an app of its own on the phone's home screen (studio.html, /admin)
+    const slug = host.slice(0, -(root.length + 1));
+    const studio = env.STUDIO_DB ? await loadStudio(env, slug === 'burgas' && root === 'xbody.online' ? 'xbody' : slug).catch(() => null) : null;
+    const icon = (n, purpose) => ({ src: `${ORIGIN}/studio-app/landing/admin-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose });
+    return new Response(JSON.stringify({ id: '/admin', name: `Админ · ${studio ? studio.settings.brand.name : 'XB-Studio'}`, short_name: 'Студио Админ', lang: 'bg',
+      start_url: '/admin', scope: '/admin', display: 'standalone', background_color: '#f2f2f7', theme_color: '#334155',
+      icons: [icon(192, 'any'), icon(512, 'any'), icon(512, 'maskable')] }),
+    { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
+  }
   if (url.pathname === '/xems-advice.js') {   // the advice the studio page loads next to itself (one file for the app, the PWA, the tablet)
     const js = await fetch(ORIGIN + '/xems-advice.js', { cf: { cacheTtl: 300, cacheEverything: true } });
     return new Response(js.body, { status: js.status, headers: { 'Content-Type': 'text/javascript; charset=utf-8',
@@ -1842,6 +1959,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
   aiHook = opts.ai || null;
   acuityClient = opts.acuityClient || null;
   const path = url.pathname.slice('/api/s/'.length);
+  if (path === 'google-hook') return request.method === 'POST' ? handleGoogleHook(env, request).catch((e) => { console.error('[studio] google hook:', e.message); return err('server', 500); }) : err('not_found', 404);
   const limit = (name) => (opts.rateLimit ? opts.rateLimit(name) : null);
   try {
     const body = request.method === 'GET' ? {} : await readBody(request, path === 'admin/image' ? 1800000 : path === 'admin/logo' || path === 'admin/card-photo' ? 800000 : path === 'admin/settings' ? 160000 : path === 'book' || path === 'admin/pos/sale' ? 20000 : 8192);   // settings: the services' own pages
@@ -1871,6 +1989,10 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       if (sub === 'login' && request.method === 'POST') return (await limit('STUDIO_LOGIN')) || (await handleLogin(env, studio, body));
       const role = await adminStudio(env, request, studio);
       if (!role) return err('unauthorized', 401);
+      if (sub === 'logout' && request.method === 'POST') {
+        await env.STUDIO_DB.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').bind(await sha256(String(request.headers.get('Authorization')).replace(/^Bearer\s+/i, ''))).run();
+        return json({ ok: true });
+      }
       if (role === 'staff') {
         if (!STAFF_ALLOWED.has(`${request.method} ${sub}`) || (sub === 'booking' && !['cancel', 'noshow', 'restore'].includes(body && body.action))) return err('staff', 403);
         if (sub === 'state') return await adminState(env, studio, 'staff');

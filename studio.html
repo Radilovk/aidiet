@@ -5,6 +5,19 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#d32f2f">
 <title>Записване</title>
+<script>
+/* <studio>.xbody.online/admin: the admin installs on the home screen as an app of its own (the manifest: studio-platform handleStudioSite) */
+if (/^\/admin\/?$/.test(location.pathname) && !window.Capacitor) {
+  const add = (t, a) => document.head.appendChild(Object.assign(document.createElement(t), a));
+  add('link', { rel: 'manifest', href: '/admin.webmanifest' });
+  add('link', { rel: 'apple-touch-icon', href: 'https://biocode.website/studio-app/landing/admin-180.png' });
+  add('meta', { name: 'apple-mobile-web-app-capable', content: 'yes' });
+  add('meta', { name: 'apple-mobile-web-app-title', content: 'Студио Админ' });
+  document.title = 'Студио Админ';
+  addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__admInstall = e; });
+  addEventListener('appinstalled', () => { window.__admInstall = null; const c = document.querySelector('.adm-inst'); if (c) c.remove(); });
+}
+</script>
 <style>
 /* the studio's page: its brand (name, logo, color, texts), its free hours, booking, my hours; the admin behind
    7 taps on the logo. One file, served on the studio's own subdomain (the worker proxies it). */
@@ -436,6 +449,15 @@ input[type=number]::-webkit-inner-spin-button, input[type=number]::-webkit-outer
 .bk .who a { text-decoration: none; }
 .bk .acts { position: static; display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 0; padding: 0; background: none; box-shadow: none; }   /* a row's buttons, not a sheet's sticky footer */
 .bk.off { opacity: .55; }
+.bk-del { flex: none; width: 44px; height: 44px; margin: -6px -8px 0 0; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.bk-del .i { width: 20px; height: 20px; }
+.bk-del:active { background: var(--soft); }
+.toast button { margin: -6px -8px -6px 8px; padding: 10px 8px; border: 0; background: none; color: #9fd0ff; font: inherit; font-weight: 700; cursor: pointer; }
+.bk-gone > summary { padding: 12px 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; cursor: pointer; }
+.adm-inst { display: flex; align-items: center; gap: 12px; }
+.adm-inst img { width: 44px; height: 44px; border-radius: 11px; flex: none; }
+.adm-inst > div { flex: 1; min-width: 0; }
+.adm-inst .btn { flex: none; width: auto; margin: 0; }
 details.sec { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); margin: 10px 0; padding: 0 16px; }
 details.sec summary { padding: 14px 0; font-weight: 700; cursor: pointer; list-style: none; display: flex; justify-content: space-between; }
 details.sec summary::after { content: "▾"; color: var(--muted); }
@@ -1598,11 +1620,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   let moving = null;                     // { id, time } — a booking being moved
   let stripeJs = null;
 
-  async function api(method, path, body, extra) {
+  async function api(method, path, body, extra, keepalive) {
     const url = `${API}/api/s/${path}${path.includes('?') ? '&' : '?'}studio=${encodeURIComponent(STUDIO)}`;
     const resp = await fetch(url, {
       method, headers: { 'Content-Type': 'application/json', ...(extra || {}) },
       body: method === 'GET' ? undefined : JSON.stringify({ studio: STUDIO, ...(body || {}) }),
+      ...(keepalive ? { keepalive: true } : {}),   // sent even if the page is closed meanwhile
     });
     const d = await resp.json().catch(() => ({}));
     return { status: resp.status, d };
@@ -4061,11 +4084,21 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   });
   const AK = () => `st:${STUDIO}:admin`;
   let adm = null;   // { token, state, bookings, clients, tab, day }
-  function admSess() { try { const v = JSON.parse(sessionStorage.getItem(AK()) || 'null'); return v && v.expires > Date.now() ? v : null; } catch (_) { return null; } }
+  /* the admin stays open on this device — also the next time it is opened — until „Изход“ (localStorage; the server keeps
+     the session 90 days from the last use). The staff's desk is shared: only this tab, 12 hours (sessionStorage). */
+  function admSess() {
+    for (const k of ['localStorage', 'sessionStorage']) {
+      try { const v = JSON.parse(window[k].getItem(AK()) || 'null'); if (v && v.expires > Date.now()) return v; } catch (_) {}
+    }
+    return null;
+  }
+  function admStore(d) { try { (d.role === 'staff' ? sessionStorage : localStorage).setItem(AK(), JSON.stringify(d)); } catch (_) {} }
+  function admForget() { for (const k of ['localStorage', 'sessionStorage']) for (const n of [AK(), AOK()]) { try { window[k].removeItem(n); } catch (_) {} } }
   function admToken() { const v = admSess(); return v ? v.token : ''; }
-  /* F5 keeps the admin open (this tab only): the open admin and its tab are remembered in sessionStorage; „Изход“ forgets them */
+  /* the open admin and its tab are remembered with it; „Изход“ forgets them */
   const AOK = () => `st:${STUDIO}:admin-open`;
-  const admWasOpen = () => { try { return sessionStorage.getItem(AOK()) || ''; } catch (_) { return ''; } };
+  const admWasOpen = () => { try { return sessionStorage.getItem(AOK()) || localStorage.getItem(AOK()) || ''; } catch (_) { return ''; } };
+  const admMark = () => { try { (adm.staff ? sessionStorage : localStorage).setItem(AOK(), adm.tab); } catch (_) {} };
   const aapi = (method, path, body) => api(method, path, body, { Authorization: `Bearer ${adm.token}` });
 
   function openAdmin(staff) {
@@ -4083,9 +4116,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const pin = boxes.map((b) => b.value).join('');
       if (!new RegExp(`^\\d{${n}}$`).test(pin)) return;
       boxes.forEach((b) => { b.disabled = true; });
-      const r = await api('POST', 'admin/login', { pin }).catch(() => ({ status: 0 }));
+      const r = await api('POST', 'admin/login', { pin, keep: !staff }).catch(() => ({ status: 0 }));
       if (r.status === 200) {
-        try { sessionStorage.setItem(AK(), JSON.stringify(r.d)); } catch (_) {}
+        admForget(); admStore(r.d);
         closeSheet();
         startAdmin(r.d.token, r.d.role);
         return;
@@ -4108,7 +4141,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const staff = role === 'staff';
     const was = admWasOpen();
     adm = { token, staff, tab: !staff && /^(today|pos|clients|cards|promos|codes|growth|usage|settings)$/.test(was) ? was : 'today', day: todayYmd(), bookings: [], clients: null, state: null };
-    try { sessionStorage.setItem(AOK(), adm.tab); } catch (_) {}
+    admMark();
     $('onb').classList.add('hidden');   // entered from the first-open form (7 taps on its logo): the form must not cover the admin
     let root = $('adm');
     if (!root) {
@@ -4135,12 +4168,20 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (adm.dirty && !confirm('Има незапазени промени в настройките. Да се откажа ли от тях?')) return;
       adm.dirty = false; root.classList.remove('dirty');
       adm.tab = b.dataset.tab; renderAdmin();
-      try { sessionStorage.setItem(AOK(), adm.tab); } catch (_) {}
+      admMark();
     };
     root.classList.toggle('staff', staff);
-    const [st] = await Promise.all([aapi('GET', 'admin/state'), loadBookings()]);
-    if (st.status === 401) { try { sessionStorage.removeItem(AK()); } catch (_) {} closeAdmin(); openAdmin(staff); return; }
+    const mineAdm = adm;
+    const [st] = await Promise.all([aapi('GET', 'admin/state').catch(() => ({ status: 0 })), loadBookings().catch(() => {})]);
+    if (adm !== mineAdm) return;   // closed meanwhile
+    if (st.status === 401) { closeAdmin(); openAdmin(staff); return; }
+    if (st.status !== 200) {   // no connection (the installed app opens without one): the session stays
+      $('a-body').innerHTML = '<div class="card"><p class="empty">Няма връзка със сървъра.</p><button class="btn" id="a-retry">Опитай отново</button></div>';
+      $('a-retry').onclick = () => startAdmin(token, role);
+      return;
+    }
     adm.state = st.d;
+    if (!staff) admStore({ token, role: 'admin', expires: Date.now() + 90 * 864e5 });   // the server has the last word (401)
     renderAdmin();
   }
   /* the admin's own color (this device): calm, not the studio's brand by default — the clients' page keeps the brand */
@@ -4176,18 +4217,21 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     });
   }
   function closeAdmin() {
-    try { sessionStorage.removeItem(AOK()); } catch (_) {}
-    if (adm && adm.staff) { try { sessionStorage.removeItem(AK()); } catch (_) {} }   // the staff sign out on „Изход“ (a shared desk)
+    const key = adm && { Authorization: `Bearer ${adm.token}` };
+    if (key) delFlush().then(() => api('POST', 'admin/logout', {}, key, true)).catch(() => {});   // signed out on the server too: the next entry asks for the code
+    admForget();
+    if (/^\/admin\/?$/.test(location.pathname) && !standalone()) { try { history.replaceState(null, '', '/'); } catch (_) {} }
     tintRestore();
     const root = $('adm');
     if (root) root.classList.add('hidden');
     document.body.style.overflow = '';
     adm = null;
+    if (standalone() && /^\/admin\/?$/.test(location.pathname)) openAdmin();   // the installed admin: its own code screen
     loadConfig().then(() => { Object.keys(months).forEach((k) => { months[k].at = 0; }); showMonth(view.y, view.m); });
   }
   async function loadBookings() {
     const r = await aapi('GET', `admin/bookings?from=${Date.now() - 31 * 864e5}&to=${Date.now() + 120 * 864e5}`);
-    if (r.status === 200) adm.bookings = r.d.bookings || [];
+    if (r.status === 200 && adm) { adm.bookings = r.d.bookings || []; adm.bookingsAt = Date.now(); }
   }
   function renderAdmin() {
     if (!adm) return;
@@ -4226,7 +4270,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const now = Date.now();
     const cals = admCals();
     if (adm.cal && !cals.some((c) => c.id === adm.cal)) adm.cal = '';
-    const list = adm.cal ? adm.bookings.filter((b) => b.cal === adm.cal) : adm.bookings;   // one calendar, or all
+    const list = adm.bookings.filter((b) => !delWait.has(b.id) && (!adm.cal || b.cal === adm.cal));   // one calendar, or all
     const live = list.filter((b) => b.status === 'booked');
     const week = live.filter((b) => b.start_ms >= now && b.start_ms < now + 7 * 864e5).length;
     const today = live.filter((b) => bkDay(b) === todayYmd()).length;
@@ -4237,7 +4281,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       days.push({ ymd, n: live.filter((b) => bkDay(b) === ymd).length });
     }
     const closed = (adm.state.settings.closed || []).includes(adm.day);
-    const dayList = list.filter((b) => bkDay(b) === adm.day).sort((a, b) => a.start_ms - b.start_ms);
+    const dayAll = list.filter((b) => bkDay(b) === adm.day).sort((a, b) => a.start_ms - b.start_ms);
+    const isGone = (b) => b.status === 'canceled' && !b.late_cancel;   // folded below; a late cancel stays in view (it may be charged)
+    const dayList = dayAll.filter((b) => !isGone(b)), gone = dayAll.filter(isGone);
     $('a-body').innerHTML = `<div class="stats"><div class="stat"><b>${today}</b><span>днес</span></div><div class="stat"><b>${week}</b><span>7 дни</span></div>
       <div class="stat"><b>${missed}</b><span>неявявания</span></div></div>
       ${adm.state.google.calendarError && adm.state.google.calendarError !== 'none' ? '<div class="alert">Google Calendar не е свързан правилно — виж Настройки → Google Calendar.</div>' : ''}
@@ -4247,9 +4293,69 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <button class="btn mini sec" data-a="refresh" style="flex:none" aria-label="Обнови">↻</button></div>
       ${closed ? '<div class="alert">Почивен ден — не се предлагат часове.</div>' : ''}
       <div>${dayList.length ? dayList.map(bkRow).join('') : '<p class="empty">Няма записани часове.</p>'}</div>
+      ${gone.length ? `<details class="bk-gone"${adm.goneOpen ? ' open' : ''}><summary>Отказани и изтрити · ${gone.length}</summary>${gone.map(bkRow).join('')}</details>` : ''}
       <button class="btn" data-a="add">＋ Запиши клиент</button>
-      ${adm.staff ? '' : `<button class="btn sec" data-a="close-day">${closed ? 'Отвори деня отново' : 'Затвори деня (почивка)'}</button>`}</div>`;
+      ${adm.staff ? '' : `<button class="btn sec" data-a="close-day">${closed ? 'Отвори деня отново' : 'Затвори деня (почивка)'}</button>`}</div>${instCard()}`;
     $('a-body').onclick = todayClick;
+    const gd = $('a-body').querySelector('.bk-gone'); if (gd) gd.ontoggle = () => { if (adm) adm.goneOpen = gd.open; };
+  }
+  /* — „Изтрий“ on an hour: gone at once, the client is not told; 5 seconds to take it back, then it is sent (also when the
+       page is closed or hidden before that) — */
+  const delWait = new Map();   // booking id → its timer
+  async function delSend(id) {
+    clearTimeout(delWait.get(id));
+    const a = adm;
+    if (!a || !delWait.has(id)) return;
+    const r = await api('POST', 'admin/booking', { id, action: 'delete' }, { Authorization: `Bearer ${a.token}` }, true).catch(() => ({ status: 0 }));
+    const b = a.bookings.find((x) => x.id === id);
+    delWait.delete(id);
+    if (r.status === 200 && b) { b.status = 'canceled'; b.late_cancel = 0; }
+    if (adm !== a) return;
+    if (r.status !== 200) toast(r.status ? 'Часът не е изтрит — обновете графика.' : 'Няма връзка — часът не е изтрит.', 5000);
+    if (a.tab === 'today' && a.state) admToday();
+  }
+  function delFlush() { return Promise.all([...delWait.keys()].map(delSend)); }
+  function delHour(b) {
+    if (b.paid && !confirm('Часът е платен в Каса. Изтриването не връща парите. Да го изтрия ли?')) return;
+    haptic();
+    delWait.set(b.id, setTimeout(() => delSend(b.id), 5000));
+    admToday();
+    toast(`${b.card ? 'Изтрит, часът се връща в картата.' : 'Изтрит.'} Без известие до клиента.`, 5000);
+    const u = document.createElement('button');
+    u.type = 'button'; u.textContent = 'Върни';
+    u.onclick = () => { clearTimeout(delWait.get(b.id)); delWait.delete(b.id); u.closest('.toast').remove(); if (adm && adm.tab === 'today') admToday(); };
+    document.querySelector('.toast').appendChild(u);
+  }
+  window.addEventListener('pagehide', delFlush);
+  /* back to the admin (it stays open for days): the schedule is fresh, and „today“ is today */
+  document.addEventListener('visibilitychange', async () => {
+    if (!adm) return;
+    if (document.visibilityState === 'hidden') { adm.hidDay = todayYmd(); delFlush(); return; }
+    if (adm.hidDay && adm.hidDay !== todayYmd() && adm.day === adm.hidDay) adm.day = todayYmd();
+    if (!adm.state || adm.tab !== 'today' || Date.now() - (adm.bookingsAt || 0) < 60e3) return;
+    await loadBookings().catch(() => {});
+    if (adm && adm.tab === 'today') admToday();
+  });
+  /* — the admin on the home screen, as an app of its own (only from <studio>.xbody.online/admin) — */
+  const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+  const instOff = () => { try { return localStorage.getItem('xb-adm-inst') === 'off'; } catch (_) { return false; } };
+  function instCard() {
+    if (adm.staff || standalone() || instOff()) return '';
+    return `<div class="card adm-inst"><img src="https://biocode.website/studio-app/landing/admin-192.png" alt=""><div><b>Админът като приложение</b><div class="small muted">На началния екран, винаги отворен</div></div>
+      <button class="btn mini" data-a="inst">Добави</button><button class="bk-del" data-a="inst-off" aria-label="Скрий">${ic('x')}</button></div>`;
+  }
+  async function instGo() {
+    const ownUrl = `https://${Object.keys(ALIAS).find((k) => ALIAS[k] === STUDIO) || (STUDIO === 'xbody' ? 'burgas' : STUDIO)}.xbody.online/admin`;
+    if (!/^\/admin\/?$/.test(location.pathname)) {   // another address: the app is installed from the studio's own one
+      sheet(`<h3>Админът като приложение</h3><p class="small muted">Инсталира се от собствения адрес на студиото. Там въведи кода веднъж и натисни пак „Добави“.</p>
+        <a class="btn" href="${esc(ownUrl)}">Отвори ${esc(ownUrl.replace('https://', ''))}</a><button class="btn sec" data-close>Затвори</button>`);
+      return;
+    }
+    if (window.__admInstall) { const e = window.__admInstall; window.__admInstall = null; e.prompt(); return; }
+    const ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+    sheet(`<h3>Админът като приложение</h3><ul class="list">${(ios ? ['Натисни „Сподели“ в Safari', 'Избери „Към началния екран“', 'Отвори новата икона и въведи кода веднъж']
+      : ['Отвори менюто на браузъра (⋮)', 'Избери „Инсталиране“ или „Добавяне към началния екран“', 'Отваряй админа от новата икона']).map((x, i) => `<li><span><b>${i + 1}.</b> ${x}</span></li>`).join('')}</ul>
+      <button class="btn sec" data-close>Затвори</button>`);
   }
   /* — the phone's activity before the hour (the client said yes in the app; Apple Health / Health Connect): what the
        trainer needs — how active the day was so far, how the night and the heart look against the client's own norm,
@@ -4330,10 +4436,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return `<div class="bk${b.status === 'canceled' ? ' off' : ''}"><div class="t">${p.hm}</div><div class="who"><b>${esc(b.name || '—')}</b> ${st}<br>
       <a href="tel:${phone}">${phone}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(b.phone)}">Viber</a>` : ''}<div class="small">${tags}</div>${actLine(b)}
       <div class="acts">${b.status === 'booked' && past ? `<button class="btn mini sec" data-b="noshow" data-id="${b.id}">Не дойде</button>` : ''}
-      ${b.status === 'booked' && !past ? `<button class="btn mini sec" data-b="cancel" data-id="${b.id}">Откажи</button>` : ''}
+      ${b.status === 'booked' && !past ? `<button class="btn mini sec" data-b="cancel" data-id="${b.id}">Откажи и уведоми</button>` : ''}
       ${b.status === 'noshow' ? `<button class="btn mini sec" data-b="restore" data-id="${b.id}">Дойде</button>` : ''}
       ${chargeable && !adm.staff ? `<button class="btn mini" data-b="charge" data-id="${b.id}">Таксувай</button>` : ''}
-      ${payable(b) && !adm.staff ? `<button class="btn mini" data-b="pay" data-id="${b.id}">${ic('till')}Плати · ${esc(money(b.price))}</button>` : ''}</div></div></div>`;
+      ${payable(b) && !adm.staff ? `<button class="btn mini" data-b="pay" data-id="${b.id}">${ic('till')}Плати · ${esc(money(b.price))}</button>` : ''}</div></div>${!adm.staff && (b.status === 'booked' || b.status === 'noshow') ? `<button class="bk-del" data-b="delete" data-id="${b.id}" aria-label="Изтрий часа на ${esc(b.name || b.phone)} без известие" title="Изтрий без известие">${ic('trash')}</button>` : ''}</div>`;
   }
   async function todayClick(e) {
     const d = e.target.closest('[data-day]');
@@ -4346,6 +4452,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const bt = e.target.closest('[data-b]');
     if (a && a.dataset.a === 'refresh') { await loadBookings(); admToday(); toast('Обновено'); return; }
     if (a && a.dataset.a === 'add') { admAdd(); return; }
+    if (a && a.dataset.a === 'inst') { instGo(); return; }
+    if (a && a.dataset.a === 'inst-off') { try { localStorage.setItem('xb-adm-inst', 'off'); } catch (_) {} admToday(); return; }
     if (a && a.dataset.a === 'close-day') {
       const st = adm.state.settings;
       const set = new Set(st.closed || []);
@@ -4356,6 +4464,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     }
     if (!bt) return;
     const b = adm.bookings.find((x) => x.id === bt.dataset.id);
+    if (bt.dataset.b === 'delete') { delHour(b); return; }
     if (bt.dataset.b === 'pay') { toPos(b.phone, b.name, b); return; }
     if (bt.dataset.b === 'charge') {
       const amount = prompt('Сума за таксуване (' + (cfg.currency || 'EUR') + ')', String(cfg.price || ''));
@@ -4366,7 +4475,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       toast(r.d.ok ? 'Таксувано ✓' : r.d.status === 'requires_action' ? 'Банката иска потвърждение от клиента — таксувай от Stripe.' : 'Таксуването не мина: ' + (r.d.detail || r.d.error || ''), 5000);
       return;
     }
-    if (bt.dataset.b === 'cancel' && !confirm('Да откажа ли часа? Клиентът получава съобщение по Viber.')) return;
+    if (bt.dataset.b === 'cancel' && !confirm('Да откажа ли часа и да уведомя клиента?')) return;
     busy(bt, '…');
     const r = await aapi('POST', 'admin/booking', { id: b.id, action: bt.dataset.b });
     if (r.status === 200) { await loadBookings(); admToday(); } else { unbusy(bt); toast('Не успя'); }
@@ -5570,7 +5679,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <div class="copy"><span style="flex:1" id="g-sa">${esc(g.serviceAccount || '— (не е настроен в сървъра)')}</span><button class="btn mini sec" id="g-copy">Копирай</button></div>
         <ol class="small" start="3"><li>Там, в „Интегриране на календара“, копирай <b>ID на календара</b> и го постави тук.</li></ol>
         ${f('g-id', 'ID на календара', s.google.calendarId, 'text', 'placeholder="...@group.calendar.google.com или имейл"')}
-        <p class="small ${g.calendarError && g.calendarError !== 'none' ? 'err' : 'muted'}">${g.calendarError === 'none' ? 'Не е свързан: часовете се смятат само от графика.' : g.calendarError ? 'Няма достъп: ' + esc(g.calendarError) : '✓ Свързан: заетото в календара не се предлага, записванията влизат в него.'}</p>
+        <p class="small ${g.calendarError && g.calendarError !== 'none' ? 'err' : 'muted'}">${g.calendarError === 'none' ? 'Не е свързан: часовете се смятат само от графика.' : g.calendarError ? 'Няма достъп: ' + esc(g.calendarError) : '✓ Свързан: заетото в календара не се предлага, записванията влизат в него. Изтриеш ли там записан час, той се отменя и тук, без известие до клиента.'}</p>
       </div></details>
       <details class="sec" data-own><summary>Stripe (карта като гаранция) ${adm.state.stripe.set ? '✓' : ''}</summary><div>
         <p class="small muted">Stripe Dashboard → Developers → API keys. Ключовете се пазят криптирани. Празни полета + Запази = изключване.</p>
@@ -6206,8 +6315,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     checkApkUpdate();
     // the studio's own entrance (web only, never in the store app): <studio>.xbody.online/admin or …/studio.html?s=…&admin
     if (!APP && (location.pathname.replace(/\/+$/, '') === '/admin' || new URLSearchParams(location.search).has('admin'))) {
-      try { history.replaceState(null, '', location.pathname === '/admin' ? '/' : location.pathname + location.search.replace(/[?&]admin(=[^&]*)?/, '').replace(/^&/, '?')); } catch (_) {}
-      openAdmin();
+      // /admin stays in the address: it is what the home screen keeps
+      if (!/^\/admin\/?$/.test(location.pathname)) try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]admin(=[^&]*)?/, '').replace(/^&/, '?')); } catch (_) {}
+      if (!adm) openAdmin();
     }
   })();
   /* back from another app (e.g. Viber): the hours fresh, at most every 2 minutes */

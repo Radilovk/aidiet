@@ -17,7 +17,7 @@ import {
 } from './json-patch.js';
 import { buildClientCard, buildChatContext } from './client-card.js';
 import fitnessWorker from './fitness/worker.js';
-import { handleStudioApi, handleStudioSite, fcmSetup as studioFcmSetup, studioArrive } from './studio-platform/index.js';
+import { handleStudioApi, handleStudioSite, fcmSetup as studioFcmSetup, studioArrive, studioGoogle } from './studio-platform/index.js';
 import { handleAppDomain } from './app-domain.js';
 import { handleI18nTranslate, languageDirective } from './i18n-server.js';
 import { emailTemplateFor, localizeEmailHtml, RESET_SUBJECT } from './email-i18n.js';
@@ -19390,6 +19390,11 @@ export default {
       try {
         if (type === 'studio_arrive') {   // XB-Studio: the silent push 10 minutes before a booked hour (studio-platform)
           console.log(`[studio] arrive ${body.id}: ${await studioArrive(env, body)}`);
+          message.ack();
+          continue;
+        }
+        if (type === 'studio_google') {   // XB-Studio: a studio's Google Calendar changed — the hours deleted there go here too
+          console.log(`[studio] google ${body.studio}: ${await studioGoogle(env, body)}`);
           message.ack();
           continue;
         }

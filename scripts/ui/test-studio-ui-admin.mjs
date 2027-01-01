@@ -29,7 +29,7 @@ const call = async (method, path, body, headers = {}) => {
 };
 await call('POST', 'master/studio', { id: 'burgas', name: 'XBODY Бургас', pin: '12345' }, { 'X-Master-Key': 'm'.repeat(20) });
 const login = await call('POST', 'admin/login', { studio: 'burgas', pin: '12345' });
-const tok = login.token;
+const tok = (await call('POST', 'admin/login', { studio: 'burgas', pin: '12345' })).token;   // the test's own: „Изход“ on the page ends the page's session on the server
 const all = (h) => ({ mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h });   // every day open: the test must not depend on today's date
 await call('POST', 'admin/settings', { studio: 'burgas', settings: { brand: { name: 'XBODY Бургас', tagline: 'EMS тренировки · 20 минути', color: '#d32f2f' },
   address: 'бул. Демокрация 15, Бургас', phone: '0888 123 456', price: 25, texts: { hero: '20 минути EMS = 90 минути класическа тренировка.', message: 'Носете удобни дрехи и вода.' },
@@ -489,6 +489,87 @@ await step('Персонал: the 4-digit code (Настройки) → only the
   await p2.click('#a-out'); await p2.waitForSelector('#adm', { state: 'hidden' });
   if (await p2.evaluate(() => sessionStorage.getItem('st:burgas:admin'))) throw new Error('the staff signed out');
   await p2.close();
+});
+await step('„Изтрий“: one tap, „Върни“ takes it back, else gone without a word; the admin is still open in a new tab; /admin install card', async () => {
+  const A = { Authorization: 'Bearer ' + tok };
+  const now = Date.now();
+  const add = (id, name, at, status = 'booked') => db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, created_at, changed_at) VALUES (?, 'burgas', ?, ?, ?, '+359888112233', ?, ?, ?)").run(id, at, at + 12e5, status, name, now, now);
+  db.prepare("DELETE FROM bookings WHERE studio_id = 'burgas'").run();
+  // around now, on today's date in the studio (near midnight one of them may fall on the next day: then only the near one)
+  add('d1', 'Мария Иванова', now - 60e3); add('d2', 'Петър Димитров', now + 60e3);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+  const open = async () => {
+    const p = await ctx.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e) => errors.push(e.message));
+    await p.route('https://aidiet.radilov-k.workers.dev/**', async (route) => {
+      const rq = route.request();
+      const r = await handleStudioApi(new Request(rq.url(), { method: rq.method(), headers: rq.headers(), body: ['GET', 'HEAD'].includes(rq.method()) ? undefined : rq.postData() }), env, { waitUntil() {} }, {});
+      const headers = {}; r.headers.forEach((v, k) => { headers[k] = v; });
+      await route.fulfill({ status: r.status, headers, body: Buffer.from(await r.arrayBuffer()) });
+    });
+    await p.goto(PAGE + '?s=burgas&admin');
+    return p;
+  };
+  const p = await open();
+  await p.waitForSelector('.sheet .pin input'); await p.keyboard.type('12345');
+  await p.waitForSelector('#adm .bk [data-b=delete]');
+  await p.screenshot({ path: `${OUT}/a-del-1.png`, fullPage: true });
+  const st = (id) => db.prepare('SELECT status FROM bookings WHERE id = ?').get(id).status;
+  const box = await p.locator('[data-b=delete][data-id=d1]').boundingBox();
+  if (box.width < 44 || box.height < 44) throw new Error('small target');
+  await p.click('[data-b=delete][data-id=d1]');
+  await p.waitForSelector('.toast button'); if (await p.$('[data-id=d1]')) throw new Error('still in the list');
+  await p.screenshot({ path: `${OUT}/a-del-2.png` });
+  await p.click('.toast button'); await p.waitForSelector('[data-b=delete][data-id=d1]');
+  await p.click('[data-b=delete][data-id=d1]');
+  await p.waitForSelector('.bk-gone', { timeout: 9000 });
+  if (st('d1') !== 'canceled' || st('d2') !== 'booked') throw new Error(st('d1') + st('d2'));
+  await p.emulateMedia({ colorScheme: 'dark' }); await p.waitForTimeout(400); await p.screenshot({ path: `${OUT}/a-del-dark.png` });
+  await p.close();
+  const p2 = await open();   // opened again: no code
+  await p2.waitForSelector('#adm .stats'); if (await p2.$('.sheet .pin')) throw new Error('asked for the code again');
+  await p2.click('[data-a=inst]'); await p2.waitForSelector('.sheet a[href="https://burgas.xbody.online/admin"]');
+  await p2.screenshot({ path: `${OUT}/a-inst.png` }); await p2.click('.sheet [data-close]');
+  await p2.waitForSelector('.sheet', { state: 'detached' });
+  await p2.click('#a-out'); await p2.waitForSelector('#adm', { state: 'hidden' }); await p2.close();
+  const p3 = await open(); await p3.waitForSelector('.sheet .pin input'); await ctx.close();
+});
+await step('<studio>.xbody.online/admin (the real address, a local server): its manifest, the address stays; a delete is sent even when the page closes at once', async () => {
+  const { createServer } = await import('node:http');
+  const { handleStudioSite } = await import('../../studio-platform/index.js');
+  const html = readFileSync(join(ROOT, 'studio.html')), siteEnv = { ...env, STUDIO_ROOT_DOMAIN: 'xbody.online' };
+  const srv = createServer(async (q, a) => {
+    const url = `http://burgas.xbody.online${q.url}`;
+    if (q.url.startsWith('/api/') || q.url.startsWith('/admin.webmanifest')) {
+      const parts = []; for await (const c of q) parts.push(c);
+      const rq = new Request(url, { method: q.method, headers: q.headers, body: ['GET', 'HEAD'].includes(q.method) ? undefined : Buffer.concat(parts) });
+      const r = await (q.url.startsWith('/api/') ? handleStudioApi(rq, env, { waitUntil() {} }, {}) : handleStudioSite(rq, siteEnv));
+      a.writeHead(r.status, Object.fromEntries(r.headers)); a.end(Buffer.from(await r.arrayBuffer())); return;
+    }
+    a.writeHead(q.url.endsWith('.js') ? 404 : 200, { 'Content-Type': 'text/html; charset=utf-8' }); a.end(q.url.endsWith('.js') ? '' : html);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const b2 = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined, args: ['--no-proxy-server', `--host-resolver-rules=MAP burgas.xbody.online 127.0.0.1:${srv.address().port}`] });
+  try {
+    db.exec("INSERT INTO studios (id, settings, secrets, pin_hash, version, created_at) SELECT 'xbody', settings, secrets, pin_hash, 1, created_at FROM studios WHERE id = 'burgas'");   // the address' alias: burgas → xbody
+    const now = Date.now();
+    db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, name, created_at, changed_at) VALUES ('d9', 'xbody', ?, ?, 'booked', '+359888112233', 'Ани', ?, ?)").run(now - 6e4, now + 6e5, now, now);
+    const c = await b2.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
+    const p = await c.newPage(); p.setDefaultTimeout(8000); p.on('pageerror', (e) => errors.push(e.message));
+    await p.goto('http://burgas.xbody.online/admin');
+    await p.waitForSelector('.sheet .pin input'); await p.keyboard.type('12345');
+    await p.waitForSelector('[data-b=delete][data-id=d9]');
+    if (new URL(p.url()).pathname !== '/admin') throw new Error('address ' + p.url());
+    const m = await p.evaluate(async () => (await fetch(document.querySelector('link[rel=manifest]').href)).json());
+    if (m.start_url !== '/admin' || !m.name.includes('XBODY')) throw new Error(JSON.stringify(m));
+    await p.click('[data-a=inst]'); await p.waitForSelector('.sheet h3'); await p.waitForTimeout(400); await p.screenshot({ path: `${OUT}/a-inst-own.png` });
+    await p.click('.sheet [data-close]'); await p.waitForSelector('.sheet', { state: 'detached' });
+    await p.click('[data-b=delete][data-id=d9]'); await p.waitForSelector('.toast button');
+    await p.close({ runBeforeUnload: false }); await new Promise((r) => setTimeout(r, 800));
+    const s = db.prepare("SELECT status FROM bookings WHERE id = 'd9'").get().status;
+    if (s !== 'canceled') throw new Error('lost when the page closed: ' + s);
+    const p2 = await c.newPage(); await p2.goto('http://burgas.xbody.online/admin');   // the icon opened again: no code
+    await p2.waitForSelector('#adm .stats'); if (await p2.$('.sheet .pin')) throw new Error('asked for the code again');
+  } finally { await b2.close(); srv.close(); }
 });
 console.log('page errors:', errors.length ? errors : 'none');
 await browser.close();

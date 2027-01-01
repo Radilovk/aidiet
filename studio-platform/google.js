@@ -78,18 +78,21 @@ const cal = (id) => `calendars/${encodeURIComponent(id)}/events`;
 /**
  * The calendar's busy times between two instants: [{ start, end }] (ms). Events marked free ("transparent"), declined
  * or canceled ones, and the platform's own bookings (counted from the database) are left out.
+ * gone: an array that takes the events deleted in Google in that time, [{ id, updated }] — in the same request.
  */
-export async function busyTimes(env, calendarId, fromMs, toMs, tz) {
+export async function busyTimes(env, calendarId, fromMs, toMs, tz, gone = null) {
   const out = [];
   let page = '';
   for (let i = 0; i < 5; i++) {
     const q = new URLSearchParams({
       timeMin: new Date(fromMs).toISOString(), timeMax: new Date(toMs).toISOString(), singleEvents: 'true',
-      maxResults: '500', fields: 'nextPageToken,items(status,transparency,start,end,extendedProperties/private)',
+      ...(gone ? { showDeleted: 'true' } : {}),
+      maxResults: '500', fields: 'nextPageToken,items(id,updated,status,transparency,start,end,extendedProperties/private)',
     });
     if (page) q.set('pageToken', page);
     const data = await gcal(env, 'GET', `${cal(calendarId)}?${q}`);
     for (const ev of data.items || []) {
+      if (gone && ev.status === 'cancelled') gone.push({ id: ev.id, updated: Date.parse(ev.updated) || 0 });
       if (ev.status === 'cancelled' || ev.transparency === 'transparent') continue;
       if (ev.extendedProperties && ev.extendedProperties.private && ev.extendedProperties.private.studioBooking) continue;
       // an all-day event (a day off) covers that date on the studio's own clock
@@ -102,6 +105,27 @@ export async function busyTimes(env, calendarId, fromMs, toMs, tz) {
     if (!page) break;
   }
   return out;
+}
+
+/** the events deleted from this calendar since then: [{ id, updated }] */
+export async function deletedSince(env, calendarId, sinceMs) {
+  const out = [];
+  let page = '';
+  for (let i = 0; i < 5; i++) {
+    const q = new URLSearchParams({ updatedMin: new Date(sinceMs).toISOString(), showDeleted: 'true', maxResults: '500', fields: 'nextPageToken,items(id,updated,status)' });
+    if (page) q.set('pageToken', page);
+    const data = await gcal(env, 'GET', `${cal(calendarId)}?${q}`);
+    for (const ev of data.items || []) if (ev.status === 'cancelled') out.push({ id: ev.id, updated: Date.parse(ev.updated) || 0 });
+    page = data.nextPageToken || '';
+    if (!page) break;
+  }
+  return out;
+}
+
+/** Google calls `address` at every change of this calendar (free; no polling) → when it ends (ms; it must be asked again) */
+export async function watchCalendar(env, calendarId, id, address, token) {
+  const r = await gcal(env, 'POST', `${cal(calendarId)}/watch`, { id, type: 'web_hook', address, token, params: { ttl: String(30 * 86400) } });
+  return Number(r.expiration) || Date.now() + 7 * 864e5;
 }
 
 /** the event: the client's name as the title (the calendar is the studio's own); the rest in the description */
@@ -141,15 +165,4 @@ export async function moveEvent(env, calendarId, eventId, b) {
 
 export async function deleteEvent(env, calendarId, eventId) {
   await gcal(env, 'DELETE', `${cal(calendarId)}/${encodeURIComponent(eventId)}`);
-}
-
-/** can the platform read and write this calendar? → '' or the reason */
-export async function checkCalendar(env, calendarId) {
-  try {
-    const now = Date.now();
-    await busyTimes(env, calendarId, now, now + 864e5, 'UTC');
-    return '';
-  } catch (err) {
-    return err.message;
-  }
 }
