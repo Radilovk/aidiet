@@ -10,6 +10,7 @@
  * change, Google's busy times 5 min in KV), and only "Запази" checks Google and the database live.
  */
 import { TRAINER_MARK, TRAINER_ALLOWED, adminTrainers, trainerByCode, trainerOf } from './trainers.js';
+import { forgetPhone } from './menu-phone.js';
 import { clientMenu, adminMenu, menuAtOf, forgetMenu } from './menu.js';
 import { normalizeSettings, publicSettings } from './settings.js';
 import { AI_FIELDS, aiTextPrompt, cleanAiText, aiPagePrompt, cleanAiPage } from './ai-text.js';
@@ -727,6 +728,7 @@ async function handleActivity(env, studio, path, b, ctx) {
   if (!client) return err('token', 401);
   if (path === 'activity-off') {
     await forgetActivity(env, studio, client.phone);
+    await forgetPhone(env, studio.id, client.phone);   // „Моето меню“ has the averages
     ctx.waitUntil(toTablet(studio, client, { forget: true }));
     return json({ ok: true });
   }
@@ -1357,7 +1359,7 @@ async function handleMenu(env, studio, path, b) {
   if (studio.settings.menu === 'off') return err('not_found', 404);
   const client = await ownClient(env, studio, b);
   if (!client) return err('token', 401);
-  const r = await clientMenu(env, studio, client.phone, path, b, client);
+  const r = await clientMenu(env, studio, client.phone, path, b, client, aiHook);
   return json(r.data, r.status);
 }
 async function handleAdminMenu(env, studio, request, sub, b, url, trainer) {   // the owner, or a trainer with the own group; the staff code never gets here
@@ -1998,7 +2000,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
   if (path === 'google-hook') return request.method === 'POST' ? handleGoogleHook(env, request).catch((e) => { console.error('[studio] google hook:', e.message); return err('server', 500); }) : err('not_found', 404);
   const limit = (name) => (opts.rateLimit ? opts.rateLimit(name) : null);
   try {
-    const body = request.method === 'GET' ? {} : await readBody(request, path === 'admin/image' ? 1800000 : path === 'admin/logo' || path === 'admin/card-photo' ? 800000 : path === 'admin/settings' ? 160000 : path === 'book' || path === 'admin/pos/sale' ? 20000 : 8192);   // settings: the services' own pages
+    const body = request.method === 'GET' ? {} : await readBody(request, path === 'admin/image' || path === 'menu/photo' ? 1800000 : path === 'menu/week' || path === 'menu/intake' || path === 'menu/phone' ? 40000 : path === 'admin/logo' || path === 'admin/card-photo' ? 800000 : path === 'admin/settings' ? 160000 : path === 'book' || path === 'admin/pos/sale' ? 20000 : 8192);   // settings: the services' own pages
     if (!body) return err('body');
     if (path === 'master/studio' && request.method === 'POST') return await handleMaster(env, request, body);
 
@@ -2063,7 +2065,8 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       case 'card-request': case 'card-guarantee': case 'card-cancel': case 'card-skip': return await handleClientCard(env, studio, path, body);
       case 'activity': case 'activity-off': return await handleActivity(env, studio, path, body, ctx);
       case 'hello': return await handleHello(env, studio, body);
-      case 'menu': case 'menu/intake': case 'menu/week': return await handleMenu(env, studio, path, body);
+      case 'menu': case 'menu/intake': case 'menu/week': case 'menu/phone': case 'menu/ai': return await handleMenu(env, studio, path, body);
+      case 'menu/ask': case 'menu/photo': return (await limit('STUDIO_AI')) || (await handleMenu(env, studio, path, body));
       case 'pin': return await handlePinSet(env, studio, body);
       case 'profile': return await handleProfile(env, studio, body);
       case 'verify/start': return await handleVerifyStart(env, studio, body);

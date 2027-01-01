@@ -326,6 +326,16 @@ CREATE TABLE IF NOT EXISTS menu_group (
 );
 
 -- „Моето меню“, the weekly reviews: what the client said, the weight, what was changed (menu-week.js)
+CREATE TABLE IF NOT EXISTS menu_ai (   -- „Моето меню“, the adviser and the photo (menu-ai.js): the consent and the day's count; no questions, no pictures
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  ok_at INTEGER NOT NULL DEFAULT 0,    -- the client's separate consent
+  day TEXT NOT NULL DEFAULT '',
+  asks INTEGER NOT NULL DEFAULT 0,
+  photos INTEGER NOT NULL DEFAULT 0,
+  bad TEXT NOT NULL DEFAULT '',        -- JSON [{ at, t }]: answers the client has reported
+  PRIMARY KEY (studio_id, phone)
+);
 CREATE TABLE IF NOT EXISTS menu_weeks (
   studio_id TEXT NOT NULL,
   phone TEXT NOT NULL,

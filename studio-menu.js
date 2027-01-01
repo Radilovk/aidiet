@@ -11,6 +11,7 @@
   const key = (k) => `studio:${A.studio()}:menu:${k}`;
   const load = (k, d) => { try { const v = localStorage.getItem(key(k)); return v ? JSON.parse(v) : d; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v)); } catch (_) {} };
+  const KEYS = ['state', 'swap', 'eaten', 'cart', 'draft', 'log', 'days', 'own', 'talk', 'feet', 'feeton'];
   const num = (v) => String(v).replace('.', ',');
   const thou = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
   const date = (ms) => new Date(ms).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
@@ -74,7 +75,7 @@
     busy = false;
     if (!r || r.status !== 200) return;
     const isNew = r.d.menuAt && (!st || st.menuAt !== r.d.menuAt);
-    st = { who: A.me().phone, at: r.d.at, a: r.d.a || null, stop: r.d.stop || [], menuAt: r.d.menuAt || 0, menu: r.d.same ? st.menu : r.d.menu || null, next: Boolean(r.d.next), trainers: r.d.trainers || [], trainer: r.d.trainer || '', got: Date.now(), known: A.menuAt(), saw: Boolean(r.d.menuAt && isOpen()) };
+    st = { who: A.me().phone, ...(r.d.ai !== undefined ? { ai: r.d.ai } : {}), at: r.d.at, a: r.d.a || null, stop: r.d.stop || [], menuAt: r.d.menuAt || 0, menu: r.d.same ? st.menu : r.d.menu || null, next: Boolean(r.d.next), trainers: r.d.trainers || [], trainer: r.d.trainer || '', got: Date.now(), known: A.menuAt(), saw: Boolean(r.d.menuAt && isOpen()) };
     save('state', st);
     if (isNew) { save('swap', {}); save('cart', null); if (A.syncReminders) A.syncReminders(); }   // another menu: the old changes do not fit it
     draw();
@@ -82,7 +83,10 @@
 
   /* ── the chosen dish of each meal (the client's own „Друго ястие“ stays on the phone) ── */
   const swaps = () => load('swap', {});
-  const mealAt = (d, i) => { const m = st.menu.days[d][i], k = swaps()[d + '.' + i]; return k >= 0 && m.alt[k] ? { ...m.alt[k], s: m.s } : m; };
+  /* what was eaten instead of the menu's dish today (from a photo): on this phone only */
+  const own = () => { const o = load('own', {}); return o.day === A.todayYmd() ? o.l || {} : {}; };
+  const planned = (d, i) => { const m = st.menu.days[d][i], k = swaps()[d + '.' + i]; return k >= 0 && m.alt[k] ? { ...m.alt[k], s: m.s } : m; };
+  const mealAt = (d, i) => (d === todayIx() && own()[i] ? { ...own()[i], s: st.menu.days[d][i].s, alt: [], own: true } : planned(d, i));
   const dayMeals = (d) => st.menu.days[d].map((_, i) => mealAt(d, i));
   const eatenOf = () => { const e = load('eaten', {}); return e.day === A.todayYmd() ? (e.l || []).filter((i) => i < st.menu.days[todayIx()].length) : []; };
 
@@ -128,8 +132,197 @@
       ${today && st.at > st.menuAt ? `<div class="mn-note">${ic('plate')}<span>По новите Ви отговори се подготвя ново меню.</span></div>` : ''}
       ${today && st.menu.breakfast ? `<div class="mn-note">${ic('sun')}<span>Закуската е добавена, за да не стават другите порции твърде големи.</span></div>` : ''}
       ${today && st.menu.note ? `<div class="mn-note">${ic('chat')}<span>${esc(st.menu.note)}</span></div>` : ''}
+      ${today ? dailyHtml() : ''}
       <div class="mn-list">${ms.map((m, i) => meal(m, `data-meal="${d}.${i}"`, { now: i === at, done: today && e.includes(i),
-        end: today ? `<button type="button" class="mn-ck" data-eat="${i}" aria-pressed="${e.includes(i)}" aria-label="Изядох го: ${esc(m.s)}"><i>${ic('check')}</i></button>` : `<span class="mn-go">${ic('chev')}</span>` })).join('')}</div>`;
+        end: today ? `<button type="button" class="mn-ck" data-eat="${i}" aria-pressed="${e.includes(i)}" aria-label="Изядох го: ${esc(m.s)}"><i>${ic('check')}</i></button>` : `<span class="mn-go">${ic('chev')}</span>` })).join('')}</div>${st.ai !== undefined ? `<div class="mn-two"><button type="button" data-mn="photo"><span class="xf-ic xf-goals">${ic('camera')}</span><b>Снимка на храна</b></button><button type="button" data-mn="chat"><span class="xf-ic mn-vio">${ic('chat')}</span><b>Попитай</b></button></div>` : ''}`;
+  }
+
+  /* ── the day's questions, as in Nutriin: one at a time, a tap each; what the phone or the booked hours know is not asked ── */
+  const days = () => load('days', {});
+  const ASK = {
+    s: ['moon', 'xf-body', 'Как спахте?', [[1, 'Добре'], [2, 'Средно'], [3, 'Зле']]],
+    t: ['', 'xf-train', 'Тренирахте ли днес?', [[1, 'Да'], [0, 'Не']]],
+    e: ['sun', 'xf-goals', 'Каква беше енергията днес?', [[1, 'Добра'], [2, 'Средна'], [3, 'Ниска']]],
+    w: ['drop', 'mn-blu', 'Пихте ли достатъчно вода?', [[1, 'Да'], [0, 'Не']]],
+  };
+  const SAID = { s3: 'След лош сън гладът е по-силен. Не пропускайте хранене днес.', w0: 'Утре започнете с чаша вода преди закуска.', e3: 'Записано. Ще го вземем предвид в прегледа.' };
+  const feet = () => { const f = load('feet', null); return f && load('feeton', false) ? f : null; };
+  function askNow() {
+    const d = days()[A.todayYmd()] || {}, h = hourNow(), f = feet(), ph = (f && (f.days || []).find((x) => x.d === A.todayYmd())) || {};
+    if (h >= 5 && h < 14) return d.s === undefined && !ph.sleep ? 's' : '';
+    if (h < 18) return '';
+    const booked = A.mine().some((x) => x.status === 'booked' && x.time.slice(0, 10) === A.todayYmd());
+    return ['t', 'e', 'w'].find((k) => d[k] === undefined && !(k === 't' && (booked || ph.work))) || '';
+  }
+  function dailyHtml() {
+    const k = askNow(); if (!k) return '';
+    const [i, tile, t, l] = ASK[k];
+    return `<div class="mn-daily"><p><span class="xf-ic ${tile}">${i ? ic(i) : BELL}</span><b>${t}</b></p><div>${l.map(([v, x]) => `<button type="button" data-dq="${k}" data-v="${v}">${x}</button>`).join('')}</div></div>`;
+  }
+  function dailyTap(k, v) {
+    const all = days(), d = A.todayYmd();
+    all[d] = { ...all[d], [k]: Number(v) };
+    save('days', Object.fromEntries(Object.entries(all).sort().slice(-28))); if (A.haptic) A.haptic(); draw();
+    if (SAID[k + v]) A.toast(SAID[k + v], 3500);
+  }
+  const daily = () => Object.entries(days()).map(([d, x]) => ({ d, ...x }));
+
+  /* ── „Движение и сън“: the phone's own numbers for the menu, switched on separately from the ones for the trainer ── */
+  const canFeet = () => Boolean(A.health && A.health.offered());
+  async function readFeet(age) {
+    if (!load('feeton', false) || !canFeet()) return null;
+    const f = load('feet', null);
+    if (f && Date.now() - f.at < age) return f;
+    const x = await A.health.weeks().catch(() => null);
+    if (!x || (!x.days.length && !x.w)) return f;
+    save('feet', { ...x, at: Date.now() }); return load('feet', null);
+  }
+  const feetNums = (p) => [p.steps ? ['steps', thou(p.steps), 'крачки на ден'] : 0, p.sleep ? ['moon', num(p.sleep) + ' ч', 'сън'] : 0, p.rhr ? ['heart', p.rhr, 'пулс в покой'] : 0].filter(Boolean);
+  function feetHtml() {
+    const p = st.a && st.a.ph, l = p ? feetNums(p) : [], on = load('feeton', false);
+    if (l.length) return `<button type="button" class="mn-feet" data-mn="feet" aria-label="Движение и сън">${l.map(([i, v, t]) => `<span>${ic(i)}<b>${v}</b><small>${t}</small></span>`).join('')}</button>`;
+    return canFeet() || on ? line('feet', 'xf-train', 'steps', 'Движение и сън', on ? 'Включено. Събират се данни' : 'За калории по Вашия ден') : '';
+  }
+  function openFeet() {
+    const on = load('feeton', false) || Boolean(st.a && st.a.ph);
+    A.sheet(`<h3>Движение и сън</h3>${on ? `<div class="mn-known">${ic('check')}<span>Менюто се съобразява с тях.</span></div>` : `<div class="mn-tiles see mn-ic">${[['steps', 'Крачки'], ['moon', 'Сън'], ['heart', 'Пулс и HRV'], ['fire', 'Тренировки'], ['scale', 'Тегло']].map(([i, t]) => `<div>${ic(i)}<b>${t}</b></div>`).join('')}</div>
+      <p>От ${esc(A.health.name())} за последните 28 дни. ${esc(A.cfg().brand.name)} ги ползва за калориите и седмичния преглед. Записват се средните стойности и дните с тренировка.</p>`}
+      <p class="muted small">Виждат ги специалистът и треньорът Ви. Не отиват към изкуствен интелект и не се ползват за реклама.</p><p class="err" id="mn-err"></p>
+      ${on ? '<button class="btn sec" data-ft="off">Изключи и изтрий</button>' : `<button class="btn" data-ft="on">${ic('check')}Разреши и включи</button>`}`, async (e) => {
+      const b = e.target.closest('[data-ft]'); if (!b) return;
+      A.busy(b, '…');
+      if (b.dataset.ft === 'off') {
+        const r = await A.api('POST', 'menu/phone', { ...who(), off: true }).catch(() => null);
+        A.unbusy(b);
+        if (!r || r.status !== 200) { $('mn-err').textContent = 'Няма връзка. Опитайте отново.'; return; }
+        feetOff(); A.closeSheet(); A.toast('Изключено. Данните са изтрити.'); return;
+      }
+      const err = await A.health.allow();
+      if (err) { A.unbusy(b); $('mn-err').textContent = err; return; }
+      save('feeton', true);
+      const f = await readFeet(0), r = f ? await A.api('POST', 'menu/phone', { ...who(), health: f }).catch(() => null) : { status: 200, d: {} };
+      A.unbusy(b);
+      if (!r || r.status !== 200) { save('feeton', false); $('mn-err').textContent = 'Няма връзка. Опитайте отново.'; return; }
+      if (r.d.ph && st.a) { st.a.ph = r.d.ph; save('state', st); }
+      if (A.haptic) A.haptic('ok');
+      A.closeSheet(); draw(); A.toast(r.d.ph ? 'Включено' : 'Включено. Още няма достатъчно данни.');
+    });
+  }
+  function feetOff() { save('feeton', false); save('feet', null); if (st && st.a) { delete st.a.ph; save('state', st); } draw(); }
+
+  /* ── the adviser and the photo (studio-platform/menu-ai.js): after a separate consent that says what goes where ── */
+  const AI_OFF = 'Съветникът е изключен.';
+  function aiAsk(then) {
+    if (st.ai) { then(); return; }
+    A.sheet(`<h3>Съветник</h3><p>Отговаря изкуствен интелект — <b>Gemini на Google</b>. Може да греши.</p>
+      <div class="mn-goes"><p><b>Изпраща се</b></p><p>${ic('check')}въпросът или снимката Ви</p><p>${ic('check')}днешното меню и храните, които не ядете</p></div>
+      <div class="mn-goes no"><p><b>Не се изпраща</b></p><p>${ic('x')}име, телефон, тегло</p><p>${ic('x')}заболявания, лекарства, данни от телефона</p></div>
+      <p class="muted small">Не пишете за здравето си. За това е лекарят.</p><p class="err" id="mn-err"></p><button class="btn" data-ok>${st.a.sex === 'F' ? 'Съгласна' : 'Съгласен'} съм</button><button class="btn quiet" data-no>Не сега</button>`, async (e) => {
+      if (e.target.closest('[data-no]')) { A.closeSheet(); return; }
+      const b = e.target.closest('[data-ok]'); if (!b) return;
+      A.busy(b, '…');
+      const r = await A.api('POST', 'menu/ai', { ...who(), on: true }).catch(() => null);
+      A.unbusy(b);
+      if (!r || r.status !== 200) { $('mn-err').textContent = 'Няма връзка. Опитайте отново.'; return; }
+      st.ai = r.d.at; save('state', st); then();
+    });
+  }
+  const aiErr = (r, photo) => (!r ? 'Няма връзка. Опитайте отново.' : r.status === 429 ? (photo ? 'За днес снимките свършиха. Утре пак.' : 'За днес въпросите свършиха. Утре пак.') : r.status === 422 ? 'Не се вижда ясно. Снимайте чинията отгоре, на светло.' : r.status === 403 || r.status === 404 ? AI_OFF : 'Съветникът не отговаря в момента. Опитайте след малко.');
+  const TRY = ['С какво да заменя обяда?', 'Ще ям навън. Какво да избера?', 'Нямам време да готвя'];
+  const talk = () => load('talk', []);
+  let asking = '';
+  function openChat() { asking = ''; aiAsk(drawChat); }
+  function drawChat(err, keep) {
+    const l = talk(), ms = dayMeals(todayIx());
+    A.sheet(`<h3>Попитай</h3><div class="mn-chat">${l.map((x, i) => `<p class="me">${esc(x.q)}</p><div class="ai"><p>${esc(x.t)}</p>${x.day === A.todayYmd() && ms[x.m] ? `<button type="button" data-go="${x.m}">${plate(ms[x.m])}<span>${esc(ms[x.m].n)}</span>${ic('chev')}</button>` : ''}${x.own ? '' : `<small>${x.bad ? 'Докладвано' : `<button type="button" data-bad="${i}">Докладвай</button>`}</small>`}</div>`).join('')}${asking ? `<p class="me">${esc(asking)}</p><div class="ai wait" role="status" aria-label="Отговаря"><i></i><i></i><i></i></div>` : ''}</div>
+      ${!l.length && !asking ? `<div class="mn-try">${TRY.map((t) => `<button type="button" data-try>${t}</button>`).join('')}</div>` : ''}
+      <p class="err" id="mn-err">${err || ''}</p><div class="mn-say"><input id="mn-in" maxlength="300" placeholder="За ястие, продукт или порция" aria-label="Въпрос" enterkeyhint="send" value="${esc(keep || '')}"><button type="button" data-say aria-label="Изпрати"${asking ? ' disabled' : ''}>${ic('chev')}</button></div>
+      <p class="mn-fine">Отговаря изкуствен интелект, може да греши. <button type="button" data-stop>Изключи</button></p>`, chatClick);
+    const sh = document.querySelector('.sheet'), i = $('mn-in');
+    sh.classList.remove('swap'); sh.scrollTop = sh.scrollHeight;
+    i.onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); ask(i.value); } };
+  }
+  async function ask(t) {
+    const text = String(t || '').trim();
+    if (asking || text.length < 2) return;
+    asking = text; drawChat();
+    const r = await A.api('POST', 'menu/ask', { ...who(), q: text, h: talk().slice(-3).map(({ q: a, t: b }) => ({ q: a, t: b })) }).catch(() => null);
+    asking = '';
+    const ok = r && r.status === 200;
+    if (ok) save('talk', [...talk(), { q: text, t: r.d.t, m: r.d.m, day: A.todayYmd(), ...(r.d.own ? { own: 1 } : {}) }].slice(-8));
+    if (!document.querySelector('.mn-chat')) return;   // closed meanwhile: the answer waits there
+    drawChat(ok ? '' : aiErr(r), ok ? '' : text);
+  }
+  async function aiStop() {
+    const r = await A.api('POST', 'menu/ai', { ...who(), off: true }).catch(() => null);
+    if (!r || r.status !== 200) { $('mn-err').textContent = 'Няма връзка. Опитайте отново.'; return; }
+    st.ai = 0; save('state', st); save('talk', []); A.closeSheet(); A.toast(AI_OFF);
+  }
+  async function chatClick(e) {
+    const at = (s) => e.target.closest(s);
+    if (at('[data-try]')) { ask(at('[data-try]').textContent); return; }
+    if (at('[data-say]')) { ask($('mn-in').value); return; }
+    if (at('[data-go]')) { openMeal(todayIx(), Number(at('[data-go]').dataset.go)); return; }
+    if (at('[data-stop]')) { aiStop(); return; }
+    const b = at('[data-bad]');
+    if (b) {
+      const l = talk(), x = l[Number(b.dataset.bad)]; b.disabled = true;
+      const r = await A.api('POST', 'menu/ai', { ...who(), bad: `${x.q} → ${x.t}` }).catch(() => null);
+      if (!r || r.status !== 200) { b.disabled = false; $('mn-err').textContent = 'Няма връзка. Опитайте отново.'; return; }
+      x.bad = 1; save('talk', l); drawChat();
+    }
+  }
+  /* the picture is drawn again smaller: what the camera wrote in it (place, time, device) does not leave the phone */
+  async function small(file) {
+    const url = URL.createObjectURL(file);
+    try {
+      const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = url; });
+      const k = Math.min(1, 1024 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k));
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.8);
+    } finally { URL.revokeObjectURL(url); }
+  }
+  function openPhoto() { aiAsk(() => drawPhoto()); }
+  function drawPhoto(err) {
+    A.sheet(`<h3>Снимка на храна</h3><label class="mn-cam"><span class="mn-okb">${ic('camera')}</span><b>Снимай или избери</b><small>Цялата чиния, отгоре</small><input type="file" accept="image/*" id="mn-pic"></label><p class="err" id="mn-err">${err || ''}</p>
+      <p class="mn-fine">Оценката е приблизителна. Снимката не се пази. <button type="button" data-stop>Изключи</button></p>`, (e) => { if (e.target.closest('[data-stop]')) aiStop(); });
+    $('mn-pic').onchange = async (e) => {
+      const f = e.target.files[0]; if (!f) return;
+      const img = await small(f).catch(() => null);
+      if (!img) { drawPhoto('Снимката не се отвори. Опитайте с друга.'); return; }
+      A.sheet(`<h3>Снимка на храна</h3><div class="mn-look"><img src="${img}" alt=""><i></i></div><p class="muted mn-ctr" role="status">Разглеждане…</p>`);
+      const r = await A.api('POST', 'menu/photo', { ...who(), img }).catch(() => null);
+      if (!document.querySelector('.mn-look')) return;
+      if (!r || r.status !== 200) { drawPhoto(aiErr(r, true)); return; }
+      plateFound(r.d, img);
+    };
+  }
+  function plateFound(r, img) {
+    const m = { ...r.meal, s: 'От снимката' }, d = todayIx(), list = st.menu.days[d], e = eatenOf(), h = hourNow();
+    let at = Math.max(0, nowMeal(dayMeals(d), e));
+    const show = () => {
+      const p = planned(d, at), diff = m.k - p.k;
+      A.sheet(`<div class="mn-dish"><img class="mn-ph" src="${img}" alt=""><h3>${esc(m.n)}</h3><div class="mn-kpi"><div><b>~${thou(m.k)}</b><small>kcal</small></div>${MAC.map(([n], k) => `<div class="m${k}"><b>${m.m[k]} г</b><small>${n}</small></div>`).join('')}</div></div>
+        ${r.no ? `<div class="mn-note warn">${ic('info')}<span>Възможно е да има нещо, което не ядете: ${esc(r.no)}. Проверете, преди да ядете.</span></div>` : ''}${things(m)}
+        ${T('Вместо кое хранене?')}<div class="xchips">${list.map((x, i) => `<button type="button" class="xchip" data-at="${i}" aria-pressed="${i === at}">${esc(x.s)}</button>`).join('')}</div>
+        <p class="mn-k">${Math.abs(diff) <= p.k * 0.15 ? 'Колкото е по менюто' : `${thou(Math.abs(diff))} kcal ${diff > 0 ? 'повече' : 'по-малко'} от менюто`}${r.sure === 'low' ? ' · снимката не е ясна' : ''}</p>
+        <div class="mn-nav"><button class="btn sec" data-x>Отказ</button><button class="btn" data-save>Запиши</button></div>`, (ev) => {
+        const c = ev.target.closest('[data-at]');
+        if (c) { const y = document.querySelector('.sheet').scrollTop; at = Number(c.dataset.at); show(); const sh = document.querySelector('.sheet'); sh.classList.remove('swap'); sh.scrollTop = y; return; }
+        if (ev.target.closest('[data-x]')) { A.closeSheet(); return; }
+        if (!ev.target.closest('[data-save]')) return;
+        save('own', { day: A.todayYmd(), l: { ...own(), [at]: r.meal } });
+        setEaten([...new Set([...eatenOf(), at])]); A.closeSheet(); draw(); A.toast('Записано');
+      });
+    };
+    show();
+  }
+  /* what counts for the week: a dish of the menu, or something else of about the same size */
+  function setEaten(l) {
+    const log = load('log', {}), o = own(), d = todayIx(), good = l.filter((i) => !o[i] || Math.abs(o[i].k - planned(d, i).k) <= planned(d, i).k * 0.25).length;
+    save('eaten', { day: A.todayYmd(), l });
+    log[A.todayYmd()] = [good, st.menu.days[d].length, l.length]; save('log', Object.fromEntries(Object.entries(log).sort().slice(-14)));
   }
   const revHtml = (v) => `<div class="mn-note mn-rev">${ic('spark')}<span><b>${esc(v.h)}</b>${v.c.length ? `<span class="mn-tags">${v.c.map((x) => `<em>${esc(x)}</em>`).join('')}</span>` : ''}</span></div>`;
   const delta = (x) => { const v = Math.round(x * 10) / 10; return (v > 0 ? '+' : v < 0 ? '−' : '') + num(Math.abs(v)); };
@@ -144,7 +337,7 @@
   const cart = () => { const c = load('cart', null); return c && c.week === week() ? c.l : []; };
   function toBuy() {
     const tot = {};
-    for (let d = todayIx(); d < 7; d++) for (const m of dayMeals(d)) for (const l of m.d) { const [n, g] = grams(l); tot[n] = (tot[n] || 0) + g * (READY[n] || 1); }
+    for (let d = todayIx(); d < 7; d++) for (const m of st.menu.days[d].map((_, i) => planned(d, i))) for (const l of m.d) { const [n, g] = grams(l); tot[n] = (tot[n] || 0) + g * (READY[n] || 1); }
     return tot;
   }
   const bought = () => { const l = Object.keys(toBuy()), c = cart(); return [l.filter((n) => c.includes(n)).length, l.length]; };
@@ -172,15 +365,15 @@
     if (!st) return head1(title()) + empty(0, '<p class="muted">Зареждане…</p>');
     if (!st.a) return head1(title()) + empty(0, '<button class="btn" data-mn="ask">Попълни въпросника</button>');
     if (st.stop.length) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя с лекар.</div></div>${again}`;
-    if (!st.menu) return head1('Менюто се подготвя') + empty(1) + again;
+    if (!st.menu) return head1('Менюто се подготвя') + empty(1) + feetHtml() + again;
     const b = bought();
     const wk = weekIn(st.menu, st.menuAt).n;
-    return `${head1(title() + (wk > 1 ? `<small>Седмица ${wk}</small>` : ''))}${due() ? line('week', 'mn-vio', 'spark', 'Как мина седмицата?', 'Кратък преглед и ново меню') : ''}${dayHtml()}${line('shop', '', 'cart', 'Пазаруване', b[0] ? `${b[0]} от ${b[1]}` : `${b[1]} продукта`, bar(b))}${weightHtml()}${again}`;
+    return `${head1(title() + (wk > 1 ? `<small>Седмица ${wk}</small>` : ''))}${due() ? line('week', 'mn-vio', 'spark', 'Как мина седмицата?', 'Кратък преглед и ново меню') : ''}${dayHtml()}${line('shop', '', 'cart', 'Пазаруване', b[0] ? `${b[0]} от ${b[1]}` : `${b[1]} продукта`, bar(b))}${weightHtml()}${feetHtml()}${again}`;
   }
   const isOpen = () => document.body.classList.contains('menu-open');
   function draw() {
     if (!mounted) return;
-    if (st && signed() && st.who !== A.me().phone) { ['state', 'swap', 'eaten', 'cart', 'draft', 'log'].forEach((k) => { try { localStorage.removeItem(key(k)); } catch (_) {} }); st = null; }   // another client on this phone
+    if (st && signed() && st.who !== A.me().phone) { KEYS.forEach((k) => { try { localStorage.removeItem(key(k)); } catch (_) {} }); st = null; }   // another client on this phone
     if (signed() && (!st || A.menuAt() > known())) refresh();
     const on = A.cfg().menu !== 'off', has = st && st.menu && !st.stop.length && signed();
     $('menu-entry').classList.toggle('hidden', !on || isOpen());
@@ -195,13 +388,14 @@
   function onClick(e) {
     const q = (s) => e.target.closest(s);
     const go = q('[data-mn]'), d = q('[data-day]'), m = q('[data-meal]'), eat = q('[data-eat]');
-    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek })[go.dataset.mn](); return; }
+    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek, feet: openFeet, chat: openChat, photo: openPhoto })[go.dataset.mn](); return; }
+    const dq = q('[data-dq]');
+    if (dq) { dailyTap(dq.dataset.dq, dq.dataset.v); return; }
     if (d) { day = Number(d.dataset.day) === todayIx() ? -1 : Number(d.dataset.day); draw(); return; }
     if (eat) {
       const i = Number(eat.dataset.eat), l = eatenOf(), on = !l.includes(i);
-      const got = on ? [...l, i] : l.filter((x) => x !== i), log = load('log', {});
-      save('eaten', { day: A.todayYmd(), l: got });
-      log[A.todayYmd()] = [got.length, st.menu.days[todayIx()].length]; save('log', Object.fromEntries(Object.entries(log).sort().slice(-14))); if (A.haptic) A.haptic(); draw();
+      if (!on && own()[i]) { const o = own(); delete o[i]; save('own', { day: A.todayYmd(), l: o }); }   // not eaten after all: the menu's dish is back
+      setEaten(on ? [...l, i] : l.filter((x) => x !== i)); if (A.haptic) A.haptic(); draw();
       if (on) { const b = document.querySelector(`[data-eat="${i}"]`); if (b) b.classList.add('pop'); }
       return;
     }
@@ -218,7 +412,7 @@
   }
   const showInfo = () => note(A.cfg().menuName || 'Моето меню', `<p>Отговаряте на няколко въпроса, специалистът съставя менюто и го изпраща тук.</p>
     <p>Калориите са по пол, възраст, ръст, тегло и движение. Ястията — по целта, режима и храните, които избягвате.</p>
-    <p>След 7 дни отговаряте на кратък преглед. По него, по кантара и по отметките следващото меню се настройва. Дните с гиричка са тренировъчните Ви дни.</p>
+    <p>След 7 дни отговаряте на кратък преглед. По него, по кантара, по отметките и по отговорите от деня следващото меню се настройва. С „Движение и сън“ калориите са по истинските Ви крачки. Дните с гиричка са тренировъчните Ви дни.</p>
     <p>„Готово“ е теглото след готвене. Пазаруването е вече преизчислено за суров продукт.</p>
     <p>Примерно меню, не лечение. При заболяване, лекарства или тежка алергия — първо с лекаря Ви.</p>
     <p class="small muted">Източници: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin–St Jeor, 1990</a> · <a href="https://ncpha.government.bg" target="_blank" rel="noopener">НЦОЗА</a></p>`);
@@ -229,11 +423,12 @@
   const head = (m) => `<div class="mn-dish">${plate(m, 'big')}<small>${esc(m.s)}</small><h3>${esc(m.n)}</h3><div class="mn-kpi"><div><b>${thou(m.k)}</b><small>kcal</small></div>${MAC.map(([n], k) => `<div class="m${k}"><b>${Math.round(m.m[k])} г</b><small>${n}</small></div>`).join('')}</div></div>`;
   const others = (l, t) => (l.length ? `<p class="sec-title">${t}</p><div class="mn-car">${l.map(([x, j]) => `<button type="button" data-alt="${j}">${plate(x)}<b>${esc(x.n)}</b><small>${thou(x.k)} kcal</small></button>`).join('')}</div>` : '');
   function openMeal(d, i) {
-    const base = st.menu.days[d][i], m = mealAt(d, i), now = swaps()[d + '.' + i] ?? -1;
+    const base = st.menu.days[d][i], m = mealAt(d, i), now = m.own ? -2 : swaps()[d + '.' + i] ?? -1;
     A.sheet(`${head(m)}${things(m)}${recipe(m)}${others([base, ...base.alt].map((x, j) => [x, j - 1]).filter(([, j]) => j !== now), 'Друго ястие')}`, (e) => {
       const b = e.target.closest('[data-alt]');
       if (!b) return;
       const s = swaps(), j = Number(b.dataset.alt);
+      if (m.own) { const o = own(); delete o[i]; save('own', { day: A.todayYmd(), l: o }); setEaten(eatenOf()); }
       if (j < 0) delete s[d + '.' + i]; else s[d + '.' + i] = j;
       save('swap', s); draw(); openMeal(d, i);
     });
@@ -313,7 +508,8 @@
     tried = false;
     if (step < STEPS.length - 1) { step++; drawAsk(); return; }
     A.busy(b, 'Изпращане…');
-    const r = await A.api('POST', 'menu/intake', { ...who(), consent: true, a: q, ...(st && st.trainers && st.trainers.length ? { trainer: q.coach || '' } : {}) }).catch(() => null);
+    const f = await readFeet(6 * 3600e3);
+    const r = await A.api('POST', 'menu/intake', { ...who(), ...(f ? { health: f } : {}), consent: true, a: q, ...(st && st.trainers && st.trainers.length ? { trainer: q.coach || '' } : {}) }).catch(() => null);
     A.unbusy(b);
     if (r && r.status === 400 && r.d && r.d.error === 'trainer') { await refresh(true); q.coach = ''; step = 0; drawAsk(); $('mn-err').textContent = 'Този треньор вече не е в списъка. Изберете друг.'; return; }
     if (!r || r.status !== 200) { $('mn-err').textContent = r && r.status === 401 ? 'Влезте отново в профила си и опитайте пак.' : 'Няма връзка. Отговорите са запазени на телефона — опитайте отново.'; return; }
@@ -337,7 +533,7 @@
   let wk = null;   // what is known: { w, t, was, count, eaten }
   /* how much of the week was eaten, by the ticks */
   function ticked() {
-    const from = A.zonedParts ? A.zonedParts(weekIn(st.menu, st.menuAt).at, A.tz()).ymd : '', l = Object.entries(load('log', {})).filter(([d, [n]]) => d >= from && d !== A.todayYmd() && n).slice(-7).map((x) => x[1]);
+    const from = A.zonedParts ? A.zonedParts(weekIn(st.menu, st.menuAt).at, A.tz()).ymd : '', l = Object.entries(load('log', {})).filter(([d, [n, , all]]) => d >= from && d !== A.todayYmd() && (n || all)).slice(-7).map((x) => x[1]);
     return { days: l.length, pct: Math.round((100 * sum(l, (x) => x[0])) / (sum(l, (x) => x[1]) || 1)) };
   }
   async function openWeek(e) {
@@ -347,22 +543,24 @@
     if (b) b.disabled = false;
     if (!r || r.status !== 200) { if (r && r.status === 409) refresh(true); else A.toast('Няма връзка. Опитайте отново.'); return; }
     if (r.d.next) { refresh(true); return; }
-    wk = { ...r.d, eaten: ticked() }; q = { w: '', waist: '', drop: '', note: '' }; step = 0; drawWeek();
+    const f = await readFeet(6 * 3600e3), from = new Date(Date.parse(A.todayYmd() + 'T12:00:00Z') - 7 * 864e5).toISOString().slice(0, 10);
+    const pw = !r.d.w && f && f.w && Date.now() - f.wt < 4 * 864e5 ? { w: f.w, t: f.wt, mine: true } : {};   // no weigh-in in the studio: the phone's own
+    wk = { ...r.d, ...pw, feet: f, felt: Object.entries(days()).filter(([d, x]) => d > from && x.e).length >= 4, eaten: ticked() }; q = { w: '', waist: '', drop: '', note: '' }; step = 0; drawWeek();
   }
   const knows = () => wk.eaten.days >= 4;
   const weekHtml = () => [
-    () => `${wk.w ? `<div class="mn-big"><b>${num(wk.w)}<small>кг</small></b>${Math.abs(wk.w - wk.was) >= 0.1 ? `<em>${delta(wk.w - wk.was)} кг</em>` : ''}<span>${ic('scale')}От кантара, ${date(wk.t)}</span></div>` : field('w', 'Тегло сутрин, кг (по желание)', `inputmode="decimal" maxlength="5" placeholder="${num(wk.was)}"`)}
+    () => `${wk.w ? `<div class="mn-big"><b>${num(wk.w)}<small>кг</small></b>${Math.abs(wk.w - wk.was) >= 0.1 ? `<em>${delta(wk.w - wk.was)} кг</em>` : ''}<span>${ic('scale')}${wk.mine ? 'От телефона' : 'От кантара'}, ${date(wk.t)}</span></div>` : field('w', 'Тегло сутрин, кг (по желание)', `inputmode="decimal" maxlength="5" placeholder="${num(wk.was)}"`)}
       ${['loss', 'muscle'].includes(st.a.goal) ? field('waist', 'Талия, см (по желание)', 'inputmode="decimal" maxlength="5"') : ''}
       ${wk.count ? `<div class="mn-known"><span class="xf-ic xf-train">${BELL}</span><b>${wk.count}</b><span>${wk.count === 1 ? 'тренировка' : 'тренировки'} в студиото</span></div>` : st.a.goal === 'muscle' ? T('Силови тренировки тази седмица') + chips('work', WORK) : ''}`,
     () => `${knows() ? `<div class="mn-known"><span class="xf-ic">${ic('check')}</span><b>${wk.eaten.pct}%</b><span>от храненията по менюто</span></div>` : T('Колко от храненията бяха по менюто?') + chips('adh', ADH)}
-      ${T('Глад между храненията')}${chips('hunger', OFTEN)}${T('Енергия през деня')}${chips('energy', POWER)}`,
+      ${T('Глад между храненията')}${chips('hunger', OFTEN)}${wk.felt ? '' : T('Енергия през деня') + chips('energy', POWER)}`,
     () => `${T('Кое беше най-трудно?')}${pics('hard', HARD)}${field('drop', 'Какво да отпадне от менюто? (по желание)', 'maxlength="80" placeholder="напр. тиквички"')}${field('note', 'Друго, което да знаем (по желание)', 'maxlength="300"')}
       <button type="button" class="mn-lnk" data-q="health">${ic('heart')}Нова алергия, заболяване или лекарство</button>`,
   ][step]();
   const WEEK = ['Тяло', 'Как мина седмицата?', 'Следващата седмица'];
   function weekMiss() {
     if (step === 0) return q.w && !(q.w >= 35 && q.w <= 250) ? 'Проверете теглото.' : q.waist && !(q.waist >= 40 && q.waist <= 200) ? 'Проверете талията.' : '';
-    if (step === 1) return !knows() && !q.adh ? 'Отбележете колко от храненията бяха по менюто.' : !q.hunger ? 'Отбележете колко често огладнявахте.' : !q.energy ? 'Отбележете каква беше енергията.' : '';
+    if (step === 1) return !knows() && !q.adh ? 'Отбележете колко от храненията бяха по менюто.' : !q.hunger ? 'Отбележете колко често огладнявахте.' : !q.energy && !wk.felt ? 'Отбележете каква беше енергията.' : '';
     return !q.hard ? 'Изберете кое беше най-трудно.' : '';
   }
   function weekCollect() {
@@ -384,7 +582,7 @@
     if (miss) { $('mn-err').textContent = miss; return; }
     if (step < 2) { step++; drawWeek(); return; }
     A.busy(b, 'Настройване…');
-    const r = await A.api('POST', 'menu/week', { ...who(), a: { ...q, eaten: wk.eaten }, swaps: swaps() }).catch(() => null);
+    const r = await A.api('POST', 'menu/week', { ...who(), a: { ...q, eaten: wk.eaten }, swaps: swaps(), daily: daily(), ...(wk.feet ? { health: wk.feet } : {}) }).catch(() => null);
     A.unbusy(b);
     if (!r || r.status !== 200) {
       if (r && r.status === 409) { A.closeSheet(); refresh(true); A.toast('Менюто междувременно е променено.'); return; }
@@ -442,11 +640,14 @@
     const w = o.w || a.w, scaled = real && o.w === last.w, moved = real && d && last.t > c.draftAt && Math.abs(last.w - w) >= 1;
     const odd = [...(moved ? [pill(ic('scale'), `ново тегло ${num(last.w)} кг`, true)] : []), ...(d && d.goal ? [pill(ic('scale'), d.goal === 'keep' ? 'желаното тегло е достигнато' : 'без промяна на теглото', true)] : []),
       ...(d && d.more ? [pill(ic('plate'), `${d.more} хранения вместо ${o.meals || a.meals}${d.breakfast ? ', със закуска' : ''}`, d.more > Number(o.meals || a.meals) || d.breakfast)] : []), ...((d && d.unread) || []).map((x) => pill(ic('info'), `проверете: ${x}`, true))];
+    const pillsAdd = [];
     const look = c.cautions.length ? 'Има важно за лекарствата' : a.note ? 'Има бележка от клиента' : odd.some((x) => x.includes('class="warn"')) ? 'Обърнете внимание' : '';
     const pills = [...odd, pill(ic('scale'), `${num(w)} кг${scaled || o.w ? '' : ' по думи'}`), ...(a.diet !== 'omni' ? [pill(Art.art('Спанак'), name(DIET, a.diet))] : []), ...no.map(([x, t]) => pill(`<i class="no">${Art.art(x)}</i>`, t)),
       ...a.cond.map((x) => pill(ic('heart'), name(COND, x), true)), ...split(a.meds).map((x) => pill(ic('pill'), x, true)), ...(a.note ? [pill(ic('chat'), a.note.length > 60 ? a.note.slice(0, 58) + '…' : a.note, true)] : [])].join('');
     const top = `<div class="mn-top"><button type="button" class="ibtn mn-back" data-ma="list" aria-label="Всички">${ic('chev')}</button>${face(c.name)}<div><b>${esc(c.name || c.phone)}</b><small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г.${coach ? ` · ${esc(coach.name)}` : ''}</small></div></div>`;
-    const known = `<button type="button" class="mn-chk${look ? ' warn' : ''}" data-ma="ans"><b>${ic(look ? 'info' : 'shield')}${look || 'Съобразено в менюто'}${ic('chev')}</b><span>${pills}</span></button>`;
+    if (!(c.weeks || []).length) pillsAdd.push(...feetSaid(a.ph).filter(Boolean).map((t) => pill(ic('steps'), t)));
+    if ((c.bad || []).length) pillsAdd.push(pill(ic('chat'), 'докладван отговор на съветника', true));
+    const known = `<button type="button" class="mn-chk${look ? ' warn' : ''}" data-ma="ans"><b>${ic(look ? 'info' : 'shield')}${look || 'Съобразено в менюто'}${ic('chev')}</b><span>${pills}${pillsAdd.join('')}</span></button>`;
     if (c.stop.length || !d) {
       adm.box.innerHTML = `${top}${c.stop.length ? `<div class="policy">${ic('heart')}<div><b>Насочете към лекар</b><br>При ${esc(c.stop.join(', '))} меню не се съставя.</div></div>` : `<div class="policy">${ic('info')}<div>С тези ограничения менюто не се събира. Махнете някое от тях.</div></div><button class="btn" data-ma="set">Нагласи</button>`}${known}`;
       return;
@@ -460,7 +661,8 @@
   }
   /* the last review: three numbers and what it changed; a tap → all the weeks */
   const FEEL = { hunger: ['', 'рядко гладува', 'понякога гладува', 'често гладува'], energy: ['', 'добра енергия', 'средна енергия', 'ниска енергия'] };
-  const said = (x) => [FEEL.hunger[x.hunger], FEEL.energy[x.energy], x.hard !== 'none' ? name(HARD, x.hard).toLowerCase() : ''].filter(Boolean);
+  const feetSaid = (p) => (p ? [p.steps ? `${thou(p.steps)} крачки на ден` : '', p.sleep ? `${num(p.sleep)} ч сън` : '', p.tired ? 'пулсът показва умора' : ''] : []);
+  const said = (x) => [FEEL.hunger[x.hunger], FEEL.energy[x.energy], x.hard !== 'none' ? name(HARD, x.hard).toLowerCase() : '', ...feetSaid(x.ph)].filter(Boolean);
   const nums = (x) => `<div class="mn-3k wk"><div><b>${x.chg == null ? (x.w ? num(x.w) : '–') : delta(x.chg)}</b><small>${x.chg == null ? 'кг' : 'кг за седмица'}</small></div><div><b>${x.adh == null ? '–' : x.adh + '%'}</b><small>по менюто</small></div><div><b>${x.d ? (x.d > 0 ? '+' : '−') + Math.abs(x.d) : '0'}</b><small>kcal</small></div></div>`;
   function weekCard(c) {
     const x = (c.weeks || [])[(c.weeks || []).length - 1];
@@ -477,7 +679,7 @@
     A.sheet(`<h3>${esc(c.name || 'Отговори')}</h3>${c.cautions.map((x) => `<div class="mn-note warn">${ic('pill')}<span>${esc(x)}</span></div>`).join('')}<div class="mn-ans">
       ${row('spark', 'Цел', name(GOAL, a.goal) + (a.tw ? ` до ${num(a.tw)} кг` : ''))}${row('body', 'Тяло', `${a.h} см, ${num(a.w)} кг`)}${last ? row('scale', 'Кантар', `${num(last.w)} кг${last.fat ? ` · мазнини ${num(last.fat)}%` : ''} · ${date(last.t)}`) : ''}
       ${row('steps', 'Движение', name(MOVE, a.move))}${row('lift', 'Тренировки', name(SPORT, a.sport))}${row('plate', 'Хранене', `${a.meals} пъти, ${a.breakfast ? 'закусва' : 'не закусва'}`)}${row('apple', 'Режим', name(DIET, a.diet))}
-      ${row('shield', 'Непоносимост или алергия', a.intol.map((x) => name(INTOL, x)).join(', '))}${row('x', 'Не яде', a.avoid)}${row('heart', 'Любими', a.loves)}${row('heart', 'Здраве', a.cond.map((x) => name(COND, x)).join(', '))}${row('pill', 'Лекарства', a.meds)}${row('chat', 'Бележка', a.note)}</div>`);
+      ${row('shield', 'Непоносимост или алергия', a.intol.map((x) => name(INTOL, x)).join(', '))}${row('x', 'Не яде', a.avoid)}${row('heart', 'Любими', a.loves)}${row('heart', 'Здраве', a.cond.map((x) => name(COND, x)).join(', '))}${row('pill', 'Лекарства', a.meds)}${row('steps', 'От телефона', a.ph ? feetSaid(a.ph).filter(Boolean).join(' · ') : '')}${row('chat', 'Бележка', a.note)}</div>${(c.bad || []).length ? `<p class="sec-title">Докладвани отговори на съветника</p>${c.bad.map((x) => `<div class="mn-note warn">${ic('chat')}<span>${esc(x.t)}</span></div>`).join('')}` : ''}`);
   }
   /* „Нагласи“: three ready choices of calories, the meals, the products in the menu to take out by a tap */
   function admSet() {
@@ -689,7 +891,21 @@ body.menu-wait #cal-card { visibility: hidden; }
 .mn-por { display: flex; align-items: center; gap: 10px; margin: 0 0 6px; padding: 8px 8px 8px 16px; border-radius: 20px; background: var(--soft); } .mn-por span { flex: 1; font-weight: 600; } .mn-por b { min-width: 54px; text-align: center; font-size: 17px; font-variant-numeric: tabular-nums; } .mn-por button { width: 46px; height: 46px; border: 0; border-radius: 50%; background: var(--card); color: var(--text); font: inherit; font-size: 24px; line-height: 1; cursor: pointer; box-shadow: 0 3px 10px -4px rgba(20, 20, 40, .25); } .mn-por button:disabled { opacity: .35; }
 .mn-alt { width: 100%; display: flex; align-items: center; gap: 12px; padding: 10px 0; border: 0; border-top: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; } .mn-alt .mn-pl { width: 54px; height: 54px; } .mn-alt b { display: block; font-size: 15px; font-weight: 600; line-height: 1.25; } .mn-alt small { font-size: 13px; color: var(--muted); }
 .mn-code { font-size: 38px; font-weight: 700; letter-spacing: .06em; text-align: center; margin: 14px 0 18px; font-variant-numeric: tabular-nums; } .mn-flt { margin: 0 0 12px !important; } .sheet .mn-tiles > *, .sheet .mn-car button, .sheet .mn-kpi div, .sheet .mn-3k button, .sheet .mn-opt button, .sheet .mn-por { background: var(--card); box-shadow: 0 4px 14px -10px rgba(20, 20, 40, .22); } .sheet .mn-por button { background: var(--soft); box-shadow: none; } .sheet .mn-opt [aria-pressed="true"] { background: color-mix(in srgb, var(--food) 10%, var(--card)); }
-@media (prefers-reduced-motion: reduce) { .mn-pl.wait, .mn-ck.pop i, .mn-rw.full .i { animation: none !important; } }`;
+.mn-two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0 0 12px; } .mn-two button { display: flex; align-items: center; gap: 10px; min-height: 64px; padding: 10px 12px; border: 0; border-radius: 22px; background: var(--card); color: inherit; font: inherit; font-size: 15px; text-align: left; line-height: 1.2; cursor: pointer; box-shadow: 0 1px 2px rgba(20, 20, 40, .04), 0 6px 20px -12px rgba(20, 20, 40, .16); } .mn-two .xf-ic { flex: none; }
+.mn-blu { background: linear-gradient(145deg, #5AC8FA, #2F7BEA) !important; }
+.mn-daily { margin: 0 0 12px; padding: 14px; border-radius: 22px; background: var(--card); box-shadow: 0 1px 2px rgba(20, 20, 40, .04), 0 6px 20px -12px rgba(20, 20, 40, .16); } .mn-daily p { display: flex; align-items: center; gap: 12px; margin: 0 0 12px; font-size: 16px; } .mn-daily .xf-ic, .mn-two .xf-ic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 13px; color: #fff; } .mn-daily > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.mn-daily button { min-height: 44px; border: 0; border-radius: 14px; background: var(--soft); color: inherit; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.mn-feet { width: 100%; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; margin: 0 0 10px; padding: 14px 8px; border: 0; border-radius: 22px; background: var(--card); color: inherit; font: inherit; cursor: pointer; box-shadow: 0 1px 2px rgba(20, 20, 40, .04), 0 6px 20px -12px rgba(20, 20, 40, .16); } .mn-feet span { display: grid; justify-items: center; gap: 2px; } .mn-feet .i { width: 20px; height: 20px; color: #4F7DF3; } .mn-feet b { font-size: 19px; font-variant-numeric: tabular-nums; } .mn-feet small { font-size: 12px; color: var(--muted); }
+.mn-ic .i { width: 26px; height: 26px; color: #4F7DF3; margin-bottom: 4px; }
+.mn-goes { margin: 0 0 10px; padding: 12px 14px; border-radius: 18px; background: color-mix(in srgb, var(--food) 9%, var(--soft)); } .mn-goes.no { background: var(--soft); } .mn-goes p { display: flex; gap: 9px; margin: 0 0 6px; font-size: 15px; } .mn-goes p:last-child { margin: 0; } .mn-goes .i { flex: none; width: 18px; height: 18px; margin-top: 2px; color: var(--food); } .mn-goes.no .i { color: var(--muted); }
+.mn-chat { display: grid; gap: 10px; } .mn-chat p { margin: 0; line-height: 1.45; } .mn-chat .me { justify-self: end; max-width: 84%; padding: 10px 14px; border-radius: 20px 20px 6px 20px; color: #fff; background: linear-gradient(145deg, #22a55f, #0f7a43); } .mn-chat .ai { justify-self: start; max-width: 90%; padding: 12px 14px; border-radius: 20px 20px 20px 6px; background: var(--soft); overflow-wrap: anywhere; } .mn-chat .ai > button { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 10px; border: 0; border-radius: 16px; background: var(--card); color: inherit; font: inherit; font-size: 14px; font-weight: 600; text-align: left; } .mn-chat .ai > button span:nth-child(2) { flex: 1; } .mn-chat .ai .mn-pl { width: 42px; height: 42px; } .mn-chat .ai > button .i { width: 16px; height: 16px; color: var(--faint); }
+.mn-chat small, .mn-fine { font-size: 12.500px; color: var(--muted); } .mn-chat small button, .mn-fine button { min-height: 32px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .mn-fine { margin: 10px 0 0; text-align: center; }
+.mn-chat .wait { display: flex; gap: 5px; padding: 16px; } .mn-chat .wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); animation: mnDot 1.100s ease-in-out infinite; } .mn-chat .wait i:nth-child(2) { animation-delay: .15s; } .mn-chat .wait i:nth-child(3) { animation-delay: .3s; } @keyframes mnDot { 50% { opacity: .25; transform: translateY(-3px); } }
+.mn-try { display: grid; gap: 8px; } .mn-try button { min-height: 48px; padding: 10px 16px; border: 0; border-radius: 18px; background: var(--soft); color: inherit; font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
+.mn-say { display: flex; gap: 8px; align-items: center; } .mn-say input { flex: 1; min-width: 0; height: 48px; margin: 0; padding: 0 18px; border: 1px solid var(--slot-line); border-radius: 24px; background: var(--card); color: var(--text); font: inherit; font-size: 16px; } .mn-say button { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(145deg, #2fbf71, #118a4e); cursor: pointer; } .mn-say button:disabled { opacity: .5; } .mn-say .i { width: 20px; height: 20px; transform: rotate(-90deg); }
+.mn-cam { position: relative; display: grid; justify-items: center; gap: 4px; padding: 34px 16px; border-radius: 24px; background: color-mix(in srgb, var(--food) 9%, var(--soft)); cursor: pointer; } .mn-cam b { font-size: 18px; } .mn-cam small { color: var(--muted); font-size: 14px; } .mn-cam input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.mn-look { position: relative; overflow: hidden; border-radius: 24px; margin-bottom: 12px; } .mn-look img { display: block; width: 100%; max-height: 52vh; object-fit: cover; } .mn-look i { position: absolute; left: 0; right: 0; height: 32%; background: linear-gradient(transparent, rgba(47, 191, 113, .5)); animation: mnScan 1.800s ease-in-out infinite alternate; } @keyframes mnScan { from { top: -32%; } to { top: 100%; } } .mn-ph { display: block; width: 148px; height: 148px; margin: 0 auto 12px; object-fit: cover; border-radius: 50%; }
+@media (prefers-reduced-motion: reduce) { .mn-chat .wait i, .mn-look i { animation: none !important; } .mn-pl.wait, .mn-ck.pop i, .mn-rw.full .i { animation: none !important; } }`;
 
   function init() {
     if (mounted) { draw(); return; }
@@ -707,6 +923,6 @@ body.menu-wait #cal-card { visibility: hidden; }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mounted) { draw(); refresh(); } });
 
   window.StudioMenu = { init, show, hide, draw, refresh: () => refresh(true), admin, trainers, APPLIES,
-    reminder, forget: () => { ['state', 'swap', 'eaten', 'cart', 'draft', 'log'].forEach((k) => { try { localStorage.removeItem(key(k)); } catch (_) {} }); st = null; } };
+    reminder, feetOff, forget: () => { KEYS.forEach((k) => { try { localStorage.removeItem(key(k)); } catch (_) {} }); st = null; } };
   if (A.cfg() && A.cfg().menu && A.cfg().menu !== 'off') init();
 })();

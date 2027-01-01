@@ -133,8 +133,9 @@ globalThis.fetch = async (u, o) => {
   const h = /\/v1\/history\/(\w+)$/.exec(u);
   return h ? Response.json({ ok: true, body: cards[h[1]] }) : new Response('{}', { status: 404 });
 };
+const AI = { fn: null };   // the worker's hook to Gemini
 const api = async (method, path, body, headers = {}) => {
-  const r = await handleStudioApi(new Request('https://w/api/s/' + path, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: method === 'GET' ? undefined : JSON.stringify(body) }), env, { waitUntil: (p) => p });
+  const r = await handleStudioApi(new Request('https://w/api/s/' + path, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: method === 'GET' ? undefined : JSON.stringify(body) }), env, { waitUntil: (p) => p }, { ai: (...a) => AI.fn(...a) });
   return { status: r.status, d: await r.json() };
 };
 await api('POST', 'master/studio', { id: 'food', name: 'Център', pin: '12345' }, { 'X-Master-Key': 'm'.repeat(20) });
@@ -265,6 +266,69 @@ await t('the week: the review makes the next menu — from the scale, the booked
   assert.ok(m5.menu.body.length >= 3);   // the typed weights are in the picture too
   await api('POST', 'forget', me); assert.equal(db.prepare('SELECT COUNT(*) n FROM menu_weeks WHERE phone = ?').get(ph).n, 0);
   cards.ergoline = had; cards.xbody = other; await S({ menu: 'first', pinLogin: true, xems: 'xbody', scales: ['ergoline', 'third-one'] });
+});
+await t('the phone: its days become averages; real steps move the calories within limits; a tired body is not given less; off deletes all', async () => {
+  const { readPhone, readDaily } = await import('../studio-platform/menu-phone.js'), { reviewWeek, normalizeWeek } = await import('../studio-platform/menu-week.js');
+  const now = Date.now(), D = 864e5, ymd = (i) => new Date(now - i * D).toISOString().slice(0, 10), days = (n, f) => Array.from({ length: n }, (_, i) => ({ d: ymd(i + 1), ...f(i) }));
+  assert.equal(readPhone({}), null); assert.equal(readPhone({ days: [{ d: '2020-01-01', steps: 9000 }, { d: '<b>', steps: 5 }] }), null);
+  const ph = readPhone({ days: days(28, (i) => ({ steps: 12000, sleep: 6, rhr: i < 7 ? 66 : 56, hrv: i < 7 ? 30 : 50, ...(i % 3 === 0 ? { work: 45 } : {}) })), w: 79.4, wt: now - D }, now);
+  assert.equal(ph.steps, 12000); assert.equal(ph.sleep, 6); assert.equal(ph.tired, true); assert.ok(ph.work > 1.5); assert.equal(ph.w, 79.4); assert.equal(ph.days, undefined);   // the days themselves are not kept
+  const a = normalizeIntake({ ...base, w: 80, move: 'low', sport: '1' }).a, calm = { at: now, steps: 12000, trained: [] };
+  const sit = makeMenu(a), walk = makeMenu(a, { ph: calm }); assert.ok(walk.kcal >= sit.kcal + 150, sit.kcal + ' ' + walk.kcal);
+  const rv = (menu, o, p, w = 80, x = {}) => reviewWeek({ a, o, r: { scale: [], intake_at: now - 8 * D }, prev: { w: 80, t: now - 7 * D }, menu, n: 1, x: normalizeWeek({ w, adh: 'all', hunger: 1, energy: 1, hard: 'none', ...x }), weeks: [], swaps: {}, count: 0, ph: p, daily: readDaily([]), now });
+  let v = rv(sit, {}, calm), m = makeMenu(a, v.opts), rec = v.record(m.kcal); assert.ok(m.kcal > sit.kcal && m.kcal - sit.kcal <= 250); assert.equal(rec.h, 'По Вашето движение'); assert.match(rec.why, /Крачките от телефона са ~12000/);
+  v = rv(m, v.opts, { ...calm }); assert.ok(Math.abs(makeMenu(a, v.opts).kcal - m.kcal) <= 50);   // the same steps again: nothing new
+  const lazy = { at: now, steps: 2500, trained: [] }; v = rv(walk, { ph: calm }, lazy); assert.ok(makeMenu(a, v.opts).kcal < walk.kcal && walk.kcal - makeMenu(a, v.opts).kcal <= 250);
+  v = rv(walk, { ph: calm }, { ...lazy, tired: true }); assert.ok(makeMenu(a, v.opts).kcal >= walk.kcal); assert.ok(v.record(walk.kcal).c.includes('По-леки тренировки'));
+  v = rv(walk, { ph: calm }, null); assert.equal(v.opts.ph.steps, 12000);   // not read this week: the last averages stay
+  const own = rv(sit, {}, { ...calm, w: 79.1, wt: now - D }, ''); assert.equal(own.opts.w, 79.1); assert.equal(own.record(sit.kcal).scale, false);   // the phone's own weight
+  const dl = readDaily([...days(5, () => ({ e: 3, s: 3, w: 0, t: 1 })), { d: 'x', t: 1 }], now); assert.deepEqual([dl.energy, dl.sleepBad, dl.dry, dl.trained.length], [3, true, true, 5]); assert.equal(readDaily([{ d: ymd(1), e: 1 }]).energy, 0);
+  // the way of a real client
+  const p = '+359888333444', me = { studio: 'food', phone: p, token: (await hello(p, 'Иво Телефонов')).d.token }, see = async () => (await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(p), null, A)).d;
+  const had = cards.ergoline, other = cards.xbody; cards.ergoline = []; cards.xbody = []; await S({ menu: 'on', pinLogin: true, xems: 'xbody', scales: ['ergoline'] });
+  assert.equal((await api('POST', 'menu/phone', { ...me, health: {} })).status, 409);
+  await api('POST', 'menu/intake', { ...me, a: { ...base, w: 80, move: 'low' }, consent: true }); const k0 = (await see()).draft.kcal;
+  const health = { days: days(28, () => ({ steps: 13000, sleep: 7.5 })) }; assert.equal((await api('POST', 'menu/phone', { ...me, health })).d.ph.steps, 13000);
+  let c = await see(); assert.ok(c.draft.kcal > k0); assert.equal(c.a.ph.sleep, 7.5); assert.ok(!JSON.stringify(c).includes(ymd(5)));   // the first menu is made with it
+  await api('POST', 'admin/menu-send', { studio: 'food', phone: p }, A);
+  db.prepare("UPDATE menus SET intake_at = intake_at - ?1, draft_at = draft_at - ?1, menu_at = menu_at - ?1, menu = json_set(menu, '$.week.at', json_extract(menu, '$.week.at') - ?1) WHERE phone = ?2").run(7 * D, p);
+  const r = await api('POST', 'menu/week', { ...me, a: { adh: 'all', hunger: 1, hard: 'none', w: 79.5 }, health, daily: days(5, () => ({ e: 1, w: 0 })) }); assert.equal(r.status, 200); assert.ok(r.d.rev.c.includes('Повече вода'));   // the energy was said day by day
+  c = await see(); assert.equal(c.weeks[0].ph.steps, 13000); assert.equal(c.weeks[0].energy, 1);
+  await api('POST', 'activity-off', me); c = await see(); assert.equal(c.a.ph, undefined); assert.equal(c.opts.ph, undefined); assert.equal(c.weeks[0].ph, undefined); await api('POST', 'forget', me);
+  cards.ergoline = had; cards.xbody = other; await S({ menu: 'first', pinLogin: true, xems: 'xbody', scales: ['ergoline', 'third-one'] });
+});
+await t('the adviser and the photo: only with consent, nothing about the person or the health goes out, a daily limit', async () => {
+  const { ownAnswer, plainQuestion, readPlate, ASKS, PHOTOS } = await import('../studio-platform/menu-ai.js');
+  for (const q of ['Имам диабет, може ли банан?', 'Вземам хапчета за кръвно', 'боли ме стомахът', 'Бременна съм', 'имам алергия към ядки', 'Какво е Оземпик', 'имам проблем с бъбреците']) assert.equal(ownAnswer(q), 'health', q);
+  for (const q of ['повръщам след ядене', 'искам да гладувам 5 дни']) assert.equal(ownAnswer(q), 'danger', q);
+  for (const q of ['С какво да заменя обяда?', 'Ще ям навън. Какво да избера?', 'Нямам време да готвя', 'Колко грама ориз?', 'Може ли ракия на празник', 'скариди вместо риба', 'телешки черен дроб с ориз', 'Какъв хляб да купя', 'пилешки сърца']) assert.equal(ownAnswer(q), '', q);
+  assert.ok(!/Ива|0888|@|www/.test(plainQuestion('Аз съм Ива Петрова, 0888 123 456, iva@x.bg, www.x.bg: супа?', { name: 'Ива Петрова' })));
+  const plate = { food: true, n: 'паста с яйца', d: [{ n: 'паста', g: 200 }, { n: 'яйца', g: 100 }], k: 9999, p: 25, c: 60, f: 15, sure: 'mid' };
+  assert.equal(readPlate('```json\n' + JSON.stringify(plate) + '\n```').k, 475); assert.equal(readPlate('{"food":false}'), null); assert.equal(readPlate('няма'), null); assert.ok(!/</.test(readPlate({ ...plate, n: '<img>' }).n));
+  const p = '+359888333555', me = { studio: 'food', phone: p, token: (await hello(p, 'Мила Съветникова')).d.token }, sent = [];
+  let say = '{"t":"Сложете 150 г печено пиле с ориз.","m":1}'; AI.fn = async (prompt, kind, pic) => { sent.push({ prompt, kind, pic }); return kind === 'plate' ? JSON.stringify(plate) : say; };
+  const ask = (q, x = {}) => api('POST', 'menu/ask', { ...me, q, ...x }), img = 'data:image/jpeg;base64,/9j/' + 'A'.repeat(300000);
+  await api('POST', 'menu/intake', { ...me, a: { ...base, w: 77.7, cond: ['diabetes'], meds: 'метформин', intol: ['eggs'], avoid: 'гъби', note: 'тайна бележка' }, consent: true });
+  assert.equal((await ask('супа?')).status, 404);   // the studio has not turned it on
+  await S({ menu: 'first', pinLogin: true, xems: 'xbody', scales: ['ergoline'], menuAi: true });
+  assert.equal((await api('POST', 'menu/ai', { ...me, on: true })).status, 409);   // no menu yet
+  await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(p), null, A); await api('POST', 'admin/menu-send', { studio: 'food', phone: p }, A);
+  assert.equal((await api('POST', 'menu', me)).d.ai, 0); assert.equal((await ask('супа?')).status, 403); assert.equal(sent.length, 0);
+  assert.equal((await api('POST', 'menu/ai', { ...me, on: true })).status, 200);
+  const a1 = (await ask('С какво да заменя обяда? Мила', { h: [{ q: 'имам диабет', t: 'x' }, { q: 'супа?', t: 'да' }] })).d; assert.match(a1.t, /150 г/); assert.equal(a1.m, 1);
+  const out = sent[0].prompt; assert.ok(!/Мила|77[.,]7|диабет|diabet|метформин|тайна|888333|weight of/i.test(out), 'nothing about the person'); assert.match(out, /яйца; гъби/); assert.match(out, /specialist can change it/);
+  assert.equal((await ask('Имам диабет, може ли банан?')).d.own, 'health'); assert.equal(sent.length, 1);   // did not leave
+  say = '{"t":"","m":-1}'; assert.match((await ask('кой спечели мача')).d.t, /не мога да отговоря/); say = 'счупено'; assert.equal((await ask('супа?')).status, 200);
+  const ph = (await api('POST', 'menu/photo', { ...me, img })).d; assert.equal(ph.meal.k, 475); assert.match(ph.no, /яйца/); assert.equal(sent.at(-1).pic.data.length, 300004);
+  assert.equal((await api('POST', 'menu/photo', { ...me, img: 'data:image/svg+xml;base64,AAAA' })).status, 400);
+  AI.fn = async () => { throw new Error('budget'); }; assert.equal((await ask('супа?')).status, 429); AI.fn = async () => { throw new Error('x'); }; assert.equal((await ask('супа?')).status, 503);
+  const row = () => db.prepare('SELECT * FROM menu_ai WHERE phone = ?').get(p); assert.equal(row().photos, 1); assert.ok(row().asks >= 4);
+  db.prepare('UPDATE menu_ai SET asks = ?, photos = ? WHERE phone = ?').run(ASKS, PHOTOS, p); assert.equal((await ask('супа?')).status, 429); assert.equal((await api('POST', 'menu/photo', { ...me, img })).status, 429);
+  db.prepare("UPDATE menu_ai SET day = '2020-01-01' WHERE phone = ?").run(p); AI.fn = async () => '{"t":"Да.","m":9}'; assert.equal((await ask('супа?')).d.m, -1); assert.equal(row().asks, 1); assert.equal(row().photos, 0);   // a new day
+  await api('POST', 'menu/ai', { ...me, bad: 'грешен отговор' }); assert.equal((await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(p), null, A)).d.bad[0].t, 'грешен отговор');
+  assert.ok(!JSON.stringify(Object.values(row())).includes('супа'));   // the questions are not kept
+  await api('POST', 'menu/ai', { ...me, off: true }); assert.equal((await ask('супа?')).status, 403); await api('POST', 'menu/ai', { ...me, on: true }); await api('POST', 'forget', me); assert.equal(row(), undefined);
+  assert.equal(normalizeSettings({}).menuAi, false); await S({ menu: 'first', pinLogin: true, xems: 'xbody', scales: ['ergoline', 'third-one'] });
 });
 await t('the trainers: only the own group, everything about it, no approval by the owner, a stopped code is out at once', async () => {
   const own = (sub, b = {}) => api('POST', 'admin/' + sub, { studio: 'food', ...b }, A);

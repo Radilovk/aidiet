@@ -151,3 +151,11 @@ Contact: radilov.k@gmail.com
 > prepares a sample 7-day menu, reviews it and sends it to the app. It is general guidance by goal and calories, not a diet for a disease
 > and not treatment; for pregnancy, kidney disease, eating disorders and people under 18 no menu is made. No payment in the app.
 > The data is deleted with "Изтрий данните ми".
+> "Движение и сън" (optional switch inside the menu): steps, sleep, resting pulse, HRV, workouts and weight of the last 28 days from Apple Health
+> tune the calories and the weekly review. Only averages are kept. Never sent to AI or used for ads. "Изключи и изтрий" deletes them.
+> "Попитай" and "Снимка на храна" (optional): answers by Google Gemini after a separate consent screen that names Google and lists what is sent
+> (the question or photo, today's dishes, foods the person does not eat) and what is not (name, phone, weight, diseases, medicines, Apple Health data).
+> Questions about health are answered by the app itself with "ask your doctor" and are not sent. Every AI answer has "Докладвай" (report).
+
+**App Privacy** при включване на съветника (App Store Connect → App Privacy; сменя се без ново ревю): добави *User Content → Photos or Videos* и
+*User Content → Other User Content* — App Functionality, свързано с потребителя: Да, проследяване: Не. В Google Play → Data safety: същото.

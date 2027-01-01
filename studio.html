@@ -3067,8 +3067,49 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     return [d.steps != null ? `${fmtN(d.steps)} крачки` : '', d.sleep ? `сън ${String(d.sleep).replace('.', ',')} ч` : '', d.rhr ? `пулс в покой ${d.rhr}` : '',
       d.workouts ? `${d.workouts.length === 1 ? '1 тренировка' : d.workouts.length + ' тренировки'} за 48 ч` : ''].filter(Boolean).join(' · ');
   }
-  /* the phone's own question for the health data, then "in the background" (Android); '' = connected, else what went wrong */
-  async function connectHealth() {
+  /* „Моето меню“, „Движение и сън“ (its own switch): the days of the last 4 weeks, read only when the client has turned it on there */
+  async function readWeeks() {
+    const H = healthPlugin(), now = Date.now(), t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    const iso = (t) => new Date(t).toISOString(), ymd = (t) => zonedParts(t, tz()).ymd, by = {}, out = {};
+    const put = (d, k, v) => { (by[d] = by[d] || { d })[k] = v; };
+    const tryit = async (fn) => { try { await fn(); } catch (_) {} };
+    const perDay = async (type, key, days, limit) => {   // the average of each day
+      const r = await H.readSamples({ dataType: type, startDate: iso(now - days * 864e5), endDate: iso(now), limit }), l = {};
+      ((r && r.samples) || []).forEach((s) => { const v = Number(s.value); if (v > 0) (l[ymd(Date.parse(s.startDate))] = l[ymd(Date.parse(s.startDate))] || []).push(v); });
+      Object.entries(l).forEach(([d, v]) => put(d, key, Math.round(v.reduce((a, b) => a + b, 0) / v.length)));
+    };
+    await Promise.all([
+      tryit(async () => {   // the whole days before today; a day without the phone does not count
+        const r = await H.queryAggregated({ dataType: 'steps', startDate: iso(t0.getTime() - 28 * 864e5), endDate: iso(t0), bucket: 'hour', aggregation: 'sum' }), l = {};
+        ((r && r.samples) || []).forEach((x) => { const d = ymd(Date.parse(x.startDate)); l[d] = (l[d] || 0) + (Number(x.value) || 0); });
+        Object.entries(l).forEach(([d, v]) => { if (v > 300) put(d, 'steps', Math.round(v)); });
+      }),
+      tryit(async () => {   // a night belongs to the day it ends in
+        const r = await H.readSamples({ dataType: 'sleep', startDate: iso(t0.getTime() - 8 * 864e5), endDate: iso(now), limit: 2000 }), l = {};
+        ((r && r.samples) || []).forEach((s) => {
+          let m = Number(s.value) || 0;
+          if (s.hasStageData && Array.isArray(s.stages)) m = s.stages.reduce((a, x) => (x.stage === 'awake' || x.stage === 'inBed' ? a : a + (Number(x.durationMinutes) || 0)), 0);
+          const d = ymd(Date.parse(s.endDate) + 6 * 3600e3); l[d] = (l[d] || 0) + m;
+        });
+        Object.entries(l).forEach(([d, v]) => { if (v >= 60 && v <= 960) put(d, 'sleep', Math.round(v / 6) / 10); });
+      }),
+      tryit(() => perDay('restingHeartRate', 'rhr', 28, 1000)),
+      tryit(() => perDay('heartRateVariability', 'hrv', 28, 3000)),
+      tryit(async () => {
+        const r = await H.queryWorkouts({ startDate: iso(now - 28 * 864e5), endDate: iso(now), limit: 100 }), l = {};
+        ((r && r.workouts) || []).forEach((w) => { const m = Math.round((Number(w.duration) || 0) / 60), d = ymd(Date.parse(w.startDate || w.endDate)); if (m >= 15 && !/^walking$/i.test(w.workoutType || '')) l[d] = Math.min(600, (l[d] || 0) + m); });
+        Object.entries(l).forEach(([d, v]) => put(d, 'work', v));
+      }),
+      tryit(async () => {
+        const r = await H.readSamples({ dataType: 'weight', startDate: iso(now - 30 * 864e5), endDate: iso(now), limit: 100 });
+        const w = ((r && r.samples) || []).filter((s) => Number(s.value) > 0).sort((a, b) => Date.parse(b.startDate) - Date.parse(a.startDate))[0];
+        if (w) { out.w = Math.round(Number(w.value) * 10) / 10; out.wt = Date.parse(w.startDate); }
+      }),
+    ]);
+    return { ...out, days: Object.values(by).sort((a, b) => (a.d < b.d ? -1 : 1)) };
+  }
+  /* the phone's own question for the health data; '' = allowed, else what went wrong */
+  async function allowHealth() {
     const H = healthPlugin();
     try {
       const av = await H.isAvailable();
@@ -3076,6 +3117,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const st = await H.requestAuthorization({ read: HEALTH_READ });
       if (platform() !== 'ios' && !((st && st.readAuthorized) || []).length) return 'Не е разрешен достъп до данните.';
     } catch (_) { return 'Връзката не успя. Опитайте отново.'; }
+    return '';
+  }
+  /* …then for the trainer, "in the background" too (Android) */
+  async function connectHealth() {
+    const err = await allowHealth();
+    if (err) return err;
     actSave({ on: true });
     const X = arrivePlug();
     if (X) { const st = await X.status().catch(() => null); if (st && st.available && !st.granted) await X.background().catch(() => null); }
@@ -3099,6 +3146,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (a.dataset.a === 'off') {
         await api('POST', 'activity-off', { phone: me.phone, token: me.token }).catch(() => null);
         actSave({ on: false, at: 0, last: null, checked: null, local: null, localAt: 0 });
+        if (window.StudioMenu && StudioMenu.feetOff) StudioMenu.feetOff();   // the server has deleted the menu's averages as well
         arrivePlan();
         toast('Спряно. Изпратеното е изтрито.');
         openActivity(back); return;
@@ -5720,6 +5768,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="f">Моето меню<select id="s-menu">${[['off', 'Изключено'], ['on', 'Включено'], ['first', 'Включено — начален екран']].map(([k, n]) => `<option value="${k}"${(s.menu || 'off') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="f">Име на менюто<input id="s-menuname" maxlength="24" value="${esc(s.menuName || '')}" placeholder="Моето меню"></label>
         <label class="tick"><input type="checkbox" id="s-menuweek" ${s.menuWeek === 'auto' ? 'checked' : ''}><span>Следващите седмици без одобрение<small class="muted" style="display:block">Първото меню го изпраща специалист. После, след седмичния преглед, новото стига до клиента веднага.</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-menuai" ${s.menuAi ? 'checked' : ''}><span>Съветник и снимка на храна (AI)<small class="muted" style="display:block">Gemini на Google, с отделно съгласие на клиента. До 20 въпроса и 8 снимки на ден за човек. Не изпраща име, тегло и здравни данни.</small></span></label>
         <label class="f">Кантари за менюто (XEMS кодове)<input id="s-scales" value="${esc((s.scales || []).join(', '))}" autocapitalize="none" placeholder="напр. xbody, ergoline"></label>
         <label class="f">XEMS код (цели, план и хранене от XEMS; празно — изключено)<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
         <label class="f">Код за отчета (от XEMS — 8 знака; отваря раздел „Отчет“)<input id="t-xemskey" value="${esc(s.xemsKey || '')}" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="напр. K7P2M9XQ"></label>
@@ -5906,7 +5955,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         xemsKey: $('t-xemskey').value.trim().toUpperCase(),
         links: [...body.querySelectorAll('#lk-list .lk-ed')].map((r) => ({ title: r.querySelector('[data-f=t]').value.trim(), url: socUrl(r.querySelector('[data-f=u]').value, '') })).filter((l) => l.title && l.url),
         google: { calendarId: $('g-id').value.trim() },
-        pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, menu: $('s-menu').value, menuName: $('s-menuname').value.trim(), menuWeek: $('s-menuweek').checked ? 'auto' : '', scales: $('s-scales').value.toLowerCase().split(/[\s,;]+/).filter(Boolean), activity: $('s-act').checked,
+        pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, menu: $('s-menu').value, menuName: $('s-menuname').value.trim(), menuAi: $('s-menuai').checked, menuWeek: $('s-menuweek').checked ? 'auto' : '', scales: $('s-scales').value.toLowerCase().split(/[\s,;]+/).filter(Boolean), activity: $('s-act').checked,
         calendars: edCals(),
         services: [...body.querySelectorAll('#svc-list .svc-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value,
           minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')),
@@ -6392,6 +6441,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   window.StudioApp = {
     menuAt: () => menuAt, haptic, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     signIn: () => { if (me.name && me.phone && me.termsV === termsVer() && !me.token) hello(true); else maybeOnboard(true); },
+    health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, name: healthName },
     openProfile, openMe, showTerms, activityForFood, activityKnown, healthName, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {
       const since = Date.now() - 28 * 864e5;
@@ -6894,7 +6944,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const INFO = {
     connect: ['Какво се свързва', 'Известия: напомняния за часовете Ви; свободни места, отстъпки и новини от студиото. Вторите се спират от „Моят профил“ → „Подаръци и оферти“.\n\nБиометрични данни: сън, пулс в покой, HRV, крачки, калории, тренировки и тегло. Само обобщение за последните 48 часа, само преди Ваш час, и при затворено приложение. Вижда го само студиото, за да съобрази тренировката. За оферти не се ползва. Спира се и се изтрива от „Моят профил“ → „Биометрични данни“.\n\nТелефонът пита за всяко поотделно — може да откажете което искате.'],
     connectN: ['Известия', 'Напомняния за часовете Ви; свободни места, отстъпки и новини от студиото. Вторите се спират от „Моят профил“ → „Подаръци и оферти“.'],
-    act: ['Биометрични данни', 'Крачки днес и вчера, активни калории, сънят през последните две нощи, пулсът в покой и HRV спрямо Вашата норма, тренировките за 48 часа, теглото.\n\nИзпраща се само преди Ваш час (до 3 часа преди него) — от самото приложение, и когато е затворено: не е нужно да го отваряте. Също с „Пристигнах“ 10 минути преди началото.\n\nСъветите за хранене ги ползват на телефона: калориите — по крачките Ви, теглото — от приложението за здраве. Към сървъра за съветите отиват само групи, напр. „много движение“.\n\nВижда го само студиото. „Спри и изтрий“ го маха.'],
+    act: ['Биометрични данни', 'Крачки днес и вчера, активни калории, сънят през последните две нощи, пулсът в покой и HRV спрямо Вашата норма, тренировките за 48 часа, теглото.\n\nИзпраща се само преди Ваш час (до 3 часа преди него) — от самото приложение, и когато е затворено: не е нужно да го отваряте. Също с „Пристигнах“ 10 минути преди началото.\n\nСъветите за хранене ги ползват на телефона: калориите — по крачките Ви, теглото — от приложението за здраве. Към сървъра за съветите отиват само групи, напр. „много движение“.\n\nЗа менюто се ползват само ако ги включите там — „Движение и сън“.\n\nВижда го само студиото. „Спри и изтрий“ го маха.'],
     intol: ['Непоносимост или алергия', 'Храни, които тялото Ви не понася добре или на които сте алергични. Махаме ги от съветите.\nПри алергия с тежка реакция — винаги по указанията на лекаря.'],
     goals: ['Цели', 'Първата е основната — по нея се смятат калориите.\nНякои цели искат обратното: мускулната маса — повече храна, отслабването — по-малко. Затова не вървят заедно.'],
     phone: ['Къде са данните', 'Профилът е на телефона Ви. За съветите към сървъра отиват само категории — цели, възраст, режим, непоносимости. Без име и телефон.\nКъм Nutriin — само ако го изберете Вие.'],

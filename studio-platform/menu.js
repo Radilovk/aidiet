@@ -10,6 +10,8 @@ import { buildNutritionPlan } from '../nutrition-engine/index.js';
 import { recomputeMealFromDescription } from '../nutrition-engine/plan-shape.js';
 import { FOODS, foodByCatalogName } from '../nutrition-engine/knowledge.js';
 import { exclusionsFromText } from '../profile-code.js';
+import { readPhone, readDaily, forgetPhone } from './menu-phone.js';
+import { menuAi, aiOf } from './menu-ai.js';
 import { WEEK_DUE, normalizeWeek, trainingOf, weighIn, weekBefore, reviewWeek } from './menu-week.js';
 import { calculateBMR, calculateActivityTDEE, calculateSafeDeficit } from '../energy.js';
 import { interactionsFor } from '../drug-interactions.js';
@@ -163,7 +165,10 @@ export function menuUserData(a, opts = {}, now = Date.now()) {
   if (a.meds) { d.medications = a.meds; d.medicationsDetails = a.meds; }
   if (a.loves) d.dietLove = a.loves;
   if (opts.mods && opts.mods.length) d.planModifications = opts.mods;   // what the last week asked for (menu-week.js)
-  if (opts.train) d._enrichment = { essence: { metrics: { training: { perWeek: opts.train.days.length, usual: opts.train.days, regularity: 1, slot: opts.train.slot, kcal: opts.train.kcal } } } };   // the booked hours
+  if (opts.ph && opts.ph.sleep) d.sleepHours = String(opts.ph.sleep);
+  const moves = opts.ph && opts.ph.steps ? { activity: { steps: opts.ph.steps } } : null;   // the phone's steps instead of „Предимно седя“ (energy.js)
+  if (moves) d._enrichment = moves;
+  if (opts.train) d._enrichment = { ...moves, essence: { metrics: { training: { perWeek: opts.train.days.length, usual: opts.train.days, regularity: 1, slot: opts.train.slot, kcal: opts.train.kcal } } } };   // the booked hours
   return d;
 }
 
@@ -320,12 +325,14 @@ async function clientWeek(env, studio, client, b, now) {
   if (r.intake_at > r.menu_at) return reply({ error: 'changed' }, 409);
   if (now - wk.at < WEEK_DUE) return reply({ error: 'early' }, 409);
   const weeks = await weeksOf(env, sid, phone), old = J(r.scale, []), got = await scaleOf(studio, client), scale = got.length ? got : old;
-  const prev = weekBefore({ scale: old, intake_at: r.intake_at }, a, o, weeks), last = weighIn(scale, prev, now), { count, train } = await trainingOf(env, studio, phone, a.sport, (last && last.w) || o.w || a.w, now);
+  const prev = weekBefore({ scale: old, intake_at: r.intake_at }, a, o, weeks), last = weighIn(scale, prev, now), ph = b.look ? null : readPhone(b.health, now), daily = readDaily(b.daily, now);
+  const trained = [...new Set([...(ph ? ph.trained : []), ...daily.trained])], { count, train } = await trainingOf(env, studio, phone, a.sport, (last && last.w) || o.w || a.w, now, trained);
   if (b.look) return reply({ ok: true, n: wk.n, was: prev.w, count, ...(last ? { w: last.w, t: last.t } : {}) });
   const x = normalizeWeek(b.a);
+  x.energy ||= daily.energy;   // said day by day: not asked again
   if (!x.hunger || !x.energy || !x.hard || (!x.adh && x.eaten.days < 4)) return reply({ error: 'answers' }, 400);
-  const { opts, keep, record } = reviewWeek({ a, o, r: { scale, intake_at: r.intake_at }, prev, menu, n: wk.n, x, weeks, swaps: b.swaps, count, now });
-  opts.train = train;
+  const { opts, keep, record } = reviewWeek({ a, o, r: { scale, intake_at: r.intake_at }, prev, menu, n: wk.n, x, weeks, swaps: b.swaps, count, ph, daily, now });
+  Object.assign(opts, { train, trained });
   let draft = null, set = opts;
   for (const more of [{}, { shift: Math.max(opts.shift, keep) }, { shift: Math.max(opts.shift, keep), mods: [] }]) {   // it may not fit in less: then the calories stay
     set = { ...opts, ...more };
@@ -335,7 +342,7 @@ async function clientWeek(env, studio, client, b, now) {
   }
   if (!draft) return reply({ error: 'engine' }, 422);
   const rec = record(draft.kcal), auto = studio.settings.menuWeek === 'auto';
-  const cols = { scale: JSON.stringify(scale), opts: JSON.stringify(set), draft: JSON.stringify(draft), draft_at: now, ...(auto ? { menu: JSON.stringify(sentMenu(draft, { ...r, scale: JSON.stringify(scale) }, set, [...weeks, rec], '', now)), menu_at: now, seen_at: 0 } : {}) };
+  const cols = { ...(ph ? { intake: JSON.stringify({ ...a, ph }) } : {}), scale: JSON.stringify(scale), opts: JSON.stringify(set), draft: JSON.stringify(draft), draft_at: now, ...(auto ? { menu: JSON.stringify(sentMenu(draft, { ...r, scale: JSON.stringify(scale) }, set, [...weeks, rec], '', now)), menu_at: now, seen_at: 0 } : {}) };
   const done = await env.STUDIO_DB.prepare(`UPDATE menus SET ${Object.keys(cols).map((k) => k + ' = ?').join(', ')} WHERE studio_id = ? AND phone = ? AND draft_at = ? AND menu_at = ? AND intake_at = ?`).bind(...Object.values(cols), sid, phone, r.draft_at, r.menu_at, r.intake_at).run();
   if (!done.meta.changes) return reply({ error: 'stale' }, 409);
   await env.STUDIO_DB.prepare('INSERT OR REPLACE INTO menu_weeks (studio_id, phone, n, at, data) VALUES (?, ?, ?, ?, ?)').bind(sid, phone, wk.n, now, JSON.stringify(rec)).run();
@@ -343,8 +350,22 @@ async function clientWeek(env, studio, client, b, now) {
 }
 
 /** the client: POST menu { v } — what there is for me; POST menu/intake { a, consent, trainer }; POST menu/week */
-export async function clientMenu(env, studio, phone, sub, b, client = { phone }) {
+export async function clientMenu(env, studio, phone, sub, b, client = { phone }, hook = null) {
   const now = Date.now();
+  if (sub === 'menu/phone') {   // „Движение и сън“: on (the days of the last 4 weeks → their averages) or off
+    if (b.off) { await forgetPhone(env, studio.id, phone); return reply({ ok: true }); }
+    const ph = readPhone(b.health, now), r = await load(env, studio.id, phone), a = r && J(r.intake, null);
+    if (!a) return reply({ error: 'none' }, 409);
+    if (!ph) return reply({ ok: true, ph: null });
+    /* no menu sent yet and nothing changed by hand: the first one is made with it */
+    const again = !r.menu_at && !J(r.opts, {}).hand;
+    await env.STUDIO_DB.prepare(`UPDATE menus SET intake = ?${again ? ', draft_at = 0' : ''} WHERE studio_id = ? AND phone = ? AND intake_at = ?`).bind(JSON.stringify({ ...a, ph }), studio.id, phone, r.intake_at).run();
+    return reply({ ok: true, ph });
+  }
+  if (['menu/ai', 'menu/ask', 'menu/photo'].includes(sub)) {
+    const r = await load(env, studio.id, phone), a = r && J(r.intake, null), menu = a && !stopsOf(a).length && r.menu_at ? J(r.menu, null) : null, ok = menu ? cleanFor(a, J(r.opts, {})) : () => false;
+    return menuAi(env, studio, client, sub, b, { a, menu, clean: (m) => ok({ n: m.n + '\n' + m.d.join('\n') }) }, hook, now);
+  }
   if (sub === 'menu/week') return clientWeek(env, studio, client, b, now);
   if (sub === 'menu/intake') {
     if (b.consent !== true) return reply({ error: 'consent' }, 403);
@@ -352,7 +373,8 @@ export async function clientMenu(env, studio, phone, sub, b, client = { phone })
     if (error) return reply({ error }, 400);
     if (b.trainer) { const t = await trainerOf(env, studio.id, String(b.trainer)); if (!t || !t.active) return reply({ error: 'trainer' }, 400); }
     /* something new that is not eaten, or a reason to see a doctor: the menu the client has is no longer theirs */
-    const old = await load(env, studio.id, phone), was = old ? J(old.intake, null) : null;
+    const old = await load(env, studio.id, phone), was = old ? J(old.intake, null) : null, ph = readPhone(b.health, now);
+    if (ph) a.ph = ph;
     const off = Boolean(old && old.menu_at && (!was || stopsOf(a).length || a.intol.some((k) => !was.intol.includes(k)) || (a.cond.includes('celiac') && !was.cond.includes('celiac'))
       || PICK.diet.indexOf(a.diet) > PICK.diet.indexOf(was.diet) || split(a.avoid).some((x) => !split(was.avoid).includes(x))));
     await env.STUDIO_DB.batch([env.STUDIO_DB.prepare(`INSERT INTO menus (studio_id, phone, intake, intake_at, consent_at) VALUES (?, ?, ?, ?, ?)
@@ -368,8 +390,9 @@ export async function clientMenu(env, studio, phone, sub, b, client = { phone })
   const a = J(r.intake, null);
   if (a && stopsOf(a).length) r.menu_at = 0;   // no menu beside „see a doctor“
   if (r.menu_at && !r.seen_at && b.open !== false) await env.STUDIO_DB.prepare('UPDATE menus SET seen_at = ? WHERE studio_id = ? AND phone = ?').bind(now, studio.id, phone).run();
+  const ai = studio.settings.menuAi && r.menu_at ? { ai: (await aiOf(env, studio.id, phone)).at } : {};
   const same = r.menu_at && Number(b.v) === r.menu_at;
-  return reply({ at: r.intake_at, a, stop: a ? stopsOf(a) : [], ...list, ...(r.trainer ? { trainer: r.trainer } : {}), menuAt: r.menu_at || 0, ...(r.menu_at && (J(r.opts, {}).week || 1) > weekIn(J(r.menu, null), r.menu_at).n ? { next: true } : {}), ...(r.menu_at ? (same ? { same: true } : { menu: J(r.menu, null) }) : {}) });
+  return reply({ at: r.intake_at, a, stop: a ? stopsOf(a) : [], ...list, ...ai, ...(r.trainer ? { trainer: r.trainer } : {}), menuAt: r.menu_at || 0, ...(r.menu_at && (J(r.opts, {}).week || 1) > weekIn(J(r.menu, null), r.menu_at).n ? { next: true } : {}), ...(r.menu_at ? (same ? { same: true } : { menu: J(r.menu, null) }) : {}) });
 }
 
 const detail = (r, c) => {
@@ -377,7 +400,7 @@ const detail = (r, c) => {
   return { phone: r.phone, name: c ? c.name : '', a, at: r.intake_at, stop: a ? stopsOf(a) : [], scale: J(r.scale, []), opts: J(r.opts, {}),
     draft: J(r.draft, null), draftAt: r.draft_at || 0, menuAt: r.menu_at || 0, seenAt: r.seen_at || 0, cautions: a ? interactionsFor({ medications: a.meds }).cautions : [],
     note: r.menu_at && (J(r.opts, {}).week || 1) === weekIn(J(r.menu, null), r.menu_at).n ? (J(r.menu, null) || {}).note || '' : '',   // another week: its own note
-    weeks: r.weeks || [], week: weekIn(J(r.menu, null), r.menu_at),
+    weeks: r.weeks || [], bad: r.bad || [], week: weekIn(J(r.menu, null), r.menu_at),
     trainer: r.trainer || '', by: r.by_name || '', byAt: r.by_at || 0 };
 };
 
@@ -398,6 +421,7 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
   const r = await load(env, sid, phone);
   if (!r || (trainer && r.trainer !== trainer.id)) return reply({ error: 'not_found' }, 404);   // another group: as if there is no such client
   r.weeks = await weeksOf(env, sid, phone);
+  r.bad = (await aiOf(env, sid, phone)).bad;
   const open = sub === 'menu' && method === 'GET';
   if (!open && method !== 'POST') return reply({ error: 'not_found' }, 404);
   if (sub === 'menu-trainer') {
@@ -435,7 +459,7 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     if (b.scale || fresh) { const got = await scaleOf(studio, client); if (got.length) scale = got; }   // the scale does not answer: what is known stays
     const last = scale[scale.length - 1];
     const now1 = last && now - last.t < 120 * 864e5 ? last.w : 0;   // the scale before the client's own number
-    const kept = Object.fromEntries(['shift', 'base', 'mods', 'pref', 'prev', 'week'].filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));   // what the weeks have taught it
+    const kept = Object.fromEntries(['shift', 'base', 'mods', 'pref', 'prev', 'week', 'trained'].filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));   // what the weeks have taught it
     /** @type {Record<string, any>} */
     const opts = {
       ...kept, w: 'w' in b ? numIn(b.w, 35, 250, 1) : b.scale || fresh ? now1 : o.w || 0,
@@ -445,7 +469,8 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
       exclude: 'exclude' in b ? text(b.exclude, 200) : o.exclude || '',
       seed: b.other ? (o.seed || 1) + 1 : o.seed || 1,
     };
-    opts.train = (await trainingOf(env, studio, phone, a.sport, opts.w || a.w, now)).train;
+    if (a.ph && now - a.ph.at < 30 * 864e5) opts.ph = a.ph;
+    opts.train = (await trainingOf(env, studio, phone, a.sport, opts.w || a.w, now, [...new Set([...((opts.ph || {}).trained || []), ...(o.trained || [])])])).train;
     let draft;
     try { draft = makeMenu(a, opts, now); } catch (e) { console.error('[studio] menu:', e.message); }
     if (!draft || !draft.days.length || draft.days.some((d) => !d.length)) return open ? reply({ ...detail({ ...r, draft: '', scale: JSON.stringify(scale) }, client), error: 'engine' }) : reply({ error: 'engine' }, 422);
@@ -494,5 +519,5 @@ export async function menuAtOf(env, sid, phone) {
 }
 
 export async function forgetMenu(env, sid, phone) {
-  await env.STUDIO_DB.batch(['menus', 'menu_group', 'menu_weeks'].map((t) => env.STUDIO_DB.prepare(`DELETE FROM ${t} WHERE studio_id = ? AND phone = ?`).bind(sid, phone)));
+  await env.STUDIO_DB.batch(['menus', 'menu_group', 'menu_weeks', 'menu_ai'].map((t) => env.STUDIO_DB.prepare(`DELETE FROM ${t} WHERE studio_id = ? AND phone = ?`).bind(sid, phone)));
 }

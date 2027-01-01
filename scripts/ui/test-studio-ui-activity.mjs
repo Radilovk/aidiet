@@ -157,6 +157,11 @@ await step('the one button: connected; the sheet in the profile says what, when,
   for (const w of ['Крачки', 'сънят', 'пулсът в покой', 'преди Ваш час', '10 минути', 'Спри']) if (!it.includes(w)) throw new Error('the (i) lacks: ' + w);
   await page.click('.imodal [data-ix]');
   eq(await page.evaluate(() => window.__hc.asked), 1, 'the permission asked');
+  {   // „Движение и сън“ of the menu: the days of the last weeks, from the same plugin; nothing is sent by the reading itself
+    const before = posts, w = await page.evaluate(async () => { const n = window.__hc.reads, r = await StudioApp.health.weeks(); window.__hc.reads = n; return r; });
+    eq(posts, before, 'reading sends nothing'); eq(w.w, 72.4, 'the weight');
+    eq(w.days.filter((x) => x.steps === 8000).length >= 6, true, 'steps by day'); eq(w.days.some((x) => x.sleep === 6.5), true, 'sleep without the awake part'); eq(w.days.filter((x) => x.rhr === 55).length >= 9, true, 'pulse by day'); eq(w.days.filter((x) => x.work === 30).length, 1, 'the workout');
+  }
   await waitFor(() => posts === 1 && row(), 'the first send');
   const r = row();
   const d = r.data;

@@ -18827,8 +18827,11 @@ export default {
         // "Хранене за целите" (studio-platform/nutrition.js): client text in Bulgarian → the strongest Gemini Flash; JSON; the
         // daily budget. 'write' thinks (the foods, the day by the scale); 'proof' — a Bulgarian editor's pass over the same JSON.
         // The answer is cached for 30 days per kind of person, so the two calls are rare.
-        ai: async (prompt, kind) => {
+        ai: async (prompt, kind, pic) => {
           if (!(await budgetOk(env, 'free'))) throw new Error('budget');
+          // „Моето меню“ (studio-platform/menu-ai.js): a question about the menu, a photo of a meal — Gemini only, with the client's consent
+          if (kind === 'chat') return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 900, true, 'low');
+          if (kind === 'plate') return callGeminiVision(env, prompt, pic.data, pic.mime, STUDIO_NUTRI_MODEL, 1200, 'low');
           // 'text': the admin's text helper — plain Bulgarian prose, not JSON
           if (kind === 'text') return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 4000, false, 'low', 0.5);
           if (kind === 'page') return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 6000, true, 'low', 0.5);   // the whole service page, JSON

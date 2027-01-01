@@ -31,13 +31,14 @@ const env = { STUDIO_DB: { prepare: (s) => stmt(s), batch: async (l) => { for (c
   page_content: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, v), delete: async (k) => kv.delete(k) }, STUDIO_MASTER_KEY: 'm'.repeat(20), STUDIO_SECRET_KEY: 's'.repeat(44) };
 const now = Date.now(), body = [{ t: now - 42 * 864e5, w: 74.1, fat: 33 }, { t: now - 864e5, w: 71.3, fat: 31.2 }];
 globalThis.fetch = async (u) => (String(u).endsWith('/v1/card/find') ? Response.json({ ok: true, url: 'https://license.biocode-bg.com/c/abc' }) : /\/v1\/history\//.test(u) ? Response.json({ ok: true, body, sessions: [] }) : new Response('{}', { status: 404 }));
-const raw = (method, path, b, headers = {}) => handleStudioApi(new Request('https://w/api/s/' + path, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: method === 'GET' ? undefined : b }), env, { waitUntil: (p) => p });
+const raw = (method, path, b, headers = {}) => handleStudioApi(new Request('https://w/api/s/' + path, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: method === 'GET' ? undefined : b }), env, { waitUntil: (p) => p }, { ai: async (prompt, kind) => { await new Promise((ok) => setTimeout(ok, 350)); return kind === 'plate'
+  ? '{"food":true,"n":"паста със сирене и гъби","d":[{"n":"паста","g":220},{"n":"сирене","g":60},{"n":"гъби","g":50}],"k":700,"p":28,"c":80,"f":24,"sure":"mid"}' : '{"t":"Вземете печено пиле 150 г с ориз 180 г. Калориите остават почти същите.","m":1}'; } });
 const call = async (method, path, b, h) => (await raw(method, path, JSON.stringify(b), h)).json();
 await call('POST', 'master/studio', { id: 'food', name: 'Център за хранене', pin: '12345' }, { 'X-Master-Key': 'm'.repeat(20) });
 const A = { Authorization: 'Bearer ' + (await call('POST', 'admin/login', { studio: 'food', pin: '12345' })).token };
 const h = [['08:00', '20:00']];
 const MODE = process.env.MENU_MODE || 'first';
-await call('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Център за хранене', color: '#2E8B57' }, address: 'ул. Примерна 1', slot: { minutes: 30 }, pinLogin: true, xems: 'xbody', menu: MODE, menuName: 'Menu Lab',
+await call('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Център за хранене', color: '#2E8B57' }, address: 'ул. Примерна 1', slot: { minutes: 30 }, pinLogin: true, xems: 'xbody', menu: MODE, menuAi: true, menuName: 'Menu Lab',
   hours: { mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h } } }, A);
 
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined });
@@ -178,6 +179,28 @@ await page.waitForSelector('.mn-okb'); await shot('W5-done', false); await page.
 await ad.click('[data-ma=list]'); await ad.waitForSelector('text=Нова седмица'); await snap(ad, 'W7-adm-list'); await ad.click('[data-mc]'); await ad.waitForSelector('.mn-wk'); await snap(ad, 'W8-adm'); await ad.click('.mn-wk'); await ad.waitForSelector('.mn-why'); await snap(ad, 'W9-adm-weeks'); await sheetOk(ad, 'weeks'); await ad.click('.sheet [data-close], .sheet .x');
 await ad.click('[data-ma=send]'); await ad.waitForSelector('.mn-ok');
 await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=·'); await page.click('#menu-entry'); } await page.waitForSelector('.mn-rev'); await page.waitForSelector('text=Седмица 2'); assert.equal(await page.locator('.mn-strip .tr').count(), 3); await shot('W10-new', false);
+// the phone's numbers: an own switch; what is shown is the average
+await page.evaluate(() => { window.feet = () => ({ days: Array.from({ length: 28 }, (_, i) => ({ d: new Date(Date.now() - (i + 1) * 864e5).toISOString().slice(0, 10), steps: 8200, sleep: 7.2, rhr: 58 })), w: 70.1, wt: Date.now() - 36e5 });
+  Object.assign(StudioApp.health, { offered: () => true, allow: async () => '', weeks: async () => window.feet(), name: () => 'Apple Health' }); StudioMenu.draw(); });
+await page.click('[data-mn=feet]'); await page.waitForSelector('[data-ft=on]'); await shot('F1-ask', false); await noSideScroll('feet'); await page.click('[data-ft=on]');
+await page.waitForSelector('.mn-feet >> text=8'); assert.match((await page.textContent('.mn-feet')).replace(/\s/g, ' '), /8 200.*7,2 ч.*58/); await page.locator('.mn-feet').scrollIntoViewIfNeeded(); await shot('F2-on', false);
+// the day's questions: in the morning the sleep, in the evening three, one at a time
+const clock = (hm) => page.evaluate((t) => { const z = window.zp || (window.zp = StudioApp.zonedParts); StudioApp.zonedParts = (ms, tz) => ({ ...z(ms, tz), ...(Math.abs(ms - Date.now()) < 5000 ? { hm: t } : {}) }); StudioMenu.draw(); window.scrollTo(0, 0); }, hm);
+await clock('08:10'); await page.waitForSelector('.mn-daily >> text=Как спахте?'); await shot('D1-morning', false); await page.click('.mn-daily >> text=Зле'); assert.equal(await page.locator('.mn-daily').count(), 0); await page.waitForSelector('text=След лош сън');
+await clock('19:30'); await page.waitForSelector('.mn-daily'); await shot('D2-evening', false); assert.match(await page.textContent('.mn-daily'), /Тренирахте/); await page.click('.mn-daily button:text-is("Не")'); await page.click('.mn-daily button:text-is("Добра")'); await page.click('.mn-daily button:text-is("Да")'); assert.equal(await page.locator('.mn-daily').count(), 0);
+// the adviser: the consent first, then a question, an answer with its dish, a health question answered by us, a report
+await page.click('[data-mn=chat]'); await page.waitForSelector('.mn-goes'); await shot('A1-consent', false); await sheetOk(page, 'consent'); await page.click('.sheet [data-ok]'); await page.waitForSelector('.mn-try'); await shot('A2-empty', false);
+await page.click('.mn-try button'); await page.waitForSelector('.mn-chat .wait'); await page.waitForSelector('.mn-chat .ai [data-go]');
+await page.fill('#mn-in', 'Имам диабет, може ли банан?'); await page.keyboard.press('Enter'); await page.waitForSelector('text=попитайте лекаря си'); await shot('A3-chat', false); await sheetOk(page, 'chat'); await noSideScroll('chat');
+await page.click('[data-bad]'); await page.waitForSelector('text=Докладвано'); await page.click('.mn-chat [data-go]'); await page.waitForSelector('.mn-dish'); await page.click('.sheet [aria-label="Затвори"]');
+// the photo: read, a warning for what is not eaten, written in place of a meal, and back
+const pic1 = { name: 'a.png', mimeType: 'image/png', buffer: Buffer.from(await page.evaluate(() => { const c = document.createElement('canvas'); c.width = c.height = 1600; const g = c.getContext('2d'); g.fillStyle = '#8a6'; g.fillRect(0, 0, 1600, 1600); g.fillStyle = '#fc6'; g.beginPath(); g.arc(800, 800, 500, 0, 7); g.fill(); return c.toDataURL().split(',')[1]; }), 'base64') };
+await page.click('[data-mn=photo]'); await page.waitForSelector('.mn-cam'); await shot('P1-pick', false); await page.setInputFiles('#mn-pic', pic1); await page.waitForSelector('.mn-look'); await shot('P2-look', false);
+await page.waitForSelector('.sheet [data-save]'); assert.match(await page.textContent('.sheet .mn-note.warn'), /гъби/); await shot('P3-plate', false); await sheetOk(page, 'plate'); await noSideScroll('plate');
+await page.click('.sheet [data-at="1"]'); await page.click('.sheet [data-save]'); await page.waitForSelector('.mn-list >> text=Паста със сирене и гъби'); await page.evaluate(() => window.scrollTo(0, 0)); await shot('P4-day', false);
+await page.click('[data-eat="1"]'); assert.equal(await page.locator('.mn-list >> text=Паста със сирене и гъби').count(), 0);
+await ad.click('[data-ma=list]'); await ad.click('[data-mc]'); await ad.waitForSelector('text=докладван отговор'); await snap(ad, 'A4-adm');
+await page.click('[data-mn=feet]'); await page.click('[data-ft=off]'); await page.waitForSelector('.mn-feet', { state: 'detached' });
 // pregnancy: no menu beside „see a doctor“, on both sides
 await ask(async (k) => { if (k === 4) await chip('Бременност или кърмене'); });
 await page.waitForSelector('text=храненето се определя с лекар'); assert.equal(await page.locator('.mn-meal').count(), 0); await shot('U2-stop', false);
