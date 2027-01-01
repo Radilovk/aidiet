@@ -28,7 +28,7 @@ const stmt = (sql, args = []) => ({ bind: (...a) => stmt(sql, a), first: async (
   all: async () => ({ results: db.prepare(sql).all(...args) }), run: async () => ({ meta: { changes: db.prepare(sql).run(...args).changes } }) });
 const kv = new Map();
 const env = { STUDIO_DB: { prepare: (s) => stmt(s), batch: async (l) => { for (const s of l) await s.run(); } },
-  page_content: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, v), delete: async (k) => kv.delete(k) }, STUDIO_MASTER_KEY: 'm'.repeat(20) };
+  page_content: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, v), delete: async (k) => kv.delete(k) }, STUDIO_MASTER_KEY: 'm'.repeat(20), STUDIO_SECRET_KEY: 's'.repeat(44) };
 const now = Date.now(), body = [{ t: now - 42 * 864e5, w: 74.1, fat: 33 }, { t: now - 864e5, w: 71.3, fat: 31.2 }];
 globalThis.fetch = async (u) => (String(u).endsWith('/v1/card/find') ? Response.json({ ok: true, url: 'https://license.biocode-bg.com/c/abc' }) : /\/v1\/history\//.test(u) ? Response.json({ ok: true, body, sessions: [] }) : new Response('{}', { status: 404 }));
 const raw = (method, path, b, headers = {}) => handleStudioApi(new Request('https://w/api/s/' + path, { method, headers: { 'Content-Type': 'application/json', ...headers }, body: method === 'GET' ? undefined : b }), env, { waitUntil: (p) => p });
@@ -127,6 +127,31 @@ await fold(); await ad.click('[data-ma=other]'); await ad.waitForTimeout(600); a
 const n1 = hits.filter((x) => x === 'menu').length;
 await page.reload(); await page.waitForFunction((t) => JSON.parse(localStorage.getItem('studio:food:menu:state')).menuAt > t, k1);
 await page.waitForTimeout(400); assert.equal(hits.filter((x) => x === 'menu').length, n1 + 1);
+// the trainers: Настройки → Треньори → a code, shown once → the client in the group → the trainer's own screen
+await ad.click('.adm [data-tab=settings]'); await ad.click('#s-coach summary'); await ad.click('#a-coach [data-t=""]');
+await ad.fill('#mt-n', 'Иван Петров'); await ad.fill('#mt-p', 'XBody Младост'); await ad.click('[data-k=save]'); await ad.waitForSelector('.mn-code');
+const code = (await ad.textContent('.mn-code')).replace(/\D/g, ''); assert.equal(code.length, 6); await ad.waitForTimeout(300); await ad.screenshot({ path: join(OUT, `menu-T1-code-${TAG}.png`) });
+await ad.keyboard.press('Escape'); if (await ad.isVisible('.mn-code')) await ad.click('.sheet [data-close], .sheet .x');
+await ad.click('.adm [data-tab=clients]'); await ad.click('[data-clseg=menus]'); await ad.waitForSelector('#ma-f'); await ad.click('[data-mc]'); await ad.waitForSelector('[data-fold=set]'); await fold();
+await ad.selectOption('#ma-t', { index: 1 }); await ad.waitForSelector('.mn-who >> text=Иван Петров'); await ashot('T2-owner');
+const tctx = await newCtx(); tctx.setDefaultTimeout(8000); await tctx.route('https://**/*', serve);
+const tr = await tctx.newPage(); tr.on('pageerror', (e) => errors.push('trainer: ' + e.message));
+await tr.goto(PAGE + '?s=food&trainer'); await tr.waitForSelector('.pin input'); assert.equal(await tr.locator('.pin input').count(), 6); await tr.screenshot({ path: join(OUT, `menu-T3-login-${TAG}.png`) });
+await tr.keyboard.type(code); await tr.waitForSelector('[data-mc]'); assert.equal(await tr.isVisible('.adm .tabs'), false); await tr.screenshot({ path: join(OUT, `menu-T4-list-${TAG}.png`) });
+await tr.click('[data-mc]'); await tr.waitForSelector('[data-ma=send]'); assert.equal(await tr.textContent('[data-ma=send]'), 'Изпрати за одобрение');
+const all = await tr.textContent('#a-body'); assert.ok(!/еналаприл|кръвно/.test(all)); await tr.click('[data-fold=ans] summary'); await tr.screenshot({ path: join(OUT, `menu-T5-answers-${TAG}.png`), fullPage: true });
+await tr.click('[data-fold=ans] summary'); await tr.click('[data-mm="1"]'); await tr.waitForSelector('.mn-por'); const kc = await tr.textContent('.sheet .mn-k');
+await tr.click('.sheet [aria-label="Повече"]'); await tr.waitForSelector('.mn-por >> text=110%'); assert.notEqual(await tr.textContent('.sheet .mn-k'), kc); await tr.waitForTimeout(300); await tr.screenshot({ path: join(OUT, `menu-T6-edit-${TAG}.png`) });
+await tr.click('[data-find]'); await tr.waitForSelector('#ma-q'); await tr.waitForTimeout(300); await tr.screenshot({ path: join(OUT, `menu-T7-find-${TAG}.png`) });
+const pick = await tr.textContent('#ma-r [data-n] >> nth=0 >> b'); await tr.fill('#ma-q', pick.slice(0, 8)); await tr.click('#ma-r [data-n] >> nth=0'); await tr.waitForSelector(`[data-mm="1"] >> text=${pick}`);
+await tr.fill('#ma-n', 'Браво!'); await tr.click('[data-ma=send]'); await tr.waitForSelector('.mn-s >> text=Чака одобрение');
+assert.equal(await tr.evaluate(() => document.getElementById('adm').scrollWidth <= innerWidth), true, 'trainer: side scroll');
+// the owner still looks at the old one: no silent overwrite; then approves
+await ad.click('[data-ma=send]'); await ad.waitForSelector('text=Менюто вече е променено'); assert.equal(await ad.inputValue('#ma-n'), 'Браво!');
+await ad.click('[data-ma=list]'); await ad.waitForSelector('text=За одобрение'); await ashot('T8-list'); await ad.click('[data-mc]'); await ad.click('[data-ma=send]'); await ad.waitForSelector('.mn-s >> text=Изпратено ·');
+await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=kcal'); await page.click('#menu-entry'); } await page.waitForSelector('text=Браво!');
+await page.evaluate(() => StudioMenu.refresh()); await page.click('.mn-h [data-mn=ask]'); await page.waitForSelector('.sheet [data-f=coach]'); assert.match(await page.textContent('.sheet [data-f=coach] option:checked'), /Иван Петров/); await shot('T9-ask', false);
+await tr.reload(); await tr.waitForSelector('[data-mc]');   // stays signed in
 assert.deepEqual(errors, []);
 console.log('✓ Моето меню на екрана', TAG, MODE, '→', OUT);
 await browser.close(); server.close();

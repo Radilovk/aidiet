@@ -303,3 +303,24 @@ CREATE TABLE IF NOT EXISTS menus (
   seen_at INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (studio_id, phone)
 );
+
+-- the trainers of „Моето меню“ (trainers.js): each sees only the menus of the own group
+CREATE TABLE IF NOT EXISTS trainers (
+  studio_id TEXT NOT NULL,
+  id TEXT NOT NULL,
+  name TEXT NOT NULL,
+  place TEXT NOT NULL DEFAULT '',      -- the studio the trainer works in (a label)
+  code_hash TEXT NOT NULL,             -- HMAC of the 6-digit code
+  active INTEGER NOT NULL DEFAULT 1,
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (studio_id, id)
+);
+CREATE TABLE IF NOT EXISTS menu_group (
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  trainer TEXT NOT NULL DEFAULT '',    -- trainers.id ('' = none)
+  ask_at INTEGER NOT NULL DEFAULT 0,   -- the trainer asked the owner to approve (a client with a health answer)
+  by_name TEXT NOT NULL DEFAULT '',    -- who changed the menu last ('' = the owner)
+  by_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (studio_id, phone)
+);

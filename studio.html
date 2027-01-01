@@ -3515,7 +3515,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
 
   /* ── first open: the data once, as in XBody. Shown while there is no booking history on this phone and no data yet. ── */
   function maybeOnboard(asked) {   // asked: the client opened it (Профил → „Създай профил“, a card) — shown even for a guest
-    const adminDoor = !APP && (location.pathname.replace(/\/+$/, '') === '/admin' || new URLSearchParams(location.search).has('admin'));
+    const adminDoor = !APP && (location.pathname.replace(/\/+$/, '') === '/admin' || /[?&](admin|trainer)(=|&|$)/.test(location.search));
     if (document.getElementById('svlp') && !asked) { $('onb').classList.add('hidden'); return; }   // a service's page (its QR) first: the sign-up comes with „Запази час“
     if (!cfg || adminDoor || adm || me.token || (me.name && me.phone && me.termsV === termsVer()) || (cfg.guestBrowse && !asked)) { $('onb').classList.add('hidden'); return; }
     $('onb-skip').parentNode.classList.toggle('hidden', !cfg.guestBrowse);   // opened by the client: they may go back to browsing
@@ -4120,15 +4120,17 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const admMark = () => { try { (adm.staff ? sessionStorage : localStorage).setItem(AOK(), adm.tab); } catch (_) {} };
   const aapi = (method, path, body) => api(method, path, body, { Authorization: `Bearer ${adm.token}` });
 
-  function openAdmin(staff) {
+  /* who: '' the studio (5 digits) | 'staff' (4) | 'trainer' — „Моето меню“, own group only (6) */
+  function openAdmin(who) {
     const ss = admSess();
     if (ss) { startAdmin(ss.token, ss.role); return; }
-    const n = staff ? 4 : 5;
-    const el = sheet(`<h3>${staff ? 'Вход за персонал' : 'Вход за студиото'}</h3><p class="small muted">${staff ? '4-цифреният код на персонала.' : '5-цифреният код на студиото.'}</p>
+    const staff = who === 'staff', coach = who === 'trainer', n = staff ? 4 : coach ? 6 : 5;
+    const el = sheet(`<h3>${staff ? 'Вход за персонал' : coach ? 'Вход за треньори' : 'Вход за студиото'}</h3><p class="small muted">${staff ? '4-цифреният код на персонала.' : coach ? '6-цифреният Ви код.' : '5-цифреният код на студиото.'}</p>
       <div class="pin">${[...Array(n).keys()].map((i) => `<input inputmode="numeric" maxlength="1" data-i="${i}" aria-label="цифра ${i + 1}">`).join('')}</div>
       <p class="err" id="p-err"></p><button class="btn sec" data-close>Затвори</button>
-      <button type="button" class="btn quiet" id="p-who">${staff ? 'Вход за студиото' : 'Вход за персонал'}</button>`);
-    $('p-who').onclick = () => openAdmin(!staff);
+      <button type="button" class="btn quiet" id="p-who">${staff || coach ? 'Вход за студиото' : 'Вход за персонал'}</button>${!coach && cfg && cfg.menu && cfg.menu !== 'off' ? '<button type="button" class="btn quiet" id="p-coach">Вход за треньори</button>' : ''}`);
+    $('p-who').onclick = () => openAdmin(staff || coach ? '' : 'staff');
+    if ($('p-coach')) $('p-coach').onclick = () => openAdmin('trainer');
     const boxes = [...el.querySelectorAll('.pin input')];
     boxes[0].focus();
     const tryIt = async () => {
@@ -4157,9 +4159,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
 
   async function startAdmin(token, role) {
-    const staff = role === 'staff';
+    const coach = role === 'trainer', staff = role === 'staff' || coach;   // a trainer: no tabs, only the menus
     const was = admWasOpen();
-    adm = { token, staff, tab: !staff && /^(today|pos|clients|cards|promos|codes|growth|usage|settings)$/.test(was) ? was : 'today', day: todayYmd(), bookings: [], clients: null, state: null };
+    adm = { token, staff: role === 'staff', coach, tab: coach ? 'menus' : !staff && /^(today|pos|clients|cards|promos|codes|growth|usage|settings)$/.test(was) ? was : 'today', day: todayYmd(), bookings: [], clients: null, state: null };
     admMark();
     $('onb').classList.add('hidden');   // entered from the first-open form (7 taps on its logo): the form must not cover the admin
     let root = $('adm');
@@ -4170,7 +4172,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       document.body.appendChild(root);
     }
     root.innerHTML = `<div class="adm-top"><div class="wrap"><div class="logo" style="width:36px;height:36px;border-radius:10px;font-size:16px" id="a-logo"></div>
-      <h2>${esc(cfg.brand.name)} · ${staff ? 'персонал' : 'admin'}</h2><button class="adm-tint" id="a-tint" type="button" aria-label="Цвят на админ панела" title="Цвят на админ панела"><i></i></button><button class="btn mini sec" id="a-out">Изход</button></div></div>
+      <h2>${esc(cfg.brand.name)} · ${coach ? 'менюта' : staff ? 'персонал' : 'admin'}</h2><button class="adm-tint" id="a-tint" type="button" aria-label="Цвят на админ панела" title="Цвят на админ панела"><i></i></button><button class="btn mini sec" id="a-out">Изход</button></div></div>
       <div class="wrap" id="a-body"><p class="muted">Зареждане…</p></div>
       <nav class="tabs${staff ? ' hidden' : ''}"><button data-tab="today"><b>${ic('cal')}</b>График</button><button data-tab="pos"><b>${ic('till')}</b>Каса</button><button data-tab="clients"><b>${ic('users')}</b>Клиенти</button>
       <button data-tab="cards"><b>${ic('card')}</b>Карти</button><span class="tab-h">Клиенти и растеж</span><button data-tab="promos"><b>${ic('gift')}</b>Оферти</button><button data-tab="growth"><b>${ic('chart')}</b>Растеж</button><span class="tab-h">Студио</span><button data-tab="usage"><b>${ic('bars')}</b>Отчет</button><button data-tab="settings"><b>${ic('gear')}</b>Настройки</button></nav>`;
@@ -4191,18 +4193,20 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     };
     root.classList.toggle('staff', staff);
     const mineAdm = adm;
-    const [st] = await Promise.all([aapi('GET', 'admin/state').catch(() => ({ status: 0 })), loadBookings().catch(() => {})]);
+    const [st] = await Promise.all([aapi('GET', 'admin/state').catch(() => ({ status: 0 })), coach ? menuReady() : loadBookings().catch(() => {})]);
     if (adm !== mineAdm) return;   // closed meanwhile
-    if (st.status === 401) { closeAdmin(); openAdmin(staff); return; }
+    if (st.status === 401) { closeAdmin(); openAdmin(staff ? role : ''); return; }
     if (st.status !== 200) {   // no connection (the installed app opens without one): the session stays
       $('a-body').innerHTML = '<div class="card"><p class="empty">Няма връзка със сървъра.</p><button class="btn" id="a-retry">Опитай отново</button></div>';
       $('a-retry').onclick = () => startAdmin(token, role);
       return;
     }
     adm.state = st.d;
-    if (!staff) admStore({ token, role: 'admin', expires: Date.now() + 90 * 864e5 });   // the server has the last word (401)
+    if (!staff || coach) admStore({ token, role, expires: Date.now() + 90 * 864e5 });   // the server has the last word (401)
     renderAdmin();
   }
+  /* studio-menu.js comes after the page: a trainer's screen waits for it */
+  const menuReady = async () => { loadMenu(); for (let i = 0; i < 60 && !window.StudioMenu; i++) await new Promise((ok) => setTimeout(ok, 100)); };
   /* the admin's own color (this device): calm, not the studio's brand by default — the clients' page keeps the brand */
   const TINTS = [['sky', 'Небесно синьо', '#1677b8'], ['teal', 'Морско синьо', '#0e7f80'], ['sage', 'Зелено', '#2f7d52'], ['graphite', 'Графит', '#475569'], ['brand', 'Цветът на студиото', '']];
   const tintKey = () => { try { return localStorage.getItem('xb-adm-tint') || 'sky'; } catch (_) { return 'sky'; } };
@@ -4259,6 +4263,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
     ({ today: admToday, pos: admPos, clients: admClients, menus: admMenus, codes: admCodes, cards: admCards, promos: admPromos, growth: admGrowth, usage: admUsage, settings: admSettings })[adm.tab]();
     if (adm.tab === 'settings') admIndex();
+    if (adm.coach) return;
     aiWatch(); aiDeco(document); aiPage(document);
   }
   /* desktop: the settings' contents beside them — a click opens that section and brings it into view (hidden on a phone) */
@@ -4545,10 +4550,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     body.prepend(d);
   }
   function admMenus() {
-    if (!menuOn()) { adm.tab = 'clients'; admClients(); return; }
+    if (!menuOn()) { if (adm.coach) { $('a-body').innerHTML = '<p class="empty">Менютата не са включени.</p>'; return; } adm.tab = 'clients'; admClients(); return; }
     $('a-body').innerHTML = '<div id="a-menus"></div>';
-    clientSeg();
-    StudioMenu.admin($('a-menus'), aapi);
+    if (!adm.coach) clientSeg();
+    StudioMenu.admin($('a-menus'), aapi, adm.coach);
   }
   async function admClients() {   // fresh each time the tab opens: new clients come from the app, the desk, the site
     if (!adm.clients) $('a-body').innerHTML = '<p class="muted">Зареждане…</p>';
@@ -5711,6 +5716,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="f">XEMS код (цели, план и хранене от XEMS; празно — изключено)<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
         <label class="f">Код за отчета (от XEMS — 8 знака; отваря раздел „Отчет“)<input id="t-xemskey" value="${esc(s.xemsKey || '')}" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="напр. K7P2M9XQ"></label>
       </div></details>
+      ${menuOn() ? '<details class="sec" data-own id="s-coach"><summary>Треньори</summary><div id="a-coach"></div></details>' : ''}
       <h4 class="adm-grp">Връзки и сигурност</h4>
       <details class="sec"><summary>Google Calendar ${g.calendarError ? (g.calendarError === 'none' ? '' : '!') : '✓'}</summary><div>
         <ol class="small"><li>Google Calendar (компютър) → настройки на календара → <b>Споделяне с конкретни хора</b>.</li>
@@ -5863,6 +5869,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (r.status !== 200) { toast('Не успя.'); return; }
       adm.state.staffPin = r.d.staffPin; toast(pin ? 'Кодът за персонал е запазен ✓' : 'Входът за персонал е изключен'); admSettings();
     };
+    if ($('s-coach')) $('s-coach').ontoggle = () => { if ($('s-coach').open && !$('a-coach').firstChild) StudioMenu.trainers($('a-coach'), aapi); };
     $('x-staff-save').onclick = () => staffPin($('x-staff').value.trim());
     if ($('x-staff-off')) $('x-staff-off').onclick = () => staffPin('');
     $('x-save').onclick = async () => {
@@ -6353,10 +6360,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     }   // a gift or an offer from the studio: after the page has settled, never over another window
     checkApkUpdate();
     // the studio's own entrance (web only, never in the store app): <studio>.xbody.online/admin or …/studio.html?s=…&admin
-    if (!APP && (location.pathname.replace(/\/+$/, '') === '/admin' || new URLSearchParams(location.search).has('admin'))) {
+    if (!APP && (location.pathname.replace(/\/+$/, '') === '/admin' || /[?&](admin|trainer)(=|&|$)/.test(location.search))) {
       // /admin stays in the address: it is what the home screen keeps
       if (!/^\/admin\/?$/.test(location.pathname)) try { history.replaceState(null, '', location.pathname + location.search.replace(/[?&]admin(=[^&]*)?/, '').replace(/^&/, '?')); } catch (_) {}
-      if (!adm) openAdmin();
+      if (!adm) openAdmin(/[?&]trainer(=|&|$)/.test(location.search) ? 'trainer' : '');
     }
   })();
   /* back from another app (e.g. Viber): the hours fresh, at most every 2 minutes */

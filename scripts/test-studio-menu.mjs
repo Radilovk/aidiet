@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { formal, normalizeIntake, makeMenu, menuApplies, menuUserData, MENU_APPLIES, MENU_COND, MENU_INTOL } from '../studio-platform/menu.js';
+import { portion, dishesFor, formal, normalizeIntake, makeMenu, menuApplies, menuUserData, MENU_APPLIES, MENU_COND, MENU_INTOL } from '../studio-platform/menu.js';
 import { normalizeSettings, publicSettings } from '../studio-platform/settings.js';
 import { handleStudioApi } from '../studio-platform/index.js';
 
@@ -92,7 +92,7 @@ const stmt = (sql, args = []) => ({ bind: (...a) => stmt(sql, a), first: async (
   all: async () => ({ results: db.prepare(sql).all(...args) }), run: async () => ({ meta: { changes: db.prepare(sql).run(...args).changes } }) });
 const kv = new Map();
 const env = { STUDIO_DB: { prepare: (s) => stmt(s), batch: async (l) => { for (const s of l) await s.run(); } },
-  page_content: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, v), delete: async (k) => kv.delete(k) }, STUDIO_MASTER_KEY: 'm'.repeat(20) };
+  page_content: { get: async (k) => kv.get(k) ?? null, put: async (k, v) => kv.set(k, v), delete: async (k) => kv.delete(k) }, STUDIO_MASTER_KEY: 'm'.repeat(20), STUDIO_SECRET_KEY: 's'.repeat(44) };
 const day = 864e5, asked = [];
 const cards = { xbody: [{ t: Date.now() - 40 * day, w: 70.2, fat: 31 }], ergoline: [{ t: Date.now() - day, w: 66.4, fat: 29.5 }, { t: Date.now() - 2 * day, w: 99, del: 1 }] };
 globalThis.fetch = async (u, o) => {
@@ -164,5 +164,63 @@ await t('the staff code does not see the menus', async () => {
   const st = (await api('POST', 'admin/login', { studio: 'food', pin: '7777', staff: true })).d;
   if (st.token) assert.equal((await api('GET', 'admin/menus?studio=food', null, { Authorization: 'Bearer ' + st.token })).status, 403);
   else assert.fail('no staff login: ' + JSON.stringify(st));
+});
+await t('the editor: a portion changes the grams and the calories and goes back exactly; other dishes keep the restrictions', () => {
+  const a = normalizeIntake({ ...base, diet: 'vegan', intol: ['gluten', 'nuts'] }).a, d = makeMenu(a), m = d.days[0][1];
+  const { s, alt, ...x } = m, up = portion(x, 120), back = portion(up, 100);
+  assert.ok(up.k > x.k * 1.1 && up.k < x.k * 1.3); assert.notDeepEqual(up.d, x.d); assert.deepEqual(back, x);
+  assert.equal(portion(x, 999).p, 150); assert.equal(portion(x, 1).p, 50); assert.deepEqual(portion(portion(x, 130), 120), up);
+  const egg = portion({ n: 'x', d: ['Яйца 120g — 2 яйца'], k: 180, m: [15, 1, 12] }, 140); assert.match(egg.d[0], /^Яйца 180g — 3 яйца$/);
+  const l = dishesFor(a, {}, d, 0, 1); assert.ok(l.length > 12);
+  assert.ok(!l.some((y) => d.days[0].some((z) => z.n === y.n)));
+  assert.ok(!/пиле|пуеш|телеш|свин|риба|сьомг|яйц|сирене|пшенич|бадем|орех|булгур|кускус/i.test(l.flatMap((y) => y.d).join(' ').replace(/индийско орехче/gi, '')), l.flatMap((y) => y.d).join(' '));
+});
+await t('the trainers: only the own group, no health answers, the owner approves those, a stopped code is out at once', async () => {
+  const own = (sub, b = {}) => api('POST', 'admin/' + sub, { studio: 'food', ...b }, A);
+  const mk = async (name, place) => (await own('trainer', { name, place })).d;
+  const ivan = await mk('Иван', 'Младост'), eva = await mk('Ева', 'Център');
+  assert.match(ivan.code, /^\d{6}$/); assert.ok(!JSON.stringify(db.prepare('SELECT * FROM trainers').all()).includes(ivan.code));
+  assert.equal((await own('trainer', { name: ' ' })).status, 400);
+  const login = async (pin) => { const r = await api('POST', 'admin/login', { studio: 'food', pin }); return { r, H: { Authorization: 'Bearer ' + r.d.token } }; };
+  const I = (await login(ivan.code)).H, E = (await login(eva.code)).H;
+  const client = async (ph, nm, a, trainer) => { const me = { studio: 'food', phone: ph, token: (await hello(ph, nm)).d.token }; const r = await api('POST', 'menu/intake', { ...me, a, consent: true, trainer }); return { me, r }; };
+  const plain = { ...base, cond: [], meds: '', note: '' };
+  const c1 = await client('+359888000001', 'Ана', plain, ivan.id), c2 = await client('+359888000002', 'Петър', { ...plain, cond: ['bp'], meds: 'еналаприл', note: 'тайна' }, ivan.id), c3 = await client('+359888000003', 'Юлия', { ...plain, cond: ['pregnancy'] }, eva.id);
+  assert.equal(c1.r.status, 200); assert.equal((await api('POST', 'menu/intake', { ...c1.me, a: plain, consent: true, trainer: 'zzz' })).status, 400);
+  const seen = (await api('POST', 'menu', c1.me)).d; assert.equal(seen.trainer, ivan.id); assert.deepEqual(Object.keys(seen.trainers[0]).sort(), ['id', 'n', 'p']);
+  const li = (await api('GET', 'admin/menus?studio=food', null, I)).d; assert.deepEqual(li.menus.map((m) => m.name).sort(), ['Ана', 'Петър']); assert.deepEqual(li.trainers, []);
+  assert.equal((await api('GET', 'admin/menus?studio=food', null, A)).d.menus.length, 3);
+  const one = (ph, H) => api('GET', `admin/menu?studio=food&phone=${encodeURIComponent(ph)}`, null, H);
+  const p = await one(c2.me.phone, I); assert.equal(p.d.review, true); assert.ok(!/bp|еналаприл|тайна/.test(JSON.stringify(p.d)));
+  assert.ok(!/бремен/.test(JSON.stringify([(await api('GET', 'admin/menus?studio=food', null, E)).d, (await one(c3.me.phone, E)).d])));
+  const as = (H) => (sub, ph, b = {}) => api('POST', 'admin/' + sub, { studio: 'food', phone: ph, ...b }, H), i = as(I), e = as(E), o = as(A);
+  for (const sub of ['menu-make', 'menu-swap', 'menu-dishes', 'menu-pick', 'menu-portion', 'menu-send']) assert.equal((await e(sub, c1.me.phone)).status, 404, sub);   // another group
+  assert.equal((await one(c1.me.phone, E)).status, 404);
+  for (const [m, sub] of [['GET', 'clients'], ['GET', 'bookings'], ['GET', 'trainers'], ['GET', 'usage'], ['POST', 'trainer'], ['POST', 'settings'], ['POST', 'menu-trainer'], ['POST', 'pin'], ['POST', 'staff-pin']]) assert.equal((await api(m, `admin/${sub}?studio=food`, { studio: 'food', phone: c1.me.phone, trainer: eva.id }, I)).status, 403, sub);
+  assert.deepEqual(Object.keys((await api('GET', 'admin/state?studio=food', null, I)).d.settings), ['menu']);
+  // no health answers: the trainer sends it alone
+  let d = (await i('menu-make', c1.me.phone, { scale: true })).d; const v = d.draftAt;
+  await new Promise((r) => setTimeout(r, 3));
+  const list = (await i('menu-dishes', c1.me.phone, { day: 0, i: 1 })).d.dishes; assert.ok(list.length > 10);
+  d = (await i('menu-pick', c1.me.phone, { day: 0, i: 1, n: list[0].n, v })).d; assert.equal(d.draft.days[0][1].n, list[0].n); assert.equal(d.by, 'Иван'); assert.equal(d.opts.hand, true);
+  assert.equal((await o('menu-portion', c1.me.phone, { day: 0, i: 1, p: 110, v })).d.error, 'stale');   // the owner looked at the older one
+  await i('menu-portion', c1.me.phone, { day: 0, i: 1, p: 110 });
+  let low; for (let k = 0; k < 7; k++) { low = await i('menu-portion', c1.me.phone, { day: 0, i: k, p: 50 }); if (low.d.error === 'range') break; }
+  assert.equal(low.d.error, 'range');   // the day never leaves the safe calories
+  assert.equal((await i('menu-send', c1.me.phone)).status, 200);
+  const got = (await api('POST', 'menu', c1.me)).d; assert.equal(got.menu.days[0][1].n, list[0].n); assert.ok(!/"[op]":/.test(JSON.stringify(got.menu.days)));
+  // health answers: it waits for the owner
+  await i('menu-make', c2.me.phone, { scale: true }); d = (await i('menu-send', c2.me.phone, { note: 'Бележка' })).d; assert.ok(d.askAt > 0); assert.equal(d.menuAt, 0);
+  assert.equal((await api('POST', 'menu', c2.me)).d.menu, undefined);
+  d = (await o('menu-send', c2.me.phone, { note: d.opts.note })).d; assert.equal(d.askAt, 0); assert.ok(d.menuAt > 0); assert.equal((await api('POST', 'menu', c2.me)).d.menu.note, 'Бележка');
+  // moved to another trainer
+  await o('menu-trainer', c1.me.phone, { trainer: eva.id }); assert.equal((await one(c1.me.phone, I)).status, 404); assert.equal((await one(c1.me.phone, E)).status, 200);
+  // a new code, a stopped one
+  const again = (await own('trainer', { id: ivan.id, code: true })).d; assert.equal((await one(c2.me.phone, I)).status, 401); assert.equal((await login(ivan.code)).r.status, 401);
+  const I2 = (await login(again.code)).H; assert.equal((await one(c2.me.phone, I2)).status, 200);
+  await own('trainer', { id: ivan.id, active: false }); assert.equal((await one(c2.me.phone, I2)).status, 401); assert.equal((await login(again.code)).r.status, 401);
+  assert.equal((await api('POST', 'menu', c1.me)).d.trainers.length, 1);
+  for (let k = 0; k < 6; k++) await login('000000'); assert.equal((await login(eva.code)).r.status, 429); assert.equal((await login('12345')).r.status, 200);   // the owner is not locked by them
+  await api('POST', 'forget', c2.me); assert.equal(db.prepare('SELECT COUNT(*) n FROM menu_group WHERE phone = ?').get(c2.me.phone).n, 0);
 });
 console.log(`\nМоето меню: ${n} проверки`);

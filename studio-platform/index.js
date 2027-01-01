@@ -9,6 +9,7 @@
  * Traffic: the app keeps the settings (version), the month's free hours are cached (studio:rev bumps on every
  * change, Google's busy times 5 min in KV), and only "Запази" checks Google and the database live.
  */
+import { TRAINER_MARK, TRAINER_ALLOWED, adminTrainers, trainerByCode, trainerOf } from './trainers.js';
 import { clientMenu, adminMenu, menuAtOf, forgetMenu } from './menu.js';
 import { normalizeSettings, publicSettings } from './settings.js';
 import { AI_FIELDS, aiTextPrompt, cleanAiText, aiPagePrompt, cleanAiPage } from './ai-text.js';
@@ -1359,12 +1360,12 @@ async function handleMenu(env, studio, path, b) {
   const r = await clientMenu(env, studio, client.phone, path, b);
   return json(r.data, r.status);
 }
-async function handleAdminMenu(env, studio, request, sub, b, url) {   // the owner's side; the staff code never gets here
+async function handleAdminMenu(env, studio, request, sub, b, url, trainer) {   // the owner, or a trainer with the own group; the staff code never gets here
   if (studio.settings.menu === 'off') return err('not_found', 404);
   const phone = normPhone(request.method === 'GET' ? url.searchParams.get('phone') : b.phone);
   const client = phone ? await getClient(env, studio.id, phone) : null;
   if (phone && !client) return err('not_found', 404);
-  const r = await adminMenu(env, studio, sub, request.method, b, phone, { client,
+  const r = await adminMenu(env, studio, sub, request.method, b, phone, { client, trainer,
     push: () => pushTo(env, studio, [phone], { body: 'Менюто Ви е готово.', extra: { kind: 'menu' } }) });
   return json(r.data, r.status);
 }
@@ -1428,11 +1429,25 @@ async function adminStudio(env, request, studio) {
   // a kept session (the admin's own phone): 90 days from its last use, written at most once a month
   const left = s.expires_ms - Date.now();
   if (left > ADMIN_SESSION_MS && left < ADMIN_KEEP_MS - 30 * 864e5) await env.STUDIO_DB.prepare('UPDATE admin_sessions SET expires_ms = ? WHERE token_hash = ?').bind(Date.now() + ADMIN_KEEP_MS, await sha256(token)).run();
+  if (s.studio_id.startsWith(studio.id + TRAINER_MARK)) return s.studio_id;   // a trainer of „Моето меню“
   return s.studio_id === studio.id ? 'admin' : s.studio_id === `${studio.id}:staff` ? 'staff' : false;
 }
 
 async function handleLogin(env, studio, b) {
   const pin = String(b.pin || '');
+  if (/^\d{6}$/.test(pin) && studio.settings.menu !== 'off') {   // a trainer's code; the wrong ones are counted apart, so the owner is never locked by them
+    const key = `studio:pinfail:${studio.id}:t`, n = env.page_content ? Number((await env.page_content.get(key)) || 0) : 0;
+    if (n >= 5) return err('locked', 429);
+    const t = await trainerByCode(env, studio.id, pin);
+    if (!t) { if (env.page_content) await env.page_content.put(key, String(n + 1), { expirationTtl: 900 }); return err('pin', 401); }
+    if (env.page_content && n) await env.page_content.delete(key);
+    const token = randomToken(), expires = Date.now() + ADMIN_KEEP_MS;
+    await env.STUDIO_DB.batch([
+      env.STUDIO_DB.prepare('DELETE FROM admin_sessions WHERE expires_ms < ?').bind(Date.now()),
+      env.STUDIO_DB.prepare('INSERT INTO admin_sessions (token_hash, studio_id, expires_ms) VALUES (?, ?, ?)').bind(await sha256(token), studio.id + TRAINER_MARK + t.id, expires),
+    ]);
+    return json({ token, expires, role: 'trainer' });
+  }
   const staff = /^\d{4}$/.test(pin);   // the staff's code: 4 digits, only where the owner set one
   if (!staff && !/^\d{5}$/.test(pin)) return err('pin');
   const failKey = `studio:pinfail:${studio.id}`;
@@ -2014,6 +2029,13 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
         await env.STUDIO_DB.prepare('DELETE FROM admin_sessions WHERE token_hash = ?').bind(await sha256(String(request.headers.get('Authorization')).replace(/^Bearer\s+/i, ''))).run();
         return json({ ok: true });
       }
+      if (role.includes(TRAINER_MARK)) {   // only the menus of the own group
+        const t = await trainerOf(env, studio.id, role.split(TRAINER_MARK)[1]);
+        if (!t || !t.active) return err('unauthorized', 401);
+        if (!TRAINER_ALLOWED.has(`${request.method} ${sub}`)) return err('staff', 403);
+        if (sub === 'state') return json({ role: 'trainer', name: t.name, settings: { menu: studio.settings.menu }, version: studio.version });
+        return await handleAdminMenu(env, studio, request, sub, body, url, t);
+      }
       if (role === 'staff') {
         if (!STAFF_ALLOWED.has(`${request.method} ${sub}`) || (sub === 'booking' && !['cancel', 'noshow', 'restore'].includes(body && body.action))) return err('staff', 403);
         if (sub === 'state') return await adminState(env, studio, 'staff');
@@ -2021,6 +2043,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       if (sub === 'growth' && request.method === 'GET') return json(await adminGrowth(env, studio));
       if (sub === 'usage' && request.method === 'GET') return json(await adminUsage(env, studio, url));
       if (sub === 'ai-text' && request.method === 'POST') return (await limit('STUDIO_AI')) || (await handleAiText(studio, body));
+      if (/^trainers?$/.test(sub)) { const r = await adminTrainers(env, studio, sub, request.method, body || {}); return json(r.data, r.status); }
       if (/^menus?(-|$)/.test(sub)) return await handleAdminMenu(env, studio, request, sub, body, url);
       return await handleAdmin(env, ctx, studio, request, sub, body, url);
     }

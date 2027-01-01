@@ -93,7 +93,8 @@ biocode.website (`PLAN_APP_BASE_URL`); при изпращане `email-domain.j
 - „Моето меню“ в XB-Studio (настройка `menu`: off | on | first): клиентът — `studio-menu.js` (зарежда се от `studio.html` само при включена
   настройка; същият файл е и „Клиенти → Менюта“ в админа), сървърът — `studio-platform/menu.js` с двигателя на Nutriin, без AI; всяко меню се
   одобрява от специалиста. Без меню при бременност, бъбречно заболяване, хранително разстройство, под 18 г. Тестове: `test:studio-menu`,
-  `scripts/ui/test-studio-ui-menu.mjs`. Демото е студиото за ревюто на Apple: там само `on`, нищо скрито.
+  `scripts/ui/test-studio-ui-menu.mjs`. Треньорите (`studio-platform/trainers.js`, Настройки → Треньори): свой код, само своята група, без
+  заболявания/лекарства/бележка; при такива отговори менюто го одобрява центърът. Вход само в браузър: `studio.html?s=<id>&trainer`. Демото е студиото за ревюто на Apple: там само `on`, нищо скрито.
 - `xb-studio.html` (+ `studio-app/landing/`) — публичната страница на приложението XB-Studio (iOS/Android сваляне, студиата от живия списък).
 - `admin.html` (+ `admin-*`) — админ панел на Nutriin, не влиза в приложението.
 - `viber-sender/`, `workflows/`, `migrations/`, `samples/`, `clients/` — помощни.
