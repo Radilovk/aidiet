@@ -13,6 +13,7 @@
     "typecheck:worker": "node scripts/typecheck-worker.mjs",
     "test:worker": "node scripts/verify-worker.mjs",
     "test:deepseek": "node scripts/test-deepseek.mjs",
+    "test:studio-menu": "node scripts/test-studio-menu.mjs",
     "test:studio": "node scripts/test-studio-platform.mjs",
     "test:xbody-acuity": "node scripts/test-xbody-studio-acuity.mjs",
     "test:studio-ui": "node scripts/test-studio-ui.mjs",

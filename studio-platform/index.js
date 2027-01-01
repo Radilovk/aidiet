@@ -9,6 +9,7 @@
  * Traffic: the app keeps the settings (version), the month's free hours are cached (studio:rev bumps on every
  * change, Google's busy times 5 min in KV), and only "Запази" checks Google and the database live.
  */
+import { clientMenu, adminMenu, forgetMenu } from './menu.js';
 import { normalizeSettings, publicSettings } from './settings.js';
 import { AI_FIELDS, aiTextPrompt, cleanAiText, aiPagePrompt, cleanAiPage } from './ai-text.js';
 import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, tzOffset } from './slots.js';
@@ -1199,6 +1200,7 @@ async function handleForget(env, ctx, studio, b) {
   await forgetCards(env, studio, client.phone, anon);
   await forgetPos(env, studio, client.phone, anon).catch((e) => console.warn('[studio] forget pos', e && e.message));
   await forgetActivity(env, studio, client.phone);
+  await forgetMenu(env, studio.id, client.phone);
   ctx.waitUntil(toTablet(studio, client, { forget: true }));   // and on the studio's tablet
   await db.prepare('DELETE FROM clients WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
   if (studio.settings.pinLogin) await db.prepare('DELETE FROM client_pins WHERE studio_id = ? AND phone = ?').bind(studio.id, client.phone).run();
@@ -1346,6 +1348,24 @@ async function handleHello(env, studio, b) {
     await env.page_content.put(`studio:consent:${studio.id}:${who.phone}`, JSON.stringify({ at: Date.now(), hash, name: who.name, ver: String(b.termsVer || '').slice(0, 20) }));
   }
   return json({ ok: true, token: await issueToken(env, studio.id, who.phone) });
+}
+
+/** POST /api/s/menu { v }, menu/intake { a, consent } — „Моето меню“ (menu.js), the client's own device only */
+async function handleMenu(env, studio, path, b) {
+  if (studio.settings.menu === 'off') return err('not_found', 404);
+  const client = await ownClient(env, studio, b);
+  if (!client) return err('token', 401);
+  const r = await clientMenu(env, studio, client.phone, path, b);
+  return json(r.data, r.status);
+}
+async function handleAdminMenu(env, studio, request, sub, b, url) {   // the owner's side; the staff code never gets here
+  if (studio.settings.menu === 'off') return err('not_found', 404);
+  const phone = normPhone(request.method === 'GET' ? url.searchParams.get('phone') : b.phone);
+  const client = phone ? await getClient(env, studio.id, phone) : null;
+  if (phone && !client) return err('not_found', 404);
+  const r = await adminMenu(env, studio, sub, request.method, b, phone, { client,
+    push: () => pushTo(env, studio, [phone], { body: 'Менюто Ви е готово.', extra: { kind: 'menu' } }) });
+  return json(r.data, r.status);
 }
 
 /** POST /api/s/verify/start { phone } or { email } — a 4-digit code by Viber and/or e-mail */
@@ -1901,7 +1921,7 @@ async function handleMaster(env, request, b) {
 /* ── a studio's own address (burgas.<STUDIO_ROOT_DOMAIN>): its page, from the site (cached at the edge) ── */
 const ORIGIN = 'https://biocode.website';
 // what the app's own domain shows from the site: the landing, the studio page and their files — nothing else of the site
-const LANDING_PATHS = /^\/(studio\.html|studio-privacy\.html|studio-support\.html|xems-advice\.js|studio-app\/landing\/[\w.-]+|\.well-known\/apple-app-site-association)$/;
+const LANDING_PATHS = /^\/(studio\.html|studio-privacy\.html|studio-support\.html|xems-advice\.js|studio-menu\.js|studio-app\/landing\/[\w.-]+|\.well-known\/apple-app-site-association)$/;
 const list = (v) => String(v || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
 
 /** xbody.online: the landing (/) and the studio page, served from the site; www.xbody.online → xbody.online */
@@ -1936,8 +1956,8 @@ export async function handleStudioSite(request, env) {
       icons: [icon(192, 'any'), icon(512, 'any'), icon(512, 'maskable')] }),
     { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
   }
-  if (url.pathname === '/xems-advice.js') {   // the advice the studio page loads next to itself (one file for the app, the PWA, the tablet)
-    const js = await fetch(ORIGIN + '/xems-advice.js', { cf: { cacheTtl: 300, cacheEverything: true } });
+  if (url.pathname === '/xems-advice.js' || url.pathname === '/studio-menu.js') {   // what the studio page loads next to itself: the advice (one file for the app, the PWA, the tablet), „Моето меню“
+    const js = await fetch(ORIGIN + url.pathname, { cf: { cacheTtl: 300, cacheEverything: true } });
     return new Response(js.body, { status: js.status, headers: { 'Content-Type': 'text/javascript; charset=utf-8',
       'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
   }
@@ -2000,6 +2020,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       if (sub === 'growth' && request.method === 'GET') return json(await adminGrowth(env, studio));
       if (sub === 'usage' && request.method === 'GET') return json(await adminUsage(env, studio, url));
       if (sub === 'ai-text' && request.method === 'POST') return (await limit('STUDIO_AI')) || (await handleAiText(studio, body));
+      if (/^menus?(-|$)/.test(sub)) return await handleAdminMenu(env, studio, request, sub, body, url);
       return await handleAdmin(env, ctx, studio, request, sub, body, url);
     }
     if (request.method !== 'POST') return err('not_found', 404);
@@ -2018,6 +2039,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       case 'card-request': case 'card-guarantee': case 'card-cancel': case 'card-skip': return await handleClientCard(env, studio, path, body);
       case 'activity': case 'activity-off': return await handleActivity(env, studio, path, body, ctx);
       case 'hello': return await handleHello(env, studio, body);
+      case 'menu': case 'menu/intake': return await handleMenu(env, studio, path, body);
       case 'pin': return await handlePinSet(env, studio, body);
       case 'profile': return await handleProfile(env, studio, body);
       case 'verify/start': return await handleVerifyStart(env, studio, body);

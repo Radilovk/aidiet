@@ -302,14 +302,15 @@ try {
     else sql(`UPDATE studios SET settings = ${q(JSON.stringify({ ...cur, services }))}, version = version + 1 WHERE id = ${q(id)}`);
   } else if (action === 'flag') {   // one switch (as admin → Настройки would set it); the rest of the settings stay as they are
     const id = String(a1 || '').toLowerCase();
-    const m = /^(guestBrowse|pinLogin|locked|nutrition|activity)=(on|off)$/.exec(String(a2 || '').trim());
-    if (!m) fail('Формат: <ключ>=on|off, ключ: guestBrowse, pinLogin, locked, nutrition, activity.');
+    const m = /^(guestBrowse|pinLogin|locked|nutrition|activity)=(on|off)$|^(menu)=(on|off|first)$/.exec(String(a2 || '').trim());
+    if (!m) fail('Формат: <ключ>=on|off, ключ: guestBrowse, pinLogin, locked, nutrition, activity, menu (и menu=first).');
     const row = sql(`SELECT settings FROM studios WHERE id = ${q(id)}`)[0];
     if (!row) fail(`Няма студио ${id}.`);
     const cur = JSON.parse(row.settings || '{}');
-    cur[m[1]] = m[2] === 'on';
+    const [k, v] = m[1] ? [m[1], m[2]] : [m[3], m[4]];
+    cur[k] = k === 'menu' ? v : v === 'on';
     sql(`UPDATE studios SET settings = ${q(JSON.stringify(cur))}, version = version + 1 WHERE id = ${q(id)}`);
-    summary.push(`✓ ${id}: ${m[1]} = ${m[2]} (до минута се вижда в приложението)`);
+    summary.push(`✓ ${id}: ${k} = ${v} (до минута се вижда в приложението)`);
   } else if (action === 'stripe-env') {
     const id = String(a1 || '').toLowerCase();
     if (!sql(`SELECT id FROM studios WHERE id = ${q(id)}`).length) fail(`Няма студио ${id}.`);

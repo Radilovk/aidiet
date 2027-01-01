@@ -142,3 +142,12 @@ Contact: radilov.k@gmail.com
 - **2.1 (не работи):** почти винаги е демо студио без свободни часове или спрян бекенд — вж. стъпка 4.
 - **5.1.1 (поверителност):** уточни декларациите; политиката е в `studio-privacy.html`.
 - **5.1.1(ix) (личен акаунт):** обясни, че услугата е фитнес/спорт, не регулирана; при настояване — фирмен акаунт.
+
+## При следващата версия: „Моето меню“ (01.2027)
+
+В бележките до ревюто и в описанието се добавя (функцията се вижда в демото, код `demo`, най-горе на екрана):
+
+> "My menu" (Моето меню): the client fills in a short questionnaire (health answers only with separate consent). A specialist of the studio
+> prepares a sample 7-day menu, reviews it and sends it to the app. It is general guidance by goal and calories, not a diet for a disease
+> and not treatment; for pregnancy, kidney disease, eating disorders and people under 18 no menu is made. No payment in the app.
+> The data is deleted with "Изтрий данните ми".

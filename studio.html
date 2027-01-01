@@ -1404,6 +1404,7 @@ body.ied-on { overflow: hidden; }
 .ai-page .ai-bar { margin: 0; flex: none; }
 @media (prefers-reduced-motion: reduce) { .ai-busy { animation: none; } }
 body.has-tbar { padding-bottom: calc(var(--tabh) + 24px); }
+body.menu-wait #cal-card, body.menu-wait #bnr { visibility: hidden; }
 body.has-tbar .back { bottom: var(--tabh); }
 body.has-tbar .sheet { max-height: calc(100vh - var(--tabh) - 24px); }
 body.has-tbar .bar { bottom: calc(var(--tabh) + 10px); }
@@ -1703,6 +1704,19 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     renderNotice();
     $('switch-wrap').classList.toggle('hidden', Boolean(SUB || cfg.locked));
     renderServices();
+    loadMenu();
+  }
+  /* „Моето меню“ (studio-menu.js): only a studio with the setting loads it; "first" — the app opens on it */
+  let menuAsked = false;
+  function loadMenu() {
+    if (window.StudioMenu) { StudioMenu.init(); return; }
+    if (menuAsked || !cfg.menu || cfg.menu === 'off') return;
+    menuAsked = true;
+    if (cfg.menu === 'first' && !LANDING) document.body.classList.add('menu-wait');
+    const el = document.createElement('script');
+    el.src = 'studio-menu.js';
+    el.onload = el.onerror = () => document.body.classList.remove('menu-wait');
+    document.head.appendChild(el);
   }
 
   /* ── the foot of the page: the studio (who, open now, call / map / its pages), then „Информация“ folded ── */
@@ -2182,7 +2196,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('cal-open').setAttribute('aria-expanded', String(open));
     if (keep !== false) save('calOpen', open);
   }
-  function goCal() { calOpen(true); $('cal-card').scrollIntoView({ behavior: 'smooth' }); }
+  function goCal() { if (window.StudioMenu) StudioMenu.hide(); calOpen(true); $('cal-card').scrollIntoView({ behavior: 'smooth' }); }
   $('cal-open').innerHTML = `${ic('cal')}<span>Избери ден и час</span><span class="go">${ic('chev')}</span>`;
   $('cal-fold').innerHTML = `<span>Сгъни</span>${ic('chev')}`;
   $('cal-open').onclick = () => calOpen(true);
@@ -3416,6 +3430,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
           const d = (ev && ev.notification && ev.notification.data) || {};
           await refreshMine();
           if (d.kind === 'promo' && d.id) { await loadPromos(true); const p = promos.find((x) => x.id === d.id); if (p) showPromo(p); return; }
+          if (d.kind === 'menu' && window.StudioMenu) { await StudioMenu.refresh(); StudioMenu.show(); return; }
           if (d.kind === 'booked' && d.id) showUpcoming(d.id, true);
           else if (d.kind === 'canceled') goCal();
         });
@@ -3504,7 +3519,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (document.getElementById('svlp') && !asked) { $('onb').classList.add('hidden'); return; }   // a service's page (its QR) first: the sign-up comes with „Запази час“
     if (!cfg || adminDoor || adm || me.token || (me.name && me.phone && me.termsV === termsVer()) || (cfg.guestBrowse && !asked)) { $('onb').classList.add('hidden'); return; }
     $('onb-skip').parentNode.classList.toggle('hidden', !cfg.guestBrowse);   // opened by the client: they may go back to browsing
-    $('onb-h').textContent = `Запази час в ${cfg.brand.name}`;
+    $('onb-h').textContent = cfg.menu === 'first' ? cfg.brand.name : `Запази час в ${cfg.brand.name}`;
     brandLogo($('onb-logo'));
     $('onb-name').value = me.name || ''; $('onb-phone').value = me.phone || ''; $('onb-email').value = me.email || '';
     $('onb-terms').checked = false;
@@ -3807,6 +3822,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     } else if (r && r.status === 401) { me.token = ''; save('me', me); mine = []; myCards = []; save('cards', myCards); }
     renderMine();
     if (r && r.status === 200) await syncReminders(askNotify === true);   // the phone's reminders follow the list
+    if (window.StudioMenu) StudioMenu.draw();   // signed in just now: the menu of this client
     if (window.Xems && Xems.warm) Xems.warm();   // the trainings from the studio's tablet: the progress and the advice follow them
   }
   function renderMine() { renderMineList(); if (view) renderCal(); }   // the calendar's dots follow my hours
@@ -3934,6 +3950,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (r.status !== 200) { unbusy(go); $('f-err').textContent = r.status === 0 ? 'Няма връзка.' : 'Не успя. Опитайте отново.'; return; }
       await dropReminders(); save('pushTok', '');
       if (window.Xems) Xems.forget();
+      if (window.StudioMenu) StudioMenu.forget();
       try { localStorage.removeItem(LOCK_KEY); } catch (_) {}
       try { Object.keys(localStorage).filter((k) => k.startsWith(`st:${STUDIO}:`)).forEach((k) => localStorage.removeItem(k)); } catch (_) {}
       closeSheet();
@@ -4235,9 +4252,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   function renderAdmin() {
     if (!adm) return;
-    $('adm').querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === (adm.tab === 'codes' ? 'promos' : adm.tab)));   // Кодове: inside Оферти
+    $('adm').querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === (adm.tab === 'codes' ? 'promos' : adm.tab === 'menus' ? 'clients' : adm.tab)));   // Кодове: inside Оферти
     $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
-    ({ today: admToday, pos: admPos, clients: admClients, codes: admCodes, cards: admCards, promos: admPromos, growth: admGrowth, usage: admUsage, settings: admSettings })[adm.tab]();
+    ({ today: admToday, pos: admPos, clients: admClients, menus: admMenus, codes: admCodes, cards: admCards, promos: admPromos, growth: admGrowth, usage: admUsage, settings: admSettings })[adm.tab]();
     if (adm.tab === 'settings') admIndex();
     aiWatch(); aiDeco(document); aiPage(document);
   }
@@ -4514,6 +4531,22 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
 
   /* — clients: search, call, Viber — */
+  /* Клиенти: the list and „Менюта“ (studio-menu.js), when the studio has it */
+  const menuOn = () => Boolean(window.StudioMenu && adm.state.settings.menu && adm.state.settings.menu !== 'off');
+  function clientSeg() {
+    const body = $('a-body');
+    if (!menuOn() || !body || body.querySelector(':scope > .pr-seg')) return;
+    const d = document.createElement('div'); d.className = 'seg pr-seg';
+    d.innerHTML = [['clients', 'Списък'], ['menus', 'Менюта']].map(([k, n]) => `<button type="button" data-clseg="${k}" aria-pressed="${adm.tab === k}">${n}</button>`).join('');
+    d.onclick = (e) => { const b = e.target.closest('[data-clseg]'); if (b && b.dataset.clseg !== adm.tab) { adm.tab = b.dataset.clseg; renderAdmin(); } };
+    body.prepend(d);
+  }
+  function admMenus() {
+    if (!menuOn()) { adm.tab = 'clients'; admClients(); return; }
+    $('a-body').innerHTML = '<div id="a-menus"></div>';
+    clientSeg();
+    StudioMenu.admin($('a-menus'), aapi);
+  }
   async function admClients() {   // fresh each time the tab opens: new clients come from the app, the desk, the site
     if (!adm.clients) $('a-body').innerHTML = '<p class="muted">Зареждане…</p>';
     const r = await aapi('GET', 'admin/clients');
@@ -4522,6 +4555,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (adm.tab !== 'clients') return;
     $('a-body').innerHTML = `<label class="f"><input id="c-q" placeholder="Търси по име или телефон" autocomplete="off"></label><div class="card" id="c-list"></div>
       <div class="row" style="align-items:center;justify-content:space-between"><p class="small muted" style="margin:0">Общо: ${adm.clients.length}</p>${adm.clients.length ? '<button class="btn sec mini" id="c-csv" type="button" style="flex:none">Свали като таблица (CSV)</button>' : ''}</div>`;
+    clientSeg();
     if ($('c-csv')) $('c-csv').onclick = () => {   // the list for Excel / Google Sheets: UTF-8 with a BOM, «;» between columns
       const cell = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
       const rows = [['Име', 'Телефон', 'Проведени', 'Предстоящи', 'Неявявания'], ...adm.clients.map((c) => [c.name, c.phone, c.done, c.ahead, c.missed || 0])];
@@ -5669,6 +5703,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Биометрични данни от телефона<small class="muted" style="display:block">Клиентът свързва Apple Health или Health Connect с един бутон в приложението: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
         <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
+        <label class="f">Моето меню (седмично меню, което Вие съставяте и изпращате)<select id="s-menu">${[['off', 'Изключено'], ['on', 'Включено, до часовете'], ['first', 'Включено, приложението се отваря на него']].map(([k, n]) => `<option value="${k}"${(s.menu || 'off') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="f">Кантари за менюто — кодове на студиа в XEMS, със запетая (освен кода по-долу)<input id="s-scales" value="${esc((s.scales || []).join(', '))}" autocapitalize="none" placeholder="напр. xbody, ergoline"></label>
         <label class="f">XEMS код (цели, план и хранене от XEMS; празно — изключено)<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
         <label class="f">Код за отчета (от XEMS — 8 знака; отваря раздел „Отчет“)<input id="t-xemskey" value="${esc(s.xemsKey || '')}" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="напр. K7P2M9XQ"></label>
       </div></details>
@@ -5852,7 +5888,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         xemsKey: $('t-xemskey').value.trim().toUpperCase(),
         links: [...body.querySelectorAll('#lk-list .lk-ed')].map((r) => ({ title: r.querySelector('[data-f=t]').value.trim(), url: socUrl(r.querySelector('[data-f=u]').value, '') })).filter((l) => l.title && l.url),
         google: { calendarId: $('g-id').value.trim() },
-        pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, activity: $('s-act').checked,
+        pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, menu: $('s-menu').value, scales: $('s-scales').value.toLowerCase().split(/[\s,;]+/).filter(Boolean), activity: $('s-act').checked,
         calendars: edCals(),
         services: [...body.querySelectorAll('#svc-list .svc-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value,
           minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')),
@@ -6337,6 +6373,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   } catch (_) {}
   window.StudioApp = {
     cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
+    signIn: () => { if (me.name && me.phone && me.termsV === termsVer() && !me.token) hello(true); else maybeOnboard(true); },
     openProfile, openMe, showTerms, activityForFood, activityKnown, healthName, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {
       const since = Date.now() - 28 * 864e5;
@@ -7255,7 +7292,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /* "Изтрий данните ми" also forgets this module's data on the phone */
   function forget() { ['card', 'seen', 'profile', 'sent', 'food', 'hist', 'pnudge', 'prefillAt', 'prefilled', 'prefilledFrom', 'guest', 'scale0', 'nutri'].forEach((n) => { try { localStorage.removeItem(key(n)); } catch (_) {} }); card = null; }
 
-  window.Xems = { on, menuItems, dataItem, open, openAnalysis, badges, forget, facts: () => (on() ? facts() : null), notes, profileNote, warm, refresh: () => (on() ? lookup(false) : Promise.resolve()) };
+  window.Xems = { on, profile: () => prof(), menuItems, dataItem, open, openAnalysis, badges, forget, facts: () => (on() ? facts() : null), notes, profileNote, warm, refresh: () => (on() ? lookup(false) : Promise.resolve()) };
 })();
 </script>
 

@@ -285,3 +285,21 @@ CREATE TABLE IF NOT EXISTS pos_paid (
   sale_id TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS pos_paid_sale ON pos_paid (sale_id);
+
+-- „Моето меню“ (menu.js): the client's answers (with the health ones — a separate consent), the specialist's draft and
+-- the menu as it was sent. One row per client; "Изтрий данните ми" deletes it.
+CREATE TABLE IF NOT EXISTS menus (
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  intake TEXT NOT NULL DEFAULT '',     -- JSON, normalizeIntake
+  intake_at INTEGER NOT NULL DEFAULT 0,
+  consent_at INTEGER NOT NULL DEFAULT 0,
+  scale TEXT NOT NULL DEFAULT '',      -- JSON [{ t, w, fat, by }]: the last weigh-ins (XEMS)
+  opts TEXT NOT NULL DEFAULT '',       -- JSON { w, kcal, meals, exclude, seed }: what the specialist changed
+  draft TEXT NOT NULL DEFAULT '',
+  draft_at INTEGER NOT NULL DEFAULT 0,
+  menu TEXT NOT NULL DEFAULT '',
+  menu_at INTEGER NOT NULL DEFAULT 0,
+  seen_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (studio_id, phone)
+);
