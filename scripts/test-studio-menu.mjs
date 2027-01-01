@@ -114,6 +114,7 @@ const phone = '+359888111222';
 
 await t('off: no endpoint answers', async () => {
   const c = (await hello('+359888999000', 'Проба Първа')).d;
+  assert.equal('menuAt' in (await api('POST', 'mine', { studio: 'food', phone: '+359888999000', token: c.token })).d, false);
   assert.equal((await api('POST', 'menu', { studio: 'food', phone: '+359888999000', token: c.token })).status, 404);
   assert.equal((await api('GET', 'admin/menus?studio=food', null, A)).status, 404);
 });
@@ -146,6 +147,7 @@ await t('client → answers (with consent) → the specialist makes it from the 
   assert.equal(s.status, 200);
   const c = (await api('POST', 'menu', me)).d;
   assert.equal(c.menu.kcal, 1700); assert.equal(c.menu.note, 'Повече вода.'); assert.equal(c.menu.days.length, 7); assert.equal(c.menu.body.length, 2); assert.equal(c.menu.body[0].by, undefined);
+  assert.equal((await api('POST', 'mine', me)).d.menuAt, c.menuAt);   // rides with the hours
   const again = (await api('POST', 'menu', { ...me, v: c.menuAt })).d;
   assert.equal(again.same, true); assert.equal(again.menu, undefined);   // not sent twice
   assert.ok((await api('GET', 'admin/menus?studio=food', null, A)).d.menus[0].seenAt > 0);

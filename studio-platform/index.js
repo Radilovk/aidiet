@@ -9,7 +9,7 @@
  * Traffic: the app keeps the settings (version), the month's free hours are cached (studio:rev bumps on every
  * change, Google's busy times 5 min in KV), and only "Запази" checks Google and the database live.
  */
-import { clientMenu, adminMenu, forgetMenu } from './menu.js';
+import { clientMenu, adminMenu, menuAtOf, forgetMenu } from './menu.js';
 import { normalizeSettings, publicSettings } from './settings.js';
 import { AI_FIELDS, aiTextPrompt, cleanAiText, aiPagePrompt, cleanAiPage } from './ai-text.js';
 import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, tzOffset } from './slots.js';
@@ -1033,6 +1033,7 @@ async function handleMine(env, studio, b) {
     card: client.card_pm ? { brand: client.card_brand, last4: client.card_last4 } : null,
     code,
     hours,
+    ...(st.menu !== 'off' ? { menuAt: await menuAtOf(env, studio.id, client.phone) } : {}),
     cards: await cardsOf(env, studio, client.phone),   // also when the studio no longer sells that card: it is still the client's
     noAsk: st.cards.length ? await cardSkips(env, studio, client.phone) : [],   // the services the client said "no card" for
     // the gifts and offers too, when asked: one request (one token check) on opening instead of two — `inbox` stays for the rest

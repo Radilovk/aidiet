@@ -101,7 +101,9 @@ assert.equal(await ad.inputValue('#ma-n'), 'Пийте вода преди вс�
 await ad.click('[data-ma=send]'); await ad.waitForSelector('text=Изпратено на');
 assert.equal(await ad.evaluate(() => document.getElementById('adm').scrollWidth <= innerWidth), true, 'admin: side scroll');
 
-await page.evaluate(() => StudioMenu.refresh()); await page.waitForSelector('.mn-ring'); await noSideScroll('today');
+// the menu comes by itself: the client opens the app again — with the hours' answer, no waiting
+await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=kcal'); await page.click('#menu-entry'); }
+await page.waitForSelector('.mn-ring'); await noSideScroll('today');
 await page.click('[data-eat="0"]'); assert.equal(await page.getAttribute('[data-eat="0"]', 'aria-pressed'), 'true'); await shot('5-today');
 const first = await page.textContent('[data-meal$=".1"] b');
 await page.click('[data-meal$=".1"]'); await page.waitForSelector('.sheet .mn-rec'); await shot('6-dish', false); await noSideScroll('dish');
@@ -116,6 +118,12 @@ assert.equal(await page.getAttribute('[data-eat="0"]', 'aria-pressed'), 'true');
 assert.equal(hits.filter((x) => x.startsWith('menu')).length, before, 'a reopened app asks the server again only after hours');
 await page.click('[data-mn=info]'); await shot('9-info', false); await page.click('.sheet .btn[data-close]');
 await page.click('[data-mn=cal]'); assert.equal(await page.isVisible('#cal-card'), true); await shot('9-hours', false); await page.click('#menu-entry'); assert.equal(await page.isVisible('.mn-ring'), true);
+// another menu while the first one is on the phone: it is there at the next opening, one request for it
+const k1 = await page.evaluate(() => JSON.parse(localStorage.getItem('studio:food:menu:state')).menuAt);
+await ad.click('[data-ma=other]'); await ad.waitForTimeout(600); await ad.click('[data-ma=send]'); await ad.waitForTimeout(600);
+const n1 = hits.filter((x) => x === 'menu').length;
+await page.reload(); await page.waitForFunction((t) => JSON.parse(localStorage.getItem('studio:food:menu:state')).menuAt > t, k1);
+await page.waitForTimeout(400); assert.equal(hits.filter((x) => x === 'menu').length, n1 + 1);
 assert.deepEqual(errors, []);
 console.log('✓ Моето меню на екрана', TAG, MODE, '→', OUT);
 await browser.close(); server.close();

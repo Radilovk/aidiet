@@ -57,9 +57,11 @@
   const todayIx = () => (new Date(A.todayYmd() + 'T12:00:00Z').getUTCDay() + 6) % 7;   // Monday = 0
   const week = () => { const d = new Date(A.todayYmd() + 'T12:00:00Z'); d.setUTCDate(d.getUTCDate() - todayIx()); return d.toISOString().slice(0, 10); };
 
-  async function refresh(force) {
+  /* asked only when there is a reason: the hours' answer says a newer menu was sent; or the client waits for the first one */
+  const waits = () => Boolean(st && st.a && !st.menu && !st.stop.length);
+  async function refresh(force, age) {
     if (!signed() || busy) return;
-    if (!force && st && Date.now() - (st.got || 0) < (st.menuAt ? 6 : 1) * 3600e3) return;
+    if (!force && st && !(A.menuAt() > st.menuAt) && Date.now() - (st.got || 0) < (age || (waits() ? 20e3 : 6 * 3600e3))) return;
     busy = true;
     const r = await A.api('POST', 'menu', { ...who(), v: st && st.menu ? st.menuAt : 0 }).catch(() => null);
     busy = false;
@@ -136,7 +138,7 @@
   function draw() {
     if (!mounted) return;
     if (st && signed() && st.who !== A.me().phone) { ['state', 'swap', 'eaten', 'cart', 'draft'].forEach((k) => { try { localStorage.removeItem(key(k)); } catch (_) {} }); st = null; }   // another client on this phone
-    if (signed() && !st) refresh();
+    if (signed() && (!st || A.menuAt() > st.menuAt)) refresh();
     const on = A.cfg().menu !== 'off';
     $('menu-entry').classList.toggle('hidden', !on || isOpen());
     $('menu-home').classList.toggle('hidden', !on || !isOpen());
@@ -145,7 +147,7 @@
     if (isOpen()) $('menu-home').innerHTML = `<div class="card mn-card">${body()}</div>
       <button type="button" class="card mn-row" data-mn="cal"><span class="mn-ic">${ic('cal')}</span><span class="mn-t"><b>${first() ? 'Запази консултация' : 'Към часовете'}</b></span><span class="mn-go">${ic('chev')}</span></button>`;
   }
-  function show() { if (!mounted || A.cfg().menu === 'off') return; A.closeSheet(); document.body.classList.add('menu-open'); draw(); window.scrollTo(0, 0); refresh(); }
+  function show() { if (!mounted || A.cfg().menu === 'off') return; A.closeSheet(); document.body.classList.add('menu-open'); draw(); window.scrollTo(0, 0); refresh(false, 30e3); }
   function hide() { if (!isOpen()) return; document.body.classList.remove('menu-open'); draw(); window.scrollTo(0, 0); }
 
   function onClick(e) {
@@ -387,6 +389,8 @@ body.menu-open #cal-card, body.menu-open #bnr, body.menu-open #sfoot, body.menu-
     if (first() && !$('svlp')) document.body.classList.add('menu-open');
     draw(); refresh();
   }
+  let looks = 0;   // „Менюто се подготвя“ open on the screen: it comes by itself (every 30 s, for 10 minutes at most)
+  setInterval(() => { if (!mounted || !isOpen() || !waits() || document.visibilityState !== 'visible') { looks = 0; return; } if (looks++ < 20) refresh(); }, 30e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mounted) { draw(); refresh(); } });
 
   window.StudioMenu = { init, show, hide, draw, refresh: () => refresh(true), admin, APPLIES,

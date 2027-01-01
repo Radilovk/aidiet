@@ -279,6 +279,12 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
   return reply({ error: 'not_found' }, 404);
 }
 
+/** when the client's menu was last sent (0: none) — rides with their hours (POST mine), so the app knows at once without a request of its own */
+export async function menuAtOf(env, sid, phone) {
+  const r = await env.STUDIO_DB.prepare('SELECT menu_at FROM menus WHERE studio_id = ? AND phone = ?').bind(sid, phone).first();
+  return r ? r.menu_at : 0;
+}
+
 export async function forgetMenu(env, sid, phone) {
   await env.STUDIO_DB.prepare('DELETE FROM menus WHERE studio_id = ? AND phone = ?').bind(sid, phone).run();
 }

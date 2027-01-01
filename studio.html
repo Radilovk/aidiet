@@ -3800,6 +3800,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
 
   /* ── my hours: list, cancel, move ── */
+  let menuAt = 0;   // when the studio last sent this client a menu (studio-menu.js takes it when it is newer)
   async function refreshMine(askNotify) {
     if (!me.token || !me.phone) { renderMine(); return; }
     const withInbox = Date.now() - promoAt > 60e3;   // the gifts come with the hours (one request); `inbox` alone only when asked again
@@ -3808,6 +3809,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (withInbox) { if (r && r.status === 200 && r.d.inbox) promoTake({ status: 200, d: r.d.inbox }); else promoAt = 0; }
     if (r && r.status === 200) {
       mine = r.d.hours || [];
+      menuAt = r.d.menuAt || 0;
       me.card = r.d.card || null;
       me.code = r.d.code || null;
       if (r.d.name) me.name = r.d.name;
@@ -4243,6 +4245,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (root) root.classList.add('hidden');
     document.body.style.overflow = '';
     adm = null;
+    if (window.StudioMenu) StudioMenu.refresh();   // the same phone may have just sent its own menu
     if (standalone() && /^\/admin\/?$/.test(location.pathname)) openAdmin();   // the installed admin: its own code screen
     loadConfig().then(() => { Object.keys(months).forEach((k) => { months[k].at = 0; }); showMonth(view.y, view.m); });
   }
@@ -6372,7 +6375,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     });
   } catch (_) {}
   window.StudioApp = {
-    cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
+    menuAt: () => menuAt, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     signIn: () => { if (me.name && me.phone && me.termsV === termsVer() && !me.token) hello(true); else maybeOnboard(true); },
     openProfile, openMe, showTerms, activityForFood, activityKnown, healthName, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {
