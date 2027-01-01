@@ -406,6 +406,26 @@ await t('само меню: без часове, докато админът н�
   const conf = (menu) => api('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Храна' }, menu } }, A);
   await conf('only'); const w = await sign('+359888100004', 'Клиент', false); assert.equal((await mine(w)).access, 0); assert.equal((await api('POST', 'book', { studio: 'food', phone: '+359888100009', name: 'Чужд', terms: true, times: ['2030-01-07 10:00'] })).d.error, 'food_only');
   await conf('off'); assert.equal('access' in (await mine(w)), false); assert.notEqual((await api('POST', 'book', { ...w, name: 'Клиент', times: ['2030-01-07 10:00'] })).d.error, 'food_only'); await conf('on');
+  // „само за избрани“: off for everybody, on for the one the admin chose; the page is told so, the address of the menu gives nothing
+  await conf('named'); const cf = (await api('GET', 'config?studio=food')).d; assert.equal(cf.menu, 'off'); assert.equal(cf.menuNamed, true);
+  const pick = (ph, on, H = A) => api('POST', 'admin/client-menu', { studio: 'food', phone: ph, on }, H), list = async () => (await api('GET', 'admin/menus?studio=food', null, A)).d.menus.map((m) => m.phone);
+  const a1 = { ...base, cond: [], meds: '', note: '' };
+  for (const x of [{}, { food: true }]) { const d = await mine(w, x); assert.equal(d.menuMine, false); assert.equal('access' in d, false); assert.equal('menuAt' in d, false); assert.ok('inbox' in d); }
+  assert.equal((await api('POST', 'menu', w)).status, 404); assert.equal((await api('POST', 'menu/intake', { ...w, a: a1, consent: true })).status, 404);
+  assert.notEqual((await api('POST', 'book', { ...w, name: 'Клиент', times: ['2030-01-07 10:00'] })).d.error, 'food_only');
+  assert.equal((await pick(w.phone, true, {})).status, 401); assert.equal((await pick('+359888999999', true)).status, 400); assert.equal((await own(false, w.phone)).status, 400);
+  const nw = await sign('+359888100005', 'През входа', true); assert.equal((await mine(nw, { food: true })).menuMine, false); assert.equal(db.prepare('SELECT COUNT(*) n FROM menu_access WHERE phone = ?').get(nw.phone).n, 0);   // the menu's door opens nothing here
+  assert.equal((await pick(w.phone, true)).d.menu, true); assert.equal((await pick(w.phone, true)).d.menu, true);
+  { const d = await mine(w, { food: true }); assert.equal(d.menuMine, true); assert.equal(d.access, null); }   // the hours stay as they were
+  assert.equal((await api('POST', 'menu/intake', { ...w, a: a1, consent: true })).status, 200); assert.deepEqual(await list(), [w.phone]); assert.equal((await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(w.phone), null, A)).status, 200);
+  const cl = (await api('GET', 'admin/clients?studio=food', null, A)).d.clients, at = (p) => cl.find((c) => c.phone === p); assert.equal(at(w.phone).menu, true); assert.equal(at(w.phone).food, false); assert.equal(at(g.phone).menu, false); assert.equal('food' in at(g.phone), false);
+  const to = async () => (await resolveAudience(env, 'food', { type: 'all' }, 'named')).phones;
+  assert.ok((await to()).includes(w.phone)); await own(false, w.phone); assert.equal((await mine(w)).access, 0); assert.ok(!(await to()).includes(w.phone)); assert.equal((await api('POST', 'book', { ...w, name: 'Клиент', times: ['2030-01-07 10:00'] })).d.error, 'food_only');
+  // stopped: the hours are back, what was answered is kept for the next time
+  await pick(w.phone, false); assert.equal((await mine(w)).menuMine, false); assert.ok((await to()).includes(w.phone)); assert.notEqual((await api('POST', 'book', { ...w, name: 'Клиент', times: ['2030-01-07 10:00'] })).d.error, 'food_only'); assert.deepEqual(await list(), []);
+  assert.equal((await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(w.phone), null, A)).status, 404); await pick(w.phone, true); assert.ok((await api('POST', 'menu', w)).d.a);
+  await pick(nw.phone, true); await api('POST', 'forget', nw); assert.equal(db.prepare('SELECT COUNT(*) n FROM menu_named WHERE phone = ?').get(nw.phone).n, 0);
+  await conf('on'); assert.equal('menuMine' in (await mine(w)), false); assert.equal((await pick(w.phone, true)).status, 404);
   // „Анализ“ and „Съвети“: sent once for these answers, and never what the person does not eat
   const a0 = { ...base, cond: [], meds: '', note: '' }; await api('POST', 'menu/intake', { ...w, a: a0, consent: true });
   const r1 = (await api('POST', 'menu', { ...w, lf: '' })).d; assert.ok(r1.life.guide.swaps.length > 5); assert.equal(r1.life.q, undefined); assert.equal((await api('POST', 'menu', { ...w, lf: r1.life.v })).d.life, undefined); assert.equal((await api('POST', 'menu', w)).d.life, undefined);

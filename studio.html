@@ -1617,7 +1617,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   let cfg = load('cfg', null);           // the studio's public settings
   let me = load('me', {});               // { name, phone, email, token, card, code }
   let access = load('access', null);     // the server's word: 0 — only the menu, 1 — the admin opened the hours, null — the studio's own rule
-  const foodApp = () => Boolean(cfg && cfg.menu && cfg.menu !== 'off' && (access === 0 || DOOR || cfg.menu === 'only'));
+  let menuMine = load('menuMine', false);   // a studio with the menu „само за избрани“: is this client one of them (the server's word)
+  const setCfg = (c) => { cfg = c && c.menuNamed ? { ...c, menu: menuMine ? 'on' : 'off' } : c; save('cfg', cfg); };
+  const admCfg = (s) => setCfg({ ...cfg, ...s, google: undefined, menuNamed: s.menu === 'named' });
+  const foodApp = () => Boolean(cfg && cfg.menu && cfg.menu !== 'off' && (access === 0 || (DOOR && !cfg.menuNamed) || cfg.menu === 'only'));
   const canBook = () => !foodApp() || access === 1;
   const appName = () => (foodApp() && cfg.menuName) || cfg.brand.name;
   let picked = load('picked', []);       // ['YYYY-MM-DD HH:MM']
@@ -1720,9 +1723,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   /* „Моето меню“ (studio-menu.js): only a studio with the setting loads it; "first" — the app opens on it */
   let menuAsked = false;
-  function loadMenu() {
+  function loadMenu(adm1) {   // adm1: the admin works with the menus, whoever the client of this phone is
     if (window.StudioMenu) { StudioMenu.init(); return; }
-    if (menuAsked || !cfg.menu || cfg.menu === 'off') return;
+    if (menuAsked || (!adm1 && (!cfg.menu || cfg.menu === 'off'))) return;
     menuAsked = true;
     if ((cfg.menu === 'first' || foodApp()) && (!LANDING || !canBook())) document.body.classList.add('menu-wait');
     for (const src of ['studio-food-art.js', 'studio-menu.js']) {   // in this order
@@ -1951,7 +1954,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     try {
       const r = await api('GET', 'config');
       if (r.status === 404) { try { localStorage.removeItem(CUR_KEY); } catch (_) {} $('s-name').textContent = 'Студиото не е намерено'; return false; }
-      if (r.status === 200) { cfg = r.d; save('cfg', cfg); }
+      if (r.status === 200) setCfg(r.d);
       if (APP && cfg) { try { if (cfg.locked) localStorage.setItem(LOCK_KEY, CODE); else if (lockedTo === CODE) localStorage.removeItem(LOCK_KEY); } catch (_) {} }
       if (cfg && me.pinIn) { delete me.pinIn; me.termsV = termsVer(); me.termsSent = true; save('me', me); }   // signed in on the app's first screen
     } catch (_) {
@@ -3914,6 +3917,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (r && r.status === 200) {
       mine = r.d.hours || [];
       menuAt = r.d.menuAt || 0;
+      if ('menuMine' in r.d && r.d.menuMine !== menuMine) { menuMine = r.d.menuMine; save('menuMine', menuMine); setCfg(cfg); renderStudio(); }
       if ('access' in r.d && r.d.access !== access) { const was = foodApp(); access = r.d.access; save('access', access); renderStudio(); if (foodApp() && !was && window.StudioMenu) StudioMenu.show(); }
       me.card = r.d.card || null;
       me.code = r.d.code || null;
@@ -3926,7 +3930,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       noAsk.filter((x) => !srv.includes(x)).forEach((service) => api('POST', 'card-skip', { phone: me.phone, token: me.token, service }).catch(() => {}));
       noAsk = [...new Set([...srv, ...noAsk])]; save('noAsk', noAsk);
       renderCardsPick();
-    } else if (r && r.status === 401) { me.token = ''; save('me', me); mine = []; myCards = []; save('cards', myCards); }
+    } else if (r && r.status === 401) { me.token = ''; save('me', me); mine = []; myCards = []; save('cards', myCards); if (menuMine) { menuMine = false; save('menuMine', false); setCfg(cfg); renderStudio(); } }
     renderMine();
     if (r && r.status === 200) await syncReminders(askNotify === true);   // the phone's reminders follow the list
     if (window.StudioMenu) StudioMenu.draw();   // signed in just now: the menu of this client
@@ -4233,7 +4237,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const el = sheet(`<h3>${staff ? 'Вход за персонал' : coach ? 'Вход за треньори' : 'Вход за студиото'}</h3><p class="small muted">${staff ? '4-цифреният код на персонала.' : coach ? '6-цифреният Ви код.' : '5-цифреният код на студиото.'}</p>
       <div class="pin">${[...Array(n).keys()].map((i) => `<input inputmode="numeric" maxlength="1" data-i="${i}" aria-label="цифра ${i + 1}">`).join('')}</div>
       <p class="err" id="p-err"></p><button class="btn sec" data-close>Затвори</button>
-      <button type="button" class="btn quiet" id="p-who">${staff || coach ? 'Вход за студиото' : 'Вход за персонал'}</button>${!coach && cfg && cfg.menu && cfg.menu !== 'off' ? '<button type="button" class="btn quiet" id="p-coach">Вход за треньори</button>' : ''}`);
+      <button type="button" class="btn quiet" id="p-who">${staff || coach ? 'Вход за студиото' : 'Вход за персонал'}</button>${!coach && cfg && (cfg.menuNamed || (cfg.menu && cfg.menu !== 'off')) ? '<button type="button" class="btn quiet" id="p-coach">Вход за треньори</button>' : ''}`);
     $('p-who').onclick = () => openAdmin(staff || coach ? '' : 'staff');
     if ($('p-coach')) $('p-coach').onclick = () => openAdmin('trainer');
     const boxes = [...el.querySelectorAll('.pin input')];
@@ -4307,11 +4311,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       return;
     }
     adm.state = st.d;
+    if (!staff && st.d.settings.menu && st.d.settings.menu !== 'off') loadMenu(true);
     if (!staff || coach) admStore({ token, role, expires: Date.now() + 90 * 864e5 });   // the server has the last word (401)
     renderAdmin();
   }
   /* studio-menu.js comes after the page: a trainer's screen waits for it */
-  const menuReady = async () => { loadMenu(); for (let i = 0; i < 60 && !window.StudioMenu; i++) await new Promise((ok) => setTimeout(ok, 100)); };
+  const menuReady = async () => { loadMenu(true); for (let i = 0; i < 60 && !window.StudioMenu; i++) await new Promise((ok) => setTimeout(ok, 100)); };
   /* the admin's own color (this device): calm, not the studio's brand by default — the clients' page keeps the brand */
   const TINTS = [['sky', 'Небесно синьо', '#1677b8'], ['teal', 'Морско синьо', '#0e7f80'], ['sage', 'Зелено', '#2f7d52'], ['graphite', 'Графит', '#475569'], ['brand', 'Цветът на студиото', '']];
   const tintKey = () => { try { return localStorage.getItem('xb-adm-tint') || 'sky'; } catch (_) { return 'sky'; } };
@@ -4646,6 +4651,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /* — clients: search, call, Viber — */
   /* Клиенти: the list and „Менюта“ (studio-menu.js), when the studio has it */
   const menuOn = () => Boolean(window.StudioMenu && adm.state.settings.menu && adm.state.settings.menu !== 'off');
+  const menuNm = () => adm.state.settings.menuName || 'Моето меню';
   function clientSeg() {
     const body = $('a-body');
     if (!menuOn() || !body || body.querySelector(':scope > .pr-seg')) return;
@@ -4687,13 +4693,22 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const q = $('c-q').value.trim().toLowerCase();
       const list = adm.clients.filter((c) => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, '') || '~'));
       $('c-list').innerHTML = list.slice(0, 200).map((c) => `<div class="bk"><div class="who"><b>${esc(c.name || '—')}</b>
-        ${c.missed ? `<span class="chip bad">${c.missed} неявяв.</span>` : ''}${c.food ? '<span class="chip">само меню</span>' : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(c.phone)}">Viber</a>` : ''}
+        ${c.missed ? `<span class="chip bad">${c.missed} неявяв.</span>` : ''}${c.food ? '<span class="chip">само меню</span>' : c.menu ? `<span class="chip">${esc(menuNm())}</span>` : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(c.phone)}">Viber</a>` : ''}
         <div class="small muted">${c.done === 1 ? '1 проведен' : c.done + ' проведени'} · ${c.ahead === 1 ? '1 предстоящ' : c.ahead + ' предстоящи'}${c.card_last4 ? ' · 💳 ' + esc(c.card_last4) : ''}${c.code ? ' · 🎟 ' + esc(c.code) : ''}${adm.state.settings.pinLogin ? (c.pin ? ' · ПИН ✓' : ' · без ПИН') : ''}</div>
-        <div class="acts"><button class="btn mini sec" data-cpos="${esc(c.phone)}">${ic('till')}Покупки и каса</button>${'food' in c ? `<button class="btn mini sec" data-hours="${esc(c.phone)}">${ic('cal')}${c.food ? 'Отключи часовете' : 'Само меню'}</button>` : ''}${adm.state.settings.pinLogin && c.pin ? `<button class="btn mini sec" data-pinreset="${esc(c.phone)}">Нулирай ПИН</button>` : ''}</div></div></div>`).join('') || '<p class="empty">Няма клиенти.</p>';
+        <div class="acts"><button class="btn mini sec" data-cpos="${esc(c.phone)}">${ic('till')}Покупки и каса</button>${'menu' in c ? `<button class="btn mini sec" data-cmenu="${esc(c.phone)}">${ic('plate')}${c.menu ? 'Спри' : 'Включи'} ${esc(menuNm())}</button>` : ''}${'food' in c ? `<button class="btn mini sec" data-hours="${esc(c.phone)}">${ic('cal')}${c.food ? 'Отключи часовете' : 'Само меню'}</button>` : ''}${adm.state.settings.pinLogin && c.pin ? `<button class="btn mini sec" data-pinreset="${esc(c.phone)}">Нулирай ПИН</button>` : ''}</div></div></div>`).join('') || '<p class="empty">Няма клиенти.</p>';
     };
     $('c-list').onclick = async (e) => {
       const cp = e.target.closest('[data-cpos]');
       if (cp) { clientPosSheet(adm.clients.find((c) => c.phone === cp.dataset.cpos)); return; }
+      const mb = e.target.closest('[data-cmenu]');
+      if (mb) {
+        const c = adm.clients.find((x) => x.phone === mb.dataset.cmenu);
+        busy(mb, '…');
+        const r = await aapi('POST', 'admin/client-menu', { phone: c.phone, on: !c.menu });
+        if (r.status === 200) { c.menu = r.d.menu; if (c.menu) c.food = false; else delete c.food; draw(); toast(c.menu ? 'Включено. Клиентът го вижда при следващото отваряне.' : 'Спряно. Отговорите и менюто се пазят.'); }
+        else { unbusy(mb); toast('Не успя'); }
+        return;
+      }
       const hb = e.target.closest('[data-hours]');
       if (hb) {
         const c = adm.clients.find((x) => x.phone === hb.dataset.hours);
@@ -4936,7 +4951,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const r = await aapi('POST', 'admin/card-photo', { card: d.id, dataUrl: url });
       if (r.status !== 200) { toast('Снимката не се качи (JPG/PNG).'); return; }
       d.photo = r.d.photo;
-      if (r.d.settings) { adm.state.settings = r.d.settings; cfg = { ...cfg, ...r.d.settings, google: undefined }; save('cfg', cfg); }
+      if (r.d.settings) { adm.state.settings = r.d.settings; admCfg(r.d.settings); }
       draw(); toast('Снимката е качена ✓');
     }
     draw();
@@ -5825,7 +5840,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Биометрични данни от телефона<small class="muted" style="display:block">Клиентът свързва Apple Health или Health Connect с един бутон в приложението: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
         <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
-        <label class="f">Моето меню<select id="s-menu">${[['off', 'Изключено'], ['on', 'Включено'], ['first', 'Включено — начален екран'], ['only', 'Само меню — без часове']].map(([k, n]) => `<option value="${k}"${(s.menu || 'off') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="f">Моето меню<select id="s-menu">${[['off', 'Изключено'], ['named', 'Само за избрани клиенти'], ['on', 'Включено'], ['first', 'Включено — начален екран'], ['only', 'Само меню — без часове']].map(([k, n]) => `<option value="${k}"${(s.menu || 'off') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="f">Име на менюто<input id="s-menuname" maxlength="24" value="${esc(s.menuName || '')}" placeholder="Моето меню"></label>
         <label class="tick"><input type="checkbox" id="s-menuweek" ${s.menuWeek === 'auto' ? 'checked' : ''}><span>Следващите седмици без одобрение<small class="muted" style="display:block">Първото меню го изпраща специалист. После, след седмичния преглед, новото стига до клиента веднага.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-menuai" ${s.menuAi ? 'checked' : ''}><span>Съветник и снимка на храна (AI)<small class="muted" style="display:block">Gemini на Google, с отделно съгласие на клиента. До 20 въпроса и 8 снимки на ден за човек. Не изпраща име, тегло и здравни данни.</small></span></label>
@@ -6436,7 +6451,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   async function saveSettings(part) {
     const r = await aapi('POST', 'admin/settings', { settings: { ...adm.state.settings, ...part } });
-    if (r.status === 200) { adm.state.settings = r.d.settings; cfg = { ...cfg, ...r.d.settings, google: undefined }; save('cfg', cfg); renderStudio(); }
+    if (r.status === 200) { adm.state.settings = r.d.settings; admCfg(r.d.settings); renderStudio(); if (r.d.settings.menu !== 'off') loadMenu(true); }
     else toast('Не се запази');
     return r;
   }

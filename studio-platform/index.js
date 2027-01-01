@@ -12,7 +12,7 @@
 import { TRAINER_MARK, TRAINER_ALLOWED, adminTrainers, trainerByCode, trainerOf } from './trainers.js';
 import { forgetPhone } from './menu-phone.js';
 import { clientMenu, adminMenu, menuAtOf, forgetMenu } from './menu.js';
-import { hoursMode, hoursOpen, openFor, throughFood, adminHours, setHours, foodPhones } from './menu-access.js';
+import { hoursMode, hoursOpen, openFor, throughFood, adminHours, setHours, foodPhones, forClient, setNamed, namedPhones } from './menu-access.js';
 import { normalizeSettings, publicSettings } from './settings.js';
 import { AI_FIELDS, aiTextPrompt, cleanAiText, aiPagePrompt, cleanAiPage } from './ai-text.js';
 import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, tzOffset } from './slots.js';
@@ -1009,8 +1009,10 @@ async function handleProfile(env, studio, b) {
 async function handleMine(env, studio, b) {
   const client = await ownClient(env, studio, b);
   if (!client) return err('token', 401);
+  const byName = studio.settings.menu === 'named';
+  studio = await forClient(env, studio, client.phone);
   const st = studio.settings;
-  const mode = b.food === true ? await throughFood(env, studio, client.phone) : await hoursMode(env, studio, client.phone);
+  const mode = b.food === true && !byName ? await throughFood(env, studio, client.phone) : await hoursMode(env, studio, client.phone);
   const rows = (await env.STUDIO_DB.prepare(
     "SELECT id, start_ms, end_ms, status FROM bookings WHERE studio_id = ? AND phone = ? AND start_ms > ? ORDER BY start_ms LIMIT 60",
   ).bind(studio.id, client.phone, Date.now() - 60 * 864e5).all()).results || [];
@@ -1038,6 +1040,7 @@ async function handleMine(env, studio, b) {
     card: client.card_pm ? { brand: client.card_brand, last4: client.card_last4 } : null,
     code,
     hours,
+    ...(byName ? { menuMine: st.menu !== 'off' } : {}),   // „named“: has the studio switched the menu on for this client
     ...(st.menu !== 'off' ? { menuAt: await menuAtOf(env, studio.id, client.phone), access: openFor(studio, mode) ? (mode === 1 ? 1 : null) : 0 } : {}),   // 0: only the menu, no hours
     cards: await cardsOf(env, studio, client.phone),   // also when the studio no longer sells that card: it is still the client's
     noAsk: st.cards.length ? await cardSkips(env, studio, client.phone) : [],   // the services the client said "no card" for
@@ -1347,7 +1350,7 @@ async function handleHello(env, studio, b) {
   if (!client && pinOn && !PIN_RE.test(String(b.pin || ''))) return err('pin_required', 403);
   await upsertClient(env, studio.id, who.phone, who);
   if (!client && pinOn) await setPin(env, studio.id, who.phone, String(b.pin));
-  if (!client && b.food === true && studio.settings.menu !== 'off') await setHours(env, studio.id, who.phone, false);   // came for the menu: no hours until the admin opens them
+  if (!client && b.food === true && !['off', 'named'].includes(studio.settings.menu)) await setHours(env, studio.id, who.phone, false);   // came for the menu: no hours until the admin opens them
   if (b.terms && typeof b.termsText === 'string' && b.termsText.length > 20 && env.page_content) {
     const text = b.termsText.slice(0, 12000);
     const hash = String(await sha256(text)).slice(0, 16);
@@ -1362,6 +1365,7 @@ async function handleMenu(env, studio, path, b) {
   if (studio.settings.menu === 'off') return err('not_found', 404);
   const client = await ownClient(env, studio, b);
   if (!client) return err('token', 401);
+  if ((await forClient(env, studio, client.phone)).settings.menu === 'off') return err('not_found', 404);
   const r = await clientMenu(env, studio, client.phone, path, b, client, aiHook);
   return json(r.data, r.status);
 }
@@ -1369,7 +1373,7 @@ async function handleAdminMenu(env, studio, request, sub, b, url, trainer) {   /
   if (studio.settings.menu === 'off') return err('not_found', 404);
   const phone = normPhone(request.method === 'GET' ? url.searchParams.get('phone') : b.phone);
   const client = phone ? await getClient(env, studio.id, phone) : null;
-  if (phone && !client) return err('not_found', 404);
+  if (phone && (!client || (await forClient(env, studio, phone)).settings.menu === 'off')) return err('not_found', 404);
   const r = await adminMenu(env, studio, sub, request.method, b, phone, { client, trainer,
     push: () => pushTo(env, studio, [phone], { body: 'Менюто Ви е готово.', extra: { kind: 'menu' } }) });
   if (!trainer && phone && r.status === 200 && r.data.phone) r.data.hours = await hoursOpen(env, studio, phone);
@@ -1814,12 +1818,19 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
       for (const c of rows) c.pin = pins.has(c.phone);
     }
     if (studio.settings.menu !== 'off') { const food = await foodPhones(env, studio.id, studio.settings.menu); for (const c of rows) c.food = food(c.phone); }
+    if (studio.settings.menu === 'named') { const on = await namedPhones(env, studio.id); for (const c of rows) { c.menu = on.has(c.phone); if (!c.menu) delete c.food; } }
     return json({ clients: rows });
+  }
+  if (path === 'client-menu') {   // { phone, on } — „Само за избрани клиенти“: the menu for this client
+    const phone = normPhone(b.phone);
+    if (studio.settings.menu !== 'named') return err('not_found', 404);
+    if (!phone || !(await getClient(env, studio.id, phone))) return err('who');
+    return json(await setNamed(env, studio.id, phone, b.on === true));
   }
   if (path === 'client-hours') {   // { phone, on } — opens or closes the hours for a client who came for the menu
     const phone = normPhone(b.phone);
     if (studio.settings.menu === 'off') return err('not_found', 404);
-    if (!phone || !(await getClient(env, studio.id, phone))) return err('who');
+    if (!phone || !(await getClient(env, studio.id, phone)) || (await forClient(env, studio, phone)).settings.menu === 'off') return err('who');
     const r = await adminHours(env, studio, phone, b.on === true);
     return r.error ? err(r.error, 409) : json(r);
   }

@@ -78,7 +78,7 @@
   const waits = () => Boolean(st && st.a && !st.menu && !st.stop.length);
   const known = () => Math.max(st.menuAt || 0, st.known || 0);   // the newest menu the server has told about (one that was taken back included)
   async function refresh(force, age) {
-    if (!signed() || busy) return;
+    if (!signed() || busy || A.cfg().menu === 'off') return;
     if (!force && st && !(A.menuAt() > known()) && Date.now() - (st.got || 0) < (age || (waits() ? 20e3 : 6 * 3600e3))) return;
     busy = true;
     const r = await A.api('POST', 'menu', { ...who(), v: st && st.menu ? st.menuAt : 0, lf: (st && st.life && st.life.v) || '', open: isOpen() && pg === 'day' }).catch(() => null);
@@ -579,6 +579,7 @@
     if (!mounted) return;
     if (st && signed() && st.who !== A.me().phone) { KEYS.forEach((k) => { try { localStorage.removeItem(key(k)); } catch (_) {} }); st = null; }   // another client on this phone
     if (signed() && (!st || A.menuAt() > known())) refresh();
+    if (A.cfg().menu === 'off' && isOpen()) document.body.classList.remove('menu-open');   // stopped for this client
     const on = A.cfg().menu !== 'off', has = st && st.menu && !st.stop.length && signed();
     $('menu-entry').classList.toggle('hidden', !on || isOpen());
     $('menu-home').classList.toggle('hidden', !on || !isOpen());
@@ -866,7 +867,7 @@
     adm.box.innerHTML = `<div class="mn-3k">${[['warn', 'За изпращане'], ['ok', 'Изпратени'], ['bad', 'Към лекар']].map(([k, t]) => `<button type="button" class="${k}" data-kind="${k}" aria-pressed="${adm.kind === k}"><b>${of(k).length}</b><small>${t}</small></button>`).join('')}</div>
       ${adm.names.length ? `<label class="f mn-flt"><select id="ma-f" aria-label="Покажи">${opt('', 'Всички клиенти')}${places.length ? `<optgroup label="Студио">${places.map((p) => opt('p' + p, p)).join('')}</optgroup>` : ''}<optgroup label="Треньор">${adm.names.map((t) => opt('t' + t.id, t.name)).join('')}${opt('-', 'Без треньор')}</optgroup></select></label>` : ''}
       ${list.length ? (now1.length ? `<p class="sec-title">Имат нужда от внимание</p>${now1.map(row).join('')}${rest.length ? '<p class="sec-title">Останалите</p>' : ''}` : '') + rest.map(row).join('')
-      : `<div class="mn-none">${plate(SHOW, 'big')}<p>${adm.list.length ? 'Няма клиенти тук.' : 'Клиентите се появяват тук, след като попълнят въпросника.'}</p></div>`}`;
+      : `<div class="mn-none">${plate(SHOW, 'big')}<p>${adm.list.length ? 'Няма клиенти тук.' : A.cfg().menuNamed ? 'Включете менюто за клиент от „Списък“. Тук се появява, след като попълни въпросника.' : 'Клиентите се появяват тук, след като попълнят въпросника.'}</p></div>`}`;
     if ($('ma-f')) $('ma-f').onchange = (e) => { adm.show = e.target.value; admListDraw(); };
   }
   const split = (t) => String(t || '').split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
@@ -1197,7 +1198,7 @@ body.menu-wait #cal-card { visibility: hidden; }
 
   function init() {
     if (mounted) { draw(); return; }
-    document.head.appendChild(css);
+    if (A.cfg().menu === 'off') return;   // here only for the admin
     const cal = $('cal-card');
     cal.insertAdjacentHTML('beforebegin', '<button type="button" class="card hidden" id="menu-entry"></button><section class="hidden" id="menu-home"></section>');
     $('menu-home').onclick = onClick;
@@ -1212,5 +1213,6 @@ body.menu-wait #cal-card { visibility: hidden; }
 
   window.StudioMenu = { page: () => (isOpen() ? pg : ''), daily: daily24, init, show, hide, draw, refresh: () => refresh(true), admin, trainers, APPLIES,
     reminder, feetOff, forget: () => { KEYS.forEach((k) => { try { localStorage.removeItem(key(k)); } catch (_) {} }); st = null; } };
+  document.head.appendChild(css);   // the admin's part needs it too, when the menu is off for the client of this phone
   if (A.cfg() && A.cfg().menu && A.cfg().menu !== 'off') init();
 })();

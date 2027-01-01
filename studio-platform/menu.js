@@ -439,7 +439,7 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     const rows = (await db.prepare(`SELECT m.phone, c.name, m.intake, m.intake_at, m.draft_at, m.menu_at, m.seen_at, g.trainer, (SELECT MAX(w.at) FROM menu_weeks w WHERE w.studio_id = m.studio_id AND w.phone = m.phone) AS week_at,
       (SELECT w.data FROM menu_weeks w WHERE w.studio_id = m.studio_id AND w.phone = m.phone ORDER BY w.n DESC LIMIT 1) AS week FROM menus m
       LEFT JOIN menu_group g ON g.studio_id = m.studio_id AND g.phone = m.phone
-      LEFT JOIN clients c ON c.studio_id = m.studio_id AND c.phone = m.phone WHERE m.studio_id = ?${trainer ? ' AND g.trainer = ?' : ''} ORDER BY m.intake_at DESC LIMIT 500`)
+      LEFT JOIN clients c ON c.studio_id = m.studio_id AND c.phone = m.phone WHERE m.studio_id = ?${trainer ? ' AND g.trainer = ?' : ''}${studio.settings.menu === 'named' ? ' AND EXISTS (SELECT 1 FROM menu_named x WHERE x.studio_id = m.studio_id AND x.phone = m.phone)' : ''} ORDER BY m.intake_at DESC LIMIT 500`)
       .bind(...[sid, ...(trainer ? [trainer.id] : [])]).all()).results || [];
     const names = trainer ? [] : (await db.prepare('SELECT id, name, place FROM trainers WHERE studio_id = ? ORDER BY place, name').bind(sid).all()).results || [];
     return reply({ menus: rows.map((r) => { const a = J(r.intake, null), stop = a ? stopsOf(a) : []; return { phone: r.phone, name: r.name || '', at: r.intake_at, draftAt: r.draft_at || 0, menuAt: r.menu_at || 0,
@@ -552,5 +552,5 @@ export async function menuAtOf(env, sid, phone) {
 }
 
 export async function forgetMenu(env, sid, phone) {
-  await env.STUDIO_DB.batch(['menus', 'menu_group', 'menu_weeks', 'menu_ai', 'menu_access'].map((t) => env.STUDIO_DB.prepare(`DELETE FROM ${t} WHERE studio_id = ? AND phone = ?`).bind(sid, phone)));
+  await env.STUDIO_DB.batch(['menus', 'menu_group', 'menu_weeks', 'menu_ai', 'menu_access', 'menu_named'].map((t) => env.STUDIO_DB.prepare(`DELETE FROM ${t} WHERE studio_id = ? AND phone = ?`).bind(sid, phone)));
 }

@@ -32,7 +32,7 @@ export const DEFAULT_SETTINGS = {
   menuName: '',                                 // what the studio calls it, e.g. Menu Lab ('' = Моето меню)
   menuAi: false,                                // the adviser and the photo of a meal (menu-ai.js; Google Gemini, the client's separate consent)
   menuWeek: '',                                 // 'auto': the next week's menu goes to the client at once after the weekly review ('' = a specialist sends it)
-  menu: 'off',                                  // „Моето меню“ (menu.js): off | on (next to the hours) | first (the app opens on it) | only (no hours until the admin opens them for a client — menu-access.js)
+  menu: 'off',                                  // „Моето меню“ (menu.js): off | named (on only for the clients the admin chose) | on (next to the hours) | first (the app opens on it) | only (no hours until the admin opens them for a client — menu-access.js)
   scales: [],                                   // more XEMS codes whose scales the clients are weighed on (menu.js); never sent to clients
   xemsKey: '',                                  // the report code from the XEMS admin (admin → Отчет); never sent to clients
   links: [],                                    // up to 3 pages under „Информация“ at the foot of the page (e.g. Чести въпроси, Ефекти): { title, url }
@@ -213,7 +213,7 @@ export function normalizeSettings(raw) {
     acuityCalendar: digits(s.acuity && typeof s.acuity === 'object' ? s.acuity.calendar : s.acuityCalendar),
     acuityType: digits(s.acuity && typeof s.acuity === 'object' ? s.acuity.type : s.acuityType),
     xems: /^[a-z0-9][a-z0-9-]{3,23}$/.test(String(s.xems || '')) ? String(s.xems) : '',
-    menu: ['on', 'first', 'only'].includes(s.menu) ? s.menu : 'off',
+    menu: ['on', 'first', 'only', 'named'].includes(s.menu) ? s.menu : 'off',
     menuName: str(s.menuName, 24),
     menuAi: s.menuAi === true,
     menuWeek: s.menuWeek === 'auto' ? 'auto' : '',
@@ -247,6 +247,7 @@ export function normalizeSettings(raw) {
 export function publicSettings(st, version, hasStripe, now = Date.now()) {
   const { google, notice, xemsKey, scales, ...rest } = st;   // the report code stays with the admin
   const live = notice.text && (!notice.until || notice.until > now);   // an ended message is not sent
+  if (st.menu === 'named') { rest.menu = 'off'; rest.menuNamed = true; }   // off for everybody until the server says otherwise for this client (POST mine → menuMine)
   rest.calendars = st.calendars.map(({ id, name }) => ({ id, name }));   // their Google ids stay with the studio
   rest.cards = st.cards.filter((c) => c.active);
   rest.banners = st.banners.filter((x) => x.v);   // only the ones with a picture

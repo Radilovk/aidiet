@@ -345,6 +345,14 @@ CREATE TABLE IF NOT EXISTS menu_weeks (
   PRIMARY KEY (studio_id, phone, n)
 );
 
+-- settings.menu = 'named': the clients the admin switched the menu on for (menu-access.js)
+CREATE TABLE IF NOT EXISTS menu_named (
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (studio_id, phone)
+);
+
 -- who uses only the menu (menu-access.js): hours 0 = no booking, cards and offers until the admin opens them; 1 = opened.
 -- No row: the studio's setting decides (menu = 'only' -> closed, else open)
 CREATE TABLE IF NOT EXISTS menu_access (
