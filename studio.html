@@ -1405,6 +1405,8 @@ body.ied-on { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) { .ai-busy { animation: none; } }
 body.has-tbar { padding-bottom: calc(var(--tabh) + 24px); }
 body.menu-wait #cal-card, body.menu-wait #bnr { visibility: hidden; }
+.tbar:has(> :nth-child(5)) { grid-template-columns: repeat(5, 1fr); }
+body.nobook #cal-card, body.nobook #bnr, body.nobook #sfoot, body.nobook #bar, body.nobook #next-btn, body.nobook #notice, body.nobook #s-links, body.nobook #move-banner, body.nobook #menu-entry { display: none !important; }
 body.has-tbar .back { bottom: var(--tabh); }
 body.has-tbar .sheet { max-height: calc(100vh - var(--tabh) - 24px); }
 body.has-tbar .bar { bottom: calc(var(--tabh) + 10px); }
@@ -1536,8 +1538,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const LOCK_KEY = 'studio:lock';
   let lockedTo = '';
   try { lockedTo = (APP && localStorage.getItem(LOCK_KEY)) || ''; } catch (_) {}
-  const STUDIO = (lockedTo || new URLSearchParams(location.search).get('s') || SUB || stored || '').toLowerCase();
-  if (STUDIO && !SUB) { try { localStorage.setItem(CUR_KEY, STUDIO); } catch (_) {} }
+  const CODE = (lockedTo || new URLSearchParams(location.search).get('s') || SUB || stored || '').toLowerCase();
+  /* the door for people who come only for the menu: the studio's code with „-menu“ (demo-menu) — the same studio, without the
+     hours, the services and the offers until its admin opens them for this client (studio-platform/menu-access.js) */
+  const DOOR = /^.+-menu$/.test(CODE), STUDIO = CODE.replace(/-menu$/, '');
+  if (STUDIO && !SUB) { try { localStorage.setItem(CUR_KEY, CODE); } catch (_) {} }
   const API = SUB ? '' : 'https://aidiet.radilov-k.workers.dev';
   const MAX_PICK = 8;
   const $ = (id) => document.getElementById(id);
@@ -1611,6 +1616,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
 
   let cfg = load('cfg', null);           // the studio's public settings
   let me = load('me', {});               // { name, phone, email, token, card, code }
+  let access = load('access', null);     // the server's word: 0 — only the menu, 1 — the admin opened the hours, null — the studio's own rule
+  const foodApp = () => Boolean(cfg && cfg.menu && cfg.menu !== 'off' && (access === 0 || DOOR || cfg.menu === 'only'));
+  const canBook = () => !foodApp() || access === 1;
+  const appName = () => (foodApp() && cfg.menuName) || cfg.brand.name;
   let picked = load('picked', []);       // ['YYYY-MM-DD HH:MM']
   let mine = [];                         // my hours (from the server)
   let myCards = load('cards', []);       // my cards and packages (from the server)
@@ -1689,8 +1698,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (hx) document.documentElement.style.setProperty('--brand-rgb', [0, 2, 4].map((i) => parseInt(hx[1].slice(i, i + 2), 16)).join(', '));
     document.querySelector('meta[name=theme-color]').setAttribute('content', b.color);
     try { if (adm) { tintSaved = null; tintApply(); } } catch (_) {}   // the admin open: it keeps its own color (try: adm is declared further down)
-    document.title = `${b.name} — записване`;
-    $('s-name').textContent = b.name;
+    document.title = foodApp() ? appName() : `${b.name} — записване`;
+    $('s-name').textContent = appName();
+    document.body.classList.toggle('food', foodApp());
+    document.body.classList.toggle('nobook', !canBook());
+    if (!canBook()) $('offline').textContent = 'Няма връзка.';
     brandLogo($('logo'));
     // under the name: only icons — where, call, the studio's pages and messengers, then „Информация“ (owner, 2026-12)
     $('s-links').innerHTML = linksHtml();   // no (i) here: the «Информация» card below opens it
@@ -1712,7 +1724,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (window.StudioMenu) { StudioMenu.init(); return; }
     if (menuAsked || !cfg.menu || cfg.menu === 'off') return;
     menuAsked = true;
-    if (cfg.menu === 'first' && !LANDING) document.body.classList.add('menu-wait');
+    if ((cfg.menu === 'first' || foodApp()) && (!LANDING || !canBook())) document.body.classList.add('menu-wait');
     for (const src of ['studio-food-art.js', 'studio-menu.js']) {   // in this order
       const el = document.createElement('script');
       el.src = src; el.async = false;
@@ -1800,7 +1812,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   /* „Информация“: the studio on one sheet — the icons, open now (the week under it), the services, about us, its pages, the rules */
   function openInfo() {
-    const now = openNow(), b = cfg.brand, list = cfg.services || [];
+    const now = canBook() && openNow(), b = cfg.brand, list = canBook() ? cfg.services || [] : [];
     const about = cfg.texts.about || cfg.texts.hero || '';
     const row = (attr, i, t, sub) => `<li><button type="button" ${attr}>${ic(i)}<span>${t}${sub ? `<small>${esc(sub)}</small>` : ''}</span><span class="go">${ic('chev')}</span></button></li>`;
     sheet(`<div class="inf-head"><div class="logo" id="inf-logo"></div><div><h3>${esc(b.name)}</h3>${cfg.address ? `<small>${esc(cfg.address)}</small>` : ''}</div></div>
@@ -1809,7 +1821,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <ul class="menu">
         ${list.length ? row('data-i="svc"', 'spark', 'Услуги', list.map((x) => x.name).slice(0, 3).join(' · ') + (list.length > 3 ? '…' : '')) : ''}
         ${about ? row('data-i="about"', 'user', 'За нас') : ''}
-        ${(cfg.links || []).map((l) => `<li><a href="${esc(l.url)}" data-title="${esc(l.title)}">${ic(/въпрос/i.test(l.title) ? 'help' : 'doc')}<span>${esc(l.title)}</span><span class="go">${ic('chev')}</span></a></li>`).join('')}
+        ${(canBook() ? cfg.links || [] : []).map((l) => `<li><a href="${esc(l.url)}" data-title="${esc(l.title)}">${ic(/въпрос/i.test(l.title) ? 'help' : 'doc')}<span>${esc(l.title)}</span><span class="go">${ic('chev')}</span></a></li>`).join('')}
         ${row('data-i="terms"', 'doc', 'Правила и условия')}
         <li><a href="https://biocode.website/studio-support.html" data-title="Помощ и контакт">${ic('help')}<span>Помощ и контакт</span><span class="go">${ic('chev')}</span></a></li>
         <li><a href="https://biocode.website/studio-privacy.html" data-title="Поверителност">${ic('shield')}<span>Поверителност</span><span class="go">${ic('chev')}</span></a></li>
@@ -1884,7 +1896,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     let who = null, hit = null;
     const open = (st) => {   // their studio's own first screen, the data filled in (as if typed there) — the sign-in stays the studio's
       try { localStorage.setItem(`st:${st.id}:me`, JSON.stringify({ name: who.name, phone: who.phone, email: who.email })); } catch (_) {}
-      chooseStudio(st.id);
+      chooseStudio(st.food ? st.id + '-menu' : st.id);
     };
     const pick = (st) => { hit = st; if (st.pin) { part('fd-pin'); $('fd-pin-t').textContent = `Клиентски код · ${st.name}`; $('fd-pin-v').value = ''; $('fd-pin-err').textContent = ''; setTimeout(() => $('fd-pin-v').focus(), 50); } else open(st); };
     $('fd-go').onclick = async () => {
@@ -1914,7 +1926,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       unbusy($('fd-pin-go'));
       if (r.status !== 200 || !r.d.studio) { $('fd-pin-err').textContent = r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Твърде много опити — опитайте след 15 минути.' : 'Грешен ПИН.'; return; }
       try { localStorage.setItem(`st:${r.d.studio}:me`, JSON.stringify({ phone: r.d.phone, name: r.d.name, email: r.d.email, token: r.d.token, pinIn: true })); } catch (_) {}
-      chooseStudio(r.d.studio);
+      chooseStudio(hit.food ? r.d.studio + '-menu' : r.d.studio);
     };
     $('fd-pin-v').onkeydown = (e) => { if (e.key === 'Enter') $('fd-pin-go').click(); };
     $('fd-pin-code').onclick = () => open(hit);   // the studio's own way back in: a code by e-mail
@@ -1924,9 +1936,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('pick-go').onclick = async () => {
       const id = $('pick-code').value.trim().toLowerCase();
       if (!/^[a-z0-9-]{2,40}$/.test(id)) { $('pick-err').textContent = 'Кодът е само латински букви, цифри и тире.'; return; }
-      const c = await fetch(`${API}/api/s/config?studio=${encodeURIComponent(id)}`).catch(() => null);
+      const c = await fetch(`${API}/api/s/config?studio=${encodeURIComponent(id.replace(/-menu$/, ''))}`).catch(() => null);
       if (!c) { $('pick-err').textContent = 'Няма връзка.'; return; }
-      if (c.status !== 200) { $('pick-err').textContent = 'Няма такова студио.'; return; }
+      if (c.status !== 200 || (/-menu$/.test(id) && ((await c.json().catch(() => ({}))).menu || 'off') === 'off')) { $('pick-err').textContent = 'Няма такова студио.'; return; }
       chooseStudio(id);
     };
     part('fd-form');
@@ -1940,7 +1952,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const r = await api('GET', 'config');
       if (r.status === 404) { try { localStorage.removeItem(CUR_KEY); } catch (_) {} $('s-name').textContent = 'Студиото не е намерено'; return false; }
       if (r.status === 200) { cfg = r.d; save('cfg', cfg); }
-      if (APP && cfg) { try { if (cfg.locked) localStorage.setItem(LOCK_KEY, STUDIO); else if (lockedTo === STUDIO) localStorage.removeItem(LOCK_KEY); } catch (_) {} }
+      if (APP && cfg) { try { if (cfg.locked) localStorage.setItem(LOCK_KEY, CODE); else if (lockedTo === CODE) localStorage.removeItem(LOCK_KEY); } catch (_) {} }
       if (cfg && me.pinIn) { delete me.pinIn; me.termsV = termsVer(); me.termsSent = true; save('me', me); }   // signed in on the app's first screen
     } catch (_) {
       $('offline').classList.remove('hidden');
@@ -2627,7 +2639,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (d.code) me.code = d.code;
     save('me', me);
     if (r.status === 0) { openBook('Няма връзка. Опитайте отново.'); return; }
-    const errs = { terms: 'Моля, приемете условията.', card_required: 'Нужна е карта като гаранция.', code: 'Кодът не важи — махнах го.',
+    const errs = { food_only: 'Записването на часове още не е включено за Вас. Обърнете се към студиото.', terms: 'Моля, приемете условията.', card_required: 'Нужна е карта като гаранция.', code: 'Кодът не важи — махнах го.',
       code_used: 'Кодът е изчерпан — махнах го.', calendar: 'Календарът на студиото не отговаря. Опитайте след малко.', stripe: 'Проблем с картата. Опитайте отново.',
       who: 'Проверете името и телефона.', pin_required: 'Измислете ПИН от 4 цифри — с него влизате от друг телефон.', max_per_day: `Най-много ${cfg.rules.maxPerDay === 1 ? '1 час' : cfg.rules.maxPerDay + ' часа'} на ден.`, max_upcoming: `Най-много ${cfg.rules.maxUpcoming === 1 ? '1 предстоящ час' : cfg.rules.maxUpcoming + ' предстоящи часа'}.` };
     if (d.error) {
@@ -2787,6 +2799,11 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const card = el.querySelector('.pm-card'); card.tabIndex = -1; card.focus({ preventScroll: true });
     } finally { connectBusy = false; }
   }
+  /* the menu is on its way: the phone's own question for notifications, once (the answer is kept by the phone) */
+  async function askNotify() {
+    const ln = nativeLN(); if (!ln) return;
+    try { const p = (await ln.checkPermissions()).display; if (p === 'granted' || (p === 'prompt' && (await ln.requestPermissions()).display === 'granted')) { await syncReminders(false); setupPush(); } } catch (_) {}
+  }
   function setRemPref(k, v) { save('remPrefs', { ...remPrefs(), [k]: v }); syncReminders(false); }
   /* Android (APK 1.2.3+): reminders open full screen over the lock screen — Android 14+ asks the user to allow it once */
   const fsPlugin = () => (isAndroid() && window.Capacitor.Plugins.XbFullScreen) || null;
@@ -2853,7 +2870,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const now = Date.now();
       /* the reminders: the day before at 19:00 (one per day, all its hours), 4 h before each hour (the studio's setting; before
          07:00 → 07:00), and — only if the client turned it on — every Sunday at 18:00: the coming week's hours, or a light nudge */
-      const prefs = remPrefs();
+      const prefs = canBook() ? remPrefs() : { hours: remPrefs().hours, weekly: false };   // only the menu: its own reminder, nothing about hours
       const items = [];
       const booked = mine.filter((x) => x.status === 'booked').map((h) => ({ h, start: zonedMs(h.time.slice(0, 10), h.time.slice(11), tz()) }))
         .filter((x) => x.start > now).sort((a, b) => a.start - b.start);
@@ -2900,7 +2917,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (pend.length) await ln.cancel({ notifications: pend.map((n) => ({ id: n.id })) });
       if (isAndroid() && ln.createChannel && !androidChannel) {   // Android 8+: the sound and vibration live on the channel
         androidChannel = true;
-        await ln.createChannel({ id: CHANNEL, name: 'Напомняния', description: 'Напомняния за записаните часове', importance: 4, visibility: 1, vibration: true }).catch(() => {});
+        await ln.createChannel({ id: CHANNEL, name: 'Напомняния', description: canBook() ? 'Напомняния за записаните часове' : 'Напомняния за менюто', importance: 4, visibility: 1, vibration: true }).catch(() => {});
         if (ln.deleteChannel) ln.deleteChannel({ id: 'studio' }).catch(() => {});   // the old channel (its quiet chime)
       }
       setupPush();
@@ -3373,7 +3390,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const promoSay = async (body) => promoTake(await api('POST', 'inbox', { phone: me.phone, token: me.token, ...body }).catch(() => null));
   const busyScreen = () => adm || document.querySelector('.back, .upcoming, .viewer, .imodal, .pmodal, .onb:not(.hidden)');
   async function promoOnOpen() {
-    if (busyScreen()) return;   // never over another window: the next opening shows it
+    if (busyScreen() || !canBook()) return;   // never over another window: the next opening shows it
     const p = (await loadPromos()).find((x) => x.popup && !x.seen);
     if (p && !busyScreen()) showPromo(p);
   }
@@ -3486,7 +3503,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
           if (d.kind === 'promo' && d.id) { await loadPromos(true); const p = promos.find((x) => x.id === d.id); if (p) showPromo(p); return; }
           if (d.kind === 'menu' && window.StudioMenu) { await StudioMenu.refresh(); StudioMenu.show(); return; }
           if (d.kind === 'booked' && d.id) showUpcoming(d.id, true);
-          else if (d.kind === 'canceled') goCal();
+          else if (d.kind === 'canceled' && canBook()) goCal();
         });
       }
       await pn.register();
@@ -3573,7 +3590,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (document.getElementById('svlp') && !asked) { $('onb').classList.add('hidden'); return; }   // a service's page (its QR) first: the sign-up comes with „Запази час“
     if (!cfg || adminDoor || adm || me.token || (me.name && me.phone && me.termsV === termsVer()) || (cfg.guestBrowse && !asked)) { $('onb').classList.add('hidden'); return; }
     $('onb-skip').parentNode.classList.toggle('hidden', !cfg.guestBrowse);   // opened by the client: they may go back to browsing
-    $('onb-h').textContent = cfg.menu === 'first' ? cfg.brand.name : `Запази час в ${cfg.brand.name}`;
+    $('onb-h').textContent = cfg.menu === 'first' || foodApp() ? appName() : `Запази час в ${cfg.brand.name}`;
     brandLogo($('onb-logo'));
     $('onb-name').value = me.name || ''; $('onb-phone').value = me.phone || ''; $('onb-email').value = me.email || '';
     $('onb-terms').checked = false;
@@ -3614,6 +3631,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const free = cfg.rules.freeCancelHours;
     const card = Boolean(cfg.card) && cfg.guarantee !== 'none';
     const parts = [];
+    if (!canBook()) return [
+      ['Менюто', ['Примерно седмично меню по Вашите отговори, тегло и цел. Не е лечение и не замества лекар.', 'При заболяване, бременност, лекарства или алергия — първо с Вашия лекар.']],
+      ['Лични данни', [`Името, телефонът, имейлът и отговорите Ви се ползват само за менюто и за връзка с Вас от ${cfg.brand.name}. Можете да ги изтриете по всяко време от Профил → Лични данни → Изтрий данните ми.`]],
+    ];
     const book = ['Часовете се записват в приложението на студиото.'];
     if (card && cfg.guarantee === 'card') book.push('При записване се дава карта като гаранция. От нея не се тегли нищо при записването.');
     else if (card) book.push('При първото записване се дава карта като гаранция — от нея не се тегли нищо при записването. С код за посещения (пакет, ваучер) часът не изисква карта.');
@@ -3661,7 +3682,27 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   };
   const tabSvg = (d, cls) => `<svg class="i ${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   let tabOn = '';
+  /* only the menu: its own four, each a page of studio-menu.js; the hours come as a fifth when the admin opens them */
+  const FOOD_TABS = [['day', '', 'Меню'], ['look', '', 'Анализ'], ['tips', '', 'Съвети'], ['me', '', 'Профил']];
+  Object.assign(TAB_IC, { look: TAB_IC.analysis, me: TAB_IC.profile,
+    day: ['<path d="M7 3v7a2.5 2.5 0 0 1-5 0V3M4.500 3v18M17.500 21v-7M21 3c-2.500 0-4 3-4 6.500 0 2.500 1.200 4.500 4 4.500z" transform="translate(.5 0)"/>',
+      '<path d="M7 3v7a2.500 2.500 0 0 1-5 0V3M4.500 3v18M17.500 21v-7" transform="translate(.5 0)"/><path d="M21 3c-2.500 0-4 3-4 6.500 0 2.500 1.200 4.500 4 4.500z" fill="currentColor" transform="translate(.5 0)"/>'],
+    tips: ['<path d="M12 7.500c-1.600-1-4.500-1.200-6 .8-1.800 2.500-.9 7 1.400 10 1.300 1.700 2.900 1.900 4.600 1.200 1.700.7 3.300.5 4.600-1.200 2.300-3 3.200-7.500 1.400-10-1.500-2-4.400-1.800-6-.8z"/><path d="M12 7.500c0-2 1-3.700 3-4.500"/>',
+      '<path fill="currentColor" d="M12 7.500c-1.600-1-4.500-1.200-6 .8-1.800 2.500-.9 7 1.400 10 1.300 1.700 2.900 1.900 4.600 1.200 1.700.7 3.300.5 4.600-1.200 2.300-3 3.200-7.500 1.400-10-1.500-2-4.400-1.800-6-.8z"/><path d="M12 7.500c0-2 1-3.700 3-4.500"/>'] });
+  function foodTabs() {
+    const want = canBook() ? [...FOOD_TABS.slice(0, 3), TABS[0], FOOD_TABS[3]] : FOOD_TABS, M = window.StudioMenu, on = M && M.page ? M.page() : 'day';
+    const el = $('tbar'), key = want.map((t) => t[0]).join();
+    if (el.dataset.set !== key) { el.dataset.set = key; el.innerHTML = want.map(([k]) => `<button type="button" data-tab="${k}"></button>`).join(''); }
+    want.forEach(([k, , name]) => {
+      const b = el.querySelector(`[data-tab="${k}"]`), is = k === (on || 'hours');
+      if (!b.firstChild) b.innerHTML = `<span class="tb-ic">${tabSvg(TAB_IC[k][0], 'tb-o')}${tabSvg(TAB_IC[k][1], 'tb-s')}</span><small>${name}</small>`;
+      b.classList.toggle('on', is);
+      if (is) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+  }
   function renderTabs() {
+    if (foodApp()) { foodTabs(); return; }
+    if ($('tbar').dataset.set) { delete $('tbar').dataset.set; $('tbar').innerHTML = TABS.map(([k]) => `<button type="button" data-tab="${k}"></button>`).join(''); }
     const X = window.Xems;
     const dot = { hours: promoNew() > 0, plan: Boolean(X && X.on() && X.badges && X.badges().plan), analysis: Boolean(X && X.badges && X.badges().analysis), profile: false };
     $('tbar').querySelectorAll('[data-tab]').forEach((b) => {
@@ -3675,6 +3716,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   function openTab(k) {
     if (!cfg) return;
+    if (foodApp()) {
+      const M = window.StudioMenu; if (!M) return;
+      closeSheet();
+      if (k === 'hours') { M.hide(); calOpen(false); } else M.show(k);
+      renderTabs(); window.scrollTo(0, 0); return;
+    }
     if (tabOn === k && back) { closeSheet(); return; }   // the same tab again: back to the main screen
     tabOn = k;
     if (k === 'hours') openHours();
@@ -3712,7 +3759,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const p = remPrefs(), h = cfg.rules.reminderHours, ln = APP && nativeLN();
     tabOn = 'profile';
     if (!me.token && !(me.name && me.phone)) {   // a guest: nothing to show yet — the profile is made with the first booking, or here
-      const el = sheet(`<h3>Профил</h3><div class="pr-empty">${ic('user')}<p>Разглеждате като гост. Профил е нужен само за записване — името и телефона ще попитаме тогава.</p></div>
+      const el = sheet(`<h3>Профил</h3><div class="pr-empty">${ic('user')}<p>${canBook() ? 'Разглеждате като гост. Профил е нужен само за записване — името и телефона ще попитаме тогава.' : 'Създайте профил, за да получите своето меню.'}</p></div>
         <button class="btn" data-go="mk">Създай профил</button>
         <button class="btn sec" data-go="in">Вече имам профил — вход</button>`, (e) => {
         const g = e.target.closest('[data-go]'); if (!g) return;
@@ -3720,7 +3767,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       });
       return el;
     }
-    sheet(`<h3>Лични данни и известия</h3>
+    sheet(`<h3>Лични данни${ln || canBook() ? ' и известия' : ''}</h3>
       ${me.token ? `<label class="f">Име и фамилия<input id="md-name" value="${esc(me.name || '')}" autocomplete="name"></label>
       <label class="f">Имейл<input id="md-email" type="email" value="${esc(me.email || '')}" autocomplete="email"></label>
       ${cfg.acuity ? '<p class="small muted">С имейла, с който сте записвали часове досега, ги виждате и тук.</p>' : ''}
@@ -3728,12 +3775,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <ul class="list">${me.token ? '' : `<li><span class="muted">Име</span><span>${esc(me.name || '—')}</span></li>`}<li><span class="muted">Телефон</span><span>${esc(me.phone || '—')}</span></li>
       ${me.card ? `<li><span class="muted">Карта</span><span>${esc(cardName(me.card))}</span></li>` : ''}${codeOk(me.code) ? `<li><span class="muted">Код</span><span>${esc(me.code.code)}</span></li>` : ''}</ul>
       ${cfg.pinLogin && me.token ? `<ul class="menu"><li><button data-go="pin-change">${ic('lock')}<span>ПИН за вход<small>Смяна на ПИН-а</small></span><span class="go">${ic('chev')}</span></button></li></ul>` : ''}
-      ${actOffered() ? `<ul class="menu"><li><button data-go="act">${ic('heart')}<span>Биометрични данни<small>${actSt.on ? 'Синхронизирани с профила Ви' : 'Сън, пулс и движение от ' + esc(healthName())}</small></span><span class="go">${ic('chev')}</span></button></li></ul>` : ''}
+      ${actOffered() && canBook() ? `<ul class="menu"><li><button data-go="act">${ic('heart')}<span>Биометрични данни<small>${actSt.on ? 'Синхронизирани с профила Ви' : 'Сън, пулс и движение от ' + esc(healthName())}</small></span><span class="go">${ic('chev')}</span></button></li></ul>` : ''}
       ${ln ? `<p class="sec-title" style="margin:18px 0 0">Известия</p>
-      <label class="tick"><input type="checkbox" id="rp-hours" ${p.hours ? 'checked' : ''}><span>Преди всеки час<small class="muted" style="display:block">Вечерта преди в 19:00${h ? `, ${h} ч. преди` : ''}${cfg.activity ? ' и 10 мин. преди' : ''}</small></span></label>
-      <label class="tick"><input type="checkbox" id="rp-week" ${p.weekly ? 'checked' : ''}><span>Седмицата и съвети<small class="muted" style="display:block">В неделя в 18:00 — седмицата спрямо целта; след тренировка — едно кратко напомняне</small></span></label>
+      ${!canBook() ? `<label class="tick"><input type="checkbox" id="rp-hours" ${p.hours ? 'checked' : ''}><span>Менюто и прегледът на седмицата</span></label>` : `<label class="tick"><input type="checkbox" id="rp-hours" ${p.hours ? 'checked' : ''}><span>Преди всеки час<small class="muted" style="display:block">Вечерта преди в 19:00${h ? `, ${h} ч. преди` : ''}${cfg.activity ? ' и 10 мин. преди' : ''}</small></span></label>
+      <label class="tick"><input type="checkbox" id="rp-week" ${p.weekly ? 'checked' : ''}><span>Седмицата и съвети<small class="muted" style="display:block">В неделя в 18:00 — седмицата спрямо целта; след тренировка — едно кратко напомняне</small></span></label>`}
       <div id="rp-fs"></div>` : ''}
-      <p class="small muted">Данните се пазят на устройството и в студиото ${esc(cfg.brand.name)} — само за часовете Ви. Можете да ги изтриете по всяко време.</p>
+      <p class="small muted">Данните се пазят на устройството и в студиото ${esc(cfg.brand.name)} — само за ${canBook() ? 'часовете' : 'менюто'} Ви. Можете да ги изтриете по всяко време.</p>
       <button class="btn sec" data-close>Затвори</button>
       ${me.token ? `<button class="btn quiet xdel" data-go="forget">${ic('trash')}Изтрий данните ми</button>` : ''}`, (e) => {
       if (e.target.closest('[data-back]')) { openProfile(); return; }
@@ -3759,7 +3806,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (!ln) return;
     renderFullScreenRow();
     $('rp-hours').onchange = (e) => setRemPref('hours', e.target.checked);
-    $('rp-week').onchange = async (e) => {
+    if ($('rp-week')) $('rp-week').onchange = async (e) => {
       if (e.target.checked) { try { if ((await ln.checkPermissions()).display === 'prompt') await ln.requestPermissions(); } catch (_) {} }
       setRemPref('weekly', e.target.checked);
     };
@@ -3859,11 +3906,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (!me.token || !me.phone) { renderMine(); return; }
     const withInbox = Date.now() - promoAt > 60e3;   // the gifts come with the hours (one request); `inbox` alone only when asked again
     if (withInbox) promoAt = Date.now();
-    const r = await api('POST', 'mine', { phone: me.phone, token: me.token, inbox: withInbox }).catch(() => null);
+    const r = await api('POST', 'mine', { phone: me.phone, token: me.token, inbox: withInbox && canBook(), ...(DOOR ? { food: true } : {}) }).catch(() => null);
     if (withInbox) { if (r && r.status === 200 && r.d.inbox) promoTake({ status: 200, d: r.d.inbox }); else promoAt = 0; }
     if (r && r.status === 200) {
       mine = r.d.hours || [];
       menuAt = r.d.menuAt || 0;
+      if ('access' in r.d && r.d.access !== access) { const was = foodApp(); access = r.d.access; save('access', access); renderStudio(); if (foodApp() && !was && window.StudioMenu) StudioMenu.show(); }
       me.card = r.d.card || null;
       me.code = r.d.code || null;
       if (r.d.name) me.name = r.d.name;
@@ -4021,7 +4069,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (me.token || !me.phone || !me.name || me.termsV !== termsVer()) return;
     const sendTerms = !me.termsSent;
     const r = await api('POST', 'hello', { phone: me.phone, name: me.name, email: me.email, token: me.token, pin: newPin || undefined, terms: sendTerms || undefined,
-      termsText: sendTerms ? termsText() : undefined, termsVer: sendTerms ? me.termsV : undefined }).catch(() => null);
+      termsText: sendTerms ? termsText() : undefined, termsVer: sendTerms ? me.termsV : undefined, ...(DOOR ? { food: true } : {}) }).catch(() => null);
     if (!r || r.status !== 200) return;
     if (r.d.token) {
       me.token = r.d.token;
@@ -4636,13 +4684,22 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const q = $('c-q').value.trim().toLowerCase();
       const list = adm.clients.filter((c) => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, '') || '~'));
       $('c-list').innerHTML = list.slice(0, 200).map((c) => `<div class="bk"><div class="who"><b>${esc(c.name || '—')}</b>
-        ${c.missed ? `<span class="chip bad">${c.missed} неявяв.</span>` : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(c.phone)}">Viber</a>` : ''}
+        ${c.missed ? `<span class="chip bad">${c.missed} неявяв.</span>` : ''}${c.food ? '<span class="chip">само меню</span>' : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(c.phone)}">Viber</a>` : ''}
         <div class="small muted">${c.done === 1 ? '1 проведен' : c.done + ' проведени'} · ${c.ahead === 1 ? '1 предстоящ' : c.ahead + ' предстоящи'}${c.card_last4 ? ' · 💳 ' + esc(c.card_last4) : ''}${c.code ? ' · 🎟 ' + esc(c.code) : ''}${adm.state.settings.pinLogin ? (c.pin ? ' · ПИН ✓' : ' · без ПИН') : ''}</div>
-        <div class="acts"><button class="btn mini sec" data-cpos="${esc(c.phone)}">${ic('till')}Покупки и каса</button>${adm.state.settings.pinLogin && c.pin ? `<button class="btn mini sec" data-pinreset="${esc(c.phone)}">Нулирай ПИН</button>` : ''}</div></div></div>`).join('') || '<p class="empty">Няма клиенти.</p>';
+        <div class="acts"><button class="btn mini sec" data-cpos="${esc(c.phone)}">${ic('till')}Покупки и каса</button>${'food' in c ? `<button class="btn mini sec" data-hours="${esc(c.phone)}">${ic('cal')}${c.food ? 'Отключи часовете' : 'Само меню'}</button>` : ''}${adm.state.settings.pinLogin && c.pin ? `<button class="btn mini sec" data-pinreset="${esc(c.phone)}">Нулирай ПИН</button>` : ''}</div></div></div>`).join('') || '<p class="empty">Няма клиенти.</p>';
     };
     $('c-list').onclick = async (e) => {
       const cp = e.target.closest('[data-cpos]');
       if (cp) { clientPosSheet(adm.clients.find((c) => c.phone === cp.dataset.cpos)); return; }
+      const hb = e.target.closest('[data-hours]');
+      if (hb) {
+        const c = adm.clients.find((x) => x.phone === hb.dataset.hours);
+        busy(hb, '…');
+        const r = await aapi('POST', 'admin/client-hours', { phone: c.phone, on: c.food });
+        if (r.status === 200) { c.food = !r.d.hours; draw(); toast(c.food ? 'Клиентът вижда само менюто' : 'Часовете са отключени'); }
+        else { unbusy(hb); toast(r.d && r.d.error === 'has_hours' ? 'Клиентът има записан час. Първо го откажете.' : 'Не успя'); }
+        return;
+      }
       const b = e.target.closest('[data-pinreset]');
       if (!b || !confirm('Да нулирам ли ПИН-а? При следващия вход с този телефон клиентът избира нов.')) return;
       busy(b, '…');
@@ -5765,7 +5822,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="tick"><input type="checkbox" id="s-locked" ${s.locked ? 'checked' : ''}><span>Само това студио в приложението<small class="muted" style="display:block">Без „Смени студио“: приложението остава на вашето студио и не показва други.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-act" ${s.activity ? 'checked' : ''}><span>Биометрични данни от телефона<small class="muted" style="display:block">Клиентът свързва Apple Health или Health Connect с един бутон в приложението: преди часа треньорът вижда крачките, съня, пулса в покой и HRV спрямо нормата му и тренировките за 48 ч (в графика, до часа).</small></span></label>
         <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
-        <label class="f">Моето меню<select id="s-menu">${[['off', 'Изключено'], ['on', 'Включено'], ['first', 'Включено — начален екран']].map(([k, n]) => `<option value="${k}"${(s.menu || 'off') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="f">Моето меню<select id="s-menu">${[['off', 'Изключено'], ['on', 'Включено'], ['first', 'Включено — начален екран'], ['only', 'Само меню — без часове']].map(([k, n]) => `<option value="${k}"${(s.menu || 'off') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="f">Име на менюто<input id="s-menuname" maxlength="24" value="${esc(s.menuName || '')}" placeholder="Моето меню"></label>
         <label class="tick"><input type="checkbox" id="s-menuweek" ${s.menuWeek === 'auto' ? 'checked' : ''}><span>Следващите седмици без одобрение<small class="muted" style="display:block">Първото меню го изпраща специалист. После, след седмичния преглед, новото стига до клиента веднага.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-menuai" ${s.menuAi ? 'checked' : ''}><span>Съветник и снимка на храна (AI)<small class="muted" style="display:block">Gemini на Google, с отделно съгласие на клиента. До 20 въпроса и 8 снимки на ден за човек. Не изпраща име, тегло и здравни данни.</small></span></label>
@@ -6403,14 +6460,14 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (!(await loadConfig())) { if (STUDIO) $('cal-card').classList.add('hidden'); return; }
     const back = !APP && admWasOpen() && admToken();   // F5 in the admin: straight back to it, nothing over it (the page loads behind)
     if (back) openAdmin();
-    else if (LANDING) openLanding(LANDING);   // a service's QR: its page first
+    else if (LANDING && canBook()) openLanding(LANDING);   // a service's QR: its page first
     const t = todayYmd();
     await Promise.all([refreshMine(), showMonth(+t.slice(0, 4), +t.slice(5, 7) - 1)]);
     if (!me.token && !back) hello(false);
     tidyPicked();
     renderBar();
     if (APP) setupNotificationTaps(nativeLN());   // a tap on a reminder that opened the app is handled too
-    if (!back) {
+    if (!back && canBook()) {
       upcomingOnOpen();
       activityOnOpen();
       setTimeout(promoOnOpen, 900);
@@ -6425,6 +6482,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   })();
   /* back from another app (e.g. Viber): the hours fresh, at most every 2 minutes */
   document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && view && !adm && !canBook()) { if (Date.now() - lastMine > 120e3) { lastMine = Date.now(); refreshMine(); } return; }
     if (document.visibilityState === 'visible' && view && !adm) {
       ensureMonth(ymOf(view.y, view.m)).then(renderCal);
       if (Date.now() - lastMine > 120e3) { lastMine = Date.now(); refreshMine().then(upcomingOnOpen).then(promoOnOpen).then(activityOnOpen); } else { upcomingOnOpen(); promoOnOpen(); activityOnOpen(); }
@@ -6441,7 +6499,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   window.StudioApp = {
     menuAt: () => menuAt, haptic, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     signIn: () => { if (me.name && me.phone && me.termsV === termsVer() && !me.token) hello(true); else maybeOnboard(true); },
-    health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, name: healthName },
+    health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, name: healthName }, food: foodApp, canBook, tabs: () => renderTabs(), info: () => openInfo(),
+    notify: askNotify,
     openProfile, openMe, showTerms, activityForFood, activityKnown, healthName, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {
       const since = Date.now() - 28 * 864e5;
@@ -6529,7 +6588,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const save = (n, v) => { try { localStorage.setItem(key(n), JSON.stringify(v)); } catch (_) {} };
   const xems = () => { const c = A.cfg(); return Boolean(c && c.xems); };          // the studio's tablet: the card, the reports, the profile there
   const nutri = () => { const c = A.cfg(); return Boolean(c && c.nutrition); };    // "Хранене за целите" (the studio's setting)
-  const on = () => xems() || nutri();
+  const on = () => A.canBook() && (xems() || nutri());   // who uses only the menu sees nothing of the trainings
   const digits = (p) => { let d = String(p || '').replace(/\D/g, ''); if (d.length > 9) d = d.slice(-9); return d.length >= 7 ? d : ''; };
   function contact() { const m = A.me() || {}; return { name: m.name || '', email: (m.email || '').toLowerCase(), phone: digits(m.phone), phoneRaw: m.phone || '' }; }
   async function sha(v) {

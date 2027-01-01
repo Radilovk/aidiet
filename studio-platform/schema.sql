@@ -344,3 +344,13 @@ CREATE TABLE IF NOT EXISTS menu_weeks (
   data TEXT NOT NULL DEFAULT '',       -- JSON, reviewWeek → record
   PRIMARY KEY (studio_id, phone, n)
 );
+
+-- who uses only the menu (menu-access.js): hours 0 = no booking, cards and offers until the admin opens them; 1 = opened.
+-- No row: the studio's setting decides (menu = 'only' -> closed, else open)
+CREATE TABLE IF NOT EXISTS menu_access (
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  hours INTEGER NOT NULL DEFAULT 0,
+  at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (studio_id, phone)
+);

@@ -12,6 +12,7 @@
 import { TRAINER_MARK, TRAINER_ALLOWED, adminTrainers, trainerByCode, trainerOf } from './trainers.js';
 import { forgetPhone } from './menu-phone.js';
 import { clientMenu, adminMenu, menuAtOf, forgetMenu } from './menu.js';
+import { hoursMode, hoursOpen, openFor, throughFood, adminHours, setHours, foodPhones } from './menu-access.js';
 import { normalizeSettings, publicSettings } from './settings.js';
 import { AI_FIELDS, aiTextPrompt, cleanAiText, aiPagePrompt, cleanAiPage } from './ai-text.js';
 import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, tzOffset } from './slots.js';
@@ -1009,6 +1010,7 @@ async function handleMine(env, studio, b) {
   const client = await ownClient(env, studio, b);
   if (!client) return err('token', 401);
   const st = studio.settings;
+  const mode = b.food === true ? await throughFood(env, studio, client.phone) : await hoursMode(env, studio, client.phone);
   const rows = (await env.STUDIO_DB.prepare(
     "SELECT id, start_ms, end_ms, status FROM bookings WHERE studio_id = ? AND phone = ? AND start_ms > ? ORDER BY start_ms LIMIT 60",
   ).bind(studio.id, client.phone, Date.now() - 60 * 864e5).all()).results || [];
@@ -1036,12 +1038,12 @@ async function handleMine(env, studio, b) {
     card: client.card_pm ? { brand: client.card_brand, last4: client.card_last4 } : null,
     code,
     hours,
-    ...(st.menu !== 'off' ? { menuAt: await menuAtOf(env, studio.id, client.phone) } : {}),
+    ...(st.menu !== 'off' ? { menuAt: await menuAtOf(env, studio.id, client.phone), access: openFor(studio, mode) ? (mode === 1 ? 1 : null) : 0 } : {}),   // 0: only the menu, no hours
     cards: await cardsOf(env, studio, client.phone),   // also when the studio no longer sells that card: it is still the client's
     noAsk: st.cards.length ? await cardSkips(env, studio, client.phone) : [],   // the services the client said "no card" for
     // the gifts and offers too, when asked: one request (one token check) on opening instead of two — `inbox` stays for the rest
     // a failure there never takes the hours with it: without `inbox` the app asks for it on its own later
-    ...(b.inbox ? await clientInbox(env, studio, client.phone).then((inbox) => ({ inbox }), (e) => { console.error('[studio] inbox with mine failed:', e && e.message); return {}; }) : {}),
+    ...(b.inbox && openFor(studio, mode) ? await clientInbox(env, studio, client.phone).then((inbox) => ({ inbox }), (e) => { console.error('[studio] inbox with mine failed:', e && e.message); return {}; }) : {}),
   });
 }
 
@@ -1259,7 +1261,7 @@ async function handleFind(env, b) {
     const studio = await loadStudio(env, r.studio_id);
     if (!studio) continue;
     const pin = Boolean(studio.settings.pinLogin && (await getPin(env, studio.id, r.phone).catch(() => null) || {}).pin_hash);
-    found.set(studio.id, { id: studio.id, name: studio.settings.brand.name, color: studio.settings.brand.color, logo: studio.settings.brand.logo || 0, pin, phone: r.phone });
+    found.set(studio.id, { id: studio.id, ...(await hoursOpen(env, studio, r.phone) ? {} : { food: true }), name: studio.settings.brand.name, color: studio.settings.brand.color, logo: studio.settings.brand.logo || 0, pin, phone: r.phone });
   }
   if (!found.size && acuityClient) {   // known to the studio only from its Acuity calendar (booked on the site)
     const all = (await env.STUDIO_DB.prepare('SELECT id FROM studios ORDER BY created_at LIMIT 500').all()).results || [];
@@ -1345,6 +1347,7 @@ async function handleHello(env, studio, b) {
   if (!client && pinOn && !PIN_RE.test(String(b.pin || ''))) return err('pin_required', 403);
   await upsertClient(env, studio.id, who.phone, who);
   if (!client && pinOn) await setPin(env, studio.id, who.phone, String(b.pin));
+  if (!client && b.food === true && studio.settings.menu !== 'off') await setHours(env, studio.id, who.phone, false);   // came for the menu: no hours until the admin opens them
   if (b.terms && typeof b.termsText === 'string' && b.termsText.length > 20 && env.page_content) {
     const text = b.termsText.slice(0, 12000);
     const hash = String(await sha256(text)).slice(0, 16);
@@ -1369,6 +1372,7 @@ async function handleAdminMenu(env, studio, request, sub, b, url, trainer) {   /
   if (phone && !client) return err('not_found', 404);
   const r = await adminMenu(env, studio, sub, request.method, b, phone, { client, trainer,
     push: () => pushTo(env, studio, [phone], { body: 'Менюто Ви е готово.', extra: { kind: 'menu' } }) });
+  if (!trainer && phone && r.status === 200 && r.data.phone) r.data.hours = await hoursOpen(env, studio, phone);
   return json(r.data, r.status);
 }
 
@@ -1422,6 +1426,8 @@ async function handleVerifyFinish(env, studio, b) {
 /* ── admin (7 taps on the logo → the 5-digit code) ── */
 /* the staff (a 4-digit code, set by the owner in Настройки): only the schedule. Their sessions are in admin_sessions too,
    as '<studio>:staff' — no new column; an owner's session is never a staff one. */
+/* what a client with only the menu cannot do until the admin opens the hours (menu-access.js) */
+const HOURS_ONLY = new Set(['book', 'guarantee', 'move', 'card-request', 'card-guarantee']);
 const STAFF_ALLOWED = new Set(['GET state', 'GET bookings', 'GET activity', 'POST booking', 'POST book']);
 async function adminStudio(env, request, studio) {
   const token = String(request.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
@@ -1759,6 +1765,7 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
     await saveMeta(env, studio, id, svc, Boolean(kc));
     if (kc) await useCard(env, studio, id, kc, svc ? svc.id : '');
     await upsertClient(env, studio.id, phone, { name });
+    if (!(await hoursOpen(env, studio, phone))) await setHours(env, studio.id, phone, true);   // the studio booked them an hour: they must see it
     await bumpRev(env, studio.id);
     const bk = { id, start_ms: ms, end_ms: ms + len, phone, name, source: 'admin' };
     ctx.waitUntil((async () => {
@@ -1806,7 +1813,15 @@ async function handleAdmin(env, ctx, studio, request, path, b, url) {
       const pins = new Set(((await env.STUDIO_DB.prepare("SELECT phone FROM client_pins WHERE studio_id = ? AND pin_hash <> ''").bind(studio.id).all()).results || []).map((x) => x.phone));
       for (const c of rows) c.pin = pins.has(c.phone);
     }
+    if (studio.settings.menu !== 'off') { const food = await foodPhones(env, studio.id, studio.settings.menu); for (const c of rows) c.food = food(c.phone); }
     return json({ clients: rows });
+  }
+  if (path === 'client-hours') {   // { phone, on } — opens or closes the hours for a client who came for the menu
+    const phone = normPhone(b.phone);
+    if (studio.settings.menu === 'off') return err('not_found', 404);
+    if (!phone || !(await getClient(env, studio.id, phone))) return err('who');
+    const r = await adminHours(env, studio, phone, b.on === true);
+    return r.error ? err(r.error, 409) : json(r);
   }
   if (path === 'pin-reset') {   // { phone } — the client forgot the PIN: the next sign-in with this phone sets a new one
     if (!studio.settings.pinLogin) return err('not_found', 404);
@@ -2050,6 +2065,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       return await handleAdmin(env, ctx, studio, request, sub, body, url);
     }
     if (request.method !== 'POST') return err('not_found', 404);
+    if (HOURS_ONLY.has(path) && !(await hoursOpen(env, studio, normPhone(body && body.phone)))) return err('food_only', 403);
     const rl = await limit(path === 'book' || path === 'guarantee' ? 'STUDIO_BOOK' : path.startsWith('verify') ? 'STUDIO_VERIFY' : 'STUDIO_MANAGE');
     if (rl) return rl;
     switch (path) {

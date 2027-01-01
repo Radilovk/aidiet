@@ -16,6 +16,7 @@ import { WEEK_DUE, normalizeWeek, trainingOf, weighIn, weekBefore, reviewWeek } 
 import { calculateBMR, calculateActivityTDEE, calculateSafeDeficit } from '../energy.js';
 import { interactionsFor } from '../drug-interactions.js';
 import { XEMS_API, xemsKeys } from './activity.js';
+import { lifeOf, lifeKey } from './menu-life.js';
 import { trainerNames, trainerOf } from './trainers.js';
 
 const PICK = {
@@ -392,7 +393,12 @@ export async function clientMenu(env, studio, phone, sub, b, client = { phone },
   if (r.menu_at && !r.seen_at && b.open !== false) await env.STUDIO_DB.prepare('UPDATE menus SET seen_at = ? WHERE studio_id = ? AND phone = ?').bind(now, studio.id, phone).run();
   const ai = studio.settings.menuAi && r.menu_at ? { ai: (await aiOf(env, studio.id, phone)).at } : {};
   const same = r.menu_at && Number(b.v) === r.menu_at;
-  return reply({ at: r.intake_at, a, stop: a ? stopsOf(a) : [], ...list, ...ai, ...(r.trainer ? { trainer: r.trainer } : {}), menuAt: r.menu_at || 0, ...(r.menu_at && (J(r.opts, {}).week || 1) > weekIn(J(r.menu, null), r.menu_at).n ? { next: true } : {}), ...(r.menu_at ? (same ? { same: true } : { menu: J(r.menu, null) }) : {}) });
+  let life = {};   // „Анализ“ and „Съвети“: only when the phone does not have them for this menu and these answers
+  if (a && !stopsOf(a).length && 'lf' in b && b.lf !== lifeKey(r)) {
+    const opts = J(r.opts, {}), d = menuUserData(a, { ...opts, ...(a.ph ? { ph: a.ph } : {}) }, now), menu = r.menu_at ? J(r.menu, null) : null;
+    try { life = { life: { v: lifeKey(r), ...lifeOf(a, d, { kcal: (menu && menu.kcal) || menuKcal(d), opts, hasMenu: Boolean(menu) }) } }; } catch (e) { console.error('[studio] menu life:', e.message); life = { life: { v: lifeKey(r) } }; }
+  }
+  return reply({ at: r.intake_at, a, stop: a ? stopsOf(a) : [], ...list, ...ai, ...life, ...(r.trainer ? { trainer: r.trainer } : {}), menuAt: r.menu_at || 0, ...(r.menu_at && (J(r.opts, {}).week || 1) > weekIn(J(r.menu, null), r.menu_at).n ? { next: true } : {}), ...(r.menu_at ? (same ? { same: true } : { menu: J(r.menu, null) }) : {}) });
 }
 
 const detail = (r, c) => {
@@ -519,5 +525,5 @@ export async function menuAtOf(env, sid, phone) {
 }
 
 export async function forgetMenu(env, sid, phone) {
-  await env.STUDIO_DB.batch(['menus', 'menu_group', 'menu_weeks', 'menu_ai'].map((t) => env.STUDIO_DB.prepare(`DELETE FROM ${t} WHERE studio_id = ? AND phone = ?`).bind(sid, phone)));
+  await env.STUDIO_DB.batch(['menus', 'menu_group', 'menu_weeks', 'menu_ai', 'menu_access'].map((t) => env.STUDIO_DB.prepare(`DELETE FROM ${t} WHERE studio_id = ? AND phone = ?`).bind(sid, phone)));
 }

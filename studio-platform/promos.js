@@ -11,6 +11,7 @@
  * hours (an hour ahead, new, not seen for N days, at least N visits, no visit yet). The filters are worked out when the
  * message is sent: those who match then are its clients.
  */
+import { foodPhones } from './menu-access.js';
 import { pushTo, pushReady } from './push.js';
 
 export const PROMO_KINDS = ['gift', 'offer', 'news'];
@@ -63,8 +64,9 @@ async function devicesOf(env, studioId) {
 }
 
 /** whom it reaches: every client it is for, and of them those a phone notification may go to */
-export async function resolveAudience(env, studioId, aud) {
-  const all = await clientFacts(env, studioId);
+export async function resolveAudience(env, studioId, aud, menu = '') {
+  const food = await foodPhones(env, studioId, menu);   // who uses only the menu gets no offers
+  const all = (await clientFacts(env, studioId)).filter((c) => !food(c.phone));
   const now = Date.now();
   const list = aud.type === 'all' ? all : aud.type === 'phones' ? all.filter((c) => aud.phones.includes(c.phone)) : all.filter((c) => matches(c, aud.filter, now));
   const phones = list.map((c) => c.phone);
@@ -93,7 +95,7 @@ const promoOut = (r, seen) => ({
 
 /** admin: { audience } → how many clients, how many of them may get a phone notification */
 export async function adminPromoCount(env, studio, b, normPhone) {
-  const r = await resolveAudience(env, studio.id, normAudience(b.audience, normPhone));
+  const r = await resolveAudience(env, studio.id, normAudience(b.audience, normPhone), studio.settings.menu);
   return { n: r.phones.length, push: pushReady(env) ? r.push.length : 0, pushLive: pushReady(env) };
 }
 
@@ -108,7 +110,7 @@ export async function adminPromoCreate(env, ctx, studio, b, normPhone, newId) {
   } else p.code = '';
   if (!p.popup && !p.push) return { error: 'channel' };
   const aud = normAudience(b.audience, normPhone);
-  const r = await resolveAudience(env, studio.id, aud);
+  const r = await resolveAudience(env, studio.id, aud, studio.settings.menu);
   if (aud.type !== 'all' && !r.phones.length) return { error: 'nobody' };
   const id = newId();
   const now = Date.now();

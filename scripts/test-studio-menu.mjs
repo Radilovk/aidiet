@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { readAvoid, portion, dishesFor, formal, normalizeIntake, makeMenu, menuApplies, menuUserData, MENU_APPLIES, MENU_COND, MENU_INTOL } from '../studio-platform/menu.js';
+import { readAvoid, portion, dishesFor, formal, normalizeIntake, makeMenu, menuApplies, menuUserData, menuKcal, MENU_APPLIES, MENU_COND, MENU_INTOL } from '../studio-platform/menu.js';
 import { normalizeSettings, publicSettings } from '../studio-platform/settings.js';
 import { handleStudioApi } from '../studio-platform/index.js';
 
@@ -346,7 +346,7 @@ await t('the trainers: only the own group, everything about it, no approval by t
   const li = (await api('GET', 'admin/menus?studio=food', null, I)).d; assert.deepEqual(li.menus.map((m) => m.name).sort(), ['Ана', 'Петър']); assert.deepEqual(li.trainers, []);
   assert.equal((await api('GET', 'admin/menus?studio=food', null, A)).d.menus.length, 3);
   const one = (ph, H) => api('GET', `admin/menu?studio=food&phone=${encodeURIComponent(ph)}`, null, H);
-  const p = await one(c2.me.phone, I); assert.deepEqual(p.d, (await one(c2.me.phone, A)).d);   // the same as the owner
+  const p = await one(c2.me.phone, I); { const { hours, ...d } = (await one(c2.me.phone, A)).d; assert.equal(hours, true); assert.deepEqual(p.d, d); }   // the same as the owner (who alone opens the hours)
   assert.deepEqual(p.d.a.cond, ['bp']); assert.equal(p.d.a.meds, 'еналаприл'); assert.equal(p.d.a.note, 'тайна'); assert.ok(p.d.draft.days.length === 7); assert.equal(p.d.by, '');
   const c3d = (await one(c3.me.phone, E)).d; assert.match(c3d.stop.join(), /бремен/); assert.equal(c3d.draft, null);
   const as = (H) => (sub, ph, b = {}) => api('POST', 'admin/' + sub, { studio: 'food', phone: ph, ...b }, H), i = as(I), e = as(E), o = as(A);
@@ -375,5 +375,49 @@ await t('the trainers: only the own group, everything about it, no approval by t
   assert.equal((await api('POST', 'menu', c1.me)).d.trainers.length, 1);
   for (let k = 0; k < 6; k++) await login('000000'); assert.equal((await login(eva.code)).r.status, 429); assert.equal((await login('12345')).r.status, 200);   // the owner is not locked by them
   await api('POST', 'forget', c2.me); assert.equal(db.prepare('SELECT COUNT(*) n FROM menu_group WHERE phone = ?').get(c2.me.phone).n, 0);
+});
+await t('само меню: без часове, докато админът не ги отключи; анализ и съвети по човека', async () => {
+  const { lifeOf } = await import('../studio-platform/menu-life.js');
+  const { resolveAudience } = await import('../studio-platform/promos.js');
+  await api('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Храна' }, menu: 'on' } }, A);
+  const sign = async (ph, name, food) => { const r = await api('POST', 'hello', { studio: 'food', phone: ph, name, terms: true, ...(food ? { food: true } : {}) }); return { studio: 'food', phone: ph, token: r.d.token }; };
+  const f = await sign('+359888100001', 'Само Меню', true), g = await sign('+359888100002', 'Тренира', false);
+  assert.ok(f.token && g.token);
+  const mine = async (m, x = {}) => (await api('POST', 'mine', { ...m, inbox: true, ...x })).d;
+  assert.equal((await mine(f)).access, 0); assert.equal('inbox' in (await mine(f)), false); assert.equal((await mine(g)).access, null);
+  for (const p of ['book', 'guarantee', 'move', 'card-request', 'card-guarantee']) {   // refused by the server, whatever the page shows
+    const no = await api('POST', p, { ...f, name: 'Само Меню', times: ['2030-01-07 10:00'] }); assert.equal(no.status, 403, p); assert.equal(no.d.error, 'food_only');
+    assert.notEqual((await api('POST', p, { ...g, name: 'Тренира', times: ['2030-01-07 10:00'] })).d.error, 'food_only', p);
+  }
+  const reach = async () => (await resolveAudience(env, 'food', { type: 'all' }, 'on')).phones;
+  assert.ok(!(await reach()).includes(f.phone)); assert.ok((await reach()).includes(g.phone));
+  const own = (on, ph, H = A) => api('POST', 'admin/client-hours', { studio: 'food', phone: ph, on }, H);
+  assert.equal((await own(true, f.phone, {})).status, 401);
+  assert.equal((await api('GET', 'admin/clients?studio=food', null, A)).d.clients.find((c) => c.phone === f.phone).food, true);
+  assert.equal((await own(true, f.phone)).d.hours, 1); assert.equal((await mine(f)).access, 1); assert.notEqual((await api('POST', 'book', { ...f, name: 'Само Меню', times: ['2030-01-07 10:00'] })).d.error, 'food_only');
+  // an hour ahead: not closed over it; the studio books someone with only the menu: opened
+  const hour = (id, ph) => db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, created_at, changed_at) VALUES (?, 'food', ?, ?, 'booked', ?, 0, 0)").run(id, Date.now() + 864e5, Date.now() + 9e7, ph);
+  hour('ac1', f.phone); assert.equal((await own(false, f.phone)).status, 409); db.prepare("DELETE FROM bookings WHERE id = 'ac1'").run(); assert.equal((await own(false, f.phone)).d.hours, 0);
+  // who trains already and opens the menu's door keeps the hours; who does not — only the menu
+  hour('ac2', g.phone); assert.equal((await mine(g, { food: true })).access, 1); db.prepare("DELETE FROM bookings WHERE id = 'ac2'").run();
+  const u = await sign('+359888100003', 'Нов', false); assert.equal((await mine(u, { food: true })).access, 0); assert.equal((await mine(u)).access, 0);
+  await api('POST', 'forget', f); assert.equal(db.prepare('SELECT COUNT(*) n FROM menu_access WHERE phone = ?').get(f.phone).n, 0);
+  // the whole studio only for the menu; without the menu nothing changes
+  const conf = (menu) => api('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Храна' }, menu } }, A);
+  await conf('only'); const w = await sign('+359888100004', 'Клиент', false); assert.equal((await mine(w)).access, 0); assert.equal((await api('POST', 'book', { studio: 'food', phone: '+359888100009', name: 'Чужд', terms: true, times: ['2030-01-07 10:00'] })).d.error, 'food_only');
+  await conf('off'); assert.equal('access' in (await mine(w)), false); assert.notEqual((await api('POST', 'book', { ...w, name: 'Клиент', times: ['2030-01-07 10:00'] })).d.error, 'food_only'); await conf('on');
+  // „Анализ“ and „Съвети“: sent once for these answers, and never what the person does not eat
+  const a0 = { ...base, cond: [], meds: '', note: '' }; await api('POST', 'menu/intake', { ...w, a: a0, consent: true });
+  const r1 = (await api('POST', 'menu', { ...w, lf: '' })).d; assert.ok(r1.life.guide.swaps.length > 5); assert.equal(r1.life.q, undefined); assert.equal((await api('POST', 'menu', { ...w, lf: r1.life.v })).d.life, undefined); assert.equal((await api('POST', 'menu', w)).d.life, undefined);
+  const Y = new Date().getFullYear(), P = { m30: { sex: 'M', by: Y - 30, h: 180, w: 84, goal: 'muscle' }, f30: { sex: 'F', by: Y - 30, h: 168, w: 72, goal: 'loss', tw: 63, intol: ['nuts'], cond: ['bp'] }, f60: { sex: 'F', by: Y - 60, h: 162, w: 80, goal: 'loss', tw: 70, cond: ['menopause', 'celiac', 'diabetes'], intol: ['lactose'] },
+    vegan: { sex: 'F', by: Y - 28, h: 170, w: 60, goal: 'keep', diet: 'vegan' }, thin: { sex: 'F', by: Y - 25, h: 172, w: 52, goal: 'muscle', cond: ['ibs'] }, gerd: { sex: 'M', by: Y - 45, h: 178, w: 92, goal: 'loss', tw: 82, cond: ['reflux', 'gout'] } };
+  const NOT = { f30: /бадем|ядки \(20|Мазнини и ядки/, f60: /една филия|кисело мляко с чесън|баница|ръжен|сирене(?! без)/, vegan: /баница|кисело мляко(?! или)|с месо|месо или/, thin: /с чесън|печен нахут|ръжен|Силен глад/, gerd: /лимон и мента|чесън|скумрия|Черен шоколад/ };
+  for (const [k, b] of Object.entries(P)) {
+    const { a } = normalizeIntake({ move: 'low', sport: '1', meals: '4', breakfast: true, diet: 'omni', ...b }), d = menuUserData(a), l = lifeOf(a, d, { kcal: menuKcal(d), hasMenu: true }), gd = l.guide;
+    const say = JSON.stringify([gd.free, gd.moderate, gd.rare, gd.swaps, gd.when, l.q]);
+    if (NOT[k]) assert.doesNotMatch(say, NOT[k], k);
+    assert.doesNotMatch(JSON.stringify(l), /приемаш|твой|свободното хранене|undefined|FODMAP|[Пп]лан[аъ]/, k);
+    assert.ok(l.lo < l.hi && l.kcal >= 1200 && l.need > 1000 && l.water >= 1.5, k); assert.equal(Boolean(l.go), ['f30', 'f60', 'gerd'].includes(k), k); if (l.go) assert.ok(l.go.m >= 2 && l.go.m < 30, k + l.go.m);
+  }
 });
 console.log(`\nМоето меню: ${n} проверки`);

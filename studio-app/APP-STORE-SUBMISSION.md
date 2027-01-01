@@ -157,5 +157,10 @@ Contact: radilov.k@gmail.com
 > (the question or photo, today's dishes, foods the person does not eat) and what is not (name, phone, weight, diseases, medicines, Apple Health data).
 > Questions about health are answered by the app itself with "ask your doctor" and are not sent. Every AI answer has "Докладвай" (report).
 
+> The code "demo-menu" opens the same studio for a client who comes only for nutrition: My menu, Analysis, Tips, Profile, without booking.
+> Booking is a setting of the studio for each client (its admin turns it on); with the code "demo" everything is visible as before.
+
+Кодът `demo` остава пълен (часове + меню) — по него е прегледът на Apple. Изолираният вид е само за клиент, влязъл с `demo-menu`; не сменяй демото на `menu: only`.
+
 **App Privacy** при включване на съветника (App Store Connect → App Privacy; сменя се без ново ревю): добави *User Content → Photos or Videos* и
 *User Content → Other User Content* — App Functionality, свързано с потребителя: Да, проследяване: Не. В Google Play → Data safety: същото.

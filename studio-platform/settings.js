@@ -32,7 +32,7 @@ export const DEFAULT_SETTINGS = {
   menuName: '',                                 // what the studio calls it, e.g. Menu Lab ('' = Моето меню)
   menuAi: false,                                // the adviser and the photo of a meal (menu-ai.js; Google Gemini, the client's separate consent)
   menuWeek: '',                                 // 'auto': the next week's menu goes to the client at once after the weekly review ('' = a specialist sends it)
-  menu: 'off',                                  // „Моето меню“ (menu.js): off | on (next to the hours) | first (the app opens on it)
+  menu: 'off',                                  // „Моето меню“ (menu.js): off | on (next to the hours) | first (the app opens on it) | only (no hours until the admin opens them for a client — menu-access.js)
   scales: [],                                   // more XEMS codes whose scales the clients are weighed on (menu.js); never sent to clients
   xemsKey: '',                                  // the report code from the XEMS admin (admin → Отчет); never sent to clients
   links: [],                                    // up to 3 pages under „Информация“ at the foot of the page (e.g. Чести въпроси, Ефекти): { title, url }
@@ -213,7 +213,7 @@ export function normalizeSettings(raw) {
     acuityCalendar: digits(s.acuity && typeof s.acuity === 'object' ? s.acuity.calendar : s.acuityCalendar),
     acuityType: digits(s.acuity && typeof s.acuity === 'object' ? s.acuity.type : s.acuityType),
     xems: /^[a-z0-9][a-z0-9-]{3,23}$/.test(String(s.xems || '')) ? String(s.xems) : '',
-    menu: ['on', 'first'].includes(s.menu) ? s.menu : 'off',
+    menu: ['on', 'first', 'only'].includes(s.menu) ? s.menu : 'off',
     menuName: str(s.menuName, 24),
     menuAi: s.menuAi === true,
     menuWeek: s.menuWeek === 'auto' ? 'auto' : '',
