@@ -324,3 +324,13 @@ CREATE TABLE IF NOT EXISTS menu_group (
   by_at INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (studio_id, phone)
 );
+
+-- „Моето меню“, the weekly reviews: what the client said, the weight, what was changed (menu-week.js)
+CREATE TABLE IF NOT EXISTS menu_weeks (
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  n INTEGER NOT NULL,                  -- which week it was (1…)
+  at INTEGER NOT NULL DEFAULT 0,
+  data TEXT NOT NULL DEFAULT '',       -- JSON, reviewWeek → record
+  PRIMARY KEY (studio_id, phone, n)
+);

@@ -1352,12 +1352,12 @@ async function handleHello(env, studio, b) {
   return json({ ok: true, token: await issueToken(env, studio.id, who.phone) });
 }
 
-/** POST /api/s/menu { v }, menu/intake { a, consent } — „Моето меню“ (menu.js), the client's own device only */
+/** POST /api/s/menu { v }, menu/intake { a, consent }, menu/week { look | a, swaps } — „Моето меню“ (menu.js), the client's own device only */
 async function handleMenu(env, studio, path, b) {
   if (studio.settings.menu === 'off') return err('not_found', 404);
   const client = await ownClient(env, studio, b);
   if (!client) return err('token', 401);
-  const r = await clientMenu(env, studio, client.phone, path, b);
+  const r = await clientMenu(env, studio, client.phone, path, b, client);
   return json(r.data, r.status);
 }
 async function handleAdminMenu(env, studio, request, sub, b, url, trainer) {   // the owner, or a trainer with the own group; the staff code never gets here
@@ -2063,7 +2063,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       case 'card-request': case 'card-guarantee': case 'card-cancel': case 'card-skip': return await handleClientCard(env, studio, path, body);
       case 'activity': case 'activity-off': return await handleActivity(env, studio, path, body, ctx);
       case 'hello': return await handleHello(env, studio, body);
-      case 'menu': case 'menu/intake': return await handleMenu(env, studio, path, body);
+      case 'menu': case 'menu/intake': case 'menu/week': return await handleMenu(env, studio, path, body);
       case 'pin': return await handlePinSet(env, studio, body);
       case 'profile': return await handleProfile(env, studio, body);
       case 'verify/start': return await handleVerifyStart(env, studio, body);

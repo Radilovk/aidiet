@@ -221,6 +221,51 @@ await t('the editor: a portion changes the grams and the calories and goes back 
   assert.ok(!l.some((y) => d.days[0].some((z) => z.n === y.n)));
   assert.ok(!/пиле|пуеш|телеш|свин|риба|сьомг|яйц|сирене|пшенич|бадем|орех|булгур|кускус/i.test(l.flatMap((y) => y.d).join(' ').replace(/индийско орехче/gi, '')), l.flatMap((y) => y.d).join(' '));
 });
+await t('the week: the review makes the next menu — from the scale, the booked hours, the ticks and the answers', async () => {
+  const ph = '+359888222333', me = { studio: 'food', phone: ph, token: (await hello(ph, 'Ани Седмична')).d.token }, D = 864e5;
+  const q = (sub, b = {}) => api('POST', 'admin/' + sub, { studio: 'food', phone: ph, ...b }, A), see = async () => (await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(ph), null, A)).d;
+  const ans = { adh: 'all', hunger: 1, energy: 1, hard: 'none' }, week = (a = ans, x = {}) => api('POST', 'menu/week', { ...me, a, ...x });
+  /* everything of this client goes back in time */
+  const later = (d) => { const ms = d * D; db.prepare("UPDATE menus SET intake_at = intake_at - ?, draft_at = draft_at - ?, menu_at = menu_at - ?, menu = CASE WHEN menu = '' THEN '' ELSE json_set(menu, '$.week.at', json_extract(menu, '$.week.at') - ?) END WHERE phone = ?").run(ms, ms, ms, ms, ph);
+    for (const r of db.prepare('SELECT n, data FROM menu_weeks WHERE phone = ?').all(ph)) { const x = JSON.parse(r.data); if (x.wt) x.wt -= ms; x.at -= ms; db.prepare('UPDATE menu_weeks SET data = ? WHERE phone = ? AND n = ?').run(JSON.stringify(x), ph, r.n); } };
+  const had = cards.ergoline, other = cards.xbody; cards.ergoline = []; cards.xbody = [];   // no scale: the client's own number
+  await api('POST', 'menu/intake', { ...me, a: { ...base, w: 80, tw: 70 }, consent: true });
+  assert.equal((await week()).status, 409);   // no menu yet
+  await see(); await q('menu-send'); const m1 = (await api('POST', 'menu', me)).d.menu;
+  assert.equal(m1.week.n, 1); assert.equal((await week()).d.error, 'early');
+  later(7);
+  await q('menu-portion', { day: 0, i: 0, p: 110 }); await q('menu-send'); assert.ok(Date.now() - (await api('POST', 'menu', me)).d.menu.week.at > 6.9 * D);   // a correction inside the week does not start it again
+  const look = (await api('POST', 'menu/week', { ...me, look: true })).d; assert.equal(look.was, 80); assert.equal(look.w, undefined);
+  assert.equal((await week({ adh: 'all' })).status, 400);
+  // week 1: no change → the calories stay (one week is noise); what was swapped comes more often, the dropped food is gone
+  const r1 = (await week({ ...ans, w: 80, drop: 'тиквички' }, { swaps: { '0.1': 0 } })).d; assert.equal(r1.next, true); assert.ok(r1.rev.h && !/undefined/.test(JSON.stringify(r1.rev)));
+  assert.equal((await week()).d.next, true);   // twice: nothing happens
+  const wait = (await api('POST', 'menu', me)).d; assert.equal(wait.next, true); assert.equal(wait.menu.week.n, 1);   // the old menu stays until the new one is sent
+  let c = await see(); assert.equal(c.weeks.length, 1); assert.equal(c.weeks[0].d, 0); assert.equal(c.draft.kcal, m1.kcal); assert.equal(c.opts.pref[m1.days[0][1].alt[0].i], 1);
+  assert.ok(!c.draft.days.flat().some((m) => [m, ...m.alt].some((y) => y.d.some((l) => /^Тиквички/.test(l))))); assert.ok((await api('GET', 'admin/menus?studio=food', null, A)).d.menus.find((x) => x.phone === ph).weekAt);
+  const same = new Set(m1.days.flat().map((m) => m.i)), ids = [...new Set(c.draft.days.flat().map((m) => m.i))]; assert.ok(ids.filter((x) => !same.has(x)).length >= 5, 'new dishes');
+  await q('menu-send'); const m2 = (await api('POST', 'menu', me)).d; assert.equal(m2.next, undefined); assert.equal(m2.menu.week.n, 2); assert.equal(m2.menu.rev.h, r1.rev.h);
+  // week 2: again no change with the plan kept → a little less; never under the safe floor
+  later(7); await week({ ...ans, w: 80 }); c = await see(); assert.equal(c.weeks[1].d, -100); assert.equal(c.draft.kcal, m1.kcal - 100); assert.ok(c.draft.kcal >= c.draft.lo); assert.equal(c.draft.auto, c.draft.kcal);
+  { const { reviewWeek, normalizeWeek } = await import('../studio-platform/menu-week.js'); const thin = normalizeIntake({ ...base, goal: 'muscle', w: 50 }).a, menu = makeMenu(thin);   // underweight and gaining fast: never less food
+    const v = reviewWeek({ a: thin, o: {}, r: { scale: [], intake_at: 0 }, prev: { w: 50, t: Date.now() - 7 * D }, menu, n: 1, x: normalizeWeek({ ...ans, w: 50.8 }), weeks: [], swaps: {}, count: 0, now: Date.now() }); assert.ok(makeMenu(thin, v.opts).kcal >= menu.kcal); }
+  // the specialist's own change keeps what the weeks have taught
+  const less = (await q('menu-make', { level: 'less' })).d; assert.equal(less.opts.shift, c.opts.shift); assert.equal(less.opts.week, 3); await q('menu-make', { level: '' });
+  await q('menu-send');
+  // week 3: hard to follow → simpler dishes, the same calories
+  later(7); const r3 = (await week({ adh: 'few', hunger: 2, energy: 2, hard: 'time', w: 79.5 })).d; assert.deepEqual(r3.rev.c, ['По-прости ястия']); c = await see(); assert.equal(c.weeks[2].d, 0); await q('menu-send');
+  // week 4: the wanted weight is on the scale → it is not asked; the goal turns; booked hours → training days; the setting sends it at once
+  later(7); cards.ergoline = [{ t: Date.now() - D, w: 69.8, fat: 30 }]; await S({ menu: 'first', pinLogin: true, xems: 'xbody', scales: ['ergoline'], menuWeek: 'auto' });
+  const book = (at, i) => db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, created_at, changed_at) VALUES (?, 'food', ?, ?, 'booked', ?, 0, 0)").run('w' + i, at, at + 20 * 60e3, ph);
+  book(Date.now() - 2 * D, 1); book(Date.now() - 5 * D, 2); book(Date.now() + 2 * D, 3);
+  const l4 = (await api('POST', 'menu/week', { ...me, look: true })).d; assert.equal(l4.w, 69.8); assert.equal(l4.count, 2);
+  const r4 = (await week({ hunger: 1, energy: 1, hard: 'none', eaten: { days: 6, pct: 90 } })).d; assert.equal(r4.next, false); assert.match(r4.rev.h, /достигнато/);
+  const m5 = (await api('POST', 'menu', me)).d; assert.equal(m5.menuAt, r4.menuAt); assert.equal(m5.menu.week.n, 5); assert.ok(m5.menu.kcal > m1.kcal); assert.deepEqual(m5.menu.train, [(new Date(Date.now() + 2 * D).getUTCDay() + 6) % 7]);
+  const k = m5.menu.days.map((x) => x.reduce((n, m) => n + m.k, 0)), tr = m5.menu.train[0]; assert.ok(k[tr] > k.filter((_, i) => i !== tr).reduce((a, b) => a + b, 0) / 6, 'more on the training day');
+  assert.ok(m5.menu.body.length >= 3);   // the typed weights are in the picture too
+  await api('POST', 'forget', me); assert.equal(db.prepare('SELECT COUNT(*) n FROM menu_weeks WHERE phone = ?').get(ph).n, 0);
+  cards.ergoline = had; cards.xbody = other; await S({ menu: 'first', pinLogin: true, xems: 'xbody', scales: ['ergoline', 'third-one'] });
+});
 await t('the trainers: only the own group, everything about it, no approval by the owner, a stopped code is out at once', async () => {
   const own = (sub, b = {}) => api('POST', 'admin/' + sub, { studio: 'food', ...b }, A);
   const mk = async (name, place) => (await own('trainer', { name, place })).d;

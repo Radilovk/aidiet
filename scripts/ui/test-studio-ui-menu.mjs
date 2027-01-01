@@ -165,6 +165,19 @@ await page.waitForSelector('text=Менюто се подготвя'); assert.eq
 await ad.click('[data-ma=list]'); await ad.click('[data-mc]'); await ad.waitForSelector('[data-ma=send]'); assert.ok(await ad.isVisible('.mn-chk >> text=без ядки')); await ad.click('[data-ma=send]'); await ad.waitForSelector('.mn-ok');
 await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=·'); await page.click('#menu-entry'); } await page.waitForSelector('.mn-meal');
 await page.click('.mn-meal .mn-open'); await page.waitForSelector('.sheet .mn-tiles'); await page.click('.sheet [data-close], .sheet .x');
+// a week later: the scale's weight is not asked, three steps, the specialist sends the new menu
+assert.equal(await page.locator('[data-mn=week]').count(), 0);
+const older = async () => { db.prepare("UPDATE menus SET intake_at = intake_at - 604800000, draft_at = draft_at - 604800000, menu_at = menu_at - 604800000, menu = json_set(menu, '$.week.at', json_extract(menu, '$.week.at') - 604800000)").run();
+  await page.evaluate(() => { for (const k of Object.keys(localStorage)) if (k.endsWith(':menu:state')) { const s = JSON.parse(localStorage[k]); s.got = 0; s.menuAt = 0; s.menu = null; localStorage[k] = JSON.stringify(s); } }); await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=Как мина седмицата?'); await shot('W0-entry', false); await page.click('#menu-entry'); } await page.waitForSelector('[data-mn=week]'); };
+[1, 3, 5, -2].forEach((d, i) => db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, created_at, changed_at) VALUES (?, 'food', ?, ?, 'booked', '+359888111222', 0, 0)").run('tr' + i, now + d * 864e5, now + d * 864e5 + 12e5));   // three trainings ahead, as the client said; one behind
+body.push({ t: now - 36e5, w: 70.4, fat: 30.8 }); await older(); await shot('W1-due', false);
+await page.click('[data-mn=week]'); await page.waitForSelector('.mn-big >> text=70,4'); assert.equal(await page.locator('.sheet [data-f=w]').count(), 0); await shot('W2-body', false); await noSideScroll('w1'); await next();
+await next(); assert.match(await page.textContent('#mn-err'), /по менюто/); await chip('Почти всички'); await chip('Рядко'); await chip('Добра'); await shot('W3-week', false); await next();
+await pic('Еднообразно е'); await page.fill('[data-f=note]', 'В сряда пътувам.'); await shot('W4-next', false); await noSideScroll('w3'); await next();
+await page.waitForSelector('.mn-okb'); await shot('W5-done', false); await page.click('.sheet [data-go]'); await page.waitForSelector('text=Менюто за следващата седмица се подготвя.'); assert.equal(await page.locator('[data-mn=week]').count(), 0); await shot('W6-wait', false);
+await ad.click('[data-ma=list]'); await ad.waitForSelector('text=Нова седмица'); await snap(ad, 'W7-adm-list'); await ad.click('[data-mc]'); await ad.waitForSelector('.mn-wk'); await snap(ad, 'W8-adm'); await ad.click('.mn-wk'); await ad.waitForSelector('.mn-why'); await snap(ad, 'W9-adm-weeks'); await sheetOk(ad, 'weeks'); await ad.click('.sheet [data-close], .sheet .x');
+await ad.click('[data-ma=send]'); await ad.waitForSelector('.mn-ok');
+await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=·'); await page.click('#menu-entry'); } await page.waitForSelector('.mn-rev'); await page.waitForSelector('text=Седмица 2'); assert.equal(await page.locator('.mn-strip .tr').count(), 3); await shot('W10-new', false);
 // pregnancy: no menu beside „see a doctor“, on both sides
 await ask(async (k) => { if (k === 4) await chip('Бременност или кърмене'); });
 await page.waitForSelector('text=храненето се определя с лекар'); assert.equal(await page.locator('.mn-meal').count(), 0); await shot('U2-stop', false);

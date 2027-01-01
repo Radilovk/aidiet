@@ -302,13 +302,13 @@ try {
     else sql(`UPDATE studios SET settings = ${q(JSON.stringify({ ...cur, services }))}, version = version + 1 WHERE id = ${q(id)}`);
   } else if (action === 'flag') {   // one switch (as admin → Настройки would set it); the rest of the settings stay as they are
     const id = String(a1 || '').toLowerCase();
-    const m = /^(guestBrowse|pinLogin|locked|nutrition|activity)=(on|off)$|^(menu)=(on|off|first)$|^(menuName)=(.{1,24})$/.exec(String(a2 || '').trim());
-    if (!m) fail('Формат: <ключ>=on|off, ключ: guestBrowse, pinLogin, locked, nutrition, activity, menu (и menu=first); menuName=<име>.');
+    const m = /^(guestBrowse|pinLogin|locked|nutrition|activity)=(on|off)$|^(menu)=(on|off|first)$|^(menuName)=(.{1,24})$|^(menuWeek)=(auto|off)$/.exec(String(a2 || '').trim());
+    if (!m) fail('Формат: <ключ>=on|off, ключ: guestBrowse, pinLogin, locked, nutrition, activity, menu (и menu=first); menuName=<име>, menuWeek=auto|off.');
     const row = sql(`SELECT settings FROM studios WHERE id = ${q(id)}`)[0];
     if (!row) fail(`Няма студио ${id}.`);
     const cur = JSON.parse(row.settings || '{}');
-    const [k, v] = m[1] ? [m[1], m[2]] : m[3] ? [m[3], m[4]] : [m[5], m[6].trim()];
-    cur[k] = k === 'menu' || k === 'menuName' ? v : v === 'on';
+    const [k, v] = m[1] ? [m[1], m[2]] : m[3] ? [m[3], m[4]] : m[5] ? [m[5], m[6].trim()] : [m[7], m[8] === 'auto' ? 'auto' : ''];
+    cur[k] = ['menu', 'menuName', 'menuWeek'].includes(k) ? v : v === 'on';
     sql(`UPDATE studios SET settings = ${q(JSON.stringify(cur))}, version = version + 1 WHERE id = ${q(id)}`);
     summary.push(`✓ ${id}: ${k} = ${v} (до минута се вижда в приложението)`);
   } else if (action === 'stripe-env') {

@@ -10,6 +10,7 @@ import { buildNutritionPlan } from '../nutrition-engine/index.js';
 import { recomputeMealFromDescription } from '../nutrition-engine/plan-shape.js';
 import { FOODS, foodByCatalogName } from '../nutrition-engine/knowledge.js';
 import { exclusionsFromText } from '../profile-code.js';
+import { WEEK_DUE, normalizeWeek, trainingOf, weighIn, weekBefore, reviewWeek } from './menu-week.js';
 import { calculateBMR, calculateActivityTDEE, calculateSafeDeficit } from '../energy.js';
 import { interactionsFor } from '../drug-interactions.js';
 import { XEMS_API, xemsKeys } from './activity.js';
@@ -132,7 +133,7 @@ function cleanFor(a, opts) {
 const split = (t) => String(t || '').split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
 const foodExact = (x) => { const f = foodByCatalogName(x); return Boolean(f && f.name === x); };   // tapped from the menu's own list: exactly that product
 /* the goal for the weight that is used: the scale can say that there is nothing to lose any more */
-function goalFor(a, w, now) {
+export function goalFor(a, w, now) {
   if (!menuApplies(a.goal, { ...a, w }, now)) return 'health';
   return a.goal === 'loss' && a.tw && w <= a.tw ? 'keep' : a.goal;
 }
@@ -161,6 +162,8 @@ export function menuUserData(a, opts = {}, now = Date.now()) {
   }
   if (a.meds) { d.medications = a.meds; d.medicationsDetails = a.meds; }
   if (a.loves) d.dietLove = a.loves;
+  if (opts.mods && opts.mods.length) d.planModifications = opts.mods;   // what the last week asked for (menu-week.js)
+  if (opts.train) d._enrichment = { essence: { metrics: { training: { perWeek: opts.train.days.length, usual: opts.train.days, regularity: 1, slot: opts.train.slot, kcal: opts.train.kcal } } } };   // the booked hours
   return d;
 }
 
@@ -184,7 +187,7 @@ export const formal = (t) => String(t || '')
   .replace(/(^|[^а-яА-Я])дръж(?![а-яА-Я])/g, '$1дръжте').replace(/([а-я])ш(?![а-яА-Я])/g, (x, v) => (/[аяие]/.test(v) ? v + 'те' : x));
 const ALTS = 3, LEVEL = { less: 0.9, more: 1.1 };
 const mealOut = (m) => ({
-  n: m.name, d: String(m.description || '').split('\n').map((s) => s.replace(/^[•\s]+/, '').trim()).filter(Boolean),
+  ...(m.dishId ? { i: m.dishId } : {}), n: m.name, d: String(m.description || '').split('\n').map((s) => s.replace(/^[•\s]+/, '').trim()).filter(Boolean),
   k: m.calories, m: [m.macros?.protein || 0, m.macros?.carbs || 0, m.macros?.fats || 0],
   ...(m.recipeSteps ? { r: m.recipeSteps.map(formal) } : m.recipe ? { r: [formal(m.recipe)] } : {}), ...(m.prepTime ? { t: String(m.prepTime) } : {}), ...(m.recipeTip ? { tip: formal(m.recipeTip) } : {}),
 });
@@ -205,10 +208,10 @@ export function makeMenu(a, opts = {}, now = Date.now()) {
   if (stopsOf(a).length) throw Object.assign(new Error('stop'), { code: 'stop' });
   const d = menuUserData(a, opts, now);
   const [lo, hi] = kcalLimits(d);
-  const auto = menuKcal(d);
+  const auto = Math.min(hi, Math.max(lo, menuKcal(d) + (opts.shift || 0)));   // shift: what the weekly reviews have added up to
   const want = opts.kcal ? Math.round(opts.kcal / 10) * 10 : LEVEL[opts.level] ? Math.round((auto * LEVEL[opts.level]) / 50) * 50 : 0;
   const kcal = want ? Math.min(hi, Math.max(lo, want)) : auto;
-  const plan = buildNutritionPlan(d, { kcal, seed: String(opts.seed || 1), freeDayNumber: null });
+  const plan = buildNutritionPlan(d, { kcal, seed: String(opts.seed || 1), freeDayNumber: null, previousWeek: opts.prev || [], dishPreference: opts.pref || {} });
   const days = Object.keys(plan.weekPlan).sort((x, y) => Number(x.replace(/\D/g, '')) - Number(y.replace(/\D/g, ''))).map((k) => plan.weekPlan[k].meals.map((m) => ({
     s: SLOT[m.type] || m.type, ...mealOut(m), alt: (m.alternatives || []).slice(0, ALTS).map(mealOut),
   })));
@@ -228,8 +231,9 @@ export function makeMenu(a, opts = {}, now = Date.now()) {
     if (m.alt.length >= ALTS || Math.abs(y.k - m.k) > m.k * (m.alt.length ? 0.15 : 0.3)) break;
     if (!m.alt.some((x) => x.n === y.n)) m.alt.push(y);
   }
-  const asked = Math.min(a.breakfast ? 5 : 4, Number(opts.meals || a.meals)), most = Math.max(0, ...days.map((x) => x.length)), goal = goalFor(a, opts.w || a.w, now);
-  return { kcal, auto, lo, hi, days, shelf: shelves(days), unread: [...readAvoid(a.avoid).unread, ...split(opts.exclude).filter((x) => readAvoid(x).unread.length)], ...(goal !== a.goal ? { goal } : {}),
+  const asked = Math.min(a.breakfast ? 5 : 4, Number(opts.meals || a.meals) + ((opts.mods || []).includes('smaller_portions') ? 1 : 0)), most = Math.max(0, ...days.map((x) => x.length)), goal = goalFor(a, opts.w || a.w, now);
+  const train = opts.train ? Object.values(plan.weekPlan).map((x, i) => (x.energy && x.energy.kind === 'train' ? i : -1)).filter((i) => i >= 0) : [];
+  return { kcal, auto, lo, hi, days, ...(train.length ? { train } : {}), shelf: shelves(days), unread: [...readAvoid(a.avoid).unread, ...split(opts.exclude).filter((x) => readAvoid(x).unread.length)], ...(goal !== a.goal ? { goal } : {}),
     more: most !== asked ? most : 0, breakfast: !a.breakfast && days.some((x) => x.some((m) => m.s === 'Закуска')) };   // the calories did not fit in what was asked: the specialist sees it
 }
 
@@ -297,9 +301,51 @@ const setGroup = (env, sid, phone, set) => {
   return env.STUDIO_DB.prepare(`INSERT INTO menu_group (studio_id, phone, ${k.join(', ')}) VALUES (?, ?, ${k.map(() => '?').join(', ')})
     ON CONFLICT (studio_id, phone) DO UPDATE SET ${k.map((x) => `${x} = excluded.${x}`).join(', ')}`).bind(sid, phone, ...Object.values(set));
 };
-/** the client: POST menu { v } — what there is for me; POST menu/intake { a, consent, trainer } */
-export async function clientMenu(env, studio, phone, sub, b) {
+const weeksOf = async (env, sid, phone) => ((await env.STUDIO_DB.prepare('SELECT data FROM menu_weeks WHERE studio_id = ? AND phone = ? ORDER BY n DESC LIMIT 12').bind(sid, phone).all()).results || []).map((x) => J(x.data, {})).reverse();
+/* which week the client is in: the menu they have says it; a menu from before the weeks is the first one */
+const weekIn = (menu, menuAt) => (menu && menu.week) || { n: 1, at: menuAt };
+/* what the client gets of a draft */
+function sentMenu(draft, r, o, weeks, note, now) {
+  const scale = J(r.scale, []), was = weekIn(J(r.menu, null), r.menu_at), n = o.week || 1, plain = ({ o: _o, p: _p, ...m }) => m, rev = weeks.find((x) => x.n === n - 1);
+  const typed = weeks.filter((x) => x.w && !x.scale).map((x) => ({ t: x.wt, w: x.w, fat: 0 }));
+  return { kcal: draft.kcal, days: draft.days.map((d) => d.map((m) => ({ ...plain(m), alt: m.alt.map(plain) }))), ...(draft.train ? { train: draft.train } : {}), shelf: draft.shelf, note, ...(draft.breakfast ? { breakfast: true } : {}),
+    body: [...scale.map(({ t, w, fat }) => ({ t, w, fat })), ...typed].sort((x, y) => x.t - y.t).slice(-12), week: { n, at: r.menu_at && was.n === n ? was.at : now }, ...(rev ? { rev: { h: rev.h, t: rev.t, c: rev.c } } : {}) };
+}
+/** POST menu/week { look } — what is already known for the review; { a, swaps } — the answers → the next week's menu */
+async function clientWeek(env, studio, client, b, now) {
+  const sid = studio.id, phone = client.phone, r = await load(env, sid, phone), a = r && J(r.intake, null), menu = r && J(r.menu, null);
+  if (!a || !menu || !r.menu_at || stopsOf(a).length) return reply({ error: 'none' }, 409);
+  const o = J(r.opts, {}), wk = weekIn(menu, r.menu_at);
+  if ((o.week || 1) > wk.n) return reply({ ok: true, next: true });   // already answered
+  if (r.intake_at > r.menu_at) return reply({ error: 'changed' }, 409);
+  if (now - wk.at < WEEK_DUE) return reply({ error: 'early' }, 409);
+  const weeks = await weeksOf(env, sid, phone), old = J(r.scale, []), got = await scaleOf(studio, client), scale = got.length ? got : old;
+  const prev = weekBefore({ scale: old, intake_at: r.intake_at }, a, o, weeks), last = weighIn(scale, prev, now), { count, train } = await trainingOf(env, studio, phone, a.sport, (last && last.w) || o.w || a.w, now);
+  if (b.look) return reply({ ok: true, n: wk.n, was: prev.w, count, ...(last ? { w: last.w, t: last.t } : {}) });
+  const x = normalizeWeek(b.a);
+  if (!x.hunger || !x.energy || !x.hard || (!x.adh && x.eaten.days < 4)) return reply({ error: 'answers' }, 400);
+  const { opts, keep, record } = reviewWeek({ a, o, r: { scale, intake_at: r.intake_at }, prev, menu, n: wk.n, x, weeks, swaps: b.swaps, count, now });
+  opts.train = train;
+  let draft = null, set = opts;
+  for (const more of [{}, { shift: Math.max(opts.shift, keep) }, { shift: Math.max(opts.shift, keep), mods: [] }]) {   // it may not fit in less: then the calories stay
+    set = { ...opts, ...more };
+    try { draft = makeMenu(a, set, now); } catch (e) { console.error('[studio] week:', e.message); }
+    if (draft && draft.days.length && draft.days.every((d) => d.length)) break;
+    draft = null;
+  }
+  if (!draft) return reply({ error: 'engine' }, 422);
+  const rec = record(draft.kcal), auto = studio.settings.menuWeek === 'auto';
+  const cols = { scale: JSON.stringify(scale), opts: JSON.stringify(set), draft: JSON.stringify(draft), draft_at: now, ...(auto ? { menu: JSON.stringify(sentMenu(draft, { ...r, scale: JSON.stringify(scale) }, set, [...weeks, rec], '', now)), menu_at: now, seen_at: 0 } : {}) };
+  const done = await env.STUDIO_DB.prepare(`UPDATE menus SET ${Object.keys(cols).map((k) => k + ' = ?').join(', ')} WHERE studio_id = ? AND phone = ? AND draft_at = ? AND menu_at = ? AND intake_at = ?`).bind(...Object.values(cols), sid, phone, r.draft_at, r.menu_at, r.intake_at).run();
+  if (!done.meta.changes) return reply({ error: 'stale' }, 409);
+  await env.STUDIO_DB.prepare('INSERT OR REPLACE INTO menu_weeks (studio_id, phone, n, at, data) VALUES (?, ?, ?, ?, ?)').bind(sid, phone, wk.n, now, JSON.stringify(rec)).run();
+  return reply({ ok: true, next: !auto, menuAt: auto ? now : r.menu_at, rev: { h: rec.h, t: rec.t, c: rec.c } });
+}
+
+/** the client: POST menu { v } — what there is for me; POST menu/intake { a, consent, trainer }; POST menu/week */
+export async function clientMenu(env, studio, phone, sub, b, client = { phone }) {
   const now = Date.now();
+  if (sub === 'menu/week') return clientWeek(env, studio, client, b, now);
   if (sub === 'menu/intake') {
     if (b.consent !== true) return reply({ error: 'consent' }, 403);
     const { a, error } = normalizeIntake(b.a, now);
@@ -323,14 +369,15 @@ export async function clientMenu(env, studio, phone, sub, b) {
   if (a && stopsOf(a).length) r.menu_at = 0;   // no menu beside „see a doctor“
   if (r.menu_at && !r.seen_at && b.open !== false) await env.STUDIO_DB.prepare('UPDATE menus SET seen_at = ? WHERE studio_id = ? AND phone = ?').bind(now, studio.id, phone).run();
   const same = r.menu_at && Number(b.v) === r.menu_at;
-  return reply({ at: r.intake_at, a, stop: a ? stopsOf(a) : [], ...list, ...(r.trainer ? { trainer: r.trainer } : {}), menuAt: r.menu_at || 0, ...(r.menu_at ? (same ? { same: true } : { menu: J(r.menu, null) }) : {}) });
+  return reply({ at: r.intake_at, a, stop: a ? stopsOf(a) : [], ...list, ...(r.trainer ? { trainer: r.trainer } : {}), menuAt: r.menu_at || 0, ...(r.menu_at && (J(r.opts, {}).week || 1) > weekIn(J(r.menu, null), r.menu_at).n ? { next: true } : {}), ...(r.menu_at ? (same ? { same: true } : { menu: J(r.menu, null) }) : {}) });
 }
 
 const detail = (r, c) => {
   const a = J(r.intake, null);
   return { phone: r.phone, name: c ? c.name : '', a, at: r.intake_at, stop: a ? stopsOf(a) : [], scale: J(r.scale, []), opts: J(r.opts, {}),
     draft: J(r.draft, null), draftAt: r.draft_at || 0, menuAt: r.menu_at || 0, seenAt: r.seen_at || 0, cautions: a ? interactionsFor({ medications: a.meds }).cautions : [],
-    note: r.menu_at ? (J(r.menu, null) || {}).note || '' : '',
+    note: r.menu_at && (J(r.opts, {}).week || 1) === weekIn(J(r.menu, null), r.menu_at).n ? (J(r.menu, null) || {}).note || '' : '',   // another week: its own note
+    weeks: r.weeks || [], week: weekIn(J(r.menu, null), r.menu_at),
     trainer: r.trainer || '', by: r.by_name || '', byAt: r.by_at || 0 };
 };
 
@@ -339,17 +386,18 @@ const detail = (r, c) => {
 export async function adminMenu(env, studio, sub, method, b, phone, { client, push, trainer = null }) {
   const db = env.STUDIO_DB, sid = studio.id, now = Date.now();
   if (sub === 'menus' && method === 'GET') {   // without the big columns
-    const rows = (await db.prepare(`SELECT m.phone, c.name, m.intake, m.intake_at, m.draft_at, m.menu_at, m.seen_at, g.trainer FROM menus m
+    const rows = (await db.prepare(`SELECT m.phone, c.name, m.intake, m.intake_at, m.draft_at, m.menu_at, m.seen_at, g.trainer, (SELECT MAX(w.at) FROM menu_weeks w WHERE w.studio_id = m.studio_id AND w.phone = m.phone) AS week_at FROM menus m
       LEFT JOIN menu_group g ON g.studio_id = m.studio_id AND g.phone = m.phone
       LEFT JOIN clients c ON c.studio_id = m.studio_id AND c.phone = m.phone WHERE m.studio_id = ?${trainer ? ' AND g.trainer = ?' : ''} ORDER BY m.intake_at DESC LIMIT 500`)
       .bind(...[sid, ...(trainer ? [trainer.id] : [])]).all()).results || [];
     const names = trainer ? [] : (await db.prepare('SELECT id, name, place FROM trainers WHERE studio_id = ? ORDER BY place, name').bind(sid).all()).results || [];
     return reply({ menus: rows.map((r) => { const a = J(r.intake, null), stop = a ? stopsOf(a) : []; return { phone: r.phone, name: r.name || '', at: r.intake_at, draftAt: r.draft_at || 0, menuAt: r.menu_at || 0,
-      seenAt: r.seen_at || 0, goal: a ? a.goal : '', stop, cond: Boolean(a && (a.cond.length || a.meds)), trainer: r.trainer || '' }; }), trainers: names });
+      seenAt: r.seen_at || 0, goal: a ? a.goal : '', stop, cond: Boolean(a && (a.cond.length || a.meds)), weekAt: r.week_at || 0, trainer: r.trainer || '' }; }), trainers: names });
   }
   if (!phone) return reply({ error: 'phone' }, 400);
   const r = await load(env, sid, phone);
   if (!r || (trainer && r.trainer !== trainer.id)) return reply({ error: 'not_found' }, 404);   // another group: as if there is no such client
+  r.weeks = await weeksOf(env, sid, phone);
   const open = sub === 'menu' && method === 'GET';
   if (!open && method !== 'POST') return reply({ error: 'not_found' }, 404);
   if (sub === 'menu-trainer') {
@@ -370,7 +418,7 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     return reply(detail({ ...r, ...set, ...g }, client));
   };
   const fresh = !r.draft_at || r.intake_at > r.draft_at;   // nothing made from these answers yet
-  const o = fresh ? (({ exclude }) => (exclude ? { exclude } : {}))(J(r.opts, {})) : J(r.opts, {});   // new answers: their own calories and meals
+  const o = fresh ? (({ exclude, week, pref, prev }) => JSON.parse(JSON.stringify({ exclude, week, pref, prev })))(J(r.opts, {})) : J(r.opts, {});   // new answers: their own calories and meals
   if (open) {   // the menu is made by itself the first time somebody opens the client: there is always something ready to look at
     if (a && !stopsOf(a).length && !fresh && now - (o.looked || r.draft_at) > 12 * 3600e3) {   // has the client been on the scale since? shown, not applied by itself
       const got = await scaleOf(studio, client), set = { opts: JSON.stringify({ ...o, looked: now }), ...(got.length ? { scale: JSON.stringify(got) } : {}) };
@@ -387,14 +435,17 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     if (b.scale || fresh) { const got = await scaleOf(studio, client); if (got.length) scale = got; }   // the scale does not answer: what is known stays
     const last = scale[scale.length - 1];
     const now1 = last && now - last.t < 120 * 864e5 ? last.w : 0;   // the scale before the client's own number
+    const kept = Object.fromEntries(['shift', 'base', 'mods', 'pref', 'prev', 'week'].filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));   // what the weeks have taught it
+    /** @type {Record<string, any>} */
     const opts = {
-      w: 'w' in b ? numIn(b.w, 35, 250, 1) : b.scale || fresh ? now1 : o.w || 0,
+      ...kept, w: 'w' in b ? numIn(b.w, 35, 250, 1) : b.scale || fresh ? now1 : o.w || 0,
       kcal: 'kcal' in b ? numIn(b.kcal, 1200, 5000) : b.scale || 'level' in b ? 0 : o.kcal || 0,
       level: 'level' in b ? (LEVEL[b.level] ? b.level : '') : 'kcal' in b ? '' : o.level || '',   // a share of the recommended: another weight moves it too
       meals: 'meals' in b ? (PICK.meals.includes(String(b.meals)) ? String(b.meals) : '') : o.meals || '',
       exclude: 'exclude' in b ? text(b.exclude, 200) : o.exclude || '',
       seed: b.other ? (o.seed || 1) + 1 : o.seed || 1,
     };
+    opts.train = (await trainingOf(env, studio, phone, a.sport, opts.w || a.w, now)).train;
     let draft;
     try { draft = makeMenu(a, opts, now); } catch (e) { console.error('[studio] menu:', e.message); }
     if (!draft || !draft.days.length || draft.days.some((d) => !d.length)) return open ? reply({ ...detail({ ...r, draft: '', scale: JSON.stringify(scale) }, client), error: 'engine' }) : reply({ error: 'engine' }, 422);
@@ -428,8 +479,7 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     if (!a || stopsOf(a).length) return reply({ error: 'stop' }, 409);
     if (r.intake_at > r.draft_at) return reply({ error: 'changed' }, 409);   // new answers after this menu: it is made again first
     const note = text(b.note, 400);
-    const scale = J(r.scale, []), plain = ({ o: _o, p: _p, ...m }) => m;
-    const menu = { kcal: draft.kcal, days: draft.days.map((d) => d.map((m) => ({ ...plain(m), alt: m.alt.map(plain) }))), shelf: draft.shelf, note, ...(draft.breakfast ? { breakfast: true } : {}), body: scale.map(({ t, w, fat }) => ({ t, w, fat })) };
+    const menu = sentMenu(draft, r, o, r.weeks, note, now);
     const out = await put({ menu: JSON.stringify(menu), menu_at: now, seen_at: 0 });
     if (out.status === 200) out.data.pushed = await push().catch(() => 0);
     return out;
@@ -444,5 +494,5 @@ export async function menuAtOf(env, sid, phone) {
 }
 
 export async function forgetMenu(env, sid, phone) {
-  await env.STUDIO_DB.batch(['menus', 'menu_group'].map((t) => env.STUDIO_DB.prepare(`DELETE FROM ${t} WHERE studio_id = ? AND phone = ?`).bind(sid, phone)));
+  await env.STUDIO_DB.batch(['menus', 'menu_group', 'menu_weeks'].map((t) => env.STUDIO_DB.prepare(`DELETE FROM ${t} WHERE studio_id = ? AND phone = ?`).bind(sid, phone)));
 }

@@ -2687,6 +2687,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   function remId(bookingId, k = 0) { return REM_BASE + (parseInt(String(bookingId).slice(0, 7), 16) % 300000000) * 3 + k; }   // k: 0 the main one, 1 the evening before, 2 an hour before
   const WEEK_BASE = 1950000000;   // the Sunday reminders (next to the hours' ids, which stay under 1.9e9)
+  const MENU_ID = 1919999001;     // the menu's weekly review (studio-menu.js), one at a time
   const PROFILE_ID = 1919999000;  // the training profile is not filled in yet (XEMS studios): one rare reminder
   const TIP_BASE = 1920000000;    // the advice (XEMS studios): after a training, when the rest is over — between the two
   const remPrefs = () => ({ hours: true, weekly: false, ...load('remPrefs', {}) });
@@ -2835,6 +2836,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       ln.addListener('localNotificationActionPerformed', (ev) => {
         if (ev && ev.notification && ev.notification.extra && ev.notification.extra.arrive) { arrived(ev.notification.extra.id); return; }
         if (ev && ev.actionId === 'map' && mapLink()) { location.href = mapLink(); return; }
+        if (ev && ev.notification && ev.notification.extra && ev.notification.extra.menu) { if (window.StudioMenu) StudioMenu.show(); return; }
         if (ev && ev.notification && ev.notification.extra && ev.notification.extra.tip && window.Xems) { Xems.open(ev.notification.extra.profile ? 'xems-data' : 'xems-card'); return; }
         if (ev && ev.notification && ev.notification.extra && (ev.notification.extra.weekly || ev.notification.extra.test)) { goCal(); return; }
         showUpcoming(ev && ev.notification && ev.notification.extra && ev.notification.extra.id, true);
@@ -2872,6 +2874,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         const pn = window.Xems && Xems.on() && Xems.profileNote ? Xems.profileNote(booked, now, cfg.slot.minutes) : null;
         if (pn) items.push({ id: PROFILE_ID, at: pn.at, kind: 'tip', title: pn.title, body: pn.body, profile: true });
       }
+      const wn = window.StudioMenu && StudioMenu.reminder ? StudioMenu.reminder(now) : null;   // the week's look back at the menu
+      if (wn && (prefs.hours || prefs.weekly)) items.push({ id: MENU_ID, at: wn.at, kind: 'tip', title: wn.title, body: wn.body, menu: true });
       if (prefs.weekly) {
         let sun = zonedParts(now, tz()).ymd;
         while (new Date(sun + 'T12:00:00Z').getUTCDay() !== 0) sun = zonedParts(zonedMs(sun, '12:00', tz()) + 864e5, tz()).ymd;
@@ -2903,7 +2907,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (items.length) {
         setupNotificationTaps(ln);
         await ln.schedule({ notifications: items.map((x) => ({
-          id: x.id, title: remTitle(x), body: remBody(x), actionTypeId: x.kind === 'arrive' ? 'ARRIVE' : 'HOUR', group: STUDIO, threadIdentifier: STUDIO, extra: x.kind === 'week' ? { weekly: true } : x.profile ? { tip: true, profile: true } : x.kind === 'tip' ? { tip: true } : { id: x.bid, ...(x.kind === 'arrive' ? { arrive: true } : {}), ...(isAndroid() ? { fullScreen: true } : {}) },   // Android: over the lock screen
+          id: x.id, title: remTitle(x), body: remBody(x), actionTypeId: x.kind === 'arrive' ? 'ARRIVE' : 'HOUR', group: STUDIO, threadIdentifier: STUDIO, extra: x.kind === 'week' ? { weekly: true } : x.menu ? { tip: true, menu: true } : x.profile ? { tip: true, profile: true } : x.kind === 'tip' ? { tip: true } : { id: x.bid, ...(x.kind === 'arrive' ? { arrive: true } : {}), ...(isAndroid() ? { fullScreen: true } : {}) },   // Android: over the lock screen
           sound: remSound(), relevanceScore: 1, interruptionLevel: 'active', ...(isAndroid() ? { channelId: CHANNEL } : {}),   // a normal alert with sound — respects Focus / Do Not Disturb
           schedule: { at: new Date(x.at), allowWhileIdle: true },
         })) });
@@ -5715,6 +5719,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="tick"><input type="checkbox" id="s-nutri" ${s.nutrition ? 'checked' : ''}><span>Хранене за целите<small class="muted" style="display:block">Клиентите избират до 3 цели, режим и непоносимости и получават храни в зелено/жълто/червено, деня и добавки (AI).</small></span></label>
         <label class="f">Моето меню<select id="s-menu">${[['off', 'Изключено'], ['on', 'Включено'], ['first', 'Включено — начален екран']].map(([k, n]) => `<option value="${k}"${(s.menu || 'off') === k ? ' selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="f">Име на менюто<input id="s-menuname" maxlength="24" value="${esc(s.menuName || '')}" placeholder="Моето меню"></label>
+        <label class="tick"><input type="checkbox" id="s-menuweek" ${s.menuWeek === 'auto' ? 'checked' : ''}><span>Следващите седмици без одобрение<small class="muted" style="display:block">Първото меню го изпраща специалист. После, след седмичния преглед, новото стига до клиента веднага.</small></span></label>
         <label class="f">Кантари за менюто (XEMS кодове)<input id="s-scales" value="${esc((s.scales || []).join(', '))}" autocapitalize="none" placeholder="напр. xbody, ergoline"></label>
         <label class="f">XEMS код (цели, план и хранене от XEMS; празно — изключено)<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
         <label class="f">Код за отчета (от XEMS — 8 знака; отваря раздел „Отчет“)<input id="t-xemskey" value="${esc(s.xemsKey || '')}" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="напр. K7P2M9XQ"></label>
@@ -5901,7 +5906,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         xemsKey: $('t-xemskey').value.trim().toUpperCase(),
         links: [...body.querySelectorAll('#lk-list .lk-ed')].map((r) => ({ title: r.querySelector('[data-f=t]').value.trim(), url: socUrl(r.querySelector('[data-f=u]').value, '') })).filter((l) => l.title && l.url),
         google: { calendarId: $('g-id').value.trim() },
-        pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, menu: $('s-menu').value, menuName: $('s-menuname').value.trim(), scales: $('s-scales').value.toLowerCase().split(/[\s,;]+/).filter(Boolean), activity: $('s-act').checked,
+        pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, menu: $('s-menu').value, menuName: $('s-menuname').value.trim(), menuWeek: $('s-menuweek').checked ? 'auto' : '', scales: $('s-scales').value.toLowerCase().split(/[\s,;]+/).filter(Boolean), activity: $('s-act').checked,
         calendars: edCals(),
         services: [...body.querySelectorAll('#svc-list .svc-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value,
           minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')),
