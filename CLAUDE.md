@@ -60,6 +60,9 @@ biocode.website (`PLAN_APP_BASE_URL`); при изпращане `email-domain.j
 - Източник: `worker.entry.js` + импортираните модули в корена, `nutrition-engine/`, `fitness/worker.js`, `studio-platform/`.
 - **`worker.js` е генериран (4MB) — не го редактирай и не го чети.** Сглобява се с `npm run build:worker`.
 - Данни: `data/`, `data/engine/`, `nutrition-library/`, `*-data.js`. Промптове/KV: `KV/`.
+- **DeepSeek е спрян за лични данни (01.2027):** съгласието на клиента и бележките до Apple изброяват само Gemini, OpenAI и
+  Anthropic. Всичко от Nutriin минава през Gemini (`deepSeekAllowed`/`withoutDeepSeek` в `deepseek-models.js`, `test:deepseek`);
+  редовете по-долу за DeepSeek важат само за арената. Връща се само след ново съгласие и нова версия за iPhone.
 - AI доставчици: Gemini (`gemini-models.js`) и DeepSeek (`deepseek-models.js`, `callDeepSeek`; ключ `DEEPSEEK_API_KEY` от
   GitHub secret `Deepseek_api` при деплой). Изборът е в админа (план/чат/снимки/протоколи); DeepSeek откаже ли — поема Gemini.
   Преводът `/api/i18n/translate` и кратките задачи (AI_TASKS tier 'lite', вместо Flash-Lite) вървят на DeepSeek, щом има

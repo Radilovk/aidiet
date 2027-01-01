@@ -146,7 +146,7 @@ import { handleReviewGet, handleReviewApply, maybeFireReview, reviewOnPending, r
 import { budgetOk, dailySpend, budgetLimit, noteSpend, addSpend, BUDGET_KEY } from './spend.js';
 import { claudeReaderAvailable, readLabsWithClaude, assessDocumentWithClaude } from './document-reader.js';
 import { resolveGeminiModel } from './gemini-models.js';
-import { resolveDeepSeekModel, isDeepSeekModel, deepseekThinking, DEEPSEEK_VISION_MODEL } from './deepseek-models.js';
+import { resolveDeepSeekModel, isDeepSeekModel, deepseekThinking, DEEPSEEK_VISION_MODEL, deepSeekAllowed, withoutDeepSeek } from './deepseek-models.js';
 
 /** Известие до админа при 50% / 100% от дневния AI таван (push в админ панела). */
 const adminSpendNotify = (env) => async (text) => {
@@ -9814,13 +9814,13 @@ async function getAdminConfig(env) {
     if (visionModelName) config.visionModelName = visionModelName;
     const liteModelName = trimKv(savedLiteModelName);
     // Без изричен избор и с ключ за DeepSeek — кратките задачи на deepseek-flash (виж callAIModel).
-    if (!liteModelName && env.DEEPSEEK_API_KEY) config.liteModelName = 'deepseek-flash';
+    if (!liteModelName && deepSeekAllowed(env)) config.liteModelName = 'deepseek-flash';
     if (liteModelName) config.liteModelName = /^(off|none|0)$/i.test(liteModelName) ? null : liteModelName;
     // Моделът за текстовете на плана: KV admin_plan_text_ai_provider ('deepseek' | 'same' = общият).
     // Без изричен избор и с ключ — DeepSeek Flash.
     const planTextProvider = trimKv(savedPlanTextProvider);
-    if (!planTextProvider && env.DEEPSEEK_API_KEY) config.planProvider = 'deepseek';
-    else if (planTextProvider === 'deepseek' && env.DEEPSEEK_API_KEY) config.planProvider = 'deepseek';
+    if (!planTextProvider && deepSeekAllowed(env)) config.planProvider = 'deepseek';
+    else if (planTextProvider === 'deepseek' && deepSeekAllowed(env)) config.planProvider = 'deepseek';
     if (config.planProvider === 'deepseek') config.planModelName = 'deepseek-flash';
     config.thinkingBudget = parseThinkingBudget(savedThinkingBudget);
     config.visionThinkingBudget = parseThinkingBudget(savedVisionThinkingBudget);
@@ -9859,6 +9859,9 @@ async function getAdminConfig(env) {
       if (!isNaN(k)) config.chatTopK = k;
     }
   }
+
+  // Лични данни не отиват към DeepSeek (съгласието не го изброява) — виж deepSeekAllowed.
+  if (!deepSeekAllowed(env)) withoutDeepSeek(config, DEFAULT_GEMINI_PLAN_MODEL, DEFAULT_GEMINI_LITE_MODEL);
 
   // Update cache
   adminConfigCache = config;
@@ -10143,6 +10146,8 @@ async function callOpenAI(env, prompt, modelName = 'gpt-4o-mini', maxTokens = nu
  * content: низ или масив (текст + снимка) за зрението.
  */
 async function callDeepSeek(env, content, modelName, maxTokens = null, jsonMode = false, thinkingLevel = undefined, temperature = undefined, topP = undefined, systemInstruction = null) {
+  // Втора спирачка: и при пропусната проверка лични данни не тръгват натам.
+  if (!deepSeekAllowed(env)) throw new Error('DeepSeek е изключен за лични данни');
   const model = resolveDeepSeekModel(modelName);
   const think = deepseekThinking(thinkingLevel);
   let userContent = content;
@@ -12329,8 +12334,9 @@ async function handleGenerateProtocol(request, env) {
       env.page_content.get('admin_protocol_thinking_budget')
     ]);
 
-    const provider = savedProvider || 'openai';
-    const modelName = savedModelName || '';
+    const toGemini = savedProvider === 'deepseek' && !deepSeekAllowed(env);   // лични данни — не към DeepSeek
+    const provider = toGemini ? 'google' : savedProvider || 'openai';
+    const modelName = toGemini ? '' : savedModelName || '';
     const protocolThinkingBudget = parseThinkingBudget(savedProtocolThinkingBudget);
 
     let response;
@@ -12591,8 +12597,9 @@ async function handleGenerateLongevityProtocol(request, env) {
       env.page_content?.get('admin_protocol_thinking_budget')
     ]);
 
-    const provider = savedProvider || 'openai';
-    const modelName = savedModelName || '';
+    const toGemini = savedProvider === 'deepseek' && !deepSeekAllowed(env);   // лични данни — не към DeepSeek
+    const provider = toGemini ? 'google' : savedProvider || 'openai';
+    const modelName = toGemini ? '' : savedModelName || '';
     const protocolThinkingBudget = parseThinkingBudget(savedProtocolThinkingBudget);
 
     let aiResponse;
@@ -19147,8 +19154,8 @@ export default {
         const lite = (await getAdminConfig(env)).liteModelName;
         const geminiModel = lite && lite !== 'off' && !isDeepSeekModel(lite) ? lite : DEFAULT_GEMINI_PLAN_MODEL;
         return await handleI18nTranslate(request, env, {
-          // Преводът (кеширан за всички) — на DeepSeek, щом има ключ: ~4× по-евтин изход; при отказ — Gemini.
-          callGemini: env.DEEPSEEK_API_KEY
+          // Преводът чете и текст от екрана на клиента (планът, името) → Gemini; DeepSeek само в арената.
+          callGemini: deepSeekAllowed(env)
             ? (e, prompt, _model, maxTokens, jsonMode) => callDeepSeek(e, prompt, 'deepseek-flash', maxTokens, jsonMode, 'minimal')
               .catch((err) => {
                 console.warn(`[i18n] DeepSeek failed (${err.message}) — Gemini`);

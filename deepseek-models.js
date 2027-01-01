@@ -91,3 +91,23 @@ export function deepseekThinking(level) {
   if (!effort) return { thinking: { type: 'disabled' }, effort: null, reserve: 0 };
   return { thinking: { type: 'enabled' }, effort, reserve: RESERVE[effort] };
 }
+
+/**
+ * Лични данни към DeepSeek — НЕ. Съгласието на клиента (ai-consent.js, въпросникът) и бележките до Apple изброяват само
+ * Google (Gemini), OpenAI и Anthropic (App Store 5.1.2(i)). Включва се само за арената с измислени профили
+ * (DEEPSEEK_ALLOWED = 'test', scripts/ai-arena/run.mjs). За да се върне за клиентите: първо новото съгласие и нова
+ * версия за iPhone, после тук.
+ */
+export function deepSeekAllowed(env) {
+  return Boolean(env && env.DEEPSEEK_API_KEY) && env.DEEPSEEK_ALLOWED === 'test';
+}
+
+/** Настройките от админа без DeepSeek: където е избран, поема Gemini. Променя и връща config. */
+export function withoutDeepSeek(config, geminiModel, liteModel) {
+  for (const [p, m] of [['provider', 'modelName'], ['visionProvider', 'visionModelName'], ['chatProvider', 'chatModelName'], ['planProvider', 'planModelName']]) {
+    if (config[p] === 'deepseek') { config[p] = 'google'; config[m] = geminiModel; }
+    else if (isDeepSeekModel(config[m])) config[m] = p === 'provider' ? geminiModel : null;
+  }
+  if (isDeepSeekModel(config.liteModelName)) config.liteModelName = liteModel;
+  return config;
+}

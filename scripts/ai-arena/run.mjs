@@ -92,7 +92,7 @@ await put('admin_chat_ai_thinking_budget', variant.thinking);
 await put('admin_ai_thinking_budget', variant.thinking);
 await put('admin_ai_model_lite', variant.lite || null);
 if (process.env.GEMINI_API_KEY) stack.env.GEMINI_API_KEY = process.env.GEMINI_API_KEY;
-if (process.env.DEEPSEEK_API_KEY) stack.env.DEEPSEEK_API_KEY = process.env.DEEPSEEK_API_KEY;
+if (process.env.DEEPSEEK_API_KEY) Object.assign(stack.env, { DEEPSEEK_API_KEY: process.env.DEEPSEEK_API_KEY, DEEPSEEK_ALLOWED: 'test' });   // измислени профили — без лични данни
 const live = Boolean(variant.provider === 'google' ? stack.env.GEMINI_API_KEY : stack.env.DEEPSEEK_API_KEY);
 if (!live) console.warn(`⚠ няма ключ за ${variant.provider} — само проверка на връзките (резултатите не са сравними)`);
 

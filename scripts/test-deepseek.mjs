@@ -1,8 +1,9 @@
 // Проверка на deepseek-models.js и на сметката на разхода (spend.js) за DeepSeek.
 import assert from 'node:assert/strict';
 import {
-  resolveDeepSeekModel, isDeepSeekPeak, deepseekPrice, deepseekCostUsd, deepseekThinking,
+  resolveDeepSeekModel, isDeepSeekPeak, deepseekPrice, deepseekCostUsd, deepseekThinking, deepSeekAllowed, withoutDeepSeek,
 } from '../deepseek-models.js';
+import { readFileSync } from 'node:fs';
 import { costUsd } from '../spend.js';
 
 // Имена
@@ -43,4 +44,21 @@ assert.equal(deepseekThinking(16384).effort, 'max');
 assert.equal(deepseekThinking('max').effort, 'max');
 assert.equal(deepseekThinking(8192).effort, 'high');
 
+// Лични данни: ключът сам не стига; само арената
+assert.equal(deepSeekAllowed({ DEEPSEEK_API_KEY: 'k' }), false);
+assert.equal(deepSeekAllowed({ DEEPSEEK_API_KEY: 'k', DEEPSEEK_ALLOWED: 'test' }), true);
+assert.equal(deepSeekAllowed({ DEEPSEEK_ALLOWED: 'test' }), false);
+// Каквото и да е избрано в админа — никъде не остава DeepSeek
+const all = withoutDeepSeek({ provider: 'deepseek', modelName: 'deepseek-flash', visionProvider: 'deepseek', visionModelName: 'deepseek-flash',
+  chatProvider: 'deepseek', chatModelName: 'deepseek-v4-pro', planProvider: 'deepseek', planModelName: 'deepseek-flash', liteModelName: 'deepseek-flash' }, 'G', 'L');
+assert.doesNotMatch(JSON.stringify(all), /deepseek/);
+assert.deepEqual([all.provider, all.modelName, all.visionProvider, all.liteModelName], ['google', 'G', 'google', 'L']);
+// Другите избори не се пипат
+const own = { provider: 'openai', modelName: 'gpt-x', chatProvider: null, chatModelName: null, liteModelName: null };
+assert.deepEqual(withoutDeepSeek({ ...own }, 'G', 'L'), own);
+
+// Сървърът: нито една проверка само по ключа; callDeepSeek спира преди заявката
+const src = readFileSync(new URL('../worker.entry.js', import.meta.url), 'utf8');
+assert.doesNotMatch(src.replace(/Bearer \$\{env\.DEEPSEEK_API_KEY\}/, ''), /if \([^)]*!\w+ && env\.DEEPSEEK_API_KEY/);
+assert.match(src, /async function callDeepSeek\([^\n]*\n(?:\s*\/\/[^\n]*\n)?\s*if \(!deepSeekAllowed\(env\)\) throw/);
 console.log('deepseek: OK');
