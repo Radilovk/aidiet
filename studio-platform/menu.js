@@ -8,7 +8,8 @@
  */
 import { buildNutritionPlan } from '../nutrition-engine/index.js';
 import { recomputeMealFromDescription } from '../nutrition-engine/plan-shape.js';
-import { foodByCatalogName } from '../nutrition-engine/knowledge.js';
+import { FOODS, foodByCatalogName } from '../nutrition-engine/knowledge.js';
+import { exclusionsFromText } from '../profile-code.js';
 import { calculateBMR, calculateActivityTDEE, calculateSafeDeficit } from '../energy.js';
 import { interactionsFor } from '../drug-interactions.js';
 import { XEMS_API, xemsKeys } from './activity.js';
@@ -65,6 +66,7 @@ export function normalizeIntake(b, now = Date.now()) {
   };
   for (const k of ['sex', 'by', 'h', 'w', 'goal', 'move', 'sport', 'meals', 'diet']) if (!a[k]) return { error: k };
   if (a.breakfast === null) return { error: 'breakfast' };
+  if (!a.breakfast && a.meals === '5') a.meals = '4';   // without breakfast the day has four places at most
   if (year - a.by < 18) return { error: 'adult' };
   if (!menuApplies(a.goal, a, now)) return { error: 'goal' };
   a.tw = a.goal === 'loss' ? numIn(x.tw, Math.max(35, 18.5 * (a.h / 100) ** 2), a.w, 1) : 0;
@@ -89,19 +91,68 @@ const GOAL_TO = { loss: 'Отслабване', keep: 'Поддържане', mu
 const MOVE_TO = { low: 'Ниско', mid: 'Средно', high: 'Високо' };
 const SPORT_TO = { 0: 'Никаква (0 дни седмично)', 1: 'Ниска (1–2 дни седмично)', 3: 'Средна (2–4 дни седмично)', 5: 'Висока (5–7 дни седмично)' };
 
+/* ── the client's own words about foods ── „домати“ is the cherry ones and the purée in the recipe too, „бобови“ is a group */
+const GROUPS = [
+  [/бобов|варива/, /леща|нахут|боб$|грах|хумус/i, /леща|нахут|(^|[^а-я])боб(а|ът)?(?![а-я])|хумус/i], [/червен\S* мес/, /говежд|свинск|агнешк|телешк|кайма(?!.*суха)/i, /говежд|телешк|свинск|кайма/i],
+  [/птич/, /пилешк|пуешк/i, /пиле|пуе/i], [/^(всякакво )?мес(о|а|ни)/, /говежд|свинск|агнешк|телешк|пилешк|пуешк|кайма(?!.*суха)/i, /говежд|телешк|свинск|пиле|пуе/i],
+  [/морск\S* (хран|дар)/, /риба|сьомга|скумри|сардин|хек|тилапи|треска|пъстърв|скарид|лаврак|ципур/i, /(^|[^а-я])риб|сьомг|скарид/i], [/цитрус/, /портокал|мандарин|грейпфрут|лимон/i, /портокал|мандарин|грейпфрут|лимон/i],
+  [/кръстоцвет/, /броколи|карфиол|зеле$/i, /броколи|карфиол|зеле(?!н)/i], [/тестен|макарон|спагет/, /^паста/i, /макарон|спагет/i], [/семк|семен/, /семе|семк/i, /семк|семена/i],
+];
+const stem = (w) => (w.length > 4 ? w.replace(/(ите|ата|ята|ето|ът|ят)$/, '').replace(/[аеиоуъюя]$/, '') : w.replace(/[аеиоуъюя]$/, ''));
+const reOf = (t) => new RegExp('(^|[^а-я])' + t.split(/\s+/).map((w) => stem(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('[а-я]*\\s+'), 'i');
+/* in no dish at all: nothing to take out */
+const NEVER = /дроб|дреболи|шкембе|агнешк|телешк|заешк|дивеч|кафе|алкохол|(^|\s)чай|газиран|сода/;
+const CODE = { GLU: 'gluten', LAC: 'lactose', EGG: 'eggs', NUT: 'nuts', PNT: 'nuts', FSH: 'fish', SHF: 'fish', SOY: 'soy' };
+/** what is not eaten → { foods: catalogue names, guard: words no dish or recipe may have, unread: what the algorithm does not know } */
+export function readAvoid(t) {
+  const out = { foods: /** @type {string[]} */ ([]), guard: /** @type {RegExp[]} */ ([]), unread: /** @type {string[]} */ ([]) };
+  const names = [...FOODS.values()].map((f) => f.name);
+  for (const raw of String(t || '').toLowerCase().split(/[,;.\n]+|\s+и\s+/)) {
+    const w = raw.replace(/^\s*(и\s+)?(имам\s+)?(алерги\S*|непоносимост|чувствител\S*)\s+(към|от|на)\s+/, '').replace(/^\s*(не\s+(ям|обичам|понасям|мога|искам)|без|никак\S*)\s+/, '').replace(/[^а-яa-z\s-]/g, ' ').trim();
+    if (w.length < 3 || /^(не|няма|нищо|нямам|всичко)$/.test(w)) continue;
+    const g = GROUPS.find((x) => x[0].test(w)), one = w.replace(/(\S)\s+месо$/, '$1'), re = g ? g[1] : reOf(one), codes = exclusionsFromText(w), hit = /^сладк(о|и)$/.test(w) ? [] : names.filter((n) => re.test(n));
+    out.foods.push(...hit); out.guard.push(g ? g[2] : re, ...codes.map((c) => SAYS[CODE[c]]).filter(Boolean));
+    if (!hit.length && !codes.length && !NEVER.test(w) && !/чесън|джинджифил|кимион|копър|магданоз|босилек|риган|канела|къри|мента/.test(w)) out.unread.push(raw.trim());
+  }
+  return out;
+}
+/* what a recipe may not say with each of these: the engine takes the product out of the dish, a step can still mention it */
+const SAYS = {
+  lactose: /(?<!растително |соево |бадемово |кокосово |безлактозно )((кисело|прясно|краве) мляко)|сметана|извара|кефир|айран/i, gluten: /брашно|галета|соев сос|булгур|кус-кус|грис|ечемик/i, nuts: /(^|[^а-я])(орех|бадем|лешни|кашу|шамфъст|фъстъ)|(?<!овесени )ядки/i,
+  eggs: /яйц|яйч|майонез/i, fish: /(^|[^а-я])риб[аен]|сьомг|аншоа|скарид/i, soy: /соев|(^|[^а-я])соя|тофу|мисо|темпе/i,
+  vegetarian: /пиле|пуешк|(^|[^а-я])риб[аен]|(?<!соевото )(^|[^а-я])месото|телешк|свинск|говежд/i, vegan: /пиле|пуешк|(^|[^а-я])риб[аен]|яйц|сирене|кисело мляко|извара|пармезан|(^|[^а-я])мед(?![а-я])|телешк|свинск|говежд|кефир/i,
+};
+/** may this dish be given to this person: its name, its products and every step of the recipe */
+function cleanFor(a, opts) {
+  const own = readAvoid(a.avoid), names = [...FOODS.values()].map((f) => f.name), more = readAvoid(split(opts.exclude).filter((x) => !foodExact(x)).join(','));
+  const one = split(opts.exclude).filter(foodExact).filter((x) => !/\(/.test(x)).map((x) => reOf(x.toLowerCase())).filter((re) => names.filter((n) => re.test(n)).length === 1);
+  const ban = [...own.guard, ...more.guard, ...one, ...a.intol.map((k) => SAYS[k]), ...(a.cond.includes('celiac') ? [SAYS.gluten] : []), SAYS[a.diet]].filter(Boolean);
+  return (m) => { const t = [m.n, ...(m.r || []), m.tip || ''].join('\n').replace(/\u00a0/g, ' '); return !ban.some((re) => re.test(t)); };
+}
+const split = (t) => String(t || '').split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
+const foodExact = (x) => { const f = foodByCatalogName(x); return Boolean(f && f.name === x); };   // tapped from the menu's own list: exactly that product
+/* the goal for the weight that is used: the scale can say that there is nothing to lose any more */
+function goalFor(a, w, now) {
+  if (!menuApplies(a.goal, { ...a, w }, now)) return 'health';
+  return a.goal === 'loss' && a.tw && w <= a.tw ? 'keep' : a.goal;
+}
+
 /** @param {any} a @param {any} opts — the answers as Nutriin's engine reads them; opts: what the specialist changed */
 export function menuUserData(a, opts = {}, now = Date.now()) {
+  const w = opts.w || a.w, goal = goalFor(a, w, now), asked = Number(opts.meals || a.meals);
   /** @type {Record<string, any>} */
   const d = {
-    gender: a.sex === 'F' ? 'Жена' : 'Мъж', age: String(new Date(now).getUTCFullYear() - a.by), height: String(a.h), weight: String(opts.w || a.w),
-    goal: [GOAL_TO[a.goal]], dailyActivityLevel: MOVE_TO[a.move], sportActivity: SPORT_TO[a.sport], mealsPerDay: String(opts.meals || a.meals),
+    gender: a.sex === 'F' ? 'Жена' : 'Мъж', age: String(new Date(now).getUTCFullYear() - a.by), height: String(a.h), weight: String(w),
+    goal: [GOAL_TO[goal]], dailyActivityLevel: MOVE_TO[a.move], sportActivity: SPORT_TO[a.sport], mealsPerDay: String(a.breakfast ? asked : Math.min(5, asked + 1)),   // the engine counts the breakfast it then leaves out
+   
     dietPreference: [{ omni: 'Нямам предпочитания', vegetarian: 'Вегетарианска', vegan: 'Веган' }[a.diet]],
     eatingHabits: a.breakfast ? [] : ['Не закусвам'], medicalConditions: [],
   };
-  const w = opts.w || a.w;
-  if (a.goal === 'loss' && a.tw && a.tw < w) d.lossKg = String(Math.round((w - a.tw) * 10) / 10);
-  const avoid = [a.avoid, opts.exclude].filter(Boolean).join(', ');
-  if (avoid) d.dietDislike = avoid;
+  if (goal === 'loss' && a.tw && a.tw < w) d.lossKg = String(Math.round((w - a.tw) * 10) / 10);
+  const exact = split(opts.exclude).filter(foodExact), typed = [a.avoid, ...split(opts.exclude).filter((x) => !foodExact(x))].filter(Boolean).join(', ');
+  if (typed) d.dietDislike = typed;
+  const gone = [...new Set([...exact, ...readAvoid(typed).foods])];
+  if (gone.length) d.userFoodExclude = gone;
   if (a.intol.length) { d.medicalConditions.push('Алергии и хранителна непоносимост'); d['medicalConditions_Алергии'] = a.intol.map((x) => INTOL_TEXT[x]).join(', '); }
   for (const c of a.cond) {
     const [field, label] = COND_TO[c] || [];
@@ -131,7 +182,7 @@ export const formal = (t) => String(t || '')
   .replace(/(^|[^а-яА-Я])([А-Яа-я]{3,}й)(?![а-яА-Я])/g, (x, p, w) => (/^(най|той|чай|край|слой|брой)$/i.test(w) ? x : `${p}${w}те`))
   .replace(/(^|[^а-яА-Я])((?:се|да|може|докато) )?([А-Яа-я]{3,}и)(?![а-яА-Я])(?! се )/g, (x, p, no, w) => (no || !DO.has(w.toLowerCase()) ? x : `${p}${w.slice(0, -1)}ете`))
   .replace(/(^|[^а-яА-Я])дръж(?![а-яА-Я])/g, '$1дръжте').replace(/([а-я])ш(?![а-яА-Я])/g, (x, v) => (/[аяие]/.test(v) ? v + 'те' : x));
-const ALTS = 3;
+const ALTS = 3, LEVEL = { less: 0.9, more: 1.1 };
 const mealOut = (m) => ({
   n: m.name, d: String(m.description || '').split('\n').map((s) => s.replace(/^[•\s]+/, '').trim()).filter(Boolean),
   k: m.calories, m: [m.macros?.protein || 0, m.macros?.carbs || 0, m.macros?.fats || 0],
@@ -155,14 +206,31 @@ export function makeMenu(a, opts = {}, now = Date.now()) {
   const d = menuUserData(a, opts, now);
   const [lo, hi] = kcalLimits(d);
   const auto = menuKcal(d);
-  const kcal = opts.kcal ? Math.min(hi, Math.max(lo, Math.round(opts.kcal / 10) * 10)) : auto;
+  const want = opts.kcal ? Math.round(opts.kcal / 10) * 10 : LEVEL[opts.level] ? Math.round((auto * LEVEL[opts.level]) / 50) * 50 : 0;
+  const kcal = want ? Math.min(hi, Math.max(lo, want)) : auto;
   const plan = buildNutritionPlan(d, { kcal, seed: String(opts.seed || 1), freeDayNumber: null });
   const days = Object.keys(plan.weekPlan).sort((x, y) => Number(x.replace(/\D/g, '')) - Number(y.replace(/\D/g, ''))).map((k) => plan.weekPlan[k].meals.map((m) => ({
     s: SLOT[m.type] || m.type, ...mealOut(m), alt: (m.alternatives || []).slice(0, ALTS).map(mealOut),
   })));
-  const asked = Number(opts.meals || a.meals), most = Math.max(0, ...days.map((x) => x.length));
-  return { kcal, auto, lo, hi, days, shelf: shelves(days),
-    more: most > asked ? most : 0, breakfast: !a.breakfast && days.some((x) => x.some((m) => m.s === 'Закуска')) };   // the calories did not fit in what was asked: the specialist sees it
+  /* a recipe that speaks of something this person does not eat is not given: its place takes the nearest clean dish */
+  const ok = cleanFor(a, opts), pool = new Map();
+  for (const m of days.flat()) for (const { s, alt, ...y } of [m, ...m.alt]) if (ok(y)) pool.set(m.s + y.n + y.k, { ...y, s: m.s });
+  const uses = (n) => days.flat().filter((x) => x.n === n).length;
+  const near = (m, day) => [...pool.values()].filter((y) => y.s === m.s && !day.some((x) => x.n === y.n)).sort((x, y) => Math.abs(x.k - m.k) - Math.abs(y.k - m.k)).map(({ s, ...y }) => y);
+  for (const day of days) day.forEach((m, i) => {
+    const { s, alt, ...self } = m, good = alt.filter((y) => ok(y));
+    if (ok(self)) { day[i] = { ...m, alt: good }; return; }
+    const first = [...good.filter((y) => !day.some((x) => x.n === y.n)), ...near(m, day).sort((x, y) => uses(x.n) - uses(y.n))][0];
+    if (!first) throw new Error('no clean dish');
+    day[i] = { s, ...first, alt: good.filter((y) => y.n !== first.n) };
+  });
+  for (const day of days) for (const m of day) for (const y of near(m, day)) {   // the other choices that fell out are filled from the same week
+    if (m.alt.length >= ALTS || Math.abs(y.k - m.k) > m.k * (m.alt.length ? 0.15 : 0.3)) break;
+    if (!m.alt.some((x) => x.n === y.n)) m.alt.push(y);
+  }
+  const asked = Math.min(a.breakfast ? 5 : 4, Number(opts.meals || a.meals)), most = Math.max(0, ...days.map((x) => x.length)), goal = goalFor(a, opts.w || a.w, now);
+  return { kcal, auto, lo, hi, days, shelf: shelves(days), unread: [...readAvoid(a.avoid).unread, ...split(opts.exclude).filter((x) => readAvoid(x).unread.length)], ...(goal !== a.goal ? { goal } : {}),
+    more: most !== asked ? most : 0, breakfast: !a.breakfast && days.some((x) => x.some((m) => m.s === 'Закуска')) };   // the calories did not fit in what was asked: the specialist sees it
 }
 
 /* ── the scale: the client's newest weigh-in in any of the studio's XEMS systems (settings.scales, else its own code) ── */
@@ -237,17 +305,23 @@ export async function clientMenu(env, studio, phone, sub, b) {
     const { a, error } = normalizeIntake(b.a, now);
     if (error) return reply({ error }, 400);
     if (b.trainer) { const t = await trainerOf(env, studio.id, String(b.trainer)); if (!t || !t.active) return reply({ error: 'trainer' }, 400); }
+    /* something new that is not eaten, or a reason to see a doctor: the menu the client has is no longer theirs */
+    const old = await load(env, studio.id, phone), was = old ? J(old.intake, null) : null;
+    const off = Boolean(old && old.menu_at && (!was || stopsOf(a).length || a.intol.some((k) => !was.intol.includes(k)) || (a.cond.includes('celiac') && !was.cond.includes('celiac'))
+      || PICK.diet.indexOf(a.diet) > PICK.diet.indexOf(was.diet) || split(a.avoid).some((x) => !split(was.avoid).includes(x))));
     await env.STUDIO_DB.batch([env.STUDIO_DB.prepare(`INSERT INTO menus (studio_id, phone, intake, intake_at, consent_at) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (studio_id, phone) DO UPDATE SET intake = excluded.intake, intake_at = excluded.intake_at, consent_at = excluded.consent_at`)
       .bind(studio.id, phone, JSON.stringify(a), now, now),
+    ...(off ? [env.STUDIO_DB.prepare("UPDATE menus SET menu = '', menu_at = 0, seen_at = 0 WHERE studio_id = ? AND phone = ?").bind(studio.id, phone)] : []),
     ...('trainer' in b ? [setGroup(env, studio.id, phone, { trainer: String(b.trainer || '') })] : [])]);
-    return reply({ ok: true, a, at: now, stop: stopsOf(a), trainer: 'trainer' in b ? String(b.trainer || '') : '' });
+    return reply({ ok: true, a, at: now, stop: stopsOf(a), trainer: 'trainer' in b ? String(b.trainer || '') : (old && old.trainer) || '', menuAt: off || !old ? 0 : old.menu_at || 0 });
   }
   const names = await trainerNames(env, studio.id), list = names.length ? { trainers: names } : {};
   const r = await load(env, studio.id, phone);
   if (!r) return reply({ at: 0, ...list });
   const a = J(r.intake, null);
-  if (r.menu_at && !r.seen_at) await env.STUDIO_DB.prepare('UPDATE menus SET seen_at = ? WHERE studio_id = ? AND phone = ?').bind(now, studio.id, phone).run();
+  if (a && stopsOf(a).length) r.menu_at = 0;   // no menu beside „see a doctor“
+  if (r.menu_at && !r.seen_at && b.open !== false) await env.STUDIO_DB.prepare('UPDATE menus SET seen_at = ? WHERE studio_id = ? AND phone = ?').bind(now, studio.id, phone).run();
   const same = r.menu_at && Number(b.v) === r.menu_at;
   return reply({ at: r.intake_at, a, stop: a ? stopsOf(a) : [], ...list, ...(r.trainer ? { trainer: r.trainer } : {}), menuAt: r.menu_at || 0, ...(r.menu_at ? (same ? { same: true } : { menu: J(r.menu, null) }) : {}) });
 }
@@ -256,6 +330,7 @@ const detail = (r, c) => {
   const a = J(r.intake, null);
   return { phone: r.phone, name: c ? c.name : '', a, at: r.intake_at, stop: a ? stopsOf(a) : [], scale: J(r.scale, []), opts: J(r.opts, {}),
     draft: J(r.draft, null), draftAt: r.draft_at || 0, menuAt: r.menu_at || 0, seenAt: r.seen_at || 0, cautions: a ? interactionsFor({ medications: a.meds }).cautions : [],
+    note: r.menu_at ? (J(r.menu, null) || {}).note || '' : '',
     trainer: r.trainer || '', by: r.by_name || '', byAt: r.by_at || 0 };
 };
 
@@ -297,6 +372,11 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
   const fresh = !r.draft_at || r.intake_at > r.draft_at;   // nothing made from these answers yet
   const o = fresh ? (({ exclude }) => (exclude ? { exclude } : {}))(J(r.opts, {})) : J(r.opts, {});   // new answers: their own calories and meals
   if (open) {   // the menu is made by itself the first time somebody opens the client: there is always something ready to look at
+    if (a && !stopsOf(a).length && !fresh && now - (o.looked || r.draft_at) > 12 * 3600e3) {   // has the client been on the scale since? shown, not applied by itself
+      const got = await scaleOf(studio, client), set = { opts: JSON.stringify({ ...o, looked: now }), ...(got.length ? { scale: JSON.stringify(got) } : {}) };
+      await db.prepare(`UPDATE menus SET ${Object.keys(set).map((x) => x + ' = ?').join(', ')} WHERE studio_id = ? AND phone = ? AND draft_at = ?`).bind(...Object.values(set), sid, phone, r.draft_at).run();
+      Object.assign(r, set);
+    }
     if (!a || stopsOf(a).length || !fresh) return reply(detail(r, client));
     b = { scale: true };
   }
@@ -304,12 +384,13 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     if (!a) return reply({ error: 'intake' }, 400);
     if (stopsOf(a).length) return reply({ error: 'stop' }, 409);
     let scale = J(r.scale, []);
-    if (b.scale || fresh) scale = (await scaleOf(studio, client)) || [];
+    if (b.scale || fresh) { const got = await scaleOf(studio, client); if (got.length) scale = got; }   // the scale does not answer: what is known stays
     const last = scale[scale.length - 1];
     const now1 = last && now - last.t < 120 * 864e5 ? last.w : 0;   // the scale before the client's own number
     const opts = {
       w: 'w' in b ? numIn(b.w, 35, 250, 1) : b.scale || fresh ? now1 : o.w || 0,
-      kcal: 'kcal' in b ? numIn(b.kcal, 1200, 5000) : b.scale ? 0 : o.kcal || 0,
+      kcal: 'kcal' in b ? numIn(b.kcal, 1200, 5000) : b.scale || 'level' in b ? 0 : o.kcal || 0,
+      level: 'level' in b ? (LEVEL[b.level] ? b.level : '') : 'kcal' in b ? '' : o.level || '',   // a share of the recommended: another weight moves it too
       meals: 'meals' in b ? (PICK.meals.includes(String(b.meals)) ? String(b.meals) : '') : o.meals || '',
       exclude: 'exclude' in b ? text(b.exclude, 200) : o.exclude || '',
       seed: b.other ? (o.seed || 1) + 1 : o.seed || 1,
@@ -348,7 +429,7 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     if (r.intake_at > r.draft_at) return reply({ error: 'changed' }, 409);   // new answers after this menu: it is made again first
     const note = text(b.note, 400);
     const scale = J(r.scale, []), plain = ({ o: _o, p: _p, ...m }) => m;
-    const menu = { kcal: draft.kcal, days: draft.days.map((d) => d.map((m) => ({ ...plain(m), alt: m.alt.map(plain) }))), shelf: draft.shelf, note, body: scale.map(({ t, w, fat }) => ({ t, w, fat })) };
+    const menu = { kcal: draft.kcal, days: draft.days.map((d) => d.map((m) => ({ ...plain(m), alt: m.alt.map(plain) }))), shelf: draft.shelf, note, ...(draft.breakfast ? { breakfast: true } : {}), body: scale.map(({ t, w, fat }) => ({ t, w, fat })) };
     const out = await put({ menu: JSON.stringify(menu), menu_at: now, seen_at: 0 });
     if (out.status === 200) out.data.pushed = await push().catch(() => 0);
     return out;

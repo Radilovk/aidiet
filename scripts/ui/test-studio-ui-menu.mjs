@@ -153,6 +153,22 @@ await ad.click('[data-ma=other]'); await ad.waitForSelector('text=Менюто �
 await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=·'); await page.click('#menu-entry'); } await page.waitForSelector('text=Браво!');
 await page.evaluate(() => StudioMenu.refresh()); await page.click('#menu-home [data-mn=ask]'); await page.waitForSelector('.sheet [data-f=coach]'); assert.match(await page.textContent('.sheet [data-f=coach] option:checked'), /Иван Петров/); await shot('T9-ask', false);
 await tr.reload(); await tr.waitForSelector('[data-mc]');   // stays signed in
+// the specialist opens it again: the note that was sent is still there, nothing to send
+await ad.click('[data-mc]'); await ad.waitForSelector('.mn-ok'); assert.ok(await ad.isVisible('.mn-nt.on'));
+// other answers that forbid nothing new: the menu stays, a line says a new one is coming
+const ask = async (edit) => { if (await page.isVisible('.sheet')) await page.click('.sheet [data-close], .sheet .x'); await page.click('#menu-home [data-mn=ask]'); for (let k = 0; k < 5; k++) { await edit(k); if (k === 4) await page.check('#mn-ok'); await next(); } await page.waitForFunction(() => !document.querySelector('.sheet')); };
+await ask(async (k) => { if (k === 1) await chip('3–4 пъти'); if (k === 2) { await chip('Не'); assert.equal(await page.locator('.sheet [data-k=meals][data-v="5"]').count(), 0); await chip('Да'); } });
+await page.waitForSelector('text=По новите Ви отговори се подготвя ново меню.'); await shot('U1-changed', false);
+// a new allergy: the old menu goes at once, nothing loops
+const n2 = hits.length; await ask(async (k) => { if (k === 3) await chip('Ядки'); });
+await page.waitForSelector('text=Менюто се подготвя'); assert.equal(await page.locator('.mn-meal').count(), 0); await page.waitForTimeout(700); assert.ok(hits.length - n2 < 5, 'requests: ' + hits.slice(n2).join());
+await ad.click('[data-ma=list]'); await ad.click('[data-mc]'); await ad.waitForSelector('[data-ma=send]'); assert.ok(await ad.isVisible('.mn-chk >> text=без ядки')); await ad.click('[data-ma=send]'); await ad.waitForSelector('.mn-ok');
+await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=·'); await page.click('#menu-entry'); } await page.waitForSelector('.mn-meal');
+await page.click('.mn-meal .mn-open'); await page.waitForSelector('.sheet .mn-tiles'); await page.click('.sheet [data-close], .sheet .x');
+// pregnancy: no menu beside „see a doctor“, on both sides
+await ask(async (k) => { if (k === 4) await chip('Бременност или кърмене'); });
+await page.waitForSelector('text=храненето се определя с лекар'); assert.equal(await page.locator('.mn-meal').count(), 0); await shot('U2-stop', false);
+await ad.click('[data-ma=other]'); await ad.waitForSelector('text=Насочете към лекар'); assert.equal(await ad.locator('[data-ma=send]').count(), 0); await snap(ad, 'U3-adm-stop');
 assert.deepEqual(errors, []);
 console.log('✓ Моето меню на екрана', TAG, MODE, '→', OUT);
 await browser.close(); server.close();

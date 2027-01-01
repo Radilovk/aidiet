@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { portion, dishesFor, formal, normalizeIntake, makeMenu, menuApplies, menuUserData, MENU_APPLIES, MENU_COND, MENU_INTOL } from '../studio-platform/menu.js';
+import { readAvoid, portion, dishesFor, formal, normalizeIntake, makeMenu, menuApplies, menuUserData, MENU_APPLIES, MENU_COND, MENU_INTOL } from '../studio-platform/menu.js';
 import { normalizeSettings, publicSettings } from '../studio-platform/settings.js';
 import { handleStudioApi } from '../studio-platform/index.js';
 
@@ -67,6 +67,27 @@ await t('no menu with pregnancy, kidney disease, an eating disorder; the calorie
   assert.notEqual(makeMenu(a, { w: 82 }).auto, makeMenu(a).auto);   // another weight makes its own calories
   assert.equal(menuUserData(a, { exclude: 'скумрия' }).dietDislike, 'скумрия');
   assert.ok(!JSON.stringify(makeMenu(a, { exclude: 'сьомга' }).days).match(/сьомга/i));
+});
+await t('what is not eaten is nowhere: the dish, its name, the steps of the recipe, the other dishes, the editor', () => {
+  const all = (x, o = {}) => { const a = normalizeIntake({ ...base, ...x }).a, d = makeMenu(a, o); return [...d.days.flat().flatMap((m) => [m, ...m.alt]), ...(o.fast ? [] : dishesFor(a, o, d, 0, 1))]; };
+  const says = (m) => [m.n, ...m.d, ...(m.r || []), m.tip || ''].join('\n').replace(/\u00a0/g, ' ').replace(/овесени ядки|индийско орехче/gi, '');
+  const no = [[{ intol: ['lactose'] }, /кисело мляко|прясно мляко|сметана|кефир/i], [{ intol: ['eggs'] }, /яйц|яйч/i], [{ intol: ['soy'] }, /соев|соя|тофу/i], [{ intol: ['fish'] }, /(^|[^а-я])риб[аен]|сьомг/i], [{ intol: ['nuts'] }, /(^|[^а-я])(орех|бадем|кашу|лешн|фъстъ|ядки)/i],
+    [{ cond: ['celiac'] }, /брашно|булгур|кус-кус|соев сос|хляб/i], [{ avoid: 'алергия към домати' }, /домат/i], [{ avoid: 'бобови' }, /леща|нахут|хумус|(^|[^а-я])боб(?![а-я])/i], [{ avoid: 'Не ям месо' }, /пиле|пуеш|говеж|телеш|свинск/i], [{ avoid: 'червено месо, лук' }, /говеж|телеш|свинск|(^|[^а-я])лук/i],
+    [{ avoid: 'млечни и гъби' }, /кисело мляко|(^|[^а-я])гъб/i]];
+  for (const [x, re] of no) { const bad = all(x).filter((m) => re.test(says(m))); assert.deepEqual(bad.map((m) => m.n), [], JSON.stringify(x)); }
+  for (const x of [{ intol: ['lactose'] }, { intol: ['nuts'] }, { avoid: 'домати, гъби' }, { diet: 'vegan' }]) { const w = makeMenu(normalizeIntake({ ...base, ...x }).a).days; assert.ok(w.flat().every((m) => m.alt.length >= 1), 'no other choice: ' + JSON.stringify(x)); for (const y of w) assert.equal(new Set(y.map((m) => m.n)).size, y.length); }
+  const brown = all({}, { exclude: 'Ориз (кафяв)' }).flatMap((m) => m.d); assert.ok(!brown.some((l) => l.startsWith('Ориз (кафяв)'))); assert.ok(brown.some((l) => /^Ориз \d/.test(l)));   // a tapped product: exactly that one
+  assert.deepEqual(readAvoid('пържено, черен дроб, гъби').unread, ['пържено']); assert.deepEqual(readAvoid('няма').unread, []);
+});
+await t('the day has the meals that were asked for; the calories and the goal follow the weight that is used', () => {
+  const n = (x, o) => { const d = makeMenu(normalizeIntake({ ...base, ...x }).a, o); return d.days[0].length; };
+  for (const k of ['3', '4', '5']) assert.equal(n({ meals: k }), Number(k));
+  for (const k of ['3', '4']) assert.equal(n({ meals: k, breakfast: false, move: 'low', sport: '0', w: 62 }), Number(k));
+  assert.equal(makeMenu(normalizeIntake({ ...base, meals: '3', breakfast: false }).a).breakfast, true);   // the engine's portion ceiling: said to the specialist and to the client
+  assert.equal(normalizeIntake({ ...base, meals: '5', breakfast: false }).a.meals, '4');
+  const a = normalizeIntake({ ...base, tw: 62 }).a, at = (w, o = {}) => makeMenu(a, { w, ...o });
+  assert.equal(at(61).goal, 'keep'); assert.equal(at(50).goal, 'health'); assert.equal(at(68).goal, undefined);
+  assert.ok(at(50).kcal >= at(68).kcal - 200); const l = at(80, { level: 'less' }); assert.ok(l.kcal < l.auto && l.kcal >= l.lo); assert.ok(at(80, { level: 'more' }).kcal > l.auto);
 });
 await t('the recipes speak in „Вие“; what is not an order stays', () => {
   assert.equal(formal('Нарежи лука и го задуши. Внимавай да не загориш.'), 'Нарежете лука и го задушете. Внимавайте да не загорите.');
@@ -159,6 +180,7 @@ await t('client → answers (with consent) → the specialist makes it from the 
   const c = (await api('POST', 'menu', me)).d;
   assert.equal(c.menu.kcal, 1700); assert.equal(c.menu.note, 'Повече вода.'); assert.equal(c.menu.days.length, 7); assert.equal(c.menu.body.length, 2); assert.equal(c.menu.body[0].by, undefined);
   assert.equal((await api('POST', 'mine', me)).d.menuAt, c.menuAt);   // rides with the hours
+  db.prepare('UPDATE menus SET seen_at = 0').run(); await api('POST', 'menu', { ...me, v: c.menuAt, open: false }); assert.equal((await api('GET', 'admin/menus?studio=food', null, A)).d.menus[0].seenAt, 0);   // fetched, not opened
   const again = (await api('POST', 'menu', { ...me, v: c.menuAt })).d;
   assert.equal(again.same, true); assert.equal(again.menu, undefined);   // not sent twice
   assert.ok((await api('GET', 'admin/menus?studio=food', null, A)).d.menus[0].seenAt > 0);
@@ -169,8 +191,17 @@ await t('client → answers (with consent) → the specialist makes it from the 
   assert.ok(re.draftAt > re.at); assert.notEqual(re.draft.kcal, 1700); assert.equal(re.opts.exclude, 'скумрия'); assert.ok(!/скумрия/i.test(JSON.stringify(re.draft.days)));
   const re2 = (await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(phone), null, A)).d; assert.equal(re2.draftAt, re.draftAt);   // opened again: the same one
   assert.equal((await api('POST', 'menu', me)).d.menu.kcal, 1700);   // the client keeps the approved one
+  // the scale says something new after the menu was made: shown, the menu stays
+  cards.ergoline.push({ t: Date.now() + 1000, w: 63.2 }); db.prepare("UPDATE menus SET draft_at = draft_at - 90000000, intake_at = intake_at - 90000000, opts = json_remove(opts, '$.looked')").run();
+  const nw = (await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(phone), null, A)).d; assert.equal(nw.scale.at(-1).w, 63.2); assert.equal(nw.opts.w, 66.4); assert.equal(nw.note, 'Повече вода.');
+  const calls = asked.length; await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(phone), null, A); assert.equal(asked.length, calls);   // not asked at each opening
+  cards.ergoline.pop();
+  // a new intolerance: the menu the client has is taken back at once
+  const tk = (await api('POST', 'menu/intake', { ...me, a: { ...base, cond: ['bp'], intol: ['nuts'] }, consent: true })).d; assert.equal(tk.menuAt, 0);
+  assert.equal((await api('POST', 'menu', me)).d.menu, undefined); assert.equal((await api('POST', 'mine', me)).d.menuAt, 0);
   await api('POST', 'menu/intake', { ...me, a: { ...base, cond: ['pregnancy'] }, consent: true });
   assert.equal((await q('menu-make')).d.error, 'stop');
+  assert.equal((await api('POST', 'menu', me)).d.menu, undefined);   // „see a doctor“ and a menu are never together
   assert.equal((await api('POST', 'forget', me)).status, 200);
   assert.equal(db.prepare('SELECT COUNT(*) n FROM menus').get().n, 0);
 });

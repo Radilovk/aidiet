@@ -1,5 +1,5 @@
 /* „Моето меню“ в XB-Studio (studio.html зарежда файла само при студио с настройка menu: on | first).
-   Клиентът: въпросник → чака → меню (Днес · Седмица · Пазаруване). Специалистът: Клиенти → Менюта.
+   Клиентът: въпросник → чака → меню по дни + пазаруване. Специалистът: Клиенти → Менюта.
    Менюто се пази на телефона; отметките, смените и списъкът за пазаруване са само там — без заявки.
    Сървърът: studio-platform/menu.js. Без заключени или скрити функции: каквото студиото е включило, го вижда всеки негов клиент. */
 (function () {
@@ -41,6 +41,7 @@
   const MOVE = [['low', 'Предимно седя'], ['mid', 'Движа се през деня'], ['high', 'Физическа работа']];
   const SPORT = [['0', 'Не тренирам'], ['1', '1–2 пъти'], ['3', '3–4 пъти'], ['5', '5 и повече']];
   const MEALS = [['3', '3'], ['4', '4'], ['5', '5']];
+  const places = (breakfast) => (breakfast === false ? MEALS.slice(0, 2) : MEALS);   // without breakfast: four at most, as on the server
   const DIET = [['omni', 'Ям всичко'], ['vegetarian', 'Вегетарианско'], ['vegan', 'Веганско']];
   const INTOL = [['lactose', 'Лактоза'], ['gluten', 'Глутен'], ['nuts', 'Ядки'], ['eggs', 'Яйца'], ['fish', 'Риба и морски дарове'], ['soy', 'Соя']];
   const COND = [['diabetes', 'Диабет или инсулинова резистентност'], ['bp', 'Високо кръвно налягане'], ['cholesterol', 'Висок холестерол'], ['thyroid', 'Заболяване на щитовидната жлеза'],
@@ -60,15 +61,16 @@
 
   /* asked only when there is a reason: the hours' answer says a newer menu was sent; or the client waits for the first one */
   const waits = () => Boolean(st && st.a && !st.menu && !st.stop.length);
+  const known = () => Math.max(st.menuAt || 0, st.known || 0);   // the newest menu the server has told about (one that was taken back included)
   async function refresh(force, age) {
     if (!signed() || busy) return;
-    if (!force && st && !(A.menuAt() > st.menuAt) && Date.now() - (st.got || 0) < (age || (waits() ? 20e3 : 6 * 3600e3))) return;
+    if (!force && st && !(A.menuAt() > known()) && Date.now() - (st.got || 0) < (age || (waits() ? 20e3 : 6 * 3600e3))) return;
     busy = true;
-    const r = await A.api('POST', 'menu', { ...who(), v: st && st.menu ? st.menuAt : 0 }).catch(() => null);
+    const r = await A.api('POST', 'menu', { ...who(), v: st && st.menu ? st.menuAt : 0, open: isOpen() }).catch(() => null);
     busy = false;
     if (!r || r.status !== 200) return;
     const isNew = r.d.menuAt && (!st || st.menuAt !== r.d.menuAt);
-    st = { who: A.me().phone, at: r.d.at, a: r.d.a || null, stop: r.d.stop || [], menuAt: r.d.menuAt || 0, menu: r.d.same ? st.menu : r.d.menu || null, trainers: r.d.trainers || [], trainer: r.d.trainer || '', got: Date.now() };
+    st = { who: A.me().phone, at: r.d.at, a: r.d.a || null, stop: r.d.stop || [], menuAt: r.d.menuAt || 0, menu: r.d.same ? st.menu : r.d.menu || null, trainers: r.d.trainers || [], trainer: r.d.trainer || '', got: Date.now(), known: A.menuAt(), saw: Boolean(r.d.menuAt && isOpen()) };
     save('state', st);
     if (isNew) { save('swap', {}); save('cart', null); }   // another menu: the old changes do not fit it
     draw();
@@ -78,12 +80,15 @@
   const swaps = () => load('swap', {});
   const mealAt = (d, i) => { const m = st.menu.days[d][i], k = swaps()[d + '.' + i]; return k >= 0 && m.alt[k] ? { ...m.alt[k], s: m.s } : m; };
   const dayMeals = (d) => st.menu.days[d].map((_, i) => mealAt(d, i));
-  const eatenOf = () => { const e = load('eaten', {}); return e.day === A.todayYmd() ? e.l || [] : []; };
+  const eatenOf = () => { const e = load('eaten', {}); return e.day === A.todayYmd() ? (e.l || []).filter((i) => i < st.menu.days[todayIx()].length) : []; };
 
   /* ── what every screen here is made of: the plate, the ring, the days, a meal ── */
   const Art = window.FoodArt;
   const grams = (l) => { const m = /^(.*?)\s+(\d+)g(.*)$/.exec(l); return m ? [m[1], Number(m[2]), m[3]] : [l, 0, '']; };
   const plate = (m, cls = '') => `<span class="mn-pl ${cls}">${Art.plate(m.d.map(grams))}</span>`;
+  /* the menu weighs these ready to eat (rice 130 kcal in 100 g, not 360): said on the dish, and turned into what is bought */
+  const READY = { 'Ориз': 0.36, 'Ориз (кафяв)': 0.31, 'Булгур': 0.25, 'Кус-кус': 0.3, 'Киноа': 0.33, 'Елда': 0.27, 'Паста': 0.35, 'Паста от леща': 0.44, 'Леща': 0.33, 'Нахут': 0.45, 'Бял боб': 0.38, 'Черен боб': 0.39,
+    'Пилешки гърди': 1.35, 'Пилешко бутче': 1.35, 'Пуешко филе': 1.3, 'Говеждо (постно)': 1.35, 'Говеждо месо': 1.35, 'Свинско (постно)': 1.3 };
   const DAYS = ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'нд'];
   const sum = (ms, f) => ms.reduce((x, m) => x + f(m), 0);
   const MAC = [['Белтъчини', 4], ['Въглехидрати', 4], ['Мазнини', 9]];
@@ -115,6 +120,8 @@
     const t = todayIx(), d = day < 0 ? t : day, ms = dayMeals(d), today = d === t, e = today ? eatenOf() : null, at = today ? nowMeal(ms, e) : -1;
     const mon = new Date(week() + 'T12:00:00Z'), nums = DAYS.map((_, i) => new Date(mon.getTime() + i * 864e5).getUTCDate());
     return `${strip(d, 'data-day', t, nums)}<div class="card mn-card">${hero(ms, e)}</div>
+      ${today && st.at > st.menuAt ? `<div class="mn-note">${ic('plate')}<span>По новите Ви отговори се подготвя ново меню.</span></div>` : ''}
+      ${today && st.menu.breakfast ? `<div class="mn-note">${ic('sun')}<span>Закуската е добавена, за да не стават другите порции твърде големи.</span></div>` : ''}
       ${today && st.menu.note ? `<div class="mn-note">${ic('chat')}<span>${esc(st.menu.note)}</span></div>` : ''}
       <div class="mn-list">${ms.map((m, i) => meal(m, `data-meal="${d}.${i}"`, { now: i === at, done: today && e.includes(i),
         end: today ? `<button type="button" class="mn-ck" data-eat="${i}" aria-pressed="${e.includes(i)}" aria-label="Изядох го: ${esc(m.s)}"><i>${ic('check')}</i></button>` : `<span class="mn-go">${ic('chev')}</span>` })).join('')}</div>`;
@@ -131,17 +138,17 @@
   const cart = () => { const c = load('cart', null); return c && c.week === week() ? c.l : []; };
   function toBuy() {
     const tot = {};
-    for (let d = todayIx(); d < 7; d++) for (const m of dayMeals(d)) for (const l of m.d) { const [n, g] = grams(l); tot[n] = (tot[n] || 0) + g; }
+    for (let d = todayIx(); d < 7; d++) for (const m of dayMeals(d)) for (const l of m.d) { const [n, g] = grams(l); tot[n] = (tot[n] || 0) + g * (READY[n] || 1); }
     return tot;
   }
   const bought = () => { const l = Object.keys(toBuy()), c = cart(); return [l.filter((n) => c.includes(n)).length, l.length]; };
   const bar = ([a, b]) => `<i class="mn-prog1"><em style="width:${b ? Math.round((100 * a) / b) : 0}%"></em></i>`;
   function openShop() {
     const tot = toBuy(), got = cart(), by = SHELF.map(() => []);
-    const kg = (n, g) => (/^Яйца$/.test(n) ? Math.ceil(g / 50) + ' бр.' : g >= 1000 ? num(Math.round(g / 100) / 10) + ' кг' : Math.ceil(g / 10) * 10 + ' г');
+    const kg = (n, g) => (!g ? '' : /^Яйца$/.test(n) ? Math.ceil(g / 50) + ' бр.' : g >= 1000 ? num(Math.round(g / 100) / 10) + ' кг' : Math.ceil(g / 10) * 10 + ' г');
     Object.keys(tot).sort((a, b) => a.localeCompare(b, 'bg')).forEach((n) => by[(st.menu.shelf || {})[n] ?? 4].push(n));
     A.sheet(`<h3>Пазаруване</h3><p class="mn-k">${todayIx() === 6 ? 'За днес' : 'До неделя'} · <span id="mn-bn">${bought().join(' от ')}</span></p><div id="mn-bb">${bar(bought())}</div>${by.map((l, i) => (l.length ? `<p class="sec-title">${SHELF[i]}</p><div class="mn-tiles">${l.map((n) =>
-      `<button type="button" data-buy="${esc(n)}" aria-pressed="${got.includes(n)}">${Art.art(n)}<b>${esc(n)}</b><small>${kg(n, tot[n])}</small><i>${ic('check')}</i></button>`).join('')}</div>` : '')).join('')}`, (e) => {
+      `<button type="button" data-buy="${esc(n)}" aria-pressed="${got.includes(n)}">${Art.art(n)}<b>${esc(n)}</b><small>${kg(n, tot[n])}${/^(Леща|Нахут|Бял боб|Черен боб)$/.test(n) ? ' сух' + (n === 'Леща' ? 'а' : '') : ''}</small><i>${ic('check')}</i></button>`).join('')}</div>` : '')).join('')}`, (e) => {
       const b = e.target.closest('[data-buy]'); if (!b) return;
       const n = b.dataset.buy, l = cart(), on = !l.includes(n);
       save('cart', { week: week(), l: on ? [...l, n] : l.filter((x) => x !== n) });
@@ -158,7 +165,7 @@
     if (!signed()) return head1(title()) + empty(0, '<button class="btn" data-mn="sign">Вход или регистрация</button>');
     if (!st) return head1(title()) + empty(0, '<p class="muted">Зареждане…</p>');
     if (!st.a) return head1(title()) + empty(0, '<button class="btn" data-mn="ask">Попълни въпросника</button>');
-    if (st.stop.length && !st.menu) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя с лекар.</div></div>${again}`;
+    if (st.stop.length) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя с лекар.</div></div>${again}`;
     if (!st.menu) return head1('Менюто се подготвя') + empty(1) + again;
     const b = bought();
     return `${head1(title())}${dayHtml()}${line('shop', '', 'cart', 'Пазаруване', b[0] ? `${b[0]} от ${b[1]}` : `${b[1]} продукта`, bar(b))}${weightHtml()}${again}`;
@@ -167,15 +174,15 @@
   function draw() {
     if (!mounted) return;
     if (st && signed() && st.who !== A.me().phone) { ['state', 'swap', 'eaten', 'cart', 'draft'].forEach((k) => { try { localStorage.removeItem(key(k)); } catch (_) {} }); st = null; }   // another client on this phone
-    if (signed() && (!st || A.menuAt() > st.menuAt)) refresh();
-    const on = A.cfg().menu !== 'off', has = st && st.menu && signed();
+    if (signed() && (!st || A.menuAt() > known())) refresh();
+    const on = A.cfg().menu !== 'off', has = st && st.menu && !st.stop.length && signed();
     $('menu-entry').classList.toggle('hidden', !on || isOpen());
     $('menu-home').classList.toggle('hidden', !on || !isOpen());
     const ms = has ? dayMeals(todayIx()) : [], at = has ? nowMeal(ms, eatenOf()) : -1, m = ms[at];
     $('menu-entry').innerHTML = `${plate(m || SHOW)}<span class="mn-t"><small>${title()}${m ? ' · сега' : ''}</small><b>${m ? esc(m.n) : has ? 'Денят е изпълнен' : st && st.a && !st.stop.length ? 'Подготвя се' : 'Меню по Вашите цели'}</b></span><span class="mn-go">${ic('chev')}</span>`;
     if (isOpen()) $('menu-home').innerHTML = body() + line('cal', 'xf-train', 'cal', first() ? 'Запази консултация' : 'Към часовете', '');
   }
-  function show() { if (!mounted || A.cfg().menu === 'off') return; A.closeSheet(); document.body.classList.add('menu-open'); draw(); window.scrollTo(0, 0); refresh(false, 30e3); }
+  function show() { if (!mounted || A.cfg().menu === 'off') return; A.closeSheet(); document.body.classList.add('menu-open'); draw(); window.scrollTo(0, 0); refresh(Boolean(st && st.menu && !st.saw), 30e3); }   // „Видяно“ is said only when it was opened
   function hide() { if (!isOpen()) return; document.body.classList.remove('menu-open'); draw(); window.scrollTo(0, 0); }
 
   function onClick(e) {
@@ -202,11 +209,12 @@
   }
   const showInfo = () => note(A.cfg().menuName || 'Моето меню', `<p>Отговаряте на няколко въпроса, специалистът съставя менюто и го изпраща тук.</p>
     <p>Калориите са по пол, възраст, ръст, тегло и движение. Ястията — по целта, режима и храните, които избягвате.</p>
+    <p>„Готово“ е теглото след готвене. Пазаруването е вече преизчислено за суров продукт.</p>
     <p>Примерно меню, не лечение. При заболяване, лекарства или тежка алергия — първо с лекаря Ви.</p>
     <p class="small muted">Източници: <a href="https://pubmed.ncbi.nlm.nih.gov/2305711/" target="_blank" rel="noopener">Mifflin–St Jeor, 1990</a> · <a href="https://ncpha.government.bg" target="_blank" rel="noopener">НЦОЗА</a></p>`);
 
   /* ── one dish: the plate, what goes in it, how it is made, the others ── */
-  const things = (m) => `<div class="mn-tiles see">${m.d.map((l) => { const [n, g, x] = grams(l); return `<div>${Art.art(n)}<b>${esc(n)}</b><small>${g ? g + ' г' : ''}${esc(x.replace(/^\s*—\s*/, ' · '))}</small></div>`; }).join('')}</div>`;
+  const things = (m) => `<div class="mn-tiles see">${m.d.map((l) => { const [n, g, x] = grams(l); return `<div>${Art.art(n)}<b>${esc(n)}</b><small>${g ? g + ' г' : ''}${READY[n] ? ' готово' : ''}${esc(x.replace(/^\s*—\s*/, ' · '))}</small></div>`; }).join('')}</div>`;
   const recipe = (m) => (m.r && m.r.length ? `<p class="sec-title">Приготвяне${m.t ? ` · ${esc(m.t)} мин` : ''}</p><div class="nf-day mn-rec">${m.r.map((x, i) => `<div><i class="ico">${i + 1}</i><span>${esc(x)}</span></div>`).join('')}</div>` : '') + (m.tip ? `<div class="mn-note">${ic('spark')}<span>${esc(m.tip)}</span></div>` : '');
   const head = (m) => `<div class="mn-dish">${plate(m, 'big')}<small>${esc(m.s)}</small><h3>${esc(m.n)}</h3><div class="mn-kpi"><div><b>${thou(m.k)}</b><small>kcal</small></div>${MAC.map(([n], k) => `<div class="m${k}"><b>${Math.round(m.m[k])} г</b><small>${n}</small></div>`).join('')}</div></div>`;
   const others = (l, t) => (l.length ? `<p class="sec-title">${t}</p><div class="mn-car">${l.map(([x, j]) => `<button type="button" data-alt="${j}">${plate(x)}<b>${esc(x.n)}</b><small>${thou(x.k)} kcal</small></button>`).join('')}</div>` : '');
@@ -241,14 +249,15 @@
   const pics = (k, list) => `<div class="mn-opt n${list.filter((o) => applies(o[0], q)).length}">${list.filter((o) => applies(o[0], q)).map(([v, t]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${q[k] === v}">${DISH[v] ? plate({ d: DISH[v] }) : `<span class="xf-ic ${LOOK[k][v][0]}">${LOOK[k][v][1]}</span>`}<b>${t}</b></button>`).join('')}</div>`;
   const INTOL_ART = { lactose: 'Мляко', gluten: 'Хляб', nuts: 'Орехи', eggs: 'Яйца', fish: 'Риба', soy: 'Тофу' };
   const field = (k, t, o = '') => `<label class="f">${t}<input data-f="${k}" value="${esc(typeof q[k] === 'number' ? num(q[k]) : q[k] || '')}" ${o}></label>`;
+  const coached = () => Boolean(st && st.trainers && st.trainers.length);
   const T = (t) => `<p class="mn-q">${t}</p>`;
   const askHtml = () => [
     () => `${T('Пол')}${chips('sex', [['F', 'Жена'], ['M', 'Мъж']])}<div class="mn-3">${field('by', 'Година на раждане', 'inputmode="numeric" maxlength="4" placeholder="1985"')}${field('h', 'Ръст, см', 'inputmode="numeric" maxlength="3" placeholder="170"')}${field('w', 'Тегло, кг', 'inputmode="decimal" maxlength="5" placeholder="70"')}</div>${st && st.trainers && st.trainers.length ? `<label class="f">Треньор<select data-f="coach"><option value="">Без треньор</option>${st.trainers.map((t) => `<option value="${esc(t.id)}"${q.coach === t.id ? ' selected' : ''}>${esc(t.n + (t.p ? ' · ' + t.p : ''))}</option>`).join('')}</select></label>` : ''}`,
     () => `${T('Цел')}${pics('goal', GOAL)}${q.goal === 'loss' ? field('tw', 'Желано тегло, кг (по желание)', 'inputmode="decimal" maxlength="5"') : ''}${T('През деня')}${pics('move', MOVE)}${T('Тренировки седмично')}${chips('sport', SPORT)}`,
-    () => `${T('Хранения на ден')}${chips('meals', MEALS)}${T('Закусвате ли?')}${chips('breakfast', [['true', 'Да'], ['false', 'Не']])}${T('Режим')}${pics('diet', DIET)}`,
+    () => `${T('Закусвате ли?')}${chips('breakfast', [['true', 'Да'], ['false', 'Не']])}${T('Хранения на ден')}${chips('meals', places(q.breakfast))}${T('Режим')}${pics('diet', DIET)}`,
     () => `${T('Непоносимост или алергия')}${chips('intol', INTOL, true)}${field('avoid', 'Други храни, които не ядете', 'maxlength="200" placeholder="напр. гъби, черен дроб"')}${field('loves', 'Любими храни (по желание)', 'maxlength="200"')}`,
     () => `${T('Имате ли някое от тези?')}${chips('cond', COND, true)}${field('meds', 'Лекарства, които приемате', 'maxlength="200" placeholder="празно, ако не приемате"')}${field('note', 'Друго, което да знаем (по желание)', 'maxlength="300"')}
-      <label class="tick"><input type="checkbox" id="mn-ok" ${agree ? 'checked' : ''}><span>Съгласен съм ${esc(A.cfg().brand.name)}${st && st.trainers && st.trainers.length ? ' и треньорът ми' : ''} да ${st && st.trainers && st.trainers.length ? 'ползват' : 'ползва'} тези отговори, включително за здравето ми, за менюто.</span></label>`,
+      <label class="tick"><input type="checkbox" id="mn-ok" ${agree ? 'checked' : ''}><span>Съгласен съм ${esc(A.cfg().brand.name)}${coached() ? ' и треньорът ми' : ''} да ${coached() ? 'ползват' : 'ползва'} тези отговори, включително за здравето ми, за менюто.</span></label>`,
   ][step]();
   const AGREE = () => (q.sex === 'F' ? 'Съгласна' : 'Съгласен');
   function collect() {
@@ -257,6 +266,7 @@
     const ok = $('mn-ok'); if (ok) agree = ok.checked;
     for (const k of ['intol', 'cond']) q[k] = (q[k] || []).filter((x) => applies(x, q));   // what no longer fits the person is not kept
     if (q.goal && !applies(q.goal, q)) q.goal = '';
+    if (q.breakfast === false && q.meals === '5') q.meals = '4';
     save('draft', q);
   }
   function missing() {
@@ -266,7 +276,7 @@
       const lo = Math.ceil(18.5 * (q.h / 100) ** 2);
       return !q.goal ? 'Изберете цел.' : q.goal === 'loss' && q.tw && !(q.tw >= lo && q.tw <= q.w) ? `Желаното тегло е между ${lo} и ${num(q.w)} кг.` : !q.move ? 'Изберете колко се движите през деня.' : !q.sport ? 'Изберете колко тренирате.' : '';
     }
-    if (step === 2) return !q.meals ? 'Изберете колко пъти се храните.' : typeof q.breakfast !== 'boolean' ? 'Отбележете дали закусвате.' : !q.diet ? 'Изберете режим.' : '';
+    if (step === 2) return typeof q.breakfast !== 'boolean' ? 'Отбележете дали закусвате.' : !q.meals ? 'Изберете колко пъти се храните.' : !q.diet ? 'Изберете режим.' : '';
     if (step === 4) return !agree ? 'Без съгласието менюто не може да се състави.' : '';
     return '';
   }
@@ -295,13 +305,16 @@
     A.busy(b, 'Изпращане…');
     const r = await A.api('POST', 'menu/intake', { ...who(), consent: true, a: q, ...(st && st.trainers && st.trainers.length ? { trainer: q.coach || '' } : {}) }).catch(() => null);
     A.unbusy(b);
+    if (r && r.status === 400 && r.d && r.d.error === 'trainer') { await refresh(true); q.coach = ''; step = 0; drawAsk(); $('mn-err').textContent = 'Този треньор вече не е в списъка. Изберете друг.'; return; }
     if (!r || r.status !== 200) { $('mn-err').textContent = r && r.status === 401 ? 'Влезте отново в профила си и опитайте пак.' : 'Няма връзка. Отговорите са запазени на телефона — опитайте отново.'; return; }
-    st = { ...(st || { who: A.me().phone, menuAt: 0, menu: null }), at: r.d.at, a: r.d.a, stop: r.d.stop, trainer: r.d.trainer || '', got: Date.now() };
+    const keep = Boolean(st && st.menu && r.d.menuAt);   // something new that is not eaten: the menu the client had is taken back
+    st = { ...(st || { who: A.me().phone }), ...(keep ? {} : { menu: null, menuAt: 0, known: Math.max(st ? known() : 0, A.menuAt()) }), at: r.d.at, a: r.d.a, stop: r.d.stop, trainer: r.d.trainer || '', got: Date.now() };
     save('state', st); save('draft', {});
     A.closeSheet(); draw(); A.toast(st.stop.length ? 'Отговорите са запазени' : 'Изпратено');
   }
   function collectKeep() {   // the same step again, without jumping to its top
     for (const k of ['intol', 'cond']) q[k] = (q[k] || []).filter((x) => applies(x, q));
+    if (q.breakfast === false && q.meals === '5') q.meals = '4';
     save('draft', q);
     const sh = document.querySelector('.sheet'), y = sh ? sh.scrollTop : 0;
     drawAsk(); if (sh) { sh.classList.remove('swap'); sh.scrollTop = y; }
@@ -343,18 +356,22 @@
     const real = last && Date.now() - last.t < 120 * 864e5;
     const pill = (pic, t, warn) => `<span${warn ? ' class="warn"' : ''}>${pic}${esc(t)}</span>`;
     const no = a ? [...a.intol.map((k) => [INTOL_ART[k], 'без ' + { lactose: 'лактоза', gluten: 'глутен', nuts: 'ядки', eggs: 'яйца', fish: 'риба', soy: 'соя' }[k]]), ...[...split(a.avoid), ...split(o.exclude)].slice(0, 6).map((x) => [x, 'без ' + x.toLowerCase()])] : [];
-    const pills = [pill(ic('scale'), `${num(o.w || a.w)} кг${real ? '' : ' по думи'}`), ...(a.diet !== 'omni' ? [pill(Art.art('Спанак'), name(DIET, a.diet))] : []), ...no.map(([x, t]) => pill(`<i class="no">${Art.art(x)}</i>`, t)),
-      ...a.cond.map((x) => pill(ic('heart'), name(COND, x), true)), ...split(a.meds).map((x) => pill(ic('pill'), x, true)), ...(a.note ? [pill(ic('chat'), 'бележка')] : [])].join('');
+    const w = o.w || a.w, scaled = real && o.w === last.w, moved = real && d && last.t > c.draftAt && Math.abs(last.w - w) >= 1;
+    const odd = [...(moved ? [pill(ic('scale'), `ново тегло ${num(last.w)} кг`, true)] : []), ...(d && d.goal ? [pill(ic('scale'), d.goal === 'keep' ? 'желаното тегло е достигнато' : 'без промяна на теглото', true)] : []),
+      ...(d && d.more ? [pill(ic('plate'), `${d.more} хранения вместо ${o.meals || a.meals}${d.breakfast ? ', със закуска' : ''}`, d.more > Number(o.meals || a.meals) || d.breakfast)] : []), ...((d && d.unread) || []).map((x) => pill(ic('info'), `проверете: ${x}`, true))];
+    const look = c.cautions.length ? 'Има важно за лекарствата' : a.note ? 'Има бележка от клиента' : odd.some((x) => x.includes('class="warn"')) ? 'Обърнете внимание' : '';
+    const pills = [...odd, pill(ic('scale'), `${num(w)} кг${scaled || o.w ? '' : ' по думи'}`), ...(a.diet !== 'omni' ? [pill(Art.art('Спанак'), name(DIET, a.diet))] : []), ...no.map(([x, t]) => pill(`<i class="no">${Art.art(x)}</i>`, t)),
+      ...a.cond.map((x) => pill(ic('heart'), name(COND, x), true)), ...split(a.meds).map((x) => pill(ic('pill'), x, true)), ...(a.note ? [pill(ic('chat'), a.note.length > 60 ? a.note.slice(0, 58) + '…' : a.note, true)] : [])].join('');
     const top = `<div class="mn-top"><button type="button" class="ibtn mn-back" data-ma="list" aria-label="Всички">${ic('chev')}</button>${face(c.name)}<div><b>${esc(c.name || c.phone)}</b><small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г.${coach ? ` · ${esc(coach.name)}` : ''}</small></div></div>`;
-    const known = `<button type="button" class="mn-chk${c.cautions.length ? ' warn' : ''}" data-ma="ans"><b>${ic(c.cautions.length ? 'info' : 'shield')}${c.cautions.length ? 'Има важно за лекарствата' : 'Съобразено в менюто'}${ic('chev')}</b><span>${pills}</span></button>`;
+    const known = `<button type="button" class="mn-chk${look ? ' warn' : ''}" data-ma="ans"><b>${ic(look ? 'info' : 'shield')}${look || 'Съобразено в менюто'}${ic('chev')}</b><span>${pills}</span></button>`;
     if (c.stop.length || !d) {
-      adm.box.innerHTML = `${top}${c.stop.length ? `<div class="policy">${ic('heart')}<div><b>Насочете към лекар</b><br>${esc(c.stop.join(', '))}: меню не се съставя.</div></div>` : `<div class="policy">${ic('info')}<div>С тези ограничения менюто не се събира. Махнете някое от тях.</div></div><button class="btn" data-ma="set">Нагласи</button>`}${known}`;
+      adm.box.innerHTML = `${top}${c.stop.length ? `<div class="policy">${ic('heart')}<div><b>Насочете към лекар</b><br>При ${esc(c.stop.join(', '))} меню не се съставя.</div></div>` : `<div class="policy">${ic('info')}<div>С тези ограничения менюто не се събира. Махнете някое от тях.</div></div><button class="btn" data-ma="set">Нагласи</button>`}${known}`;
       return;
     }
-    const sent = ready({ ...c, at: c.at }) && !adm.note;
-    adm.box.innerHTML = `${top}${c.cautions.length ? known : ''}${strip(adm.day, 'data-md', -1)}<div class="card mn-card">${hero(d.days[adm.day], null)}</div>
+    const sent = ready(c) && adm.note === c.note;
+    adm.box.innerHTML = `${top}${look ? known : ''}${strip(adm.day, 'data-md', -1)}<div class="card mn-card">${hero(d.days[adm.day], null)}</div>
       <div class="mn-list">${d.days[adm.day].map((m, i) => meal(m, `data-mm="${i}"`, { end: `<span class="mn-go">${ic('pen')}</span>` })).join('')}</div>
-      ${c.cautions.length ? '' : known}
+      ${look ? '' : known}
       <div class="mn-nav"><button class="btn sec" data-ma="set">${ic('gear')}Нагласи</button><button class="btn sec" data-ma="other">${ic('swap')}Друго меню</button></div>
       <div class="mn-send${adm.trainer ? ' low' : ''}"><button type="button" class="mn-nt${adm.note ? ' on' : ''}" data-ma="note" aria-label="Бележка към клиента">${ic('chat')}</button>${sent ? `<span class="mn-ok">${ic('check')}${c.seenAt ? 'Видяно' : 'Изпратено'} · ${date(c.menuAt)}</span>` : '<button class="btn" data-ma="send">Одобри и изпрати</button>'}</div>`;
   }
@@ -371,13 +388,14 @@
   function admSet() {
     const c = adm.cur, d = c.draft, o = c.opts || {}, a = c.a, r50 = (x) => Math.round(x / 50) * 50, out = new Set(split(o.exclude));
     const K = d ? [['less', 'По-малко', Math.max(d.lo, r50(d.auto * 0.9))], ['rec', 'Препоръчано', d.auto], ['more', 'Повече', Math.min(d.hi, r50(d.auto * 1.1))]].filter(([k, , v]) => k === 'rec' || Math.abs(v - d.auto) >= 50) : [];
-    let k = d ? (K.find((x) => x[2] === d.kcal) || [''])[0] : 'rec', meals = o.meals || a.meals;
+    const k0 = !d ? 'rec' : o.kcal ? (K.find((x) => x[2] === d.kcal) || [''])[0] : o.level || 'rec';
+    let k = k0, meals = o.meals || a.meals;
     const n = {};
     if (d) for (const m of d.days.flat()) for (const l of m.d) { const x = grams(l)[0]; if (Art.kind(x) !== 'oil') n[x] = (n[x] || 0) + 1; }
     const list = [...new Set([...out, ...Object.keys(n).sort((x, y) => n[y] - n[x]).slice(0, 12)])];
     A.sheet(`<h3>Нагласи<button type="button" class="ibtn" data-i aria-label="Подробно">${ic('info')}</button></h3>
       ${K.length ? `<p class="sec-title">Калории на ден</p><div class="mn-3k pick">${K.map(([x, t, v]) => `<button type="button" data-kc="${x}" aria-pressed="${x === k}"><b>${thou(v)}</b><small>${t}</small></button>`).join('')}</div>` : ''}
-      <p class="sec-title">Хранения</p><div class="seg">${MEALS.map(([v]) => `<button type="button" data-ml="${v}" aria-pressed="${v === meals}">${v}</button>`).join('')}</div>
+      <p class="sec-title">Хранения</p><div class="seg">${places(a.breakfast).map(([v]) => `<button type="button" data-ml="${v}" aria-pressed="${v === meals}">${v}</button>`).join('')}</div>
       <p class="sec-title">Махни продукт</p><div class="mn-tiles out">${list.map((x) => `<button type="button" data-ex="${esc(x)}" aria-pressed="${out.has(x)}">${Art.art(x)}<b>${esc(x)}</b><i>${ic('x')}</i></button>`).join('')}</div>
       <label class="f"><input id="ma-x" maxlength="80" placeholder="Друг продукт" aria-label="Друг продукт"></label>
       <p class="sec-title">Тегло</p><div class="mn-wt"><label class="f"><input id="ma-w" inputmode="decimal" maxlength="5" value="${num(o.w || a.w)}" aria-label="Тегло, кг"></label><span>кг</span><button type="button" class="btn sec" data-sc>${ic('scale')}От кантара</button></div>
@@ -385,7 +403,7 @@
       <button class="btn" data-go>Готово</button>`, async (e) => {
       const q1 = (s) => e.target.closest(s), on = (s, b) => document.querySelectorAll(`.sheet ${s}`).forEach((x) => x.setAttribute('aria-pressed', x === b));
       const kc = q1('[data-kc]'), ml = q1('[data-ml]'), ex = q1('[data-ex]'), sc = q1('[data-sc]'), go = q1('[data-go]');
-      if (q1('[data-i]')) note('Калории и тегло', `<p>„Препоръчано“ се смята от теглото, ръста, възрастта, движението и целта.${d ? ` Безопасни граници: ${thou(d.lo)}–${thou(d.hi)} kcal.` : ''}</p>${d && d.more ? `<p>Тук има ${d.more} хранения: калориите не се събират в по-малко${d.breakfast ? ', затова има и закуска' : ''}.</p>` : ''}`);
+      if (q1('[data-i]')) note('Калории и тегло', `<p>„Препоръчано“ се смята от теглото, ръста, възрастта, движението и целта.${d ? ` Безопасни граници: ${thou(d.lo)}–${thou(d.hi)} kcal.` : ''}</p>${d && d.more ? `<p>${d.more > Number(meals) ? `Тук има ${d.more} хранения: калориите не се събират в по-малко${d.breakfast ? ', затова има и закуска' : ''}.` : `Тук има ${d.more} хранения: при рефлукс късната закуска отпада.`}</p>` : ''}`);
       if (kc) { k = kc.dataset.kc; on('[data-kc]', kc); }
       if (ml) { meals = ml.dataset.ml; on('[data-ml]', ml); }
       if (ex) { const x = ex.dataset.ex; if (out.has(x)) out.delete(x); else out.add(x); ex.setAttribute('aria-pressed', out.has(x)); }
@@ -393,10 +411,10 @@
       if (!go) return;
       const w = Number($('ma-w').value.replace(',', '.')) || 0, t = $('ma-t') ? $('ma-t').value : c.trainer, exclude = [...out, ...split($('ma-x').value)].join(', ');
       if (t !== c.trainer && !(await admDo(go, 'admin/menu-trainer', { trainer: t }))) return;
-      const same = d && k === (K.find((x) => x[2] === d.kcal) || [''])[0] && meals === (o.meals || a.meals) && exclude === split(o.exclude).join(', ') && w === (o.w || a.w);
+      const same = d && k === k0 && meals === (o.meals || a.meals) && exclude === split(o.exclude).join(', ') && w === (o.w || a.w);
       if (same) { A.closeSheet(); return; }
       if (!lose()) return;
-      if (await admDo(go, 'admin/menu-make', { w, meals, exclude, ...(k ? { kcal: k === 'rec' ? 0 : K.find((x) => x[0] === k)[2] } : {}) })) A.closeSheet();
+      if (await admDo(go, 'admin/menu-make', { w, meals, exclude, ...(k ? { level: k } : {}) })) A.closeSheet();
     });
   }
   const lose = () => !(adm.cur.opts || {}).hand || confirm('Ръчните промени по ястията ще се изгубят. Да продължа ли?');
@@ -421,9 +439,10 @@
       A.toast('Менюто вече е променено. Това е последното.'); return false;
     }
     if (r.status === 404) { A.closeSheet(); admList(); A.toast('Клиентът вече не е във Вашата група.'); return false; }
+    if (r.status === 409 && (r.d.error === 'changed' || r.d.error === 'stop')) { A.closeSheet(); A.toast(r.d.error === 'stop' ? 'Клиентът отбеляза нещо, при което меню не се съставя.' : 'Има нови отговори. Менюто е съставено наново.'); await admOpen(at.phone); return false; }
     if (r.status === 409 && r.d.error === 'range') { A.toast(`Денят трябва да остане между ${thou(r.d.lo)} и ${thou(r.d.hi)} kcal.`); return false; }
-    if (r.status !== 200) { A.toast(r.status === 422 ? 'Менюто не се събира — махнете част от ограниченията.' : r.status === 409 ? 'Има нови отговори. Създайте менюто отново.' : 'Не успя. Опитайте отново.'); return false; }
-    adm.cur = r.d; if (path === 'admin/menu-send') adm.note = ''; admDraw();
+    if (r.status !== 200) { A.toast(r.status === 422 ? 'Менюто не се събира — махнете част от ограниченията.' : 'Не успя. Опитайте отново.'); return false; }
+    adm.cur = r.d; admDraw();
     if (say) A.toast(say(r.d));
     return true;
   }
@@ -432,7 +451,7 @@
     const r = await adm.api('GET', 'admin/menu?phone=' + encodeURIComponent(phone)).catch(() => ({ status: 0 }));
     if (!adm || !adm.box.isConnected) return;
     if (r.status !== 200) { A.toast('Не успя. Опитайте отново.'); admList(); return; }
-    adm.cur = r.d; adm.day = 0; adm.note = ''; admDraw(); const s = adm.box.closest('.adm'); if (s) s.scrollTop = 0;
+    adm.cur = r.d; adm.day = 0; adm.note = r.d.note || ''; admDraw(); const s = adm.box.closest('.adm'); if (s) s.scrollTop = 0;
   }
   async function admClick(e) {
     const q1 = (s) => e.target.closest(s), c = q1('[data-mc]'), a = q1('[data-ma]'), d = q1('[data-md]'), m = q1('[data-mm]'), kd = q1('[data-kind]');
@@ -466,7 +485,8 @@
     const r = await adm.api('POST', 'admin/menu-dishes', { phone: at.phone, v: at.draftAt, day: adm.day, i }).catch(() => ({ status: 0 }));
     A.unbusy(b);
     if (!adm || adm.cur !== at) return;
-    if (r.status !== 200) { A.toast(r.status === 409 ? 'Менюто е променено. Отворете го отново.' : 'Не успя. Опитайте отново.'); return; }
+    if (r.status === 409) { A.closeSheet(); A.toast('Менюто вече е променено. Това е последното.'); admOpen(at.phone); return; }
+    if (r.status !== 200) { A.toast('Не успя. Опитайте отново.'); return; }
     const x = at.draft.days[adm.day][i];
     const rows = (w) => { const l = r.d.dishes.filter((d) => d.n.toLowerCase().includes(w)); return l.length ? l.map((d) => `<button type="button" class="mn-alt" data-n="${esc(d.n)}">${plate(d)}<span><b>${esc(d.n)}</b><small>${thou(d.k)} kcal${d.t ? ` · ${esc(d.t)} мин` : ''}</small></span></button>`).join('') : '<p class="empty">Няма такова ястие за този клиент.</p>'; };
     A.sheet(`<h3>${esc(x.s)}<button type="button" class="ibtn" data-fi aria-label="Кои ястия са тук">${ic('info')}</button></h3><label class="f"><input id="ma-q" placeholder="Търси ястие или продукт" autocomplete="off"></label><div id="ma-r">${rows('')}</div>`, async (e) => {
@@ -556,6 +576,7 @@ body.menu-wait #cal-card { visibility: hidden; }
 .mn-av { flex: none !important; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; font-size: 15px; font-weight: 700; color: var(--brand); background: color-mix(in srgb, var(--brand) 13%, var(--card)); } .mn-adm.warn .mn-av { box-shadow: 0 0 0 2.500px var(--card), 0 0 0 4.500px var(--supp); } .mn-adm.ok .mn-av { box-shadow: 0 0 0 2.500px var(--card), 0 0 0 4.500px var(--food); } .mn-st { flex: none; font-style: normal; font-size: 13px; font-weight: 650; color: var(--supp); } .ok .mn-st { color: var(--food); } .bad .mn-st { color: var(--stop); }
 #a-coach .mn-line { box-shadow: none; background: var(--soft); } .mn-none { display: grid; justify-items: center; gap: 16px; padding: 44px 24px; text-align: center; color: var(--muted); }
 .mn-top { display: flex; align-items: center; gap: 12px; margin: 2px 0 14px; } .mn-top b { display: block; font-size: 20px; letter-spacing: -.02em; line-height: 1.2; } .mn-top small { color: var(--muted); font-size: 14px; } .mn-back { width: 44px; height: 44px; margin: 0 -8px 0 -12px; } .mn-back .i { transform: rotate(180deg); width: 22px; height: 22px; }
+.policy + .mn-chk, .policy + .mn-go { margin-top: 10px; }
 .mn-chk { width: 100%; display: block; padding: 14px; margin: 0 0 10px; border: 0; border-radius: 22px; background: color-mix(in srgb, var(--food) 9%, var(--card)); color: inherit; font: inherit; text-align: left; cursor: pointer; } .mn-chk > b { display: flex; align-items: center; gap: 8px; font-size: 15px; margin-bottom: 10px; } .mn-chk > b .i { width: 20px; height: 20px; color: var(--food); } .mn-chk > b .i:last-child { margin-left: auto; width: 16px; height: 16px; color: var(--muted); } .mn-chk.warn { background: color-mix(in srgb, var(--supp) 11%, var(--card)); } .mn-chk.warn > b .i:first-child { color: var(--supp); }
 .mn-chk > span { display: flex; flex-wrap: wrap; gap: 6px; } .mn-chk > span > span { display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px 6px 8px; border-radius: 999px; background: var(--card); font-size: 13.500px; font-weight: 600; } .mn-chk span .i { width: 16px; height: 16px; color: var(--food); } .mn-chk span .warn .i { color: var(--supp); } .mn-chk .fa-art { width: 20px; height: 20px; } .mn-chk .no { position: relative; } .mn-chk .no::after { content: ""; position: absolute; left: -1px; right: -1px; top: 50%; height: 2px; border-radius: 2px; background: var(--stop); transform: rotate(-45deg); }
 .mn-send { position: sticky; bottom: -36px; z-index: 5; display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px; border-radius: 24px; background: color-mix(in srgb, var(--card-solid, var(--card)) 82%, transparent); -webkit-backdrop-filter: blur(20px) saturate(1.600); backdrop-filter: blur(20px) saturate(1.600); box-shadow: 0 12px 34px -10px rgba(20, 20, 40, .35), inset 0 1px 0 var(--glass-edge, transparent); } .mn-send.low { bottom: -98px; } .mn-send .btn { margin: 0; flex: 1; } .mn-nt { position: relative; flex: none; width: 50px; height: 50px; border: 0; border-radius: 17px; background: var(--soft); color: var(--text); display: grid; place-items: center; cursor: pointer; } .mn-nt .i { width: 22px; height: 22px; } .mn-nt.on::after { content: ""; position: absolute; top: 9px; right: 9px; width: 9px; height: 9px; border-radius: 50%; background: var(--food); } .mn-ok { flex: 1; display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 50px; font-weight: 650; color: var(--food); } .mn-ok .i { width: 20px; height: 20px; stroke-width: 2.600; }
