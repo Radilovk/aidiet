@@ -91,10 +91,10 @@ biocode.website (`PLAN_APP_BASE_URL`); при изпращане `email-domain.j
   `longevity.html`, `protocols.html`, `protocol-landing.html`, `pep*.html`, `reta.html`, `aix.html`,
   `lqto2026.html`, `vaprosnikhomeo.html`, `dopamine-test.html`, `health.html`.
 - „Моето меню“ в XB-Studio (настройка `menu`: off | on | first): клиентът — `studio-menu.js` (зарежда се от `studio.html` само при включена
-  настройка; същият файл е и „Клиенти → Менюта“ в админа), сървърът — `studio-platform/menu.js` с двигателя на Nutriin, без AI; всяко меню се
-  одобрява от специалиста. Без меню при бременност, бъбречно заболяване, хранително разстройство, под 18 г. Тестове: `test:studio-menu`,
-  `scripts/ui/test-studio-ui-menu.mjs`. Треньорите (`studio-platform/trainers.js`, Настройки → Треньори): свой код, само своята група, без
-  заболявания/лекарства/бележка; при такива отговори менюто го одобрява центърът. Вход само в браузър: `studio.html?s=<id>&trainer`. Демото е студиото за ревюто на Apple: там само `on`, нищо скрито.
+  настройка; същият файл е и „Клиенти → Менюта“ в админа; рисунките на храните — `studio-food-art.js`, нов продукт → ред в `NAMES`), сървърът — `studio-platform/menu.js` с двигателя на Nutriin, без AI; менюто се
+  съставя само при отварянето на клиента, специалистът или треньорът го одобрява. Без меню при бременност, бъбречно заболяване, хранително разстройство, под 18 г. Тестове: `test:studio-menu`,
+  `scripts/ui/test-studio-ui-menu.mjs`. Треньорите (`studio-platform/trainers.js`, Настройки → Треньори): свой код, само своята група, но
+  с всички данни за нея и без одобрение от собственика (негово решение, 01.2027; пише го в съгласието). Вход само в браузър: `studio.html?s=<id>&trainer`. Демото е студиото за ревюто на Apple: там само `on`, нищо скрито.
 - `xb-studio.html` (+ `studio-app/landing/`) — публичната страница на приложението XB-Studio (iOS/Android сваляне, студиата от живия списък).
 - `admin.html` (+ `admin-*`) — админ панел на Nutriin, не влиза в приложението.
 - `viber-sender/`, `workflows/`, `migrations/`, `samples/`, `clients/` — помощни.

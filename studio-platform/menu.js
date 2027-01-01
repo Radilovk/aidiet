@@ -220,7 +220,7 @@ const dayKcal = (day) => day.reduce((n, m) => n + m.k, 0);
 
 /* ── the table ── */
 const J = (v, d) => { try { return v ? JSON.parse(v) : d; } catch (_) { return d; } };
-const load = (env, sid, phone) => env.STUDIO_DB.prepare(`SELECT m.*, g.trainer, g.ask_at, g.by_name, g.by_at FROM menus m
+const load = (env, sid, phone) => env.STUDIO_DB.prepare(`SELECT m.*, g.trainer, g.by_name, g.by_at FROM menus m
   LEFT JOIN menu_group g ON g.studio_id = m.studio_id AND g.phone = m.phone WHERE m.studio_id = ? AND m.phone = ?`).bind(sid, phone).first();
 const reply = (data, status = 200) => ({ status, data });
 /* one field of the client's group row, made when missing */
@@ -229,9 +229,6 @@ const setGroup = (env, sid, phone, set) => {
   return env.STUDIO_DB.prepare(`INSERT INTO menu_group (studio_id, phone, ${k.join(', ')}) VALUES (?, ?, ${k.map(() => '?').join(', ')})
     ON CONFLICT (studio_id, phone) DO UPDATE SET ${k.map((x) => `${x} = excluded.${x}`).join(', ')}`).bind(sid, phone, ...Object.values(set));
 };
-/* something about the health or a free note: the owner approves the menu, the trainer sees only that it is so */
-const reviewOf = (a) => Boolean(a && (a.cond.length || a.meds || a.note));
-
 /** the client: POST menu { v } — what there is for me; POST menu/intake { a, consent, trainer } */
 export async function clientMenu(env, studio, phone, sub, b) {
   const now = Date.now();
@@ -243,7 +240,7 @@ export async function clientMenu(env, studio, phone, sub, b) {
     await env.STUDIO_DB.batch([env.STUDIO_DB.prepare(`INSERT INTO menus (studio_id, phone, intake, intake_at, consent_at) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (studio_id, phone) DO UPDATE SET intake = excluded.intake, intake_at = excluded.intake_at, consent_at = excluded.consent_at`)
       .bind(studio.id, phone, JSON.stringify(a), now, now),
-    setGroup(env, studio.id, phone, { ...('trainer' in b ? { trainer: String(b.trainer || '') } : {}), ask_at: 0 })]);   // new answers: what was asked for is no longer that
+    ...('trainer' in b ? [setGroup(env, studio.id, phone, { trainer: String(b.trainer || '') })] : [])]);
     return reply({ ok: true, a, at: now, stop: stopsOf(a), trainer: 'trainer' in b ? String(b.trainer || '') : '' });
   }
   const names = await trainerNames(env, studio.id), list = names.length ? { trainers: names } : {};
@@ -255,15 +252,11 @@ export async function clientMenu(env, studio, phone, sub, b) {
   return reply({ at: r.intake_at, a, stop: a ? stopsOf(a) : [], ...list, ...(r.trainer ? { trainer: r.trainer } : {}), menuAt: r.menu_at || 0, ...(r.menu_at ? (same ? { same: true } : { menu: J(r.menu, null) }) : {}) });
 }
 
-const NO_MENU = 'преценява центърът';   // the trainer is not told why
-const detail = (r, c, trainer) => {
-  let a = J(r.intake, null);
-  const stop = a ? stopsOf(a) : [], review = reviewOf(a);
-  const cautions = a && !trainer ? interactionsFor({ medications: a.meds }).cautions : [];
-  if (a && trainer) a = { ...a, cond: [], meds: '', note: '' };
-  return { phone: r.phone, name: c ? c.name : '', a, at: r.intake_at, stop: trainer && stop.length ? [NO_MENU] : stop, review, scale: J(r.scale, []), opts: J(r.opts, {}),
-    draft: J(r.draft, null), draftAt: r.draft_at || 0, menuAt: r.menu_at || 0, seenAt: r.seen_at || 0, cautions,
-    trainer: r.trainer || '', askAt: r.ask_at || 0, by: r.by_name || '', byAt: r.by_at || 0 };
+const detail = (r, c) => {
+  const a = J(r.intake, null);
+  return { phone: r.phone, name: c ? c.name : '', a, at: r.intake_at, stop: a ? stopsOf(a) : [], scale: J(r.scale, []), opts: J(r.opts, {}),
+    draft: J(r.draft, null), draftAt: r.draft_at || 0, menuAt: r.menu_at || 0, seenAt: r.seen_at || 0, cautions: a ? interactionsFor({ medications: a.meds }).cautions : [],
+    trainer: r.trainer || '', by: r.by_name || '', byAt: r.by_at || 0 };
 };
 
 /** the owner and the trainers (`trainer` { id, name }: only the own group): menus (the list), menu (one), menu-make, menu-swap,
@@ -271,24 +264,24 @@ const detail = (r, c, trainer) => {
 export async function adminMenu(env, studio, sub, method, b, phone, { client, push, trainer = null }) {
   const db = env.STUDIO_DB, sid = studio.id, now = Date.now();
   if (sub === 'menus' && method === 'GET') {   // without the big columns
-    const rows = (await db.prepare(`SELECT m.phone, c.name, m.intake, m.intake_at, m.draft_at, m.menu_at, m.seen_at, g.trainer, g.ask_at FROM menus m
+    const rows = (await db.prepare(`SELECT m.phone, c.name, m.intake, m.intake_at, m.draft_at, m.menu_at, m.seen_at, g.trainer FROM menus m
       LEFT JOIN menu_group g ON g.studio_id = m.studio_id AND g.phone = m.phone
       LEFT JOIN clients c ON c.studio_id = m.studio_id AND c.phone = m.phone WHERE m.studio_id = ?${trainer ? ' AND g.trainer = ?' : ''} ORDER BY m.intake_at DESC LIMIT 500`)
       .bind(...[sid, ...(trainer ? [trainer.id] : [])]).all()).results || [];
     const names = trainer ? [] : (await db.prepare('SELECT id, name, place FROM trainers WHERE studio_id = ? ORDER BY place, name').bind(sid).all()).results || [];
     return reply({ menus: rows.map((r) => { const a = J(r.intake, null), stop = a ? stopsOf(a) : []; return { phone: r.phone, name: r.name || '', at: r.intake_at, draftAt: r.draft_at || 0, menuAt: r.menu_at || 0,
-      seenAt: r.seen_at || 0, goal: a ? a.goal : '', stop: trainer && stop.length ? [NO_MENU] : stop, cond: reviewOf(a), trainer: r.trainer || '', askAt: r.ask_at || 0 }; }), trainers: names });
+      seenAt: r.seen_at || 0, goal: a ? a.goal : '', stop, cond: Boolean(a && (a.cond.length || a.meds)), trainer: r.trainer || '' }; }), trainers: names });
   }
   if (!phone) return reply({ error: 'phone' }, 400);
   const r = await load(env, sid, phone);
   if (!r || (trainer && r.trainer !== trainer.id)) return reply({ error: 'not_found' }, 404);   // another group: as if there is no such client
-  if (sub === 'menu' && method === 'GET') return reply(detail(r, client, trainer));
-  if (method !== 'POST') return reply({ error: 'not_found' }, 404);
+  const open = sub === 'menu' && method === 'GET';
+  if (!open && method !== 'POST') return reply({ error: 'not_found' }, 404);
   if (sub === 'menu-trainer') {
     if (trainer) return reply({ error: 'staff' }, 403);
     if (b.trainer && !(await trainerOf(env, sid, String(b.trainer)))) return reply({ error: 'trainer' }, 400);
-    await setGroup(env, sid, phone, { trainer: String(b.trainer || ''), ask_at: 0 }).run();
-    return reply(detail({ ...r, trainer: String(b.trainer || ''), ask_at: 0 }, client));
+    await setGroup(env, sid, phone, { trainer: String(b.trainer || '') }).run();
+    return reply(detail({ ...r, trainer: String(b.trainer || '') }, client));
   }
   if (b.v !== undefined && Number(b.v) !== r.draft_at) return reply({ error: 'stale' }, 409);   // somebody else has changed it meanwhile
   const a = J(r.intake, null), who = trainer ? trainer.name : '';
@@ -299,28 +292,32 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
       if (!done.meta.changes) return reply({ error: 'stale' }, 409);
     }
     await setGroup(env, sid, phone, g).run();
-    return reply(detail({ ...r, ...set, ...g }, client, trainer));
+    return reply(detail({ ...r, ...set, ...g }, client));
   };
-  const o = J(r.opts, {});
-  if (sub === 'menu-make') {
+  const fresh = !r.draft_at || r.intake_at > r.draft_at;   // nothing made from these answers yet
+  const o = fresh ? (({ exclude }) => (exclude ? { exclude } : {}))(J(r.opts, {})) : J(r.opts, {});   // new answers: their own calories and meals
+  if (open) {   // the menu is made by itself the first time somebody opens the client: there is always something ready to look at
+    if (!a || stopsOf(a).length || !fresh) return reply(detail(r, client));
+    b = { scale: true };
+  }
+  if (open || sub === 'menu-make') {
     if (!a) return reply({ error: 'intake' }, 400);
     if (stopsOf(a).length) return reply({ error: 'stop' }, 409);
     let scale = J(r.scale, []);
-    if (b.scale || !r.draft_at) scale = (await scaleOf(studio, client)) || [];
+    if (b.scale || fresh) scale = (await scaleOf(studio, client)) || [];
     const last = scale[scale.length - 1];
-    const fresh = last && now - last.t < 120 * 864e5 ? last.w : 0;   // the scale before the client's own number
+    const now1 = last && now - last.t < 120 * 864e5 ? last.w : 0;   // the scale before the client's own number
     const opts = {
-      w: 'w' in b ? numIn(b.w, 35, 250, 1) : b.scale || !r.draft_at ? fresh : o.w || 0,
+      w: 'w' in b ? numIn(b.w, 35, 250, 1) : b.scale || fresh ? now1 : o.w || 0,
       kcal: 'kcal' in b ? numIn(b.kcal, 1200, 5000) : b.scale ? 0 : o.kcal || 0,
       meals: 'meals' in b ? (PICK.meals.includes(String(b.meals)) ? String(b.meals) : '') : o.meals || '',
       exclude: 'exclude' in b ? text(b.exclude, 200) : o.exclude || '',
       seed: b.other ? (o.seed || 1) + 1 : o.seed || 1,
-      ...(o.note ? { note: o.note } : {}),
     };
     let draft;
-    try { draft = makeMenu(a, opts, now); } catch (e) { console.error('[studio] menu:', e.message); return reply({ error: 'engine' }, 422); }
-    if (!draft.days.length || draft.days.some((d) => !d.length)) return reply({ error: 'engine' }, 422);
-    return put({ scale: JSON.stringify(scale), opts: JSON.stringify(opts), draft: JSON.stringify(draft), draft_at: now });
+    try { draft = makeMenu(a, opts, now); } catch (e) { console.error('[studio] menu:', e.message); }
+    if (!draft || !draft.days.length || draft.days.some((d) => !d.length)) return open ? reply({ ...detail({ ...r, draft: '', scale: JSON.stringify(scale) }, client), error: 'engine' }) : reply({ error: 'engine' }, 422);
+    return put({ scale: JSON.stringify(scale), opts: JSON.stringify(opts), draft: JSON.stringify(draft), draft_at: now }, open ? { by_name: r.by_name || '', by_at: r.by_at || 0 } : {});
   }
   const draft = J(r.draft, null);
   if (!draft) return reply({ error: 'draft' }, 400);
@@ -330,7 +327,7 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     const di = b.day | 0, i = b.i | 0, day = draft.days[di], m = day && day[i];
     if (!m) return reply({ error: 'dish' }, 400);
     const { s, alt, ...was } = m;
-    if (sub === 'menu-dishes') return reply({ dishes: dishesFor(a, o, draft, di, i, now).map((x) => ({ n: x.n, k: x.k, ...(x.t ? { t: x.t } : {}) })) });
+    if (sub === 'menu-dishes') return reply({ dishes: dishesFor(a, o, draft, di, i, now).map((x) => ({ n: x.n, k: x.k, d: x.d, ...(x.t ? { t: x.t } : {}) })) });
     const before = dayKcal(day);
     if (sub === 'menu-swap') {   // a dish ↔ one of its others
       const x = alt[b.alt | 0];
@@ -349,11 +346,10 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
   if (sub === 'menu-send') {
     if (!a || stopsOf(a).length) return reply({ error: 'stop' }, 409);
     if (r.intake_at > r.draft_at) return reply({ error: 'changed' }, 409);   // new answers after this menu: it is made again first
-    const note = text(b.note, 400), { note: _n, ...rest } = o;
-    if (trainer && reviewOf(a)) return put({ opts: JSON.stringify({ ...rest, ...(note ? { note } : {}) }) }, { ask_at: now });   // the owner approves it
+    const note = text(b.note, 400);
     const scale = J(r.scale, []), plain = ({ o: _o, p: _p, ...m }) => m;
     const menu = { kcal: draft.kcal, days: draft.days.map((d) => d.map((m) => ({ ...plain(m), alt: m.alt.map(plain) }))), shelf: draft.shelf, note, body: scale.map(({ t, w, fat }) => ({ t, w, fat })) };
-    const out = await put({ menu: JSON.stringify(menu), menu_at: now, seen_at: 0, opts: JSON.stringify(rest) }, { ask_at: 0 });
+    const out = await put({ menu: JSON.stringify(menu), menu_at: now, seen_at: 0 });
     if (out.status === 200) out.data.pushed = await push().catch(() => 0);
     return out;
   }

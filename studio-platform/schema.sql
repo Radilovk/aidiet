@@ -319,7 +319,7 @@ CREATE TABLE IF NOT EXISTS menu_group (
   studio_id TEXT NOT NULL,
   phone TEXT NOT NULL,
   trainer TEXT NOT NULL DEFAULT '',    -- trainers.id ('' = none)
-  ask_at INTEGER NOT NULL DEFAULT 0,   -- the trainer asked the owner to approve (a client with a health answer)
+  ask_at INTEGER NOT NULL DEFAULT 0,   -- not used (an approval by the owner, dropped 01.2027: the trainer decides)
   by_name TEXT NOT NULL DEFAULT '',    -- who changed the menu last ('' = the owner)
   by_at INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (studio_id, phone)

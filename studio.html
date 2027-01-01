@@ -1713,10 +1713,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (menuAsked || !cfg.menu || cfg.menu === 'off') return;
     menuAsked = true;
     if (cfg.menu === 'first' && !LANDING) document.body.classList.add('menu-wait');
-    const el = document.createElement('script');
-    el.src = 'studio-menu.js';
-    el.onload = el.onerror = () => document.body.classList.remove('menu-wait');
-    document.head.appendChild(el);
+    for (const src of ['studio-food-art.js', 'studio-menu.js']) {   // in this order
+      const el = document.createElement('script');
+      el.src = src; el.async = false;
+      if (src === 'studio-menu.js') el.onload = el.onerror = () => document.body.classList.remove('menu-wait');
+      document.head.appendChild(el);
+    }
   }
 
   /* ── the foot of the page: the studio (who, open now, call / map / its pages), then „Информация“ folded ── */
@@ -6382,7 +6384,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     });
   } catch (_) {}
   window.StudioApp = {
-    menuAt: () => menuAt, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
+    menuAt: () => menuAt, haptic, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     signIn: () => { if (me.name && me.phone && me.termsV === termsVer() && !me.token) hello(true); else maybeOnboard(true); },
     openProfile, openMe, showTerms, activityForFood, activityKnown, healthName, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {

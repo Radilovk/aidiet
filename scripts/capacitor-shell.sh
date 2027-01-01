@@ -70,6 +70,7 @@ rsync -a ./ capacitor-shell/ \
   --exclude 'scripts/' \
   --exclude 'studio.html' \
   --exclude 'studio-menu.js' \
+  --exclude 'studio-food-art.js' \
   --exclude 'studio-privacy.html' \
   --exclude 'xb-studio.html' \
   --exclude 'studio-app/' \

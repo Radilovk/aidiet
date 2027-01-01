@@ -1937,7 +1937,7 @@ async function handleMaster(env, request, b) {
 /* ── a studio's own address (burgas.<STUDIO_ROOT_DOMAIN>): its page, from the site (cached at the edge) ── */
 const ORIGIN = 'https://biocode.website';
 // what the app's own domain shows from the site: the landing, the studio page and their files — nothing else of the site
-const LANDING_PATHS = /^\/(studio\.html|studio-privacy\.html|studio-support\.html|xems-advice\.js|studio-menu\.js|studio-app\/landing\/[\w.-]+|\.well-known\/apple-app-site-association)$/;
+const LANDING_PATHS = /^\/(studio\.html|studio-privacy\.html|studio-support\.html|xems-advice\.js|studio-menu\.js|studio-food-art\.js|studio-app\/landing\/[\w.-]+|\.well-known\/apple-app-site-association)$/;
 const list = (v) => String(v || '').toLowerCase().split(',').map((x) => x.trim()).filter(Boolean);
 
 /** xbody.online: the landing (/) and the studio page, served from the site; www.xbody.online → xbody.online */
@@ -1972,7 +1972,7 @@ export async function handleStudioSite(request, env) {
       icons: [icon(192, 'any'), icon(512, 'any'), icon(512, 'maskable')] }),
     { headers: { 'Content-Type': 'application/manifest+json; charset=utf-8', 'Cache-Control': 'public, max-age=300' } });
   }
-  if (url.pathname === '/xems-advice.js' || url.pathname === '/studio-menu.js') {   // what the studio page loads next to itself: the advice (one file for the app, the PWA, the tablet), „Моето меню“
+  if (url.pathname === '/xems-advice.js' || url.pathname === '/studio-menu.js' || url.pathname === '/studio-food-art.js') {   // what the studio page loads next to itself: the advice (one file for the app, the PWA, the tablet), „Моето меню“
     const js = await fetch(ORIGIN + url.pathname, { cf: { cacheTtl: 300, cacheEverything: true } });
     return new Response(js.body, { status: js.status, headers: { 'Content-Type': 'text/javascript; charset=utf-8',
       'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
