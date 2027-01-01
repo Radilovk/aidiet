@@ -38,7 +38,7 @@ await call('POST', 'master/studio', { id: 'food', name: 'Център за хр�
 const A = { Authorization: 'Bearer ' + (await call('POST', 'admin/login', { studio: 'food', pin: '12345' })).token };
 const h = [['08:00', '20:00']];
 const MODE = process.env.MENU_MODE || 'on';
-await call('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Център за хранене', color: '#2E8B57' }, address: 'ул. Примерна 1', slot: { minutes: 30 }, pinLogin: true, xems: 'xbody', menu: MODE, menuAi: true, menuName: 'Menu Lab',
+await call('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Център за хранене', color: '#2E8B57' }, address: 'ул. Примерна 1', slot: { minutes: 30 }, pinLogin: true, xems: MODE === 'only' ? '' : 'xbody', menu: MODE, menuAi: true, menuName: 'Menu Lab',
   hours: { mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h } } }, A);
 
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined });
@@ -64,9 +64,10 @@ const pic = (t) => page.locator('.sheet .mn-opt button', { hasText: new RegExp(`
 const next = () => page.click('.sheet [data-q=next]');
 
 
-// nothing about hours, services, trainings or offers on any screen
-const NOISE = /запаз(и|ете|ване) (на )?(час|консултация)|записан(ия)? час|часовете|свободни часове|услуг|процедур|биометри|карта(та)? (ви|за)|абонамент|промоци|XBody|тренировка при/i;
-const clean = async (w) => { const t = await page.evaluate(() => document.body.innerText); assert.ok(!NOISE.test(t), w + ': ' + (NOISE.exec(t) || [])[0]); await noSideScroll(w);
+// nothing about hours, services, trainings or offers on any screen; MENU_MODE=only — a place only for menus (Menu Lab): not a word of a studio, trainings, the scale or the app
+const NOISE = MODE === 'only' ? /тренир|треньор|трениров|студио|кантар(?!ион)|XBody|XB-|XEMS|EMS|запаз(и|ете|ване) (на )?час|записан(ия)? час|часовете (?!Ви за хранене)|услуг|процедур|биометри|абонамент|промоци|приложението за телефона|смени студио/i : /запаз(и|ете|ване) (на )?(час|консултация)|записан(ия)? час|часовете|свободни часове|услуг|процедур|биометри|карта(та)? (ви|за)|абонамент|промоци|XBody|тренировка при/i;
+const noisy = [];
+const clean = async (w) => { const t = await page.evaluate(() => document.body.innerText); const m = NOISE.exec(t); if (m) noisy.push(w + ': …' + t.slice(Math.max(0, m.index - 50), m.index + 50).replace(/\s+/g, ' ')); await noSideScroll(w);
   for (const q of ['#cal-card', '#bnr', '#menu-entry', '#notice', '#next-btn', '#s-links']) assert.equal(await page.isVisible(q), false, w + ' ' + q); };
 const tab = (k) => page.click(`#tbar [data-tab=${k}]`), close = () => page.click('.sheet .x, .sheet [data-close], .sheet [data-ix]');
 await page.goto(PAGE + '?s=food-menu'); await page.waitForSelector('#onb-name'); assert.equal(await page.textContent('#onb-h'), 'Menu Lab'); assert.equal(await page.title(), 'Menu Lab'); await shot('0-signup', false); await clean('signup');
@@ -149,6 +150,6 @@ await p2.waitForSelector('#cal-card'); if (MODE === 'on') assert.equal(await p2.
 const c3 = await newCtx(); c3.setDefaultTimeout(8000); await c3.route('https://**/*', serve); const p3 = await c3.newPage(); p3.on('pageerror', (e) => errors.push('picker: ' + e.message));
 await p3.goto(PAGE); await p3.waitForTimeout(500); await p3.screenshot({ path: join(OUT, `food-8-picker-${TAG}.png`) });
 if (await p3.locator('#pick-code').count()) { if (!(await p3.isVisible('#pick-code'))) await p3.evaluate(() => document.getElementById('pick-code').closest('.hidden,details')?.classList.remove('hidden')); await p3.fill('#pick-code', 'food-menu'); await p3.click('#pick-go'); await p3.waitForFunction(() => document.title === 'Menu Lab'); }
-assert.deepEqual(errors, []);
+assert.deepEqual(noisy, []); assert.deepEqual(errors, []);
 console.log('✓ Само меню на екрана', TAG, MODE, '→', OUT);
 await browser.close(); server.close();

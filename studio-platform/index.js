@@ -1299,7 +1299,7 @@ async function sendCodeEmail(env, studio, to, pin) {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: env.STUDIO_MAIL_FROM || 'XB-Studio <info@biocode.online>',
+      from: studio.settings.menu === 'only' ? `${String(name).replace(/[<>"\r\n,;]/g, '')} <${(/<([^>]+)>/.exec(env.STUDIO_MAIL_FROM || '') || [])[1] || 'info@biocode.online'}>` : env.STUDIO_MAIL_FROM || 'XB-Studio <info@biocode.online>',   // a place only for menus signs with its own name
       to: [to],
       subject: `Код за вход в ${name}: ${pin}`,
       html: `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5"><p>Код за вход в <b>${esc(name)}</b>:</p>

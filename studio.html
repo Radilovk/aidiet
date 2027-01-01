@@ -17,6 +17,11 @@ if (/^\/admin\/?$/.test(location.pathname) && !window.Capacitor) {
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__admInstall = e; });
   addEventListener('appinstalled', () => { window.__admInstall = null; const c = document.querySelector('.adm-inst'); if (c) c.remove(); });
 }
+if (/[?&]s=menulab\b/.test(location.search) && !/[?&]admin\b/.test(location.search)) {   // its own name and icon from the first moment
+  document.title = 'Menu Lab';
+  for (const rel of ['icon', 'apple-touch-icon']) document.head.appendChild(Object.assign(document.createElement('link'), { rel, href: 'https://biocode.website/studio-app/landing/menu-lab-icon.png' }));
+  document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'apple-mobile-web-app-title', content: 'Menu Lab' }));
+}
 </script>
 <style>
 /* the studio's page: its brand (name, logo, color, texts), its free hours, booking, my hours; the admin behind
@@ -1621,6 +1626,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const setCfg = (c) => { cfg = c && c.menuNamed ? { ...c, menu: menuMine ? 'on' : 'off' } : c; save('cfg', cfg); };
   const admCfg = (s) => setCfg({ ...cfg, ...s, google: undefined, menuNamed: s.menu === 'named' });
   const foodApp = () => Boolean(cfg && cfg.menu && cfg.menu !== 'off' && (access === 0 || (DOOR && !cfg.menuNamed) || cfg.menu === 'only'));
+  const alone = () => Boolean(cfg && cfg.menu === 'only');   // a place only for menus (Menu Lab): nothing of the studios, the app or the trainings is said
   const canBook = () => !foodApp() || access === 1;
   const appName = () => (foodApp() && cfg.menuName) || cfg.brand.name;
   let picked = load('picked', []);       // ['YYYY-MM-DD HH:MM']
@@ -1717,7 +1723,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     renderTabs();
     setTimeout(maybeOnboard, 0);
     renderNotice();
-    $('switch-wrap').classList.toggle('hidden', Boolean(SUB || cfg.locked));
+    $('switch-wrap').classList.toggle('hidden', Boolean(SUB || cfg.locked || alone()));
     renderServices();
     loadMenu();
   }
@@ -1796,6 +1802,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
      the store button for this phone and the one thing to know (the studio's code). Never inside the app, never for Burgas */
   function appCard() {
     const el = $('sf-app');
+    if (el && alone()) { el.classList.add('hidden'); return; }
     if (APP || !el || !STUDIO || STUDIO === 'xbody') return;   // XBODY Бургас: its page stays exactly as it is
     const os = appOs();
     el.innerHTML = `<img src="https://biocode.website/studio-app/landing/icon.png" alt="" width="22" height="22"><span>Приложението за телефона</span>${ic('chev')}`;
@@ -1826,9 +1833,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         ${about ? row('data-i="about"', 'user', 'За нас') : ''}
         ${(canBook() ? cfg.links || [] : []).map((l) => `<li><a href="${esc(l.url)}" data-title="${esc(l.title)}">${ic(/въпрос/i.test(l.title) ? 'help' : 'doc')}<span>${esc(l.title)}</span><span class="go">${ic('chev')}</span></a></li>`).join('')}
         ${row('data-i="terms"', 'doc', 'Правила и условия')}
-        <li><a href="https://biocode.website/studio-support.html" data-title="Помощ и контакт">${ic('help')}<span>Помощ и контакт</span><span class="go">${ic('chev')}</span></a></li>
-        <li><a href="https://biocode.website/studio-privacy.html" data-title="Поверителност">${ic('shield')}<span>Поверителност</span><span class="go">${ic('chev')}</span></a></li>
-        ${APP && !cfg.locked ? row('data-i="switch"', 'swap', 'Смени студио') : ''}
+        ${alone() ? '' : `<li><a href="https://biocode.website/studio-support.html" data-title="Помощ и контакт">${ic('help')}<span>Помощ и контакт</span><span class="go">${ic('chev')}</span></a></li>`}
+        <li><a href="https://biocode.website/${alone() ? 'menu-lab-privacy' : 'studio-privacy'}.html" data-title="Поверителност">${ic('shield')}<span>Поверителност${alone() ? ' и контакт' : ''}</span><span class="go">${ic('chev')}</span></a></li>
+        ${APP && !cfg.locked ? row('data-i="switch"', 'swap', alone() ? 'Въведете друг код' : 'Смени студио') : ''}
       </ul>
       <button class="btn sec" data-close>Затвори</button>`, (e) => {
       const k = e.target.closest('[data-i]');
@@ -3786,7 +3793,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       ${!canBook() ? `<label class="tick"><input type="checkbox" id="rp-hours" ${p.hours ? 'checked' : ''}><span>Менюто и прегледът на седмицата</span></label>` : `<label class="tick"><input type="checkbox" id="rp-hours" ${p.hours ? 'checked' : ''}><span>Преди всеки час<small class="muted" style="display:block">Вечерта преди в 19:00${h ? `, ${h} ч. преди` : ''}${cfg.activity ? ' и 10 мин. преди' : ''}</small></span></label>
       <label class="tick"><input type="checkbox" id="rp-week" ${p.weekly ? 'checked' : ''}><span>Седмицата и съвети<small class="muted" style="display:block">В неделя в 18:00 — седмицата спрямо целта; след тренировка — едно кратко напомняне</small></span></label>`}
       <div id="rp-fs"></div>` : ''}
-      <p class="small muted">Данните се пазят на устройството и в студиото ${esc(cfg.brand.name)} — само за ${canBook() ? 'часовете' : 'менюто'} Ви. Можете да ги изтриете по всяко време.</p>
+      <p class="small muted">Данните се пазят на устройството и ${canBook() ? 'в студиото' : 'при'} ${esc(cfg.brand.name)} — само за ${canBook() ? 'часовете' : 'менюто'} Ви. Можете да ги изтриете по всяко време.</p>
       <button class="btn sec" data-close>Затвори</button>
       ${me.token ? `<button class="btn quiet xdel" data-go="forget">${ic('trash')}Изтрий данните ми</button>` : ''}`, (e) => {
       if (e.target.closest('[data-back]')) { openProfile(); return; }
@@ -4101,7 +4108,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const label = { viber: 'по Viber', email: 'на имейла' };
     const viaText = (via) => (via && via.length ? via.map((v) => label[v]).join(' и ') : (cfg && cfg.viber ? 'по Viber' : 'на имейла'));
     sheet(`<h3>Вход с код</h3>
-      <p class="small muted">${o.known ? 'Този телефон вече има профил в студиото. ' : ''}Ще получите 4-цифрен код ${esc(viaText(o.via))}${cfg && cfg.viber ? ' (до 2–3 минути)' : ''}. След входа часовете, картата и кодът ви се виждат и тук.</p>
+      <p class="small muted">${o.known ? canBook() ? 'Този телефон вече има профил в студиото. ' : 'Този телефон вече има профил. ' : ''}Ще получите 4-цифрен код ${esc(viaText(o.via))}${cfg && cfg.viber ? ' (до 2–3 минути)' : ''}. След входа ${canBook() ? 'часовете, картата и кодът ви се виждат' : 'менюто Ви се вижда'} и тук.</p>
       <div id="v-by-phone" class="${byMail ? 'hidden' : ''}"><label class="f">Телефон<input id="v-phone" type="tel" value="${esc(o.phone || me.phone || '')}" placeholder="0888 123 456"></label></div>
       <div id="v-by-mail" class="${byMail ? '' : 'hidden'}"><label class="f">Имейл<input id="v-email" type="email" value="${esc(me.email || '')}" autocomplete="email"></label></div>
       ${cfg && cfg.viber && cfg.emailLogin ? '<p class="small"><button class="link" data-go="swap">С имейл вместо телефон</button></p>' : ''}
@@ -4122,7 +4129,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         unbusy(go);
         if (r.status !== 200) {
           $('v-err').textContent = r.status === 429 ? 'Изчакайте минута и опитайте пак.'
-            : r.d && r.d.error === 'no_channel' ? 'Към този профил няма имейл. Обадете се на студиото.'
+            : r.d && r.d.error === 'no_channel' ? canBook() ? 'Към този профил няма имейл. Обадете се на студиото.' : 'Към този профил няма имейл. Пишете ни.'
             : r.d && r.d.error === 'email' ? 'Имейлът не тръгна. Опитайте след малко.' : mail ? 'Проверете имейла.' : 'Проверете телефона.';
           return;
         }
@@ -4160,7 +4167,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
   function openPinLogin(o) {
     sheet(`<h3>Вход с ПИН</h3>
-      <p class="small muted">${o.known ? 'Този телефон вече има профил в студиото. ' : ''}Въведете ПИН-а, който избрахте при регистрацията. Ако сте го забравили, студиото ще го нулира и ще изберете нов.</p>
+      <p class="small muted">${o.known ? canBook() ? 'Този телефон вече има профил в студиото. ' : 'Този телефон вече има профил. ' : ''}Въведете ПИН-а, който избрахте при регистрацията. Ако сте го забравили, студиото ще го нулира и ще изберете нов.</p>
       <label class="f">Телефон<input id="v-phone" type="tel" value="${esc(o.phone || me.phone || '')}" placeholder="0888 123 456"></label>
       <label class="f">ПИН<input id="v-pin" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
       <p class="err" id="v-err">${o.bad ? 'Грешен ПИН.' : ''}</p><button class="btn" data-go="pin">Влез</button><button class="btn sec" data-close>Затвори</button>

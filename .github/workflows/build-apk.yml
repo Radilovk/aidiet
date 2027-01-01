@@ -26,6 +26,8 @@ on:
       - '!studio.html'
       - '!studio-privacy.html'
       - '!xb-studio.html'
+      - '!menu-lab.html'
+      - '!menu-lab-privacy.html'
       - '!studio-app/**'
       - '!studio-platform/**'
       - '**.json'
