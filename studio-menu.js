@@ -565,7 +565,7 @@
     if (pg === 'me') return meHtml();
     if (!signed()) return head1(title()) + empty(0, '<button class="btn" data-mn="sign">Вход или регистрация</button>');
     if (!st) return head1(title()) + empty(0, '<p class="muted">Зареждане…</p>');
-    if (!st.a) return head1(title()) + empty(0, '<button class="btn" data-mn="ask">Попълнете въпросника</button>');
+    if (!st.a) return head1(title()) + empty(0, `<button class="btn" data-mn="ask">${seems() ? 'Допълнете няколко отговора' : 'Попълнете въпросника'}</button>`);
     if (st.stop.length) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя от лекар.</div></div>${st.a.labs ? labsLine() : ''}${again}`;
     if (pg === 'look') return lookHtml();
     if (pg === 'tips') return tipsHtml();
@@ -665,14 +665,42 @@
 
   /* ── the questionnaire: five short steps, kept on the phone until it is sent ── */
   let q = null, step = 0, tried = false, agree = false;
-  const STEPS = ['За Вас', 'Цел и движение', 'Хранене', 'Храни, които избягвате', 'Сън и вода', 'Навици', 'Здраве'];
+  const FULL = ['about', 'goal', 'eat', 'avoid', 'sleep', 'hab', 'health'], SHORT = ['known', 'food', 'sleep', 'hab', 'health'];
+  const HEAD = { about: 'За Вас', goal: 'Цел и движение', eat: 'Хранене', avoid: 'Храни, които избягвате', known: 'Вече знаем за Вас', food: 'Хранене', sleep: 'Сън и вода', hab: 'Навици', health: 'Здраве' };
+  let steps = FULL, src = {}, shut = {};   // src: where a known answer comes from; shut: the known ones, shown as a row until the client wants to change them
+  /* what the studio already has is not asked again: the profile (here or in the studio's XEMS), the scale, the hours that were held */
+  async function knownOf() {
+    const X = window.Xems, wait = (p) => Promise.race([Promise.resolve(p).catch(() => null), new Promise((ok) => setTimeout(() => ok(null), 4000))]);
+    const [p0, w] = await Promise.all([X && X.known ? wait(X.known()) : null, signed() ? wait(A.api('POST', 'menu/known', who())) : null]);
+    const p = p0 || (X && X.profile ? X.profile() : null) || {}, sc = w && w.status === 200 && w.d.w ? w.d : null, from = {};
+    const gs = p.goals && p.goals.length ? p.goals : [p.goal], goal = gs.includes('fat') || gs.includes('belly') ? 'loss' : gs.includes('muscle') ? 'muscle' : '';
+    const D28 = Date.now() - 28 * 864e5, held = new Set(A.mine().filter((h) => h.status === 'done' && A.zonedMs(h.time.slice(0, 10), h.time.slice(11), A.tz()) > D28).map((h) => h.time.slice(0, 10))).size / 4;
+    const by = held >= 4.5 ? '5' : held >= 2.5 ? '3' : held >= 0.5 ? '1' : '', said = { mid: '1', high: '3' }[p.fit] || '', sport = by > said ? by : said;
+    if (by && sport === by) from.sport = 'По часовете Ви в студиото';
+    if (sc) from.w = `От кантара, ${date(sc.t)}`;
+    const a = { sex: p.sex || '', by: p.by || '', h: p.h || '', w: (sc && sc.w) || p.w || '', goal, sport, move: (p.cond || []).includes('desk') ? 'low' : '', diet: p.diet || '', intol: p.intol || [],
+      cond: [...(p.fcond || []), ...(p.contra || []), ...(p.cond || [])].filter((c, i, l) => COND.some((x) => x[0] === c) && l.indexOf(c) === i) };
+    if (a.goal && !applies(a.goal, a)) a.goal = '';
+    return { a, from };
+  }
+  const given = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== '' && v != null && !(Array.isArray(v) && !v.length)));
+  const seems = () => { const p = window.Xems && window.Xems.profile ? window.Xems.profile() : null; return Boolean(p && p.sex && p.by && p.h); };   // a profile that only needs a few more answers
+  let opening = false;
   async function openAsk() {
-    if (st && Date.now() - st.got > 60e3) await refresh(false, 60e3);   // the trainers as they are now
-    const coach = (st && st.trainer) || '';
-    const p = window.Xems && window.Xems.profile ? window.Xems.profile() : null;   // what the client has already said in „Моите цели“
-    const was = p ? { sex: p.sex || '', by: p.by || '', h: p.h || '', w: p.w || '', diet: p.diet || '', intol: p.intol || [], cond: [...(p.fcond || []).filter((c) => COND.some((x) => x[0] === c))] } : {};
-    q = { intol: [], cond: [], ...was, ...((st && st.a) || {}), coach, ...load('draft', {}) };
-    if (!((st && st.trainers) || []).some((t) => t.id === q.coach)) q.coach = '';
+    if (opening) return;
+    opening = true;
+    const b = document.querySelector('#menu-home [data-mn=ask].btn'), t = b && b.innerHTML;
+    if (b) A.busy(b, 'Зареждане…');
+    let k = { a: {}, from: {} };
+    try { if (st && Date.now() - st.got > 60e3) await refresh(false, 60e3); k = await knownOf(); } catch (_) { /* the questions are asked */ }   // the trainers as they are now, too
+    opening = false;
+    if (b && b.isConnected) { A.unbusy(b); b.innerHTML = t; }
+    const coach = (st && st.trainer) || '', had = (st && st.a) || null;
+    q = { intol: [], cond: [], ...k.a, ...(had || {}), coach, ...given(load('draft', {})) };
+    if (!((st && st.trainers) || []).some((x) => x.id === q.coach)) q.coach = '';
+    steps = !had && !aboutMiss() ? SHORT : FULL;
+    src = Object.fromEntries(Object.entries(k.from).filter(([x]) => q[x] === k.a[x]));
+    shut = steps === SHORT ? { about: true, w: true, goal: Boolean(q.goal), move: Boolean(q.move), sport: Boolean(q.sport), diet: Boolean(q.diet) } : {};
     step = 0; tried = false; agree = false; drawAsk();
   }
   const chips = (k, list, many) => `<div class="xchips">${list.filter((o) => applies(o[0], q)).map(([v, t]) => `<button type="button" class="xchip" data-k="${k}" data-v="${v}"${many ? ' data-m="1"' : ''} aria-pressed="${many ? (q[k] || []).includes(v) : String(q[k] ?? '') === v}">${k === 'intol' ? Art.art(INTOL_ART[v]) : k === 'want' ? Art.art(WANT_ART[v]) : ''}${t}</button>`).join('')}</div>`;
@@ -686,46 +714,58 @@
   const field = (k, t, o = '') => `<label class="f">${t}<input data-f="${k}" value="${esc(typeof q[k] === 'number' ? num(q[k]) : q[k] || '')}" ${o}></label>`;
   const coached = () => Boolean(st && st.trainers && st.trainers.length);
   const T = (t) => `<p class="mn-q">${t}</p>`;
-  const askHtml = () => [
-    () => `${T('Пол')}${chips('sex', [['F', 'Жена'], ['M', 'Мъж']])}<div class="mn-3">${field('by', 'Година на раждане', 'inputmode="numeric" maxlength="4" placeholder="1985"')}${field('h', 'Ръст, см', 'inputmode="numeric" maxlength="3" placeholder="170"')}${field('w', 'Тегло, кг', 'inputmode="decimal" maxlength="5" placeholder="70"')}</div>${st && st.trainers && st.trainers.length ? `<label class="f">Треньор<select data-f="coach"><option value="">Без треньор</option>${st.trainers.map((t) => `<option value="${esc(t.id)}"${q.coach === t.id ? ' selected' : ''}>${esc(t.n + (t.p ? ' · ' + t.p : ''))}</option>`).join('')}</select></label>` : ''}`,
-    () => `${T('Цел')}${pics('goal', GOAL)}${q.goal === 'loss' ? field('tw', 'Желано тегло, кг (по желание)', 'inputmode="decimal" maxlength="5"') : ''}${T('Движение през деня')}${pics('move', MOVE)}${T('Тренировки седмично')}${chips('sport', SPORT)}`,
-    () => `${T('Закусвате ли?')}${chips('breakfast', [['true', 'Да'], ['false', 'Не']])}${T('Хранения на ден')}${chips('meals', places(q.breakfast))}${T('Режим')}${pics('diet', DIET)}`,
-    () => `${T('Непоносимост или алергия')}${chips('intol', INTOL, true)}${field('avoid', 'Други храни, които не ядете', 'maxlength="200" placeholder="напр. гъби, черен дроб"')}${field('loves', 'Любими храни (по желание)', 'maxlength="200"')}`,
-    () => `${T('Колко спите?')}${chips('sleep', SLEEP)}${T('Будите ли се през нощта?')}${chips('wake', [['true', 'Да'], ['false', 'Не']])}${T('Напрежение в ежедневието')}${chips('stress', STRESS)}${T('Колко вода пиете на ден?')}${chips('water', WATER)}`,
-    () => `<p class="muted mn-sm">Отбележете само каквото важи за Вас.</p>${T('Какво Ви се яде най-често?')}${chips('want', WANT, true)}${T('Кога Ви се яде, без да сте гладни?')}${chips('trig', TRIG, true)}${T('Кое важи за Вас?')}${chips('hab', HAB, true)}`,
-    () => `${T('Имате ли някое от тези състояния?')}${chips('cond', COND, true)}${field('meds', 'Лекарства, които приемате', 'maxlength="200" placeholder="Оставете празно, ако не приемате"')}${field('note', 'Нещо друго, което е важно да знаем (по желание)', 'maxlength="300"')}
+  const coachField = () => (st && st.trainers && st.trainers.length ? `<label class="f">Треньор<select data-f="coach"><option value="">Без треньор</option>${st.trainers.map((t) => `<option value="${esc(t.id)}"${q.coach === t.id ? ' selected' : ''}>${esc(t.n + (t.p ? ' · ' + t.p : ''))}</option>`).join('')}</select></label>` : '');
+  const Q = {
+    sex: () => `${T('Пол')}${chips('sex', [['F', 'Жена'], ['M', 'Мъж']])}`,
+    by: () => field('by', 'Година на раждане', 'inputmode="numeric" maxlength="4" placeholder="1985"'), h: () => field('h', 'Ръст, см', 'inputmode="numeric" maxlength="3" placeholder="170"'),
+    w: () => field('w', 'Тегло, кг', 'inputmode="decimal" maxlength="5" placeholder="70"'),
+    goal: () => `${T('Цел')}${pics('goal', GOAL)}`, tw: () => (q.goal === 'loss' ? field('tw', 'Желано тегло, кг (по желание)', 'inputmode="decimal" maxlength="5"') : ''),
+    move: () => `${T('Движение през деня')}${pics('move', MOVE)}`, sport: () => `${T('Тренировки седмично')}${chips('sport', SPORT)}`,
+    eat: () => `${T('Закусвате ли?')}${chips('breakfast', [['true', 'Да'], ['false', 'Не']])}${T('Хранения на ден')}${chips('meals', places(q.breakfast))}`, diet: () => `${T('Режим')}${pics('diet', DIET)}`,
+    avoid: () => `${T('Непоносимост или алергия')}${chips('intol', INTOL, true)}${field('avoid', 'Други храни, които не ядете', 'maxlength="200" placeholder="напр. гъби, черен дроб"')}${field('loves', 'Любими храни (по желание)', 'maxlength="200"')}`,
+  };
+  /* a known answer: one row, a tap opens its question in the same place */
+  const SPORT_ROW = { 0: 'Без тренировки', 1: '1–2 тренировки седмично', 3: '3–4 тренировки седмично', 5: '5 и повече тренировки седмично' };
+  const ROW = { about: ['xf-body', 'user', () => `${name([['F', 'Жена'], ['M', 'Мъж']], q.sex)}, ${new Date().getFullYear() - q.by} г., ${q.h} см`, () => 'От профила Ви'], w: ['xf-body', 'scale', () => `${num(q.w)} кг`, () => src.w || 'Тегло от профила Ви'],
+    goal: [() => LOOK.goal[q.goal], '', () => name(GOAL, q.goal), () => 'Цел'], move: [() => LOOK.move[q.move], '', () => name(MOVE, q.move), () => 'Движение през деня'], sport: ['xf-train', 'cal', () => SPORT_ROW[q.sport], () => src.sport || 'От профила Ви'], diet: ['', 'plate', () => name(DIET, q.diet), () => 'Режим на хранене'] };
+  const row = (k) => `<button type="button" class="xfood mn-line mn-kn" data-e="${k}" aria-label="Промени: ${esc(ROW[k][2]())}"><span class="xf-ic ${typeof ROW[k][0] === 'function' ? ROW[k][0]().join('">') : `${ROW[k][0]}">${ic(ROW[k][1])}`}</span><span><b>${esc(ROW[k][2]())}</b><small>${esc(ROW[k][3]())}</small></span>${ic('pen')}</button>`;
+  const askHtml = () => ({
+    about: () => `${Q.sex()}<div class="mn-3">${Q.by()}${Q.h()}${Q.w()}</div>${coachField()}`,
+    goal: () => `${Q.goal()}${Q.tw()}${Q.move()}${Q.sport()}`,
+    eat: () => Q.eat() + Q.diet(), avoid: Q.avoid,
+    known: () => { const ask = { about: () => `${Q.sex()}<div class="mn-2f">${Q.by()}${Q.h()}</div>`, w: Q.w, goal: Q.goal, move: Q.move, sport: Q.sport, diet: Q.diet }, ks = Object.keys(ask);
+      return `<div class="mn-kns">${ks.filter((k) => shut[k]).map(row).join('')}</div>${ks.filter((k) => !shut[k] && k !== 'diet').map((k) => ask[k]()).join('')}${!shut.diet && shut.diet0 ? Q.diet() : ''}${Q.tw()}${coachField()}`; },
+    food: () => `${Q.eat()}${!shut.diet && !shut.diet0 ? Q.diet() : ''}${Q.avoid()}`,
+    sleep: () => `${T('Колко спите?')}${chips('sleep', SLEEP)}${T('Будите ли се през нощта?')}${chips('wake', [['true', 'Да'], ['false', 'Не']])}${T('Напрежение в ежедневието')}${chips('stress', STRESS)}${T('Колко вода пиете на ден?')}${chips('water', WATER)}`,
+    hab: () => `<p class="muted mn-sm">Отбележете само каквото важи за Вас.</p>${T('Какво Ви се яде най-често?')}${chips('want', WANT, true)}${T('Кога Ви се яде, без да сте гладни?')}${chips('trig', TRIG, true)}${T('Кое важи за Вас?')}${chips('hab', HAB, true)}`,
+    health: () => `${T('Имате ли някое от тези състояния?')}${chips('cond', COND, true)}${field('meds', 'Лекарства, които приемате', 'maxlength="200" placeholder="Оставете празно, ако не приемате"')}${field('note', 'Нещо друго, което е важно да знаем (по желание)', 'maxlength="300"')}
       <label class="tick"><input type="checkbox" id="mn-ok" ${agree ? 'checked' : ''}><span>Съгласен съм ${esc(A.cfg().brand.name)}${coached() ? ' и треньорът ми' : ''} да ${coached() ? 'ползват' : 'ползва'} тези отговори, включително за здравето ми, за менюто.</span></label>`,
-  ][step]();
+  })[steps[step]]();
   const AGREE = () => (q.sex === 'F' ? 'Съгласна' : 'Съгласен');
   function collect() {
     document.querySelectorAll('.sheet [data-f]').forEach((i) => { q[i.dataset.f] = i.value.trim(); });
     for (const k of ['by', 'h', 'w', 'tw']) if (q[k] !== undefined) { const n = Number(String(q[k]).replace(',', '.')); q[k] = n > 0 ? n : ''; }
     const ok = $('mn-ok'); if (ok) agree = ok.checked;
     for (const k of ['intol', 'cond']) q[k] = (q[k] || []).filter((x) => applies(x, q));   // what no longer fits the person is not kept
-    if (q.goal && !applies(q.goal, q)) q.goal = '';
+    if (q.goal && !aboutMiss() && !applies(q.goal, q)) { q.goal = ''; shut.goal = false; }   // a half-typed weight takes no goal away
     if (q.breakfast === false && q.meals === '5') q.meals = '4';
     save('draft', q);
   }
-  function missing() {
-    const y = new Date().getFullYear();
-    if (step === 0) return !q.sex ? 'Изберете пол.' : !(q.by >= y - 95 && q.by <= y - 10) ? 'Проверете годината на раждане.' : y - q.by < 18 ? 'Менюто е за хора над 18 години.' : !(q.h >= 130 && q.h <= 220) ? 'Проверете ръста.' : !(q.w >= 35 && q.w <= 250) ? 'Проверете теглото.' : '';
-    if (step === 1) {
-      const lo = Math.ceil(18.5 * (q.h / 100) ** 2);
-      return !q.goal ? 'Изберете цел.' : q.goal === 'loss' && q.tw && !(q.tw >= lo && q.tw <= q.w) ? `Желаното тегло е между ${lo} и ${num(q.w)} кг.` : !q.move ? 'Изберете колко се движите през деня.' : !q.sport ? 'Изберете колко тренирате.' : '';
-    }
-    if (step === 2) return typeof q.breakfast !== 'boolean' ? 'Отбележете дали закусвате.' : !q.meals ? 'Изберете колко пъти се храните.' : !q.diet ? 'Изберете режим.' : '';
-    if (step === 4) return !q.sleep ? 'Изберете колко спите.' : typeof q.wake !== 'boolean' ? 'Отбележете дали се будите през нощта.' : !q.stress ? 'Изберете колко напрежение имате.' : !q.water ? 'Изберете колко вода пиете.' : '';
-    if (step === 6) return !agree ? 'Без съгласието менюто не може да се състави.' : '';
-    return '';
-  }
+  const aboutMiss = () => { const y = new Date().getFullYear(); return !q.sex ? 'Изберете пол.' : !(q.by >= y - 95 && q.by <= y - 10) ? 'Проверете годината на раждане.' : y - q.by < 18 ? 'Менюто е за хора над 18 години.' : !(q.h >= 130 && q.h <= 220) ? 'Проверете ръста.' : !(q.w >= 35 && q.w <= 250) ? 'Проверете теглото.' : ''; };
+  const goalMiss = () => { const lo = Math.ceil(18.5 * (q.h / 100) ** 2); return !q.goal ? 'Изберете цел.' : q.goal === 'loss' && q.tw && !(q.tw >= lo && q.tw <= q.w) ? `Желаното тегло е между ${lo} и ${num(q.w)} кг.` : !q.move ? 'Изберете колко се движите през деня.' : !q.sport ? 'Изберете колко тренирате.' : ''; };
+  const eatMiss = () => (typeof q.breakfast !== 'boolean' ? 'Отбележете дали закусвате.' : !q.meals ? 'Изберете колко пъти се храните.' : !q.diet ? 'Изберете режим.' : '');
+  const missing = () => ({ about: aboutMiss, goal: goalMiss, known: () => aboutMiss() || goalMiss(), eat: eatMiss, food: eatMiss,
+    sleep: () => (!q.sleep ? 'Изберете колко спите.' : typeof q.wake !== 'boolean' ? 'Отбележете дали се будите през нощта.' : !q.stress ? 'Изберете колко напрежение имате.' : !q.water ? 'Изберете колко вода пиете.' : ''),
+    health: () => (!agree ? 'Без съгласието менюто не може да се състави.' : '') }[steps[step]] || (() => ''))();
   function drawAsk() {
-    const last = step === STEPS.length - 1;
-    A.sheet(`<div class="mn-prog" aria-hidden="true">${STEPS.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div><h3>${STEPS[step]}</h3>${askHtml().replace('Съгласен съм', AGREE() + ' съм')}
+    const last = step === steps.length - 1;
+    A.sheet(`<div class="mn-prog" aria-hidden="true">${steps.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('')}</div><h3>${HEAD[steps[step]]}</h3>${askHtml().replace('Съгласен съм', AGREE() + ' съм')}
       <p class="err" id="mn-err">${tried ? missing() : ''}</p><div class="mn-nav">${step ? '<button class="btn sec" data-q="back">Назад</button>' : ''}<button class="btn" data-q="next">${last ? 'Изпрати' : 'Напред'}</button></div>`, askClick);
     document.querySelector('.sheet').oninput = () => { $('mn-err').textContent = ''; };   // being corrected: the message goes
   }
   async function askClick(e) {
-    const c = e.target.closest('[data-k]'), b = e.target.closest('[data-q]');
+    const c = e.target.closest('[data-k]'), b = e.target.closest('[data-q]'), kn = e.target.closest('[data-e]');
+    if (kn) { collect(); const k = kn.dataset.e; shut[k] = false; if (k === 'diet') shut.diet0 = true; collectKeep(); return; }
     if (c) {
       collect();
       const { k, v, m } = c.dataset;
@@ -737,9 +777,9 @@
     collect();
     if (b.dataset.q === 'back') { step--; tried = false; drawAsk(); return; }
     const miss = missing();
-    if (miss) { tried = true; $('mn-err').textContent = miss; return; }
+    if (miss) { tried = true; if (steps[step] === 'known') collectKeep(); else $('mn-err').textContent = miss; return; }   // another weight may open another question
     tried = false;
-    if (step < STEPS.length - 1) { step++; drawAsk(); return; }
+    if (step < steps.length - 1) { step++; drawAsk(); return; }
     A.busy(b, 'Изпращане…');
     const f = await readFeet(6 * 3600e3);
     const r = await A.api('POST', 'menu/intake', { ...who(), ...(f ? { health: f } : {}), consent: true, a: q, ...(st && st.trainers && st.trainers.length ? { trainer: q.coach || '' } : {}) }).catch(() => null);
@@ -1135,6 +1175,7 @@ body.menu-wait #cal-card { visibility: hidden; }
 .mn-h small { display: inline-block; margin-left: 10px; font-size: 14px; font-weight: 600; letter-spacing: 0; color: var(--muted); }
 .mn-tags { display: flex; flex-wrap: wrap; gap: 6px; } .mn-tags em { font-style: normal; font-size: 13px; font-weight: 600; padding: 5px 10px; border-radius: 999px; background: color-mix(in srgb, var(--food) 14%, var(--card)); } .mn-rev .mn-tags { margin-top: 8px; } .mn-rev .mn-tags em { background: var(--card); }
 .mn-big { display: grid; justify-items: center; gap: 4px; padding: 20px 12px 18px; margin: 4px 0 14px; border-radius: 22px; background: color-mix(in srgb, var(--food) 9%, var(--soft)); } .mn-big b { font-size: 46px; font-weight: 800; letter-spacing: -.03em; line-height: 1; font-variant-numeric: tabular-nums; } .mn-big b small { font-size: 18px; margin-left: 5px; color: var(--muted); letter-spacing: 0; } .mn-big em { font-style: normal; font-weight: 700; color: var(--food); } .mn-big span { display: flex; align-items: center; gap: 6px; font-size: 14px; color: var(--muted); } .mn-big .i { width: 17px; height: 17px; }
+.mn-kns { display: grid; gap: 8px; margin: 12px 0 4px; } .mn-kn { margin: 0 !important; } .mn-kn > .i { color: var(--muted); } .mn-2f { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 .mn-known { display: flex; align-items: center; gap: 10px; margin: 14px 0; padding: 12px 14px; border-radius: 18px; background: var(--soft); font-size: 15px; } .mn-known b { font-size: 21px; font-variant-numeric: tabular-nums; } .mn-prog.n3 { grid-template-columns: repeat(3, 1fr); }
 .mn-lnk { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--food); font: inherit; font-size: 15px; font-weight: 600; } .mn-lnk .i { width: 19px; height: 19px; }
 .mn-done { padding-top: 14px; } .mn-done p { margin: 0 0 14px; color: var(--muted); text-align: center; } .mn-done .mn-tags { justify-content: center; margin-bottom: 18px; } .mn-okb { margin: 0 auto 14px; display: grid; place-items: center; width: 76px; height: 76px; border-radius: 50%; color: #fff; background: linear-gradient(145deg, #2fbf71, #118a4e); box-shadow: 0 14px 30px -10px rgba(17, 138, 78, .6); } .mn-okb .i { width: 36px; height: 36px; } .mn-ctr { text-align: center; }

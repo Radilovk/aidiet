@@ -371,6 +371,10 @@ export async function clientMenu(env, studio, phone, sub, b, client = { phone },
     const r = await load(env, studio.id, phone), a = r && J(r.intake, null), menu = a && !stopsOf(a).length && r.menu_at ? J(r.menu, null) : null, ok = menu ? cleanFor(a, J(r.opts, {})) : () => false;
     return menuAi(env, studio, client, sub, b, { a, menu, clean: (m) => ok({ n: m.n + '\n' + m.d.join('\n') }) }, hook, now);
   }
+  if (sub === 'menu/known') {   // the newest weigh-in of this client, so the weight is not asked; nothing is kept
+    const last = (await scaleOf(studio, client)).filter((m) => now - m.t < 120 * 864e5).pop();
+    return reply({ ok: true, ...(last ? { w: last.w, t: last.t } : {}) });
+  }
   if (sub === 'menu/week') return clientWeek(env, studio, client, b, now);
   if (sub === 'menu/intake') {
     if (b.consent !== true) return reply({ error: 'consent' }, 403);

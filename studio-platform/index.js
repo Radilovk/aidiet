@@ -2092,7 +2092,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       case 'card-request': case 'card-guarantee': case 'card-cancel': case 'card-skip': return await handleClientCard(env, studio, path, body);
       case 'activity': case 'activity-off': return await handleActivity(env, studio, path, body, ctx);
       case 'hello': return await handleHello(env, studio, body);
-      case 'menu': case 'menu/intake': case 'menu/week': case 'menu/phone': case 'menu/ai': return await handleMenu(env, studio, path, body);
+      case 'menu': case 'menu/intake': case 'menu/week': case 'menu/phone': case 'menu/known': case 'menu/ai': return await handleMenu(env, studio, path, body);
       case 'menu/ask': case 'menu/photo': return (await limit('STUDIO_AI')) || (await handleMenu(env, studio, path, body));
       case 'pin': return await handlePinSet(env, studio, body);
       case 'profile': return await handleProfile(env, studio, body);

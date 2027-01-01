@@ -46,6 +46,7 @@ const newCtx = () => browser.newContext({ reducedMotion: 'reduce', colorScheme: 
 const hits = [];
 const serve = async (route) => {
   const u = new URL(route.request().url());
+  if (u.pathname === '/v1/profile/find') { await route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: JSON.stringify({ ok: true, profile: { sex: 'F', by: new Date().getFullYear() - 41, h: 168, w: 75, goal: 'fat', fit: 'mid', focus: ['abs'] } }) }); return; }
   if (!u.pathname.startsWith('/api/s/')) { await route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' }); return; }
   const m = route.request().method();
   hits.push(u.pathname.slice(7));
@@ -80,6 +81,26 @@ await ad.click('[data-cmenu]'); await ad.waitForSelector('[data-hours]'); assert
 // the next opening: the menu is beside the hours, and stays after a reopening
 await page.goto(PAGE + '?s=food'); await page.waitForSelector('#menu-entry:not(.hidden)'); assert.equal(await page.isVisible('#cal-card'), true); await shot('3-entry', false);
 await page.reload(); await page.click('#menu-entry'); await page.waitForSelector('#menu-home:not(.hidden)'); await page.waitForTimeout(500); await shot('3-open', false);
+// who is already a client: what the studio knows is shown, not asked — the XEMS profile, the scale's weight, the hours that were held
+const ins = db.prepare("INSERT INTO bookings (id, studio_id, start_ms, end_ms, status, phone, created_at, changed_at) VALUES (?, 'food', ?, ?, 'booked', '+359888111222', 0, 0)");
+for (let k = 1; k <= 12; k++) ins.run('h' + k, now - (k * 2 + 1) * 864e5, now - (k * 2 + 1) * 864e5 + 18e5);
+await page.reload(); await page.waitForTimeout(700); if (!(await page.isVisible('#menu-home'))) await page.click('#menu-entry');
+const side = async (w) => assert.ok(await page.evaluate(() => [...document.querySelectorAll('.sheet')].every((x) => x.scrollWidth <= x.clientWidth + 1)), 'side scroll: ' + w);
+const sheet = () => page.evaluate(() => document.querySelector('.sheet').innerText), err = () => page.textContent('#mn-err');
+await page.click('#menu-home [data-mn=ask]'); await page.waitForSelector('.mn-kn'); await shot('5-known', false); await side('known');
+const rows = await page.locator('.mn-kn').allTextContents(); assert.equal(rows.length, 4);
+assert.match(rows[0], /Жена, 41 г\., 168 см/); assert.match(rows[1], /71,3 кг.*От кантара/); assert.match(rows[2], /Отслабване/); assert.match(rows[3], /3–4 тренировки седмично.*По часовете Ви/);
+assert.equal(await page.locator('.sheet [data-f=by], .sheet [data-f=w], .sheet [data-k=sex], .sheet [data-k=sport]').count(), 0); assert.equal(await page.locator('.mn-prog i').count(), 5);
+await next(); assert.match(await err(), /движите/);   // only what is not known
+await page.click('[data-e=w]'); await page.fill('[data-f=w]', '30'); await pic('Предимно седя'); await next(); assert.match(await err(), /теглото/);
+assert.equal(await page.locator('.sheet [data-k=move][aria-pressed=true]').count(), 1); assert.equal(await page.locator('[data-e=goal]').count(), 1);   // the wrong number took nothing else away
+await page.fill('[data-f=w]', '48'); await next(); await page.waitForSelector('.sheet [data-k=goal]'); assert.equal(await page.locator('.sheet [data-k=goal][data-v=loss]').count(), 0); assert.match(await err(), /цел/);   // 48 kg at 168 cm: no weight loss
+await page.fill('[data-f=w]', '70,9'); await pic('Предимно седя'); await pic('Отслабване'); await page.fill('[data-f=tw]', '64'); await shot('5-edit', false); await side('edit'); await next();
+await chip('4'); await chip('Да'); await pic('Ям всичко'); await shot('5-food', false); await side('food'); await next();
+await chip('7–8 ч'); await chip('Не'); await chip('Средно'); await chip('1,5–2 л'); await next(); await next(); await page.check('#mn-ok'); await next(); await page.waitForSelector('text=Менюто се подготвя');
+const got = JSON.parse(db.prepare('SELECT intake FROM menus').get().intake); assert.deepEqual([got.sex, got.h, got.w, got.goal, got.tw, got.sport, got.move, got.diet], ['F', 168, 70.9, 'loss', 64, '3', 'low', 'omni']);
+// the second time: the full list with the answers, as before
+await page.click('#menu-home [data-mn=ask]'); await page.waitForSelector('.sheet [data-f=by]'); assert.equal(await page.locator('.mn-prog i').count(), 7); await page.click('.sheet .x, .sheet [data-close]');
 // only the menu for them, and back
 await ad.click('[data-hours]'); await ad.waitForFunction(() => /Отключи часовете/.test(document.querySelector('[data-hours]').textContent)); await page.reload(); await page.waitForSelector('#tbar [data-tab=tips]'); assert.equal(await page.isVisible('#cal-card'), false);
 // stopped while the menu is open: back to the studio, without a reload

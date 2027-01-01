@@ -7437,7 +7437,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /* "Изтрий данните ми" also forgets this module's data on the phone */
   function forget() { ['card', 'seen', 'profile', 'sent', 'food', 'hist', 'pnudge', 'prefillAt', 'prefilled', 'prefilledFrom', 'guest', 'scale0', 'nutri'].forEach((n) => { try { localStorage.removeItem(key(n)); } catch (_) {} }); card = null; }
 
-  window.Xems = { on, profile: () => prof(), menuItems, dataItem, open, openAnalysis, badges, forget, facts: () => (on() ? facts() : null), notes, profileNote, warm, refresh: () => (on() ? lookup(false) : Promise.resolve()) };
+  window.Xems = { on, profile: () => prof(), known: async () => { await prefill(true); return prof(); }, menuItems, dataItem, open, openAnalysis, badges, forget, facts: () => (on() ? facts() : null), notes, profileNote, warm, refresh: () => (on() ? lookup(false) : Promise.resolve()) };
 })();
 </script>
 

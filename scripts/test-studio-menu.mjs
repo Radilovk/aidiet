@@ -406,6 +406,8 @@ await t('само меню: без часове, докато админът н�
   const conf = (menu) => api('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Храна' }, menu } }, A);
   await conf('only'); const w = await sign('+359888100004', 'Клиент', false); assert.equal((await mine(w)).access, 0); assert.equal((await api('POST', 'book', { studio: 'food', phone: '+359888100009', name: 'Чужд', terms: true, times: ['2030-01-07 10:00'] })).d.error, 'food_only');
   await conf('off'); assert.equal('access' in (await mine(w)), false); assert.notEqual((await api('POST', 'book', { ...w, name: 'Клиент', times: ['2030-01-07 10:00'] })).d.error, 'food_only'); await conf('on');
+  // what the studio has is not asked: the newest weigh-in, only for the own device, nothing kept
+  { const n0 = db.prepare('SELECT COUNT(*) n FROM menus').get().n; const k = await api('POST', 'menu/known', g); assert.equal(k.status, 200); assert.ok(k.d.w === undefined || k.d.w > 35); assert.equal(db.prepare('SELECT COUNT(*) n FROM menus').get().n, n0); assert.equal((await api('POST', 'menu/known', { ...g, token: 'x' })).status, 401); }
   // „само за избрани“: off for everybody, on for the one the admin chose; the page is told so, the address of the menu gives nothing
   await conf('named'); const cf = (await api('GET', 'config?studio=food')).d; assert.equal(cf.menu, 'off'); assert.equal(cf.menuNamed, true);
   const pick = (ph, on, H = A) => api('POST', 'admin/client-menu', { studio: 'food', phone: ph, on }, H), list = async () => (await api('GET', 'admin/menus?studio=food', null, A)).d.menus.map((m) => m.phone);
