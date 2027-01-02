@@ -13,6 +13,7 @@ import { TRAINER_MARK, TRAINER_ALLOWED, adminTrainers, trainerLogin, trainerOf, 
 import { publicCard, editPage, apply, applicants, decide, tellSpecialist, specialistPage, pageRow, SHOTS } from './specialist.js';
 import { forgetPhone } from './menu-phone.js';
 import { clientMenu, adminMenu, menuAtOf, forgetMenu } from './menu.js';
+import { readMeasure, readBase, saveBase, saveMeasure } from './menu-body.js';
 import { hoursMode, hoursOpen, openFor, throughFood, adminHours, setHours, foodPhones, forClient, setNamed, namedPhones } from './menu-access.js';
 import { normalizeSettings, publicSettings } from './settings.js';
 import { AI_FIELDS, aiTextPrompt, cleanAiText, aiPagePrompt, cleanAiPage } from './ai-text.js';
@@ -1379,7 +1380,7 @@ async function handleHello(env, studio, b) {
       if (await pinLocked(env, who.phone)) return err('locked', 429);
       const v = await pinCheck(env, studio.id, client, pin);
       if (v === 'set') await setPin(env, studio.id, who.phone, pin);
-      if (v !== 'bad') return pinSignedIn(env, studio, client, v === 'set');
+      if (v !== 'bad') { await keepTerms(env, studio, who, b); return pinSignedIn(env, studio, client, v === 'set'); }   // made by the studio: the terms are agreed to now
       await pinFailed(env, who.phone);
     }
     return json({ known: true, via: ['pin'], bad: PIN_RE.test(pin) || undefined });
@@ -1391,13 +1392,16 @@ async function handleHello(env, studio, b) {
   if (!client && pinOn) await setPin(env, studio.id, who.phone, String(b.pin));
   if (!client && b.food === true && !['off', 'named'].includes(studio.settings.menu)) await setHours(env, studio.id, who.phone, false);   // came for the menu: no hours until the admin opens them
   if (!client && b.t) await joinTrainer(env, studio, who.phone, b.t);   // signed up from a specialist's link
+  await keepTerms(env, studio, who, b);
+  return json({ ok: true, token: await issueToken(env, studio.id, who.phone) });
+}
+async function keepTerms(env, studio, who, b) {
   if (b.terms && typeof b.termsText === 'string' && b.termsText.length > 20 && env.page_content) {
     const text = b.termsText.slice(0, 12000);
     const hash = String(await sha256(text)).slice(0, 16);
     await env.page_content.put(`studio:terms:${studio.id}:${hash}`, text);
     await env.page_content.put(`studio:consent:${studio.id}:${who.phone}`, JSON.stringify({ at: Date.now(), hash, name: who.name, ver: String(b.termsVer || '').slice(0, 20) }));
   }
-  return json({ ok: true, token: await issueToken(env, studio.id, who.phone) });
 }
 
 /** POST /api/s/menu { v }, menu/intake { a, consent }, menu/week { look | a, swaps } — „Моето меню“ (menu.js), the client's own device only */
@@ -1414,8 +1418,28 @@ async function handleMenu(env, studio, path, b, ctx) {
   }
   return json(r.data, r.status);
 }
+/** POST admin/menu-client { name, phone, base, x, ok } — „Нов клиент“: the person is in the studio, measured first; the rest is answered later from the phone.
+ *  The first PIN is made here and shown once: nobody else with the phone number can open the measurements. */
+async function newClient(env, studio, b, trainer) {
+  const sid = studio.id, phone = normPhone(b.phone), name = String(b.name || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60), { m, bad } = readMeasure(b.x || {});
+  if (trainer && studio.settings.menu === 'named') return err('staff', 403);   // there the owner chooses who has the menu
+  if (name.length < 2 || !phone) return err(name.length < 2 ? 'name' : 'phone');
+  if (bad) return json({ error: 'measure', bad }, 400);
+  if (b.ok !== true) return err('consent', 403);
+  if (await getClient(env, sid, phone)) return err('known', 409);
+  await upsertClient(env, sid, phone, { name });
+  let pin = '';
+  if (studio.settings.pinLogin) { pin = String(crypto.getRandomValues(new Uint32Array(1))[0] % 10000).padStart(4, '0'); await setPin(env, sid, phone, pin); }
+  if (studio.settings.menu === 'named') await setNamed(env, sid, phone, true);
+  if (trainer) await joinTrainer(env, studio, phone, trainer.id);
+  const who = trainer ? trainer.name : '', now = Date.now();
+  await saveBase(env, sid, phone, { ...readBase(b.base || {}, now), ok: 1 }, who, now);
+  if (m) await saveMeasure(env, studio, phone, m, who, now);
+  return json({ ok: true, phone, name, pin });
+}
 async function handleAdminMenu(env, studio, request, sub, b, url, trainer) {   // the owner, or a trainer with the own group; the staff code never gets here
   if (studio.settings.menu === 'off') return err('not_found', 404);
+  if (sub === 'menu-client' && request.method === 'POST') return newClient(env, studio, b, trainer);
   const phone = normPhone(request.method === 'GET' ? url.searchParams.get('phone') : b.phone);
   const client = phone ? await getClient(env, studio.id, phone) : null;
   if (phone && (!client || (await forClient(env, studio, phone)).settings.menu === 'off')) return err('not_found', 404);

@@ -10,8 +10,9 @@ import { readCheckin, decideWeeklyAdjustment } from '../nutrition-engine/monitor
 import { learnDishPreference } from '../nutrition-engine/dish-learning.js';
 import { computeEssence, trainingPattern } from '../health-essence.js';
 import { compileProfile } from '../profile-code.js';
-import { calculateBMR, calculateActivityTDEE } from '../energy.js';
-import { menuUserData, menuKcal, kcalLimits, goalFor } from './menu.js';
+import { calculateActivityTDEE } from '../energy.js';
+import { menuUserData, menuKcal, kcalLimits, goalFor, bmrOf } from './menu.js';
+import { bodyNow } from './menu-body.js';
 
 const DAY = 864e5;
 export const WEEK_DUE = 6.5 * DAY;    // the same morning a week later is already a week
@@ -62,6 +63,7 @@ export async function trainingOf(env, studio, phone, sport, w, now, also = []) {
 export function weekBefore(r, a, o, weeks) {
   const h = [...weeks].reverse().find((x) => x.w);
   if (h) return { w: h.w, t: h.wt };
+  if (o.w0) return o.w0;   // measured in the middle of the week: the change is counted from its beginning
   const w = o.w || a.w, s = [...r.scale].reverse().find((x) => x.w === w);
   return { w, t: s ? s.t : r.intake_at };
 }
@@ -98,9 +100,11 @@ const CHANGE = [[/^По-прости/, 'По-прости ястия'], [/^По-
  * @param {{ a: any, o: any, r: any, prev: { w: number, t: number }, menu: any, n: number, x: ReturnType<typeof normalizeWeek>, weeks: any[], swaps: any, count: number, ph?: any, daily?: any, now: number }} c
  *   r.scale — the weigh-ins; menu — what the client had; n — which week it was; count — trainings in the studio in the last 7 days
  */
-export function reviewWeek({ a, o, r, prev, menu, n, x, weeks, swaps, count, ph = null, daily = {}, now }) {
+export function reviewWeek({ a, o: o0, r, prev, menu, n, x, weeks, swaps, count, ph = null, daily = {}, now }) {
+  const { fat, visc } = bodyNow(r.scale, now), o = { ...o0, ...(fat ? { fat } : {}), ...(visc ? { visc } : {}) };   // the newest measured
   const got = weighIn(r.scale, prev, now) || (!x.w && ph && ph.w && now - ph.wt < FRESH && ph.wt > prev.t ? { t: ph.wt, w: ph.w, phone: true } : null), w = got ? got.w : x.w, used = w || o.w || a.w;
-  const ans = [['weightKg', w], ['waistCm', x.waist], ['adherence', ADH[x.adh]], ['hunger', HUNGER[x.hunger]], ['energy', ENERGY[x.energy]], ['difficulty', HARD[x.hard]],
+  const waist = x.waist || (got && got.waist) || 0;   // measured in the studio: the client is not asked to do it again
+  const ans = [['weightKg', w], ['waistCm', waist], ['adherence', ADH[x.adh]], ['hunger', HUNGER[x.hunger]], ['energy', ENERGY[x.energy]], ['difficulty', HARD[x.hard]],
     ['workouts', count > 0 ? WORK[Math.min(3, Math.max(count, x.work))] : WORK[x.work]]].filter(([, v]) => v).map(([questionId, value]) => ({ questionId, value: String(value) }));
   const facts = r.scale.flatMap((m) => { const at = new Date(m.t).toISOString(); return [{ kind: 'weight', value: m.w, at }, ...(m.fat ? [{ kind: 'body_fat', value: m.fat, at }] : [])]; });
   /** @type {any} */
@@ -108,11 +112,11 @@ export function reviewWeek({ a, o, r, prev, menu, n, x, weeks, swaps, count, ph 
   if (ph && ph.tired) ans.push({ questionId: 'recoveryLow', value: 'true' });
   if (got && !got.phone && sig.weightTrendKgWeek != null) ans.push({ questionId: 'weightTrendKgWeek', value: String(sig.weightTrendKgWeek) });
   if (sig.leanLoss) ans.push({ questionId: 'leanLoss', value: 'true' });
-  const wt = got ? got.t : now, waist0 = ([...weeks].reverse().find((h) => h.waist) || {}).waist || null;
+  const wt = got ? got.t : now, waist0 = ([...weeks].reverse().find((h) => h.waist) || [...r.scale].reverse().find((m) => m.waist && m.t <= prev.t) || {}).waist || null;
   const checkin = readCheckin(ans, { status: 'active', mealDays: x.eaten.days, mealAdherence: x.eaten.pct }, { prevWeightKg: prev.w, daysSincePrev: (wt - prev.t) / DAY, prevWaistCm: waist0 });
 
   const feet = ph || (o.ph && now - o.ph.at < 30 * DAY ? o.ph : null);   // not read this week: the last averages stay
-  const d = menuUserData(a, { ...o, w: used, ph: feet }, now), p = compileProfile(d), { tdee } = calculateActivityTDEE(calculateBMR(d), d), auto = menuKcal(d), [lo] = kcalLimits(d);
+  const d = menuUserData(a, { ...o, w: used, ph: feet }, now), p = compileProfile(d), { tdee } = calculateActivityTDEE(bmrOf(d), d), auto = menuKcal(d), [lo] = kcalLimits(d);
   const dec = decideWeeklyAdjustment({ checkin, goal: p.goal, direction: p.direction, kcal: menu.kcal, tdee, floorKcal: lo, weightKg: used, baseKcal: o.base || menu.kcal,
     history: weeks.map((h) => ({ weight: h.cls, followed: h.ok, calorieAdjust: h.d })) });
   if (dec.calorieAdjust < 0 && used / (a.h / 100) ** 2 < 18.5) Object.assign(dec, { calorieAdjust: 0, kcal: menu.kcal, reasoning: 'Теглото е под нормата: калориите не се намаляват, дори да расте по-бързо.', changeSummary: dec.changeSummary.filter((s) => !/^Калории/.test(s)) });
@@ -124,13 +128,13 @@ export function reviewWeek({ a, o, r, prev, menu, n, x, weeks, swaps, count, ph 
   /* the dishes: last week's are rarer, what the client chose instead of ours comes more often */
   const prevIds = menu.days.flat().map((m) => m.i).filter(Boolean);
   const moved = Object.entries(swaps && typeof swaps === 'object' ? swaps : {}).slice(0, 40).map(([k, j]) => { const [di, i] = k.split('.').map(Number), m = (menu.days[di] || [])[i], y = m && m.alt[Number(j)]; return m && y && m.i && y.i ? { from: m.i, to: y.i } : null; }).filter(Boolean);
-  const opts = { ...o, w: used, kcal: 0, level: '', hand: false, shift: turned ? 0 : Math.round((dec.kcal + walked) / 10) * 10 - auto, base: turned ? 0 : (o.base || menu.kcal) + walked, ph: feet || undefined, mods: dec.modifications, pref: learnDishPreference(o.pref, moved), prev: prevIds,
+  const opts = { ...o, w: used, wt: got && !got.phone ? got.t : o.wt, w0: undefined, bm: undefined, nb: undefined, kcal: 0, level: '', hand: false, shift: turned ? 0 : Math.round((dec.kcal + walked) / 10) * 10 - auto, base: turned ? 0 : (o.base || menu.kcal) + walked, ph: feet || undefined, mods: dec.modifications, pref: learnDishPreference(o.pref, moved), prev: prevIds,
     exclude: line([o.exclude, x.drop].filter(Boolean).join(', '), 200), seed: (o.seed || 1) + 1, week: n + 1, looked: now };
   /** the finished record, when the menu is made: `kcal` is what it came out with */
   const record = (kcal) => {
     const diff = kcal - menu.kcal, [h, t] = words(dec, checkin, diff, turned ? goal : '', p.direction === 'lose', walked);
     const short = (ph && ph.sleep && ph.sleep < 6.5) || (!(ph && ph.sleep) && daily.sleepBad);
-    return { n, at: now, w: w || 0, wt: w ? wt : 0, scale: Boolean(got && !got.phone), ...(ph ? { ph: { steps: ph.steps, sleep: ph.sleep, rhr: ph.rhr, tired: ph.tired } } : {}), chg: checkin.weeklyChangeKg, waist: x.waist, adh: checkin.adherence, hunger: x.hunger, energy: x.energy, hard: x.hard, drop: x.drop, note: x.note, trained: count, ...(x.eaten.out >= 50 ? { out: x.eaten.out } : {}),
+    return { n, at: now, w: w || 0, wt: w ? wt : 0, scale: Boolean(got && !got.phone), ...(ph ? { ph: { steps: ph.steps, sleep: ph.sleep, rhr: ph.rhr, tired: ph.tired } } : {}), chg: checkin.weeklyChangeKg, waist, adh: checkin.adherence, hunger: x.hunger, energy: x.energy, hard: x.hard, drop: x.drop, note: x.note, trained: count, ...(x.eaten.out >= 50 ? { out: x.eaten.out } : {}),
       d: diff, kcal, cls: dec.weight, ok: dec.followed, h, t, why: (walked ? `Крачките от телефона са ~${(feet || {}).steps || 0} на ден: енергията е преизчислена с ${walked > 0 ? '+' : '−'}${Math.abs(walked)} kcal. ` : '') + dec.reasoning.replace(/претегли се/g, 'необходимо е претегляне'),
       c: [...(diff ? [`${diff > 0 ? '+' : '−'}${Math.abs(diff)} kcal на ден`] : []), ...dec.changeSummary.map((s) => (CHANGE.find(([re]) => re.test(s)) || ['', ''])[1]).filter(Boolean), ...(x.drop ? [`Без ${x.drop.toLowerCase()}`] : []), ...(short ? ['Повече сън'] : []), ...(daily.dry ? ['Повече вода'] : [])].slice(0, 5) };
   };

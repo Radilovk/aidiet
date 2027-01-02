@@ -391,3 +391,22 @@ CREATE TABLE IF NOT EXISTS menu_access (
   at INTEGER NOT NULL DEFAULT 0,
   PRIMARY KEY (studio_id, phone)
 );
+
+-- what the studio has measured itself (menu-body.js): typed by the owner or the specialist, beside the XEMS scales
+CREATE TABLE IF NOT EXISTS client_body (
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  t INTEGER NOT NULL,
+  data TEXT NOT NULL DEFAULT '',       -- JSON { w, fat, mus, visc, water, waist }
+  by_name TEXT NOT NULL DEFAULT '',    -- '' = the owner
+  PRIMARY KEY (studio_id, phone, t)
+);
+-- the client's sex, year of birth and height from „Нов клиент“: the questionnaire does not ask them again
+CREATE TABLE IF NOT EXISTS client_base (
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  data TEXT NOT NULL DEFAULT '',       -- JSON { sex, by, h }
+  by_name TEXT NOT NULL DEFAULT '',
+  at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (studio_id, phone)
+);

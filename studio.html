@@ -6808,8 +6808,9 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const p = prof();
     const stop = stopOf(p);
     if (stop) return { stop };
-    const f = load('food', null);
-    const own = f && f.id === cardId() ? f : null;
+    const f = load('food', null), mb = window.StudioMenu && window.StudioMenu.body ? window.StudioMenu.body() : null;   // a measurement typed in by the studio or the specialist
+    const card0 = f && f.id === cardId() ? f : null;
+    const own = mb && mb.fat && mb.t > (card0 ? card0.t : 0) ? Object.assign({}, card0, { t: mb.t, w: mb.w, fat: mb.fat, water: mb.water || 0, visc: mb.visc || 0 }) : card0;
     const fresh = own && own.w > 0 && Date.now() - own.t < 120 * 864e5;
     const ph = A.activityKnown ? A.activityKnown() : null;
     const phW = !fresh && ph && ph.weight > 0 && ph.weightAt && Date.now() - ph.weightAt < 30 * 864e5 ? ph.weight : 0;   // a smart scale at home (Apple Health / Health Connect)
@@ -7543,7 +7544,17 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   /* "Изтрий данните ми" also forgets this module's data on the phone */
   function forget() { ['card', 'seen', 'profile', 'sent', 'food', 'hist', 'pnudge', 'prefillAt', 'prefilled', 'prefilledFrom', 'guest', 'scale0', 'nutri'].forEach((n) => { try { localStorage.removeItem(key(n)); } catch (_) {} }); card = null; }
 
-  window.Xems = { on, profile: () => prof(), known: async () => { await prefill(true); return prof(); }, menuItems, dataItem, open, openAnalysis, badges, forget, facts: () => (on() ? facts() : null), notes, profileNote, warm, refresh: () => (on() ? lookup(false) : Promise.resolve()) };
+  /* the answers from „Моето меню“ fill what is still empty here (the same person, the same words); nothing said here is replaced */
+  function learn(a) {
+    if (!a) return;
+    const p = prof(), set = (k, v) => { if (v && !(Array.isArray(v) && !v.length) && (Array.isArray(p[k]) ? !p[k].length : !p[k])) p[k] = v; }, of = (list, l) => list.map((x) => x[0]).filter((x) => l.includes(x));
+    ['sex', 'by', 'h', 'w', 'diet'].forEach((k) => set(k, a[k]));
+    set('fit', { 0: 'low', 1: 'mid', 3: 'high', 5: 'high' }[a.sport]);
+    if (!goalsOf(p).length) set('goal', { loss: 'fat', muscle: 'muscle' }[a.goal]);
+    set('intol', of(INTOL, a.intol || [])); set('fcond', of(FCOND, a.cond || []));
+    save('profile', p);
+  }
+  window.Xems = { on, learn, profile: () => prof(), known: async () => { await prefill(true); return prof(); }, menuItems, dataItem, open, openAnalysis, badges, forget, facts: () => (on() ? facts() : null), notes, profileNote, warm, refresh: () => (on() ? lookup(false) : Promise.resolve()) };
 })();
 </script>
 

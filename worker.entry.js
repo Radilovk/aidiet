@@ -5553,6 +5553,8 @@ const ADMIN_ASSISTANT_SESSION_PREFIX = 'admin_assistant_session:';
 const DEFAULT_GEMINI_PLAN_MODEL = 'gemini-3.6-flash';
 // XB-Studio food advice: client text, read as it is — the strongest Flash (AA 12.2026: 3.8 Flash 31).
 const STUDIO_NUTRI_MODEL = 'gemini-3.8-flash';
+// „Моето меню“: the adviser writes Bulgarian (EuroEval 12.2026: 3.6 Flash 1.36, Flash-Lite 1.75 — lower is better); the plate needs the stronger eyes. Same price.
+const STUDIO_CHAT_MODEL = 'gemini-3.6-flash', STUDIO_PLATE_MODEL = 'gemini-3.8-flash';
 // Евтиният модел за кратки служебни задачи (около 3 пъти по-евтин от 3.6 Flash).
 // KV admin_ai_model_lite го сменя; „off“ връща тези задачи на основния модел.
 const DEFAULT_GEMINI_LITE_MODEL = 'gemini-3.5-flash-lite';
@@ -18830,8 +18832,10 @@ export default {
         ai: async (prompt, kind, pic) => {
           if (!(await budgetOk(env, 'free'))) throw new Error('budget');
           // „Моето меню“ (studio-platform/menu-ai.js): a question about the menu, a photo of a meal — Gemini only, with the client's consent
-          if (kind === 'chat') return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 900, true, 'low');
-          if (kind === 'plate') return callGeminiVision(env, prompt, pic.data, pic.mime, STUDIO_NUTRI_MODEL, 1200, 'low');
+          // short answers in Bulgarian → the Flash with the best Bulgarian; reading a plate → the stronger Flash. Both without thinking: the
+          // rules, the menu and the sums are ready, the model only says or names — thinking would cost more than the whole answer
+          if (kind === 'chat') return callGemini(env, prompt, STUDIO_CHAT_MODEL, 450, true, 'minimal');
+          if (kind === 'plate') return callGeminiVision(env, prompt, pic.data, pic.mime, STUDIO_PLATE_MODEL, 700, 'minimal');
           // 'text': the admin's text helper — plain Bulgarian prose, not JSON
           if (kind === 'text') return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 4000, false, 'low', 0.5);
           if (kind === 'page') return callGemini(env, prompt, STUDIO_NUTRI_MODEL, 6000, true, 'low', 0.5);   // the whole service page, JSON

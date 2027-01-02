@@ -12,6 +12,7 @@
   "listed": false,
   "pinLogin": true,
   "xems": "",
+  "scales": ["xbody", "ergoline"],
   "menu": "only",
   "menuName": "Nutriin",
   "menuWeek": "auto"

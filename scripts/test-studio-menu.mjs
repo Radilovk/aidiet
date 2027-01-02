@@ -192,9 +192,9 @@ await t('client → answers (with consent) → the specialist makes it from the 
   assert.ok(re.draftAt > re.at); assert.notEqual(re.draft.kcal, 1700); assert.equal(re.opts.exclude, 'скумрия'); assert.ok(!/скумрия/i.test(JSON.stringify(re.draft.days)));
   const re2 = (await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(phone), null, A)).d; assert.equal(re2.draftAt, re.draftAt);   // opened again: the same one
   assert.equal((await api('POST', 'menu', me)).d.menu.kcal, 1700);   // the client keeps the approved one
-  // the scale says something new after the menu was made: shown, the menu stays
+  // the scale says something new after the menu was made: made again by it, waits for the approval
   cards.ergoline.push({ t: Date.now() + 1000, w: 63.2 }); db.prepare("UPDATE menus SET draft_at = draft_at - 90000000, intake_at = intake_at - 90000000, opts = json_remove(opts, '$.looked')").run();
-  const nw = (await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(phone), null, A)).d; assert.equal(nw.scale.at(-1).w, 63.2); assert.equal(nw.opts.w, 66.4); assert.equal(nw.note, 'Повече вода.');
+  const nw = (await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(phone), null, A)).d; assert.equal(nw.scale.at(-1).w, 63.2); assert.equal(nw.opts.w, 63.2); assert.deepEqual(nw.opts.w0.w, 66.4); assert.notEqual(nw.draft.kcal, re.draft.kcal); assert.equal((await api('POST', 'menu', me)).d.menu.kcal, 1700); assert.equal(nw.note, 'Повече вода.');
   const calls = asked.length; await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(phone), null, A); assert.equal(asked.length, calls);   // not asked at each opening
   cards.ergoline.pop();
   // a new intolerance: the menu the client has is taken back at once
@@ -561,4 +561,60 @@ await t('свободно хранене, труден час, храна изв
   const l = Object.fromEntries((await api('GET', 'admin/menus?studio=need', null, H1)).d.menus.map((m) => [m.phone, m.need]));
   assert.deepEqual(l, { 1: [], 2: ['Без седмичен преглед от 12 дни'], 3: ['Не е отворено менюто'], 4: ['Теглото намалява твърде бързо', 'Трудно спазва менюто', 'Ниска енергия'], 5: [] });
 });
+await t('measured in the studio first, the questionnaire later; a new measurement → the whole menu by it', async () => {
+  const { bmrOf, menuUserData } = await import('../studio-platform/menu.js'), { readMeasure, BODY } = await import('../studio-platform/menu-body.js');
+  assert.deepEqual(readMeasure({ w: '72,4', fat: '28' }), { m: { w: 72.4, fat: 28 } }); assert.equal(readMeasure({ w: 72, fat: 99 }).bad, 'fat'); assert.equal(readMeasure({ fat: 20 }).bad, 'w'); assert.equal(readMeasure({}).m, null);
+  const src = readFileSync(new URL('../studio-menu.js', import.meta.url), 'utf8');   // the same numbers and limits on the phone
+  for (const [k, [lo, hi]] of Object.entries(BODY)) assert.match(src, new RegExp(`\\['${k}', '[^']+', ${lo}, ${hi}\\]`), k);
+  // more fat at the same weight → less energy; never more than 15% from Nutriin's own formula
+  const n = normalizeIntake(base).a, e = (fat) => bmrOf(menuUserData(n, { fat })); assert.ok(e(22) > e(40)); assert.ok(e(60) >= e(0) * 0.84); assert.ok(e(5) <= e(0) * 1.16);
+  const sid = 'body', O = async () => ({ Authorization: 'Bearer ' + (await api('POST', 'admin/login', { studio: sid, pin: '12345' })).d.token });
+  await api('POST', 'master/studio', { id: sid, name: 'Nutriin', pin: '12345' }, { 'X-Master-Key': 'm'.repeat(20) });
+  const B = await O(), set = (x) => api('POST', 'admin/settings', { studio: sid, settings: { menu: 'only', menuWeek: 'auto', pinLogin: true, ...x } }, B), adm = (sub, b = {}, H = B) => api('POST', 'admin/' + sub, { studio: sid, ...b }, H);
+  await set({});
+  const mk = (await adm('trainer', { name: 'Ива Диет', code: true })).d, T = { Authorization: 'Bearer ' + (await api('POST', 'admin/login', { studio: sid, pin: mk.code, t: mk.id })).d.token };
+  const ph = '+359888700001', N = { name: 'Нова Клиентка', phone: ph, base: { sex: 'F', by: 1985, h: 168 }, x: { w: 78, fat: 36, mus: 27, visc: 11, water: 44 }, ok: true };
+  assert.equal((await adm('menu-client', { ...N, ok: false }, T)).d.error, 'consent'); assert.equal((await adm('menu-client', { ...N, x: { w: 78, fat: 90 } }, T)).d.bad, 'fat');
+  const made = (await adm('menu-client', N, T)).d; assert.match(made.pin, /^\d{4}$/); assert.equal((await adm('menu-client', N, T)).d.error, 'known');
+  // only the PIN opens it: somebody who knows the phone gets nothing
+  const hi = (pin) => api('POST', 'hello', { studio: sid, phone: ph, name: 'Нова Клиентка', terms: true, pin }); assert.equal((await hi(made.pin === '1111' ? '2222' : '1111')).d.token, undefined);
+  const me = { studio: sid, phone: ph, token: (await hi(made.pin)).d.token }; assert.ok(me.token);
+  const k = (await api('POST', 'menu/known', me)).d; assert.deepEqual([k.sex, k.by, k.h, k.w], ['F', 1985, 168, 78]);
+  const row = async (H = T) => (await api('GET', `admin/menus?studio=${sid}`, null, H)).d; assert.equal((await row()).wait[0].phone, ph);   // the specialist's own
+  // the answers: the menu is made from the measurement, high visceral fat is its own goal
+  await api('POST', 'menu/intake', { ...me, a: { ...base, w: 75 }, consent: true });
+  const get = async (H = T) => (await api('GET', `admin/menu?studio=${sid}&phone=` + encodeURIComponent(ph), null, H)).d;
+  let c = await get(); assert.equal(c.opts.w, 78); assert.equal(c.opts.fat, 36); assert.equal(c.opts.visc, 11); assert.equal(c.scale.at(-1).mus, 27);
+  assert.ok(menuUserData(n, c.opts).goal.includes('Изчистване на коремните мазнини'));
+  // a new one before it is sent: made again when opened
+  db.prepare("UPDATE client_body SET t = t - 172800000").run(); await adm('menu-body', { phone: ph, x: { w: 77, fat: 30 } }, T); c = await get(); assert.equal(c.opts.w, 77); assert.equal(c.opts.fat, 30); assert.equal(c.opts.visc, 11);   // what was not measured again stays
+  await adm('menu-send', { phone: ph }, T); const m0 = (await api('POST', 'menu', me)).d.menu; assert.equal(m0.body.at(-1).w, 77); assert.equal(m0.body.at(0).by, undefined);
+  // a small change: the same dishes; a big one: by itself and at once, mostly the same dishes, with a word why
+  const wait = () => new Promise((r) => setTimeout(r, 4)); await wait();
+  let r = (await adm('menu-body', { phone: ph, x: { w: 76.8, fat: 30 } }, T)).d; assert.equal(r.did, 'body'); const m1 = (await api('POST', 'menu', me)).d.menu; assert.deepEqual(m1.days, m0.days); assert.equal(m1.body.at(-1).w, 76.8); await wait();
+  r = (await adm('menu-body', { phone: ph, x: { w: 70, fat: 42 } }, T)).d; assert.equal(r.did, 'sent'); assert.equal(r.opts.w0.w, 77); const m2 = (await api('POST', 'menu', me)).d.menu;
+  assert.notEqual(m2.kcal, m0.kcal); assert.match(m2.rev.h, /новото измерване/); const ids = (m) => m.days.flat().map((x) => x.n), old = new Set(ids(m0)), kept = ids(m2).filter((x) => old.has(x)).length / ids(m2).length; console.log('  same dishes', Math.round(kept * 100) + '%', m0.kcal, '→', m2.kcal); assert.ok(kept > 0.4); await wait();
+  // corrected the same day: one row, and the calories come back
+  r = (await adm('menu-body', { phone: ph, x: { w: 77, fat: 30 } }, T)).d; assert.equal(r.scale.length, 2); assert.ok(Math.abs(r.draft.kcal - m0.kcal) <= 50); await wait();
+  // changed by hand: never thrown away, the specialist is told
+  const p = await adm('menu-portion', { phone: ph, day: 0, i: 1, p: 110 }, T); assert.equal(p.status, 200); await adm('menu-send', { phone: ph }, T); await wait();
+  r = (await adm('menu-body', { phone: ph, x: { w: 70, fat: 42 } }, T)).d; assert.equal(r.did, 'ask'); assert.equal(r.draft.days[0][1].p, 110); assert.ok((await row()).menus[0].need.includes('Ново измерване'));
+  r = (await adm('menu-make', { phone: ph, scale: true }, T)).d; assert.equal(r.opts.w, 70); assert.equal(r.opts.nb, undefined);
+  await adm('menu-body', { phone: ph, del: r.scale.at(-1).t }, T); assert.equal((await get()).scale.length, 1);
+  // another specialist sees nothing; a place without „auto“ waits for the approval
+  const mk2 = (await adm('trainer', { name: 'Друг', code: true })).d, T2 = { Authorization: 'Bearer ' + (await api('POST', 'admin/login', { studio: sid, pin: mk2.code, t: mk2.id })).d.token }; assert.equal((await adm('menu-body', { phone: ph }, T2)).status, 404);
+  await adm('menu-make', { phone: ph, scale: true }, T); await adm('menu-send', { phone: ph }, T); await set({ menuWeek: '' }); await wait(); const mine = async () => (await api('POST', 'menu', me)).d.menu, was = await mine(); assert.match(was.rev.h, /измерване/);   // after the hand-made ones too
+  r = (await adm('menu-body', { phone: ph, x: { w: 64, fat: 22 } }, T)).d; assert.equal(r.did, 'draft'); assert.equal((await row()).menus[0].body, true); assert.equal((await mine()).kcal, was.kcal); await adm('menu-send', { phone: ph }, T); assert.ok((await mine()).rev.at > was.rev.at);
+  await wait(); await adm('menu-send', { phone: ph }, T); assert.equal((await mine()).rev, undefined);   // said once
+  // weighed on a studio's scale: read at the next opening, without anybody typing it
+  await set({ scales: ['ergoline'] }); cards.ergoline = [{ t: Date.now() + 5, w: 74, fat: 33, muscle: 26.1, visc: 9 }]; await wait(); await wait();
+  db.prepare("UPDATE menus SET opts = json_set(opts, '$.looked', 1) WHERE studio_id = ?").run(sid); const m3 = (await api('POST', 'menu', me)).d.menu; assert.equal(m3.body.at(-1).w, 74); assert.equal(m3.kcal === r.draft.kcal, false); assert.equal(m3.body.at(-1).mus, 26.1);
+  // somebody who signs up alone with a phone that was weighed in a studio sees nothing, until the specialist says it is the same person
+  const own = (await api('POST', 'hello', { studio: sid, phone: '+359888700002', name: 'Някой', terms: true, pin: '4321', t: mk.id })).d, me2 = { studio: sid, phone: '+359888700002', token: own.token };
+  assert.equal((await api('POST', 'menu/known', me2)).d.w, undefined); let z = (await adm('menu-body', { phone: me2.phone }, T)).d; assert.equal(z.link, true); assert.equal(z.scale.length, 0);
+  z = (await adm('menu-body', { phone: me2.phone, link: true }, T)).d; assert.equal(z.link, false); assert.equal(z.scale.at(-1).w, 74); assert.equal((await api('POST', 'menu/known', me2)).d.w, 74);
+  // „Изтрий данните ми“: nothing is left
+  await api('POST', 'forget', me); assert.equal(db.prepare('SELECT (SELECT COUNT(*) FROM client_body WHERE phone = ?1) + (SELECT COUNT(*) FROM client_base WHERE phone = ?1) AS n').get(ph).n, 0);
+});
+
 console.log(`\nМоето меню: ${n} проверки`);
