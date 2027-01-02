@@ -623,6 +623,8 @@ body.nu .top h1, body.nu .onb-card h1 { width: 150px; height: 38px; font-size: 0
 body.nu .top .logo { width: 48px; height: 48px; border-radius: 14px; } body.nu .top h1 { width: 132px; height: 32px; }
 body.nu::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 42% at 0 0, rgba(31, 168, 102, .17), transparent 72%), radial-gradient(62% 38% at 100% 12%, rgba(3, 144, 156, .14), transparent 72%), radial-gradient(80% 36% at 60% 100%, rgba(140, 203, 58, .13), transparent 74%); }
 @media (prefers-color-scheme: dark) { body.nu .top h1, body.nu .onb-card h1 { background-image: url(https://biocode.website/brand/nutriin-wordmark-dark.svg); } body.nu::before { background: radial-gradient(70% 42% at 0 0, rgba(19, 145, 95, .26), transparent 72%), radial-gradient(62% 38% at 100% 12%, rgba(3, 144, 156, .2), transparent 72%), radial-gradient(80% 36% at 60% 100%, rgba(77, 184, 72, .12), transparent 74%); } }
+.adm.solo .tabs button:not([data-tab=clients]):not([data-tab=settings]), .adm.solo .tabs .tab-h, .adm.solo [data-cpos], .adm.solo .no-solo { display: none; }
+.onb-who { display: flex; align-items: center; gap: 12px; margin: 12px 0 2px !important; padding: 11px 14px; border-radius: 16px; background: color-mix(in srgb, var(--brand) 10%, transparent); } .onb-who.hidden { display: none; } .onb-who .i { flex: none; width: 24px; height: 24px; color: var(--brand); } .onb-who small, .onb-who b { display: block; line-height: 1.3; } .onb-who small { color: var(--muted); } .onb-who b { color: var(--text); font-size: 16.5px; }
 .fd-4 { text-align: center; font-size: 26px !important; letter-spacing: .5em; text-indent: .5em; font-weight: 700; }
 .sfa-s { margin: 14px 0 10px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; } .sfa-s li { counter-increment: s; display: flex; align-items: center; gap: 12px; font-size: 15px; line-height: 1.35; }
 .sfa-s li::before { content: counter(s); flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13.5px; font-weight: 700; color: var(--brand); background: var(--soft); }
@@ -1518,6 +1520,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
 <section class="onb hidden" id="onb"><div class="onb-card">
   <div class="logo" id="onb-logo"></div>
   <h1 id="onb-h"></h1><p>Данните се попълват веднъж.</p>
+  <p class="onb-who hidden" id="onb-who"></p>
   <label class="f">Име и фамилия<input id="onb-name" autocomplete="name"></label>
   <label class="f">Имейл<input id="onb-email" type="email" autocomplete="email"></label>
   <label class="f">Телефон<input id="onb-phone" type="tel" autocomplete="tel" placeholder="0888 123 456"></label>
@@ -1556,7 +1559,16 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const CODE = (lockedTo || new URLSearchParams(location.search).get('s') || SUB || stored || '').toLowerCase();
   /* the door for people who come only for the menu: the studio's code with „-menu“ (demo-menu) — the same studio, without the
      hours, the services and the offers until its admin opens them for this client (studio-platform/menu-access.js) */
-  const DOOR = /^.+-menu$/.test(CODE), STUDIO = CODE.replace(/-menu$/, '');
+  const STUDIO = CODE.replace(/-menu$/, '');
+  /* a specialist's own link (?t=<id>): the client goes to that group by themselves (studio-platform/trainers.js); kept until the server has it */
+  const REF_KEY = `st:${STUDIO}:ref`;
+  let REF = '';
+  try {
+    const t = new URLSearchParams(location.search).get('t') || '';
+    if (/^[0-9a-f]{10}$/.test(t)) { localStorage.setItem(REF_KEY, t); history.replaceState(null, '', location.pathname + location.search.replace(/([?&])t=[^&]*&?/, '$1').replace(/[?&]$/, '') + location.hash); }
+    REF = localStorage.getItem(REF_KEY) || '';
+  } catch (_) {}
+  const DOOR = /^.+-menu$/.test(CODE) || Boolean(REF);
   if (STUDIO && !SUB) { try { localStorage.setItem(CUR_KEY, CODE); } catch (_) {} }
   const API = SUB ? '' : 'https://aidiet.radilov-k.workers.dev';
   const MAX_PICK = 8;
@@ -3154,6 +3166,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       d.workouts ? `${d.workouts.length === 1 ? '1 тренировка' : d.workouts.length + ' тренировки'} за 48 ч` : ''].filter(Boolean).join(' · ');
   }
   /* „Моето меню“, „Движение и сън“ (its own switch): the days of the last 4 weeks, read only when the client has turned it on there */
+  /* today's steps so far: for the client's own eyes, they stay on the phone */
+  async function stepsToday() {
+    const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+    const r = await healthPlugin().queryAggregated({ dataType: 'steps', startDate: t0.toISOString(), endDate: new Date().toISOString(), bucket: 'hour', aggregation: 'sum' });
+    return Math.round(((r && r.samples) || []).reduce((n, x) => n + (Number(x.value) || 0), 0));
+  }
   async function readWeeks() {
     const H = healthPlugin(), now = Date.now(), t0 = new Date(); t0.setHours(0, 0, 0, 0);
     const iso = (t) => new Date(t).toISOString(), ymd = (t) => zonedParts(t, tz()).ymd, by = {}, out = {};
@@ -3661,6 +3679,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('onb-skip').parentNode.classList.toggle('hidden', !cfg.guestBrowse);   // opened by the client: they may go back to browsing
     $('onb-h').textContent = cfg.menu === 'first' || foodApp() ? appName() : `Запази час в ${cfg.brand.name}`;
     brandLogo($('onb-logo'));
+    if (REF && !$('onb-who').textContent) api('GET', 'trainer?t=' + REF).then((r) => {   // whose link it is
+      if (r.status !== 200 || !r.d.n) return;
+      $('onb-who').innerHTML = `${ic('user')}<span><small>Вашият специалист</small><b>${esc(r.d.n)}</b></span>`; $('onb-who').classList.remove('hidden');
+    }).catch(() => {});
     $('onb-name').value = me.name || ''; $('onb-phone').value = me.phone || ''; $('onb-email').value = me.email || '';
     $('onb-terms').checked = false;
     $('onb-pin-row').classList.toggle('hidden', !cfg.pinLogin);
@@ -4139,7 +4161,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (me.token || !me.phone || !me.name || me.termsV !== termsVer()) return;
     const sendTerms = !me.termsSent;
     const r = await api('POST', 'hello', { phone: me.phone, name: me.name, email: me.email, token: me.token, pin: newPin || undefined, terms: sendTerms || undefined,
-      termsText: sendTerms ? termsText() : undefined, termsVer: sendTerms ? me.termsV : undefined, ...(DOOR ? { food: true } : {}) }).catch(() => null);
+      termsText: sendTerms ? termsText() : undefined, termsVer: sendTerms ? me.termsV : undefined, ...(DOOR ? { food: true } : {}), ...(REF ? { t: REF } : {}) }).catch(() => null);
     if (!r || r.status !== 200) return;
     if (r.d.token) {
       me.token = r.d.token;
@@ -4293,15 +4315,19 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const admMark = () => { try { (adm.staff ? sessionStorage : localStorage).setItem(AOK(), adm.tab); } catch (_) {} };
   const aapi = (method, path, body) => api(method, path, body, { Authorization: `Bearer ${adm.token}` });
 
+  /* whose door this is: ?trainer=<id>, remembered on this device */
+  const coachId = () => { const t = new URLSearchParams(location.search).get('trainer') || ''; if (/^[0-9a-f]{10}$/.test(t)) { save('coach', t); return t; } return load('coach', ''); };
   /* who: '' the studio (5 digits) | 'staff' (4) | 'trainer' — „Моето меню“, own group only (6) */
   function openAdmin(who) {
     const ss = admSess();
     if (ss) { startAdmin(ss.token, ss.role); return; }
-    const staff = who === 'staff', coach = who === 'trainer', n = staff ? 4 : coach ? 6 : 5;
-    const el = sheet(`<h3>${staff ? 'Вход за персонал' : coach ? 'Вход за треньори' : 'Вход за студиото'}</h3><p class="small muted">${staff ? '4-цифреният код на персонала.' : coach ? '6-цифреният Ви код.' : '5-цифреният код на студиото.'}</p>
+    const staff = who === 'staff', coach = who === 'trainer', whom = alone() ? 'специалисти' : 'треньори';
+    if (coach && !coachId()) { sheet(`<h3>Вход за ${whom}</h3><p>Отворете личния си адрес за вход. Ако го нямате, поискайте го от администратора.</p><button class="btn" data-close>Добре</button>`); return; }
+    const n = staff ? 4 : coach ? 6 : 5;
+    const el = sheet(`<h3>${staff ? 'Вход за персонал' : coach ? 'Вход за ' + whom : 'Вход за студиото'}</h3><p class="small muted">${staff ? '4-цифреният код на персонала.' : coach ? '6-цифреният Ви код.' : '5-цифреният код на студиото.'}</p>
       <div class="pin">${[...Array(n).keys()].map((i) => `<input inputmode="numeric" maxlength="1" data-i="${i}" aria-label="цифра ${i + 1}">`).join('')}</div>
       <p class="err" id="p-err"></p><button class="btn sec" data-close>Затвори</button>
-      <button type="button" class="btn quiet" id="p-who">${staff || coach ? 'Вход за студиото' : 'Вход за персонал'}</button>${!coach && cfg && (cfg.menuNamed || (cfg.menu && cfg.menu !== 'off')) ? '<button type="button" class="btn quiet" id="p-coach">Вход за треньори</button>' : ''}`);
+      <button type="button" class="btn quiet" id="p-who">${staff || coach ? 'Вход за студиото' : 'Вход за персонал'}</button>${!coach && coachId() ? `<button type="button" class="btn quiet" id="p-coach">Вход за ${whom}</button>` : ''}`);
     $('p-who').onclick = () => openAdmin(staff || coach ? '' : 'staff');
     if ($('p-coach')) $('p-coach').onclick = () => openAdmin('trainer');
     const boxes = [...el.querySelectorAll('.pin input')];
@@ -4310,7 +4336,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const pin = boxes.map((b) => b.value).join('');
       if (!new RegExp(`^\\d{${n}}$`).test(pin)) return;
       boxes.forEach((b) => { b.disabled = true; });
-      const r = await api('POST', 'admin/login', { pin, keep: !staff }).catch(() => ({ status: 0 }));
+      const r = await api('POST', 'admin/login', { pin, keep: !staff, ...(coach ? { t: coachId() } : {}) }).catch(() => ({ status: 0 }));
       if (r.status === 200) {
         admForget(); admStore(r.d);
         closeSheet();
@@ -4361,10 +4387,12 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       if (!b || b.dataset.tab === adm.tab) return;
       if (adm.dirty && !confirm('Има незапазени промени в настройките. Да се откажа ли от тях?')) return;
       adm.dirty = false; root.classList.remove('dirty');
-      adm.tab = b.dataset.tab; renderAdmin();
+      adm.tab = alone() && b.dataset.tab === 'clients' ? 'menus' : b.dataset.tab; renderAdmin();
       admMark();
     };
     root.classList.toggle('staff', staff);
+    root.classList.toggle('solo', alone());   // a place for menus only: no schedule, till, cards, offers, services
+    if (alone() && adm.tab !== 'settings') adm.tab = 'menus';
     const mineAdm = adm;
     const [st] = await Promise.all([aapi('GET', 'admin/state').catch(() => ({ status: 0 })), coach ? menuReady() : loadBookings().catch(() => {})]);
     if (adm !== mineAdm) return;   // closed meanwhile
@@ -4436,9 +4464,16 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('adm').querySelectorAll('.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === (adm.tab === 'codes' ? 'promos' : adm.tab === 'menus' ? 'clients' : adm.tab)));   // Кодове: inside Оферти
     $('a-body').oninput = null; $('a-body').onchange = null; adm.dirty = false; $('adm').classList.remove('dirty');   // the Save bar is the settings' own
     ({ today: admToday, pos: admPos, clients: admClients, menus: admMenus, codes: admCodes, cards: admCards, promos: admPromos, growth: admGrowth, usage: admUsage, settings: admSettings })[adm.tab]();
+    if (adm.tab === 'settings' && alone()) admSolo();
     if (adm.tab === 'settings') admIndex();
     if (adm.coach) return;
     aiWatch(); aiDeco(document); aiPage(document);
+  }
+  /* what has no meaning without hours stays out of sight (the fields are there: „Запази“ sends them as they are) */
+  function admSolo() {
+    const no = /^(Начален екран|Часове и график|Почивни дни|Услуги|Календари|Правила за записване|Покана на клиенти|Google Calendar|Stripe)/;
+    $('a-body').querySelectorAll(':scope > details.sec').forEach((d) => { if (no.test(d.querySelector('summary').textContent.trim())) d.classList.add('hidden'); });
+    $('a-body').querySelectorAll('.adm-grp, summary').forEach((x) => { const t = { 'Студио': 'Общи', 'Профил на студиото': 'Профил' }[x.textContent.trim()]; if (t) x.textContent = t; });
   }
   /* desktop: the settings' contents beside them — a click opens that section and brings it into view (hidden on a phone) */
   function admIndex() {
@@ -4450,7 +4485,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const secs = [];
     main.querySelectorAll(':scope > .adm-grp, :scope > details.sec').forEach((el) => {
       if (el.matches('.adm-grp')) { const b = document.createElement('b'); b.textContent = el.textContent; idx.appendChild(b); return; }
-      const sm = el.querySelector('summary'); if (!sm) return;
+      const sm = el.querySelector('summary'); if (!sm || el.classList.contains('hidden')) return;
       const a = document.createElement('a'); a.tabIndex = 0; a.textContent = sm.textContent.trim();
       const go = () => { main.querySelectorAll(':scope > details.sec[open]').forEach((d) => { if (d !== el) d.open = false; }); el.open = true;
         idx.querySelectorAll('a').forEach((x) => x.classList.toggle('on', x === a)); el.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
@@ -4728,7 +4763,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (!menuOn()) { if (adm.coach) { $('a-body').innerHTML = '<p class="empty">Менютата не са включени.</p>'; return; } adm.tab = 'clients'; admClients(); return; }
     $('a-body').innerHTML = '<div id="a-menus"></div>';
     if (!adm.coach) clientSeg();
-    StudioMenu.admin($('a-menus'), aapi, adm.coach);
+    StudioMenu.admin($('a-menus'), aapi, adm.coach && adm.state);
   }
   async function admClients() {   // fresh each time the tab opens: new clients come from the app, the desk, the site
     if (!adm.clients) $('a-body').innerHTML = '<p class="muted">Зареждане…</p>';
@@ -4758,7 +4793,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       const list = adm.clients.filter((c) => !q || c.name.toLowerCase().includes(q) || c.phone.includes(q.replace(/\D/g, '') || '~'));
       $('c-list').innerHTML = list.slice(0, 200).map((c) => `<div class="bk"><div class="who"><b>${esc(c.name || '—')}</b>
         ${c.missed ? `<span class="chip bad">${c.missed} неявяв.</span>` : ''}${c.food ? '<span class="chip">само меню</span>' : c.menu ? `<span class="chip">${esc(menuNm())}</span>` : ''}<br><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a>${adm.state.settings.viber ? ` · <a href="viber://chat?number=${encodeURIComponent(c.phone)}">Viber</a>` : ''}
-        <div class="small muted">${c.done === 1 ? '1 проведен' : c.done + ' проведени'} · ${c.ahead === 1 ? '1 предстоящ' : c.ahead + ' предстоящи'}${c.card_last4 ? ' · 💳 ' + esc(c.card_last4) : ''}${c.code ? ' · 🎟 ' + esc(c.code) : ''}${adm.state.settings.pinLogin ? (c.pin ? ' · ПИН ✓' : ' · без ПИН') : ''}</div>
+        <div class="small muted">${alone() ? (c.pin ? 'ПИН ✓' : 'без ПИН') : `${c.done === 1 ? '1 проведен' : c.done + ' проведени'} · ${c.ahead === 1 ? '1 предстоящ' : c.ahead + ' предстоящи'}${c.card_last4 ? ' · 💳 ' + esc(c.card_last4) : ''}${c.code ? ' · 🎟 ' + esc(c.code) : ''}${adm.state.settings.pinLogin ? (c.pin ? ' · ПИН ✓' : ' · без ПИН') : ''}`}</div>
         <div class="acts"><button class="btn mini sec" data-cpos="${esc(c.phone)}">${ic('till')}Покупки и каса</button>${'menu' in c ? `<button class="btn mini sec" data-cmenu="${esc(c.phone)}">${ic('plate')}${c.menu ? 'Спри' : 'Включи'} ${esc(menuNm())}</button>` : ''}${'food' in c ? `<button class="btn mini sec" data-hours="${esc(c.phone)}">${ic('cal')}${c.food ? 'Отключи часовете' : 'Само меню'}</button>` : ''}${adm.state.settings.pinLogin && c.pin ? `<button class="btn mini sec" data-pinreset="${esc(c.phone)}">Нулирай ПИН</button>` : ''}</div></div></div>`).join('') || '<p class="empty">Няма клиенти.</p>';
     };
     $('c-list').onclick = async (e) => {
@@ -5912,7 +5947,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="f">XEMS код (цели, план и хранене от XEMS; празно — изключено)<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
         <label class="f">Код за отчета (от XEMS — 8 знака; отваря раздел „Отчет“)<input id="t-xemskey" value="${esc(s.xemsKey || '')}" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="напр. K7P2M9XQ"></label>
       </div></details>
-      ${menuOn() ? '<details class="sec" data-own id="s-coach"><summary>Треньори</summary><div id="a-coach"></div></details>' : ''}
+      ${menuOn() ? `<details class="sec" data-own id="s-coach"><summary>${alone() ? 'Специалисти' : 'Треньори'}</summary><div id="a-coach"></div></details>` : ''}
       <h4 class="adm-grp">Връзки и сигурност</h4>
       <details class="sec"><summary>Google Calendar ${g.calendarError ? (g.calendarError === 'none' ? '' : '!') : '✓'}</summary><div>
         <ol class="small"><li>Google Calendar (компютър) → настройки на календара → <b>Споделяне с конкретни хора</b>.</li>
@@ -5930,10 +5965,10 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <details class="sec" data-own><summary>Сигурност</summary><div>
         <div class="row">${f('x-old', 'Сегашен код', '', 'password', 'inputmode=numeric maxlength=5')}${f('x-new', 'Нов код (5 цифри)', '', 'password', 'inputmode=numeric maxlength=5')}</div>
         <button class="btn sec" id="x-save">Смени кода</button>
-        <p class="sec-title" style="margin-top:18px">Код за персонал</p>
+        <div class="no-solo"><p class="sec-title" style="margin-top:18px">Код за персонал</p>
         <p class="small muted">${adm.state.staffPin ? 'Включен. ' : ''}4 цифри. С него персоналът вижда само графика — без каса, клиенти и настройки. Вход: 7 пъти върху логото → „Вход за персонал“.</p>
         <div class="row">${f('x-staff', adm.state.staffPin ? 'Нов код за персонал' : 'Код за персонал (4 цифри)', '', 'password', 'inputmode=numeric maxlength=4 autocomplete="off"')}</div>
-        <div class="row"><button class="btn sec" id="x-staff-save">Запази кода за персонал</button>${adm.state.staffPin ? '<button class="btn quiet" id="x-staff-off">Изключи</button>' : ''}</div>
+        <div class="row"><button class="btn sec" id="x-staff-save">Запази кода за персонал</button>${adm.state.staffPin ? '<button class="btn quiet" id="x-staff-off">Изключи</button>' : ''}</div></div>
       </div></details>
       <div class="savebar" id="s-bar" role="status"><span>${ic('pen')}Има промени</span><button class="btn quiet mini" id="s-undo" type="button">Откажи</button><button class="btn mini" id="s-save" type="button">Запази</button></div>`;
     const body = $('a-body');
@@ -6115,21 +6150,21 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     document.head.appendChild(sc);
   }
   /* a service's QR: the phone camera opens the service's own page, with „Запази час“ (print it by the device) */
-  function svcQr(id, name) {
-    const link = `https://biocode.website/studio.html?s=${encodeURIComponent(STUDIO)}&u=${encodeURIComponent(id)}`;
-    sheet(`<h3>${esc(name || 'Услуга')}</h3><p class="small muted" style="margin:-4px 0 10px">Сканира се с камерата на телефона и отваря страницата на услугата с бутон „Запази час“.</p>
+  function svcQr(id, name) { qrSheet(name || 'Услуга', `https://biocode.website/studio.html?s=${encodeURIComponent(STUDIO)}&u=${encodeURIComponent(id)}`, 'Сканира се с камерата на телефона и отваря страницата на услугата с бутон „Запази час“.'); }
+  function qrSheet(name, link, say, share) {
+    sheet(`<h3>${esc(name)}</h3><p class="small muted" style="margin:-4px 0 10px">${say}</p>
       <div class="svc-qr" id="svq"></div>
       <div class="copy"><span style="flex:1">${esc(link)}</span><button class="btn mini sec" data-go="svq-copy">Копирай</button></div>
-      <button class="btn" data-go="svq-png">Изтегли за печат</button>
+      ${share && navigator.share ? '<button class="btn" data-go="svq-share">Изпрати на клиент</button>' : ''}<button class="btn${share && navigator.share ? ' sec' : ''}" data-go="svq-png">Изтегли за печат</button>
       <a class="btn sec" href="${esc(link)}" target="_blank" rel="noopener">Виж страницата</a>`, (e) => {
       const g = e.target.closest('[data-go]'); if (!g) return;
-      if (g.dataset.go === 'svq-copy') copyText(link);
+      if (g.dataset.go === 'svq-copy') { try { navigator.clipboard.writeText(link); toast('Копирано'); } catch (_) { toast('Копирайте адреса ръчно.'); } } else if (g.dataset.go === 'svq-share') navigator.share({ text: share, url: link }).catch(() => {});
       else if (g.dataset.go === 'svq-png') {
         const c = document.querySelector('#svq canvas'); if (!c) return;
         const pad = 48, out = document.createElement('canvas'); out.width = c.width + pad * 2; out.height = c.height + pad * 2 + 70;
         const x = out.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, out.width, out.height); x.drawImage(c, pad, pad);
-        x.fillStyle = '#111'; x.font = '600 30px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(String(name || '').slice(0, 40), out.width / 2, c.height + pad + 48);
-        const a = document.createElement('a'); a.href = out.toDataURL('image/png'); a.download = `QR-${(name || id).replace(/[^\w\u0400-\u04FF-]+/g, '-')}.png`; a.click();
+        x.fillStyle = '#111'; x.font = '600 30px system-ui, sans-serif'; x.textAlign = 'center'; x.fillText(String(name).slice(0, 40), out.width / 2, c.height + pad + 48);
+        const a = document.createElement('a'); a.href = out.toDataURL('image/png'); a.download = `QR-${name.replace(/[^\w\u0400-\u04FF-]+/g, '-')}.png`; a.click();
       }
     });
     withQr(() => { const el = $('svq'); if (el) { el.innerHTML = ''; new window.QRCode(el, { text: link, width: 512, height: 512, correctLevel: window.QRCode.CorrectLevel.M }); } });
@@ -6581,7 +6616,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   window.StudioApp = {
     menuAt: () => menuAt, haptic, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     signIn: () => { if (me.name && me.phone && me.termsV === termsVer() && !me.token) hello(true); else maybeOnboard(true); },
-    health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, name: healthName }, food: foodApp, nutriin: () => /^nutriin$/i.test((cfg && cfg.menuName) || ''), canBook, tabs: () => renderTabs(), info: () => openInfo(), getApp: () => (!APP && alone() ? openApp : null),
+    health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, today: stepsToday, name: healthName }, ref: () => REF, refDone: () => { REF = ''; try { localStorage.removeItem(REF_KEY); } catch (_) {} }, qr: qrSheet, food: foodApp, nutriin: () => /^nutriin$/i.test((cfg && cfg.menuName) || ''), canBook, tabs: () => renderTabs(), info: () => openInfo(), getApp: () => (!APP && alone() ? openApp : null),
     notify: askNotify, phone: () => Boolean(nativeLN()),
     openProfile, openMe, showTerms, activityForFood, activityKnown, healthName, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {

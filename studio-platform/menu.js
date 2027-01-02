@@ -18,7 +18,7 @@ import { interactionsFor } from '../drug-interactions.js';
 import { XEMS_API, xemsKeys } from './activity.js';
 import { lifeOf, lifeKey } from './menu-life.js';
 import { readHabits, habitsTo, condsOf, labStops, supsOf } from './menu-habits.js';
-import { trainerNames, trainerOf } from './trainers.js';
+import { trainerOf, trainerNames, trainerFor, inGroup } from './trainers.js';
 
 const PICK = {
   goal: ['loss', 'keep', 'muscle', 'health'],
@@ -380,7 +380,8 @@ export async function clientMenu(env, studio, phone, sub, b, client = { phone },
     if (b.consent !== true) return reply({ error: 'consent' }, 403);
     const { a, error } = normalizeIntake(b.a, now);
     if (error) return reply({ error }, 400);
-    if (b.trainer) { const t = await trainerOf(env, studio.id, String(b.trainer)); if (!t || !t.active) return reply({ error: 'trainer' }, 400); }
+    const own = await trainerFor(env, studio.id, phone);   // who has one stays there: another one is the owner's decision
+    if (!own && b.trainer) { const t = await trainerOf(env, studio.id, String(b.trainer)); if (!t || !t.active) return reply({ error: 'trainer' }, 400); }
     /* something new that is not eaten, or a reason to see a doctor: the menu the client has is no longer theirs */
     const old = await load(env, studio.id, phone), was = old ? J(old.intake, null) : null, ph = readPhone(b.health, now);
     if (ph) a.ph = ph;
@@ -390,10 +391,11 @@ export async function clientMenu(env, studio, phone, sub, b, client = { phone },
       ON CONFLICT (studio_id, phone) DO UPDATE SET intake = excluded.intake, intake_at = excluded.intake_at, consent_at = excluded.consent_at`)
       .bind(studio.id, phone, JSON.stringify(a), now, now),
     ...(off ? [env.STUDIO_DB.prepare("UPDATE menus SET menu = '', menu_at = 0, seen_at = 0 WHERE studio_id = ? AND phone = ?").bind(studio.id, phone)] : []),
-    ...('trainer' in b ? [setGroup(env, studio.id, phone, { trainer: String(b.trainer || '') })] : [])]);
-    return reply({ ok: true, a, at: now, stop: stopsOf(a), trainer: 'trainer' in b ? String(b.trainer || '') : (old && old.trainer) || '', menuAt: off || !old ? 0 : old.menu_at || 0 });
+    ...(!own && 'trainer' in b ? [setGroup(env, studio.id, phone, { trainer: String(b.trainer || '') })] : [])]);
+    return reply({ ok: true, a, at: now, stop: stopsOf(a), trainer: own ? own.id : String(b.trainer || ''), menuAt: off || !old ? 0 : old.menu_at || 0 });
   }
-  const names = await trainerNames(env, studio.id), list = names.length ? { trainers: names } : {};
+  /* the client knows only the own one; the names of all are for a studio where the client chooses (never in a place for menus only) */
+  const own = await trainerFor(env, studio.id, phone), names = own ? [own] : studio.settings.menu === 'only' ? [] : await trainerNames(env, studio.id), list = { ...(names.length ? { trainers: names } : {}), ...(own ? { trainer: own.id } : {}) };
   const r = await load(env, studio.id, phone);
   if (!r) return reply({ at: 0, ...list });
   const a = J(r.intake, null);
@@ -406,7 +408,7 @@ export async function clientMenu(env, studio, phone, sub, b, client = { phone },
     const opts = J(r.opts, {}), d = menuUserData(a, { ...opts, ...(a.ph ? { ph: a.ph } : {}) }, now), menu = r.menu_at ? J(r.menu, null) : null;
     try { life = { life: { v: lifeKey(r), ...lifeOf(a, d, { kcal: (menu && menu.kcal) || menuKcal(d), opts, hasMenu: Boolean(menu), weeks: menu ? await weeksOf(env, studio.id, phone) : [], scale: menu ? menu.body || [] : [], now }) } }; } catch (e) { console.error('[studio] menu life:', e.message); life = { life: { v: lifeKey(r) } }; }
   }
-  return reply({ at: r.intake_at, a, stop: a ? stopsOf(a) : [], ...list, ...ai, ...life, ...(r.trainer ? { trainer: r.trainer } : {}), menuAt: r.menu_at || 0, ...(r.menu_at && (J(r.opts, {}).week || 1) > weekIn(J(r.menu, null), r.menu_at).n ? { next: true } : {}), ...(r.menu_at ? (same ? { same: true } : { menu: J(r.menu, null) }) : {}) });
+  return reply({ at: r.intake_at, a, stop: a ? stopsOf(a) : [], ...list, ...ai, ...life, menuAt: r.menu_at || 0, ...(r.menu_at && (J(r.opts, {}).week || 1) > weekIn(J(r.menu, null), r.menu_at).n ? { next: true } : {}), ...(r.menu_at ? (same ? { same: true } : { menu: J(r.menu, null) }) : {}) });
 }
 
 /* who the specialist should talk to, and why: from the last review and the days without one */
@@ -436,7 +438,7 @@ const detail = (r, c) => {
 };
 
 /** the owner and the trainers (`trainer` { id, name }: only the own group): menus (the list), menu (one), menu-make, menu-swap,
- *  menu-dishes, menu-pick, menu-portion, menu-send; menu-trainer — only the owner. `v`: the draft the person is looking at. */
+ *  menu-dishes, menu-pick, menu-portion, menu-send, menu-release (no more in the group); menu-trainer — only the owner. `v`: the draft the person is looking at. */
 export async function adminMenu(env, studio, sub, method, b, phone, { client, push, trainer = null }) {
   const db = env.STUDIO_DB, sid = studio.id, now = Date.now();
   if (sub === 'menus' && method === 'GET') {   // without the big columns
@@ -445,23 +447,29 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
       LEFT JOIN menu_group g ON g.studio_id = m.studio_id AND g.phone = m.phone
       LEFT JOIN clients c ON c.studio_id = m.studio_id AND c.phone = m.phone WHERE m.studio_id = ?${trainer ? ' AND g.trainer = ?' : ''}${studio.settings.menu === 'named' ? ' AND EXISTS (SELECT 1 FROM menu_named x WHERE x.studio_id = m.studio_id AND x.phone = m.phone)' : ''} ORDER BY m.intake_at DESC LIMIT 500`)
       .bind(...[sid, ...(trainer ? [trainer.id] : [])]).all()).results || [];
-    const names = trainer ? [] : (await db.prepare('SELECT id, name, place FROM trainers WHERE studio_id = ? ORDER BY place, name').bind(sid).all()).results || [];
+    /* registered, no answers yet: the own ones of the trainer; the owner sees everybody's (in a place for menus only — all such clients) */
+    const wait = (await db.prepare(`SELECT c.phone, c.name, g.trainer FROM clients c LEFT JOIN menu_group g ON g.studio_id = c.studio_id AND g.phone = c.phone
+      WHERE c.studio_id = ? AND NOT EXISTS (SELECT 1 FROM menus m WHERE m.studio_id = c.studio_id AND m.phone = c.phone) AND ${trainer ? 'g.trainer = ?' : studio.settings.menu === 'only' ? '1' : "g.trainer != ''"}${studio.settings.menu === 'named' ? ' AND EXISTS (SELECT 1 FROM menu_named x WHERE x.studio_id = c.studio_id AND x.phone = c.phone)' : ''} ORDER BY c.name LIMIT 300`)
+      .bind(...[sid, ...(trainer ? [trainer.id] : [])]).all()).results || [];
+    const names = trainer ? [] : (await db.prepare('SELECT id, name, place, active FROM trainers WHERE studio_id = ? ORDER BY place, name').bind(sid).all()).results || [];
     return reply({ menus: rows.map((r) => { const a = J(r.intake, null), stop = a ? stopsOf(a) : []; return { phone: r.phone, name: r.name || '', at: r.intake_at, draftAt: r.draft_at || 0, menuAt: r.menu_at || 0,
-      seenAt: r.seen_at || 0, goal: a ? a.goal : '', stop, cond: Boolean(a && (a.cond.length || a.meds)), weekAt: r.week_at || 0, trainer: r.trainer || '', need: stop.length ? [] : needOf(a, r, J(r.week, null), now) }; }), trainers: names });
+      seenAt: r.seen_at || 0, goal: a ? a.goal : '', stop, cond: Boolean(a && (a.cond.length || a.meds)), weekAt: r.week_at || 0, trainer: r.trainer || '', need: stop.length ? [] : needOf(a, r, J(r.week, null), now) }; }), wait: wait.map((x) => ({ phone: x.phone, name: x.name || '', trainer: x.trainer || '' })), trainers: names });
   }
   if (!phone) return reply({ error: 'phone' }, 400);
+  if (sub === 'menu-trainer' && method === 'POST' && trainer) return reply({ error: 'staff' }, 403);
   const r = await load(env, sid, phone);
+  if (['menu-trainer', 'menu-release'].includes(sub) && method === 'POST') {   // another group (the owner), or none: the trainer stops working with the own client, who goes back to the owner
+    const to = sub === 'menu-release' ? '' : String(b.trainer || ''), own = trainer ? await inGroup(env, sid, phone, trainer.id) : true;
+    if (!own) return reply({ error: 'not_found' }, 404);
+    if (to && !(await trainerOf(env, sid, to))) return reply({ error: 'trainer' }, 400);
+    await setGroup(env, sid, phone, { trainer: to }).run();
+    return reply(trainer || !r ? { ok: true } : detail({ ...r, trainer: to, weeks: await weeksOf(env, sid, phone) }, client));
+  }
   if (!r || (trainer && r.trainer !== trainer.id)) return reply({ error: 'not_found' }, 404);   // another group: as if there is no such client
   r.weeks = await weeksOf(env, sid, phone);
   r.bad = (await aiOf(env, sid, phone)).bad;
   const open = sub === 'menu' && method === 'GET';
   if (!open && method !== 'POST') return reply({ error: 'not_found' }, 404);
-  if (sub === 'menu-trainer') {
-    if (trainer) return reply({ error: 'staff' }, 403);
-    if (b.trainer && !(await trainerOf(env, sid, String(b.trainer)))) return reply({ error: 'trainer' }, 400);
-    await setGroup(env, sid, phone, { trainer: String(b.trainer || '') }).run();
-    return reply(detail({ ...r, trainer: String(b.trainer || '') }, client));
-  }
   if (b.v !== undefined && Number(b.v) !== r.draft_at) return reply({ error: 'stale' }, 409);   // somebody else has changed it meanwhile
   const a = J(r.intake, null), who = trainer ? trainer.name : '';
   const put = async (set, group = {}) => {

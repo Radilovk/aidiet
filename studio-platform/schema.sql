@@ -315,6 +315,12 @@ CREATE TABLE IF NOT EXISTS trainers (
   created_at INTEGER NOT NULL,
   PRIMARY KEY (studio_id, id)
 );
+CREATE TABLE IF NOT EXISTS trainer_info (   -- the phone the own clients may call (trainers.js)
+  studio_id TEXT NOT NULL,
+  id TEXT NOT NULL,                    -- trainers.id
+  phone TEXT NOT NULL DEFAULT '',
+  PRIMARY KEY (studio_id, id)
+);
 CREATE TABLE IF NOT EXISTS menu_group (
   studio_id TEXT NOT NULL,
   phone TEXT NOT NULL,

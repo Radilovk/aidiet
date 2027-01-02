@@ -13,5 +13,6 @@
   "pinLogin": true,
   "xems": "",
   "menu": "only",
-  "menuName": "Nutriin"
+  "menuName": "Nutriin",
+  "menuWeek": "auto"
 }

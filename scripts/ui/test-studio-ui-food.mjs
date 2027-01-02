@@ -95,7 +95,7 @@ await tab('look'); await page.waitForSelector('.ml-w'); assert.equal(await page.
 
 const ad = await actx.newPage(); ad.on('pageerror', (e) => errors.push('admin: ' + e.message));
 await ad.goto(PAGE + '?s=food&admin'); await ad.waitForSelector('.pin input'); await ad.keyboard.type('12345'); await ad.waitForSelector('.adm .tabs');
-await ad.click('.adm [data-tab=clients]'); await ad.waitForSelector('text=само меню'); await ad.screenshot({ path: join(OUT, `food-A1-clients-${TAG}.png`) });
+await ad.click('.adm [data-tab=clients]'); if (MODE === 'only') await ad.click('[data-clseg=clients]'); await ad.waitForSelector('text=само меню'); await ad.screenshot({ path: join(OUT, `food-A1-clients-${TAG}.png`) });
 await ad.click('[data-clseg=menus]'); await ad.click('[data-mc]'); await ad.waitForSelector('.ml-sw[aria-checked=false]'); await ad.click('[data-ma=send]'); await ad.waitForSelector('.mn-ok'); await ad.locator('.ml-sw').scrollIntoViewIfNeeded(); await ad.screenshot({ path: join(OUT, `food-A2-menu-${TAG}.png`) });
 
 await page.reload(); await page.waitForSelector('.mn-ring'); await shot('3-day'); await clean('day');
@@ -157,6 +157,31 @@ await p2.waitForSelector('#cal-card'); if (MODE === 'on') assert.equal(await p2.
 const c3 = await newCtx(); c3.setDefaultTimeout(8000); await c3.route('https://**/*', serve); const p3 = await c3.newPage(); p3.on('pageerror', (e) => errors.push('picker: ' + e.message));
 await p3.goto(PAGE); await p3.waitForTimeout(500); await p3.screenshot({ path: join(OUT, `food-8-picker-${TAG}.png`) });
 if (await p3.locator('#pick-code').count()) { if (!(await p3.isVisible('#pick-code'))) await p3.evaluate(() => document.getElementById('pick-code').closest('.hidden,details')?.classList.remove('hidden')); await p3.fill('#pick-code', 'food-menu'); await p3.click('#pick-go'); await p3.waitForFunction((n) => document.title === n, NAME); }
+// today's steps, from the phone: beside the day, against the client's own goal; they never leave the phone
+await page.evaluate(() => { const A = window.StudioApp; A.health = { ...A.health, offered: () => true, weeks: async () => null, today: async () => 6240 }; localStorage.setItem('studio:food:menu:feeton', 'true'); });
+await tab('day'); await page.evaluate(() => StudioMenu.draw()); await page.waitForSelector('.ml-wk >> text=/6\\s?240/'); await shot('9-steps', false); await clean('steps');
+if (MODE === 'only') {
+// a specialist: made by the owner on the screen → the link for clients → a client signs up from it → the specialist has them, with nothing else in sight
+const QR = process.env.UI_QR ? readFileSync(process.env.UI_QR, 'utf8') : 'window.QRCode = function (el, o) { const c = document.createElement("canvas"); c.width = c.height = 512; c.title = o.text; el.appendChild(c); }; window.QRCode.CorrectLevel = { M: 0 };';
+const open1 = async (who) => { const c = await newCtx(); c.setDefaultTimeout(8000); await c.route('https://**/*', serve); await c.route('https://cdnjs.cloudflare.com/**', (rt) => rt.fulfill({ contentType: 'text/javascript', body: QR })); const p = await c.newPage(); p.on('pageerror', (e) => errors.push(who + ': ' + e.message)); p.on('dialog', (d) => d.accept()); p.shot = (n) => p.waitForTimeout(350).then(() => p.screenshot({ path: join(OUT, `food-S${n}-${TAG}.png`) })); return p; };
+const ow = await open1('owner'); await ow.goto(PAGE + '?s=food&admin'); await ow.waitForSelector('.pin input'); await ow.keyboard.type('12345'); await ow.waitForSelector('[data-mc]'); assert.deepEqual(await ow.locator('.adm .tabs button:visible').allInnerTexts().then((l) => l.map((x) => x.trim())), ['Клиенти', 'Настройки']); await ow.shot('0-list'); await ow.click('.adm [data-tab=settings]');
+assert.doesNotMatch(await ow.locator('.adm details.sec:visible > summary').allInnerTexts().then((l) => l.join()), /Услуги|график|Stripe|Calendar|записване/i);
+assert.equal(await ow.textContent('#s-coach summary'), 'Специалисти'); await ow.click('#s-coach summary'); await ow.click('#a-coach [data-t=""]'); await ow.fill('#mt-n', 'Иван Петров'); await ow.fill('#mt-f', '0888 700 700'); await ow.click('[data-k=save]'); await ow.waitForSelector('.mn-code');
+const code = (await ow.textContent('.mn-code')).replace(/\D/g, ''), tid = db.prepare('SELECT id FROM trainers').get().id; await ow.click('.sheet .x, .sheet [data-close]'); await ow.click(`#a-coach [data-t="${tid}"]`); await ow.waitForSelector('[data-k=qr]'); await ow.shot('1-owner'); await ow.click('.sheet .x, .sheet [data-close]'); await ow.waitForSelector('.sheet', { state: 'detached' }); await ow.click('#a-coach [data-all]'); await ow.waitForSelector('#svq canvas', { state: 'attached' }); assert.ok(!/[?&]t=/.test(await ow.textContent('.sheet .copy'))); await ow.click('.sheet .x, .sheet [data-close]'); await ow.waitForSelector('.sheet', { state: 'detached' }); await ow.click(`#a-coach [data-t="${tid}"]`); await ow.click('[data-k=qr]'); await ow.waitForSelector('#svq canvas', { state: 'attached' });
+assert.ok((await ow.textContent('.sheet .copy')).includes(`t=${tid}`)); await ow.shot('2-qr');
+const cl = await open1('client'); await cl.goto(PAGE + `?s=food&t=${tid}`); await cl.waitForSelector('#onb-who:not(.hidden) >> text=Иван Петров'); assert.ok(!cl.url().includes('t=')); await cl.shot('3-signup');
+await cl.reload(); await cl.waitForSelector('#onb-who:not(.hidden)'); await cl.fill('#onb-name', 'Анна Колева'); await cl.fill('#onb-phone', '0888111555'); await cl.fill('#onb-pin', '4321'); await cl.check('#onb-terms'); await cl.click('#onb-go');
+await cl.waitForSelector('.sheet .sfa-s'); await cl.click('.sheet .x, .sheet [data-close]'); await cl.click('#tbar [data-tab=me]'); await cl.waitForSelector('.mn-w >> text=Иван Петров'); assert.equal(await cl.getAttribute('.ml-tel', 'href'), 'tel:0888700700'); assert.equal(await cl.evaluate(() => localStorage.getItem('st:food:ref')), null); await cl.shot('4-profile');
+const tr = await open1('specialist'); await tr.goto(PAGE + `?s=food&trainer=${tid}`); await tr.waitForSelector('.sheet >> text=Вход за специалисти'); await tr.keyboard.type(code); await tr.waitForSelector('[data-mw]'); assert.equal(await tr.locator('[data-mc]').count(), 0); await tr.shot('5-list');
+await tr.click('[data-mw]'); await tr.waitForSelector('[data-w=pin]'); assert.equal(await tr.locator('#ma-t2').count(), 0); await tr.shot('6-who'); await tr.click('.sheet .x, .sheet [data-close]'); await tr.waitForSelector('.sheet', { state: 'detached' });
+await tr.click('[data-ma=invite]'); await tr.waitForSelector('#svq canvas', { state: 'attached' }); await tr.click('.sheet .x, .sheet [data-close]'); await tr.waitForSelector('.sheet', { state: 'detached' });
+const me1 = await cl.evaluate(() => JSON.parse(localStorage.getItem('st:food:me')));
+assert.ok((await call('POST', 'menu/intake', { studio: 'food', phone: me1.phone, token: me1.token, consent: true, a: { sex: 'F', by: 1990, h: 168, w: 70, tw: 62, goal: 'loss', move: 'mid', sport: '1', meals: '4', breakfast: true, diet: 'omni', intol: [], cond: [] } })).ok);
+await cl.evaluate(() => StudioMenu.refresh()); await cl.click('#tbar [data-tab=day]'); await cl.waitForSelector('text=Преглежда го Иван Петров.'); await cl.shot('7-wait');
+await tr.reload(); await tr.waitForSelector('[data-mc]'); assert.equal(await tr.locator('[data-mw]').count(), 0); await tr.click('[data-mc]'); await tr.waitForSelector('.mn-send'); await tr.shot('8-menu'); await tr.click('[data-ma=send]'); await tr.waitForSelector('.mn-ok');
+await tr.click('[data-ma=who]'); await tr.click('[data-w=off]'); await tr.waitForSelector('.mn-3k'); await tr.waitForFunction(() => !document.querySelector('[data-mc]'));
+for (const p of [ow, tr]) { assert.ok(!/[Тт]реньор/.test(await p.evaluate(() => document.body.innerText))); assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); }
+}
 assert.deepEqual(noisy, []); assert.deepEqual(errors, []);
 console.log('✓ Само меню на екрана', TAG, MODE, '→', OUT);
 await browser.close(); server.close();

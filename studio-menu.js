@@ -81,9 +81,11 @@
     if (!signed() || busy || A.cfg().menu === 'off') return;
     if (!force && st && !(A.menuAt() > known()) && Date.now() - (st.got || 0) < (age || (waits() ? 20e3 : 6 * 3600e3))) return;
     busy = true;
-    const r = await A.api('POST', 'menu', { ...who(), v: st && st.menu ? st.menuAt : 0, lf: (st && st.life && st.life.v) || '', open: isOpen() && pg === 'day' }).catch(() => null);
+    const ref = A.ref ? A.ref() : '';
+    const r = await A.api('POST', 'menu', { ...who(), ...(ref ? { t: ref } : {}), v: st && st.menu ? st.menuAt : 0, lf: (st && st.life && st.life.v) || '', open: isOpen() && pg === 'day' }).catch(() => null);
     busy = false;
     if (!r || r.status !== 200) return;
+    if (ref) { A.refDone(); const own = r.d.trainer && (r.d.trainers || [])[0]; if (own) A.toast(`Вашият специалист: ${own.n}`); }
     const was = st && st.who === A.me().phone ? st.life : null;
     const isNew = r.d.menuAt && (!st || st.menuAt !== r.d.menuAt);
     st = { who: A.me().phone, ...(r.d.ai !== undefined ? { ai: r.d.ai } : {}), at: r.d.at, a: r.d.a || null, stop: r.d.stop || [], menuAt: r.d.menuAt || 0, menu: r.d.same ? st.menu : r.d.menu || null, next: Boolean(r.d.next), trainers: r.d.trainers || [], trainer: r.d.trainer || '', got: Date.now(), known: A.menuAt(), saw: Boolean(r.d.menuAt && isOpen() && pg === 'day') };
@@ -145,10 +147,21 @@
     const h = hourNow(), left = ms.map((m, i) => i).filter((i) => !eaten.includes(i));
     return left.find((i) => h <= until(ms[i].s)) ?? left[left.length - 1] ?? -1;
   }
+  const myCoach = () => (st && st.trainer && (st.trainers || []).find((x) => x.id === st.trainer)) || null;
+  /* today's steps (read from the phone again at most every 5 minutes, never sent) */
+  let walkAt = 0;
+  function stepsHtml() {
+    if (!load('feeton', false) || !canFeet() || !A.health.today) return '';
+    const w = load('walk', {}), n = w.d === A.todayYmd() ? w.n : 0;
+    if (Date.now() - walkAt > 300e3) { walkAt = Date.now(); A.health.today().then((x) => { if (x > 0 && x !== n) { save('walk', { d: A.todayYmd(), n: x }); if (isOpen() && pg === 'day') draw(); } }).catch(() => {}); }
+    if (!n) return '';
+    const g = stepsGoal();
+    return `<div class="card mn-card ml-wk"><span class="xf-ic xf-train">${ic('steps')}</span><span><b>${thou(n)}<small> от ${thou(g)} крачки</small></b>${bar([Math.min(n, g), g])}</span>${n >= g ? ic('check') : ''}</div>`;
+  }
   function dayHtml() {
     const t = todayIx(), d = day < 0 ? t : day, ms = dayMeals(d), today = d === t, e = today ? eatenOf() : null, at = today ? nowMeal(ms, e) : -1;
     const mon = new Date(week() + 'T12:00:00Z'), nums = DAYS.map((_, i) => new Date(mon.getTime() + i * 864e5).getUTCDate());
-    return `${strip(d, 'data-day', t, nums, st.menu.train)}<div class="card mn-card">${hero(ms, e, today ? plus() : [])}</div>
+    return `${strip(d, 'data-day', t, nums, st.menu.train)}<div class="card mn-card">${hero(ms, e, today ? plus() : [])}</div>${today ? stepsHtml() : ''}
       ${today && st.next ? `<div class="mn-note">${ic('plate')}<span>Менюто за следващата седмица се подготвя.</span></div>` : today && st.menu.rev && Date.now() - weekIn(st.menu, st.menuAt).at < 2 * 864e5 ? revHtml(st.menu.rev) : ''}
       ${today && st.at > st.menuAt ? `<div class="mn-note">${ic('plate')}<span>По новите Ви отговори се подготвя ново меню.</span></div>` : ''}
       ${today && st.menu.breakfast ? `<div class="mn-note">${ic('sun')}<span>Добавена е закуска, за да не са твърде големи другите порции.</span></div>` : ''}
@@ -473,7 +486,7 @@
     let i = 0, tm = 0, wait = 0;
     const done = () => {
       set(1); el.classList.add('ok'); $1('h2').textContent = 'Готово'; el.querySelectorAll('.mk-s li').forEach((x) => { x.className = 'ok'; }); el.querySelectorAll('.mk-l > div').forEach((x) => x.classList.add('ok')); el.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
-      $1('.mk-e').innerHTML = `<p>Щом специалистът одобри менюто, ще го видите тук.</p><button class="btn" data-k="look">Вижте анализа си</button>`; if (A.haptic) A.haptic();
+      $1('.mk-e').innerHTML = `<p>${myCoach() ? `Щом ${esc(myCoach().n)} одобри менюто, ще го видите тук.` : 'Щом специалистът одобри менюто, ще го видите тук.'}</p><button class="btn" data-k="look">Вижте анализа си</button>`; if (A.haptic) A.haptic();
     };
     const next = () => {
       if (!el.isConnected) return;
@@ -570,12 +583,12 @@
   const extras = () => `${labsLine()}${st.menu && A.phone && A.phone() ? line('rem', 'mn-blu', 'clock', 'Напомняния', REM.filter(([k]) => remOn()[k]).map((x) => x[3]).join(', ') || 'Хранения, вода, сън') : ''}${feetHtml()}`;
   function meHtml() {
     if (!signed()) return `${head2('Профил')}${empty(0, '<button class="btn" data-mn="sign">Вход или регистрация</button>')}`;
-    const a = st && st.a, t = a && st.trainer && (st.trainers || []).find((x) => x.id === st.trainer), last = st && st.menu && (st.menu.body || []).slice(-1)[0], y = new Date().getFullYear();
+    const a = st && st.a, t = myCoach(), last = st && st.menu && (st.menu.body || []).slice(-1)[0], y = new Date().getFullYear();
     const no = a ? [...a.intol.map((k) => [INTOL_ART[k], 'без ' + { lactose: 'лактоза', gluten: 'глутен', nuts: 'ядки', eggs: 'яйца', fish: 'риба', soy: 'соя' }[k]]), ...split(a.avoid).slice(0, 6).map((x) => [x, 'без ' + x.toLowerCase()])] : [];
     const pills = a ? [...(a.diet !== 'omni' ? [`<span>${Art.art('Спанак')}${esc(name(DIET, a.diet))}</span>`] : []), ...no.map(([x, n]) => `<span><i class="no">${Art.art(x)}</i>${esc(n)}</span>`), ...a.cond.map((x) => `<span>${ic('heart')}${esc(name(COND, x))}</span>`)].join('') : '';
     return `${head2('Профил')}<div class="card mn-card ml-me"><div class="ml-who">${face(A.me().name)}<div><b>${esc(A.me().name || '')}</b>${a ? `<small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г. · ${esc(name(GOAL, a.goal))}</small>` : ''}</div></div>
       ${a ? `<div class="mn-3k wk"><div><b>${num(a.h)}</b><small>см</small></div><div><b>${num(last ? last.w : a.w)}</b><small>кг</small></div><div><b>${a.goal === 'loss' && a.tw ? num(a.tw) : esc(a.meals)}</b><small>${a.goal === 'loss' && a.tw ? 'кг цел' : 'хранения'}</small></div></div>${pills ? `<div class="ml-p">${pills}</div>` : ''}` : ''}</div>
-      ${line('ask', 'xf-goals', 'idcard', a ? 'Моите отговори' : 'Въпросник', a ? 'Промяна на храни, тегло и цел' : 'Първата стъпка към менюто')}${a && !st.stop.length ? extras() : ''}${t ? `<div class="xfood mn-line mn-w">${face(t.name)}<span><b>${esc(t.name)}</b><small>Вашият специалист</small></span></div>` : ''}
+      ${line('ask', 'xf-goals', 'idcard', a ? 'Моите отговори' : 'Въпросник', a ? 'Промяна на храни, тегло и цел' : 'Първата стъпка към менюто')}${a && !st.stop.length ? extras() : ''}${t ? `<div class="xfood mn-line mn-w">${face(t.n)}<span><b>${esc(t.n)}</b><small>Вашият специалист</small></span>${t.tel ? `<a class="ibtn ml-tel" href="tel:${esc(t.tel.replace(/[^\d+]/g, ''))}" aria-label="Обадете се">${ic('phone')}</a>` : ''}</div>` : ''}
       ${A.getApp && A.getApp() ? line('app', 'mn-blu', 'bell', 'Приложението за телефон', 'С напомняния') : ''}${line('mine', 'mn-gry', 'user', 'Лични данни', '')}${line('about', 'mn-gry', 'info', 'Информация и помощ', '')}`;
   }
   /* the week's foods added up on the phone; what is ticked stays ticked until Monday */
@@ -624,7 +637,7 @@
     if (st.stop.length) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя от лекар.</div></div>${st.a.labs ? labsLine() : ''}${again}`;
     if (pg === 'look') return lookHtml();
     if (pg === 'tips') return tipsHtml();
-    if (!st.menu) return head1('Менюто се подготвя') + seg() + empty(1) + (food() ? '' : feetHtml()) + again;
+    if (!st.menu) return head1('Менюто се подготвя') + seg() + empty(1, '', myCoach() ? `<p class="muted">Преглежда го ${esc(myCoach().n)}.</p>` : '') + (food() ? '' : feetHtml()) + again;
     const b = bought();
     const wk = weekIn(st.menu, st.menuAt).n;
     return `${head1(title() + (wk > 1 ? `<small>Седмица ${wk}</small>` : ''))}${seg()}${due() ? line('week', 'mn-vio', 'spark', 'Как мина седмицата?', 'Кратък преглед и ново меню') : ''}${dayHtml()}${line('shop', '', 'cart', 'Пазаруване', b[0] ? `${b[0]} от ${b[1]}` : `${b[1]} продукта`, bar(b))}${food() ? '' : extras()}${again}`;
@@ -767,9 +780,9 @@
   const WANT_ART = { sweet: 'Десерт', dough: 'Хляб', burger: 'Бургер', salty: 'Чипс' };
   const INTOL_ART = { lactose: 'Мляко', gluten: 'Хляб', nuts: 'Орехи', eggs: 'Яйца', fish: 'Риба', soy: 'Тофу' };
   const field = (k, t, o = '') => `<label class="f">${t}<input data-f="${k}" value="${esc(typeof q[k] === 'number' ? num(q[k]) : q[k] || '')}" ${o}></label>`;
-  const coached = () => Boolean(st && st.trainers && st.trainers.length);
+  const coached = () => Boolean(st && (st.trainer || (st.trainers && st.trainers.length)));
   const T = (t) => `<p class="mn-q">${t}</p>`;
-  const coachField = () => (st && st.trainers && st.trainers.length ? `<label class="f">${food() ? 'Специалист' : 'Треньор'}<select data-f="coach"><option value="">${food() ? 'Без предпочитание' : 'Без треньор'}</option>${st.trainers.map((t) => `<option value="${esc(t.id)}"${q.coach === t.id ? ' selected' : ''}>${esc(t.n + (t.p ? ' · ' + t.p : ''))}</option>`).join('')}</select></label>` : '');
+  const coachField = () => (st && !st.trainer && st.trainers && st.trainers.length ? `<label class="f">${food() ? 'Специалист' : 'Треньор'}<select data-f="coach"><option value="">${food() ? 'Без предпочитание' : 'Без треньор'}</option>${st.trainers.map((t) => `<option value="${esc(t.id)}"${q.coach === t.id ? ' selected' : ''}>${esc(t.n + (t.p ? ' · ' + t.p : ''))}</option>`).join('')}</select></label>` : '');
   const Q = {
     sex: () => `${T('Пол')}${chips('sex', [['F', 'Жена'], ['M', 'Мъж']])}`,
     by: () => field('by', 'Година на раждане', 'inputmode="numeric" maxlength="4" placeholder="1985"'), h: () => field('h', 'Ръст, см', 'inputmode="numeric" maxlength="3" placeholder="170"'),
@@ -837,7 +850,7 @@
     if (step < steps.length - 1) { step++; drawAsk(); return; }
     A.busy(b, 'Изпращане…');
     const f = await readFeet(6 * 3600e3);
-    const r = await A.api('POST', 'menu/intake', { ...who(), ...(f ? { health: f } : {}), consent: true, a: q, ...(st && st.trainers && st.trainers.length ? { trainer: q.coach || '' } : {}) }).catch(() => null);
+    const r = await A.api('POST', 'menu/intake', { ...who(), ...(f ? { health: f } : {}), consent: true, a: q, ...(st && !st.trainer && st.trainers && st.trainers.length ? { trainer: q.coach || '' } : {}) }).catch(() => null);
     A.unbusy(b);
     if (r && r.status === 400 && r.d && r.d.error === 'trainer') { await refresh(true); q.coach = ''; step = 0; drawAsk(); $('mn-err').textContent = food() ? 'Този специалист вече не е в списъка. Изберете друг.' : 'Този треньор вече не е в списъка. Изберете друг.'; return; }
     if (!r || r.status !== 200) { $('mn-err').textContent = r && r.status === 401 ? 'Влезте отново в профила си и опитайте пак.' : 'Няма връзка. Отговорите са запазени на телефона. Опитайте отново.'; return; }
@@ -936,8 +949,16 @@
 
   /* ── the specialist: admin → Клиенти → Менюта ── */
   let adm = null;   // { box, api, list, cur, day }
+  const solo = () => A.cfg().menu === 'only', ROLE = () => (solo() ? ['Специалист', 'специалист', 'Специалисти'] : ['Треньор', 'треньор', 'Треньори']);
+  /* the two addresses of a specialist: for the clients (they go to that group) and for the own sign-in */
+  const at0 = () => `${location.origin}${location.pathname.replace(/\/admin\/?$/, '/')}`, onPage = () => /studio\.html$/.test(location.pathname);
+  const forClients = (id) => (A.studio() === 'menulab' && !/^localhost|^127\./.test(location.hostname) ? `https://nutriin.xbody.online/?t=${id}` : `${at0()}?${onPage() ? `s=${encodeURIComponent(A.studio())}${solo() ? '' : '-menu'}&` : ''}t=${id}`);
+  const forSelf = (id) => `${at0()}?${onPage() ? `s=${encodeURIComponent(A.studio())}&` : ''}trainer=${id}`;
+  const forAll = () => forClients('').replace(/[?&]t=$/, '');
+  const canLink = () => !A.cfg().menuNamed;
+  const inviteQr = (t) => A.qr(t.name, forClients(t.id), 'Който се регистрира оттук, влиза направо в тази група.', `${t.name} Ви кани в ${A.cfg().menuName || A.cfg().brand.name}. Регистрирайте се оттук:`);
   async function admin(box, api, trainer) {
-    adm = { box, api, trainer: Boolean(trainer), list: null, names: [], show: '', kind: '', cur: null, day: 0, note: '' };
+    adm = { box, api, trainer: Boolean(trainer), self: trainer || null, wait: [], list: null, names: [], show: '', kind: '', cur: null, day: 0, note: '' };
     box.innerHTML = '<p class="muted">Зареждане…</p>';
     box.onclick = admClick;
     await admList();
@@ -949,21 +970,22 @@
     const r = await adm.api('GET', 'admin/menus').catch(() => ({ status: 0 }));
     if (!adm || !adm.box.isConnected) return;
     if (r.status !== 200) { adm.box.innerHTML = '<p class="empty">Няма връзка. Опитайте отново.</p>'; return; }
-    adm.list = r.d.menus; adm.names = r.d.trainers || []; adm.cur = null;
+    adm.list = r.d.menus; adm.wait = r.d.wait || []; adm.names = r.d.trainers || []; adm.cur = null;
     admListDraw();
   }
   const coachOf = (id) => adm.names.find((t) => t.id === id);
   function admListDraw() {
     const places = [...new Set(adm.names.map((t) => t.place).filter(Boolean))], f = adm.show;
-    const mine = adm.list.filter((m) => { const t = coachOf(m.trainer); return !f || (f === '-' ? !m.trainer : f[0] === 'p' ? t && t.place === f.slice(1) : m.trainer === f.slice(1)); });
+    const fits = (m) => { const t = coachOf(m.trainer); return !f || (f === '-' ? !t || !t.active : f[0] === 'p' ? t && t.place === f.slice(1) : m.trainer === f.slice(1)); };
+    const mine = adm.list.filter(fits), wait = adm.kind ? [] : adm.wait.filter(fits);
     const opt = (v, t) => `<option value="${esc(v)}"${f === v ? ' selected' : ''}>${esc(t)}</option>`;
     const of = (k) => mine.filter((m) => status(m)[0] === k), list = adm.kind ? of(adm.kind) : ['warn', 'ok', 'bad'].flatMap(of);
     const now1 = list.filter((m) => (m.need || []).length), rest = list.filter((m) => !(m.need || []).length);
-    const row = (m) => { const [c, t] = status(m), why = (m.need || []).join(' · '); return `<button type="button" class="xfood mn-line mn-adm ${c}" data-mc="${esc(m.phone)}">${face(m.name)}<span><b>${esc(m.name || m.phone)}</b><small${why ? ' class="ml-nd"' : ''}>${esc(why || [name(GOAL, m.goal), coachOf(m.trainer) ? coachOf(m.trainer).name : ''].filter(Boolean).join(' · '))}</small></span><em class="mn-st">${esc(t)}</em></button>`; };
-    adm.box.innerHTML = `<div class="mn-3k">${[['warn', 'За изпращане'], ['ok', 'Изпратени'], ['bad', 'Към лекар']].map(([k, t]) => `<button type="button" class="${k}" data-kind="${k}" aria-pressed="${adm.kind === k}"><b>${of(k).length}</b><small>${t}</small></button>`).join('')}</div>
-      ${adm.names.length ? `<label class="f mn-flt"><select id="ma-f" aria-label="Покажи">${opt('', 'Всички клиенти')}${places.length ? `<optgroup label="Студио">${places.map((p) => opt('p' + p, p)).join('')}</optgroup>` : ''}<optgroup label="Треньор">${adm.names.map((t) => opt('t' + t.id, t.name)).join('')}${opt('-', 'Без треньор')}</optgroup></select></label>` : ''}
+    const row = (m) => { const [c, t] = status(m), gone = coachOf(m.trainer) && !coachOf(m.trainer).active, why = [...(gone ? [`${coachOf(m.trainer).name}: спрян достъп`] : []), ...(m.need || [])].join(' · '); return `<button type="button" class="xfood mn-line mn-adm ${c}" data-mc="${esc(m.phone)}">${face(m.name)}<span><b>${esc(m.name || m.phone)}</b><small${why ? ' class="ml-nd"' : ''}>${esc(why || [name(GOAL, m.goal), coachOf(m.trainer) ? coachOf(m.trainer).name : ''].filter(Boolean).join(' · '))}</small></span><em class="mn-st">${esc(t)}</em></button>`; };
+    adm.box.innerHTML = `${adm.self && adm.self.id && canLink() ? `<button type="button" class="xfood mn-line mn-inv" data-ma="invite"><span class="xf-ic">${ic('plus')}</span><span><b>Покани клиент</b><small>Вашата връзка и QR код</small></span>${ic('chev')}</button>` : ''}<div class="mn-3k">${[['warn', 'За изпращане'], ['ok', 'Изпратени'], ['bad', 'Към лекар']].map(([k, t]) => `<button type="button" class="${k}" data-kind="${k}" aria-pressed="${adm.kind === k}"><b>${of(k).length}</b><small>${t}</small></button>`).join('')}</div>
+      ${adm.names.length ? `<label class="f mn-flt"><select id="ma-f" aria-label="Покажи">${opt('', 'Всички клиенти')}${places.length ? `<optgroup label="${solo() ? 'Място' : 'Студио'}">${places.map((p) => opt('p' + p, p)).join('')}</optgroup>` : ''}<optgroup label="${ROLE()[0]}">${adm.names.map((t) => opt('t' + t.id, t.name)).join('')}${opt('-', `Без ${ROLE()[1]}`)}</optgroup></select></label>` : ''}
       ${list.length ? (now1.length ? `<p class="sec-title">Имат нужда от внимание</p>${now1.map(row).join('')}${rest.length ? '<p class="sec-title">Останалите</p>' : ''}` : '') + rest.map(row).join('')
-      : `<div class="mn-none">${plate(SHOW, 'big')}<p>${adm.list.length ? 'Няма клиенти тук.' : A.cfg().menuNamed ? 'Включете менюто за клиент от „Списък“. Тук се появява, след като попълни въпросника.' : 'Клиентите се появяват тук, след като попълнят въпросника.'}</p></div>`}`;
+      : wait.length ? '' : `<div class="mn-none">${plate(SHOW, 'big')}<p>${adm.self && canLink() && !adm.list.length && !adm.wait.length ? 'Изпратете връзката си. Който се регистрира от нея, се появява тук.' : adm.list.length ? 'Няма клиенти тук.' : A.cfg().menuNamed ? 'Включете менюто за клиент от „Списък“. Тук се появява, след като попълни въпросника.' : 'Клиентите се появяват тук, след като попълнят въпросника.'}</p></div>`}${wait.length ? `<p class="sec-title">Без попълнен въпросник</p>${wait.map((m) => `<button type="button" class="xfood mn-line mn-adm" data-mw="${esc(m.phone)}">${face(m.name)}<span><b>${esc(m.name || m.phone)}</b><small>${esc((coachOf(m.trainer) || {}).name || 'Само с регистрация')}</small></span>${ic('chev')}</button>`).join('')}` : ''}`;
     if ($('ma-f')) $('ma-f').onchange = (e) => { adm.show = e.target.value; admListDraw(); };
   }
   const split = (t) => String(t || '').split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
@@ -981,7 +1003,7 @@
     const look = c.cautions.length ? 'Важно за лекарствата' : a.note ? 'Има бележка от клиента' : odd.some((x) => x.includes('class="warn"')) ? 'Има нещо за проверка' : '';
     const pills = [...odd, pill(ic('scale'), `${num(w)} кг${scaled || o.w ? '' : ' по въпросника'}`), ...(a.diet !== 'omni' ? [pill(Art.art('Спанак'), name(DIET, a.diet))] : []), ...no.map(([x, t]) => pill(`<i class="no">${Art.art(x)}</i>`, t)),
       ...a.cond.map((x) => pill(ic('heart'), name(COND, x), true)), ...split(a.meds).map((x) => pill(ic('pill'), x, true)), ...(a.note ? [pill(ic('chat'), a.note.length > 60 ? a.note.slice(0, 58) + '…' : a.note, true)] : [])].join('');
-    const top = `<div class="mn-top"><button type="button" class="ibtn mn-back" data-ma="list" aria-label="Всички">${ic('chev')}</button>${face(c.name)}<div><b>${esc(c.name || c.phone)}</b><small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г.${coach ? ` · ${esc(coach.name)}` : ''}</small></div></div>`;
+    const top = `<div class="mn-top"><button type="button" class="ibtn mn-back" data-ma="list" aria-label="Всички">${ic('chev')}</button>${face(c.name)}<div><b>${esc(c.name || c.phone)}</b><small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г.${coach ? ` · ${esc(coach.name)}` : ''}</small></div><button type="button" class="ibtn mn-who" data-ma="who" aria-label="Връзка с клиента">${ic('phone')}</button></div>`;
     if (!(c.weeks || []).length) pillsAdd.push(...feetSaid(a.ph).filter(Boolean).map((t) => pill(ic('steps'), t)));
     if ((c.bad || []).length) pillsAdd.push(pill(ic('chat'), 'докладван отговор на съветника', true));
     const known = `<button type="button" class="mn-chk${look ? ' warn' : ''}" data-ma="ans"><b>${ic(look ? 'info' : 'shield')}${look || 'Съобразено в менюто'}${ic('chev')}</b><span>${pills}${pillsAdd.join('')}</span></button>`;
@@ -1018,6 +1040,26 @@
       ${row('steps', 'Движение', name(MOVE, a.move))}${row('lift', 'Тренировки', name(SPORT, a.sport))}${row('plate', 'Хранене', `${a.meals} пъти, ${a.breakfast ? 'закусва' : 'не закусва'}`)}${row('apple', 'Режим', name(DIET, a.diet))}
       ${row('shield', 'Непоносимост или алергия', a.intol.map((x) => name(INTOL, x)).join(', '))}${row('x', 'Не яде', a.avoid)}${row('heart', 'Любими', a.loves)}${row('heart', 'Здраве', a.cond.map((x) => name(COND, x)).join(', '))}${row('moon', 'Сън', a.sleep ? name(SLEEP, a.sleep) + (a.wake ? ', с прекъсвания' : '') : '')}${row('bolt', 'Напрежение', name(STRESS, a.stress))}${row('drop', 'Вода', name(WATER, a.water))}${row('clock', 'Навици', [...(a.hab || []).map((x) => name(HAB, x)), ...(a.want || []).map((x) => name(WANT, x)), ...(a.trig || []).map((x) => name(TRIG, x))].join(', '))}${row('doc', 'Изследвания', a.labs ? `${date(Date.parse(a.labAt + 'T12:00:00Z'))}: ` + LABS.flatMap((x) => x[1]).filter((x) => a.labs[x[0]]).map((x) => `${x[1]} ${num(a.labs[x[0]].v)} ${a.labs[x[0]].u || x[2]}`).join(', ') : '')}${row('pill', 'Лекарства', a.meds)}${row('steps', 'От телефона', a.ph ? feetSaid(a.ph).filter(Boolean).join(' · ') : '')}${row('chat', 'Бележка', a.note)}</div>${(c.bad || []).length ? `<p class="sec-title">Докладвани отговори на съветника</p>${c.bad.map((x) => `<div class="mn-note warn">${ic('chat')}<span>${esc(x.t)}</span></div>`).join('')}` : ''}`);
   }
+  /* the person behind the menu: a call, a forgotten PIN, whose client it is */
+  function admWho(c) {
+    const tel = String(c.phone).replace(/[^\d+]/g, ''), own = coachOf(c.trainer);
+    A.sheet(`<h3>${esc(c.name || c.phone)}</h3>${c.at ? '' : '<p class="muted">Има регистрация, но още не е попълнен въпросникът.</p>'}<div class="mn-nav"><a class="btn sec" href="tel:${esc(tel)}">${ic('phone')}Обади се</a><a class="btn sec" href="viber://chat?number=${encodeURIComponent(tel)}">${ic('chat')}Viber</a></div>
+      ${A.cfg().pinLogin ? `<button type="button" class="xfood mn-line" data-w="pin"><span class="xf-ic mn-gry">${ic('lock')}</span><span><b>Забравен ПИН</b><small>При следващия вход клиентът избира нов</small></span></button>` : ''}
+      ${adm.trainer ? `<button type="button" class="xfood mn-line" data-w="off"><span class="xf-ic mn-gry">${ic('x')}</span><span><b>Премахни от групата ми</b><small>Клиентът остава при администратора</small></span></button>`
+      : adm.names.length ? `<p class="sec-title">${ROLE()[0]}</p><label class="f"><select id="ma-t2" aria-label="${ROLE()[0]}"><option value="">Без ${ROLE()[1]}</option>${adm.names.filter((t) => t.active || t === own).map((t) => `<option value="${esc(t.id)}"${t === own ? ' selected' : ''}>${esc(t.name + (t.place ? ' · ' + t.place : ''))}</option>`).join('')}</select></label>` : ''}`, async (e) => {
+      const b = e.target.closest('[data-w]'); if (!b) return;
+      const off = b.dataset.w === 'off';
+      if (!confirm(off ? `${c.name || c.phone} ще излезе от групата Ви. Да продължа ли?` : 'Старият ПИН ще спре да работи. Да продължа ли?')) return;
+      const r = await adm.api('POST', off ? 'admin/menu-release' : 'admin/pin-reset', { phone: c.phone }).catch(() => ({ status: 0 }));
+      if (r.status !== 200) { A.toast('Не се получи. Опитайте отново.'); return; }
+      A.closeSheet(); A.toast(off ? 'Премахнато от групата' : 'Готово. Клиентът избира нов ПИН при вход.'); if (off) admList();
+    });
+    if ($('ma-t2')) $('ma-t2').onchange = async (e) => {
+      const r = await adm.api('POST', 'admin/menu-trainer', { phone: c.phone, trainer: e.target.value }).catch(() => ({ status: 0 }));
+      A.toast(r.status === 200 ? 'Запазено' : 'Не се получи. Опитайте отново.');
+      if (r.status === 200) { A.closeSheet(); if (adm.cur) { adm.cur.trainer = e.target.value; admDraw(); } else admList(); }
+    };
+  }
   /* what the client sees under „Добавки“: each one can be taken away */
   function admSups() {
     const c = adm.cur, off = (k) => ((c.opts || {}).nosup || []).includes(k);
@@ -1043,7 +1085,7 @@
       <label class="f"><input id="ma-x" maxlength="80" placeholder="Друг продукт" aria-label="Друг продукт"></label>
       <p class="sec-title">Тегло</p><div class="mn-wt"><label class="f"><input id="ma-w" inputmode="decimal" maxlength="5" value="${num(o.w || a.w)}" aria-label="Тегло, кг"></label><span>кг</span><button type="button" class="btn sec" data-sc>${ic('scale')}От кантара</button></div>
       ${d && d.freeOk ? `<button type="button" class="xfood mn-line ml-sw" data-nf role="switch" aria-checked="${!o.nofree}"><span class="xf-ic xf-goals">${ic('gift')}</span><span><b>Свободно хранене</b><small>Веднъж седмично, в събота или неделя</small></span><i></i></button>` : ''}
-      ${adm.names.length ? `<p class="sec-title">Треньор</p><label class="f"><select id="ma-t" aria-label="Треньор"><option value="">Без треньор</option>${adm.names.map((t) => `<option value="${esc(t.id)}"${t.id === c.trainer ? ' selected' : ''}>${esc(t.name + (t.place ? ' · ' + t.place : ''))}</option>`).join('')}</select></label>` : ''}
+      ${adm.names.length ? `<p class="sec-title">${ROLE()[0]}</p><label class="f"><select id="ma-t" aria-label="${ROLE()[0]}"><option value="">Без ${ROLE()[1]}</option>${adm.names.filter((t) => t.active || t.id === c.trainer).map((t) => `<option value="${esc(t.id)}"${t.id === c.trainer ? ' selected' : ''}>${esc(t.name + (t.place ? ' · ' + t.place : ''))}</option>`).join('')}</select></label>` : ''}
       <button class="btn" data-go>Готово</button>`, async (e) => {
       const q1 = (s) => e.target.closest(s), on = (s, b) => document.querySelectorAll(`.sheet ${s}`).forEach((x) => x.setAttribute('aria-pressed', x === b));
       const kc = q1('[data-kc]'), ml = q1('[data-ml]'), ex = q1('[data-ex]'), sc = q1('[data-sc]'), go = q1('[data-go]');
@@ -1101,12 +1143,15 @@
   async function admClick(e) {
     const q1 = (s) => e.target.closest(s), c = q1('[data-mc]'), a = q1('[data-ma]'), d = q1('[data-md]'), m = q1('[data-mm]'), kd = q1('[data-kind]');
     if (kd) { adm.kind = adm.kind === kd.dataset.kind ? '' : kd.dataset.kind; admListDraw(); return; }
+    const w = q1('[data-mw]'); if (w) { admWho(adm.wait.find((x) => x.phone === w.dataset.mw)); return; }
     if (c) { admOpen(c.dataset.mc); return; }
     if (d) { adm.day = Number(d.dataset.md); admDraw(); return; }
     if (m) { admMeal(Number(m.dataset.mm)); return; }
     if (!a) return;
     const k = a.dataset.ma;
     if (k === 'list') admList();
+    else if (k === 'invite') inviteQr(adm.self);
+    else if (k === 'who') admWho(adm.cur);
     else if (k === 'ans') admAnswers();
     else if (k === 'weeks') admWeeks();
     else if (k === 'sups') admSups();
@@ -1149,32 +1194,32 @@
     $('ma-q').oninput = (e) => { $('ma-r').innerHTML = rows(e.target.value.trim().toLowerCase()); };
   }
 
-  /* ── the trainers (Настройки → Треньори): a name, the studio, the code — shown once ── */
+  /* ── the trainers (Настройки → Треньори, or Специалисти in a place for menus only): the name, the place, the phone, the code — shown once —, the link and the QR for clients ── */
   async function trainers(box, api) {
-    const link = `${location.origin}${location.pathname.replace(/\/admin\/?$/, '/')}?${/studio\.html$/.test(location.pathname) ? `s=${encodeURIComponent(A.studio())}&` : ''}trainer`;
     let list = [];
-    const draw = () => { box.innerHTML = `${list.map((t) => `<button type="button" class="xfood mn-line mn-adm" data-t="${esc(t.id)}">${face(t.name)}<span><b>${esc(t.name)}</b><small>${esc([t.place, `${t.clients} ${t.clients === 1 ? 'клиент' : 'клиенти'}`].filter(Boolean).join(' · '))}</small></span>${t.active ? ic('chev') : '<em class="mn-st">Спрян</em>'}</button>`).join('')}<button class="btn sec" type="button" data-t="">Добави треньор</button>`; };
+    const draw = () => { box.innerHTML = `${list.map((t) => `<button type="button" class="xfood mn-line mn-adm" data-t="${esc(t.id)}">${face(t.name)}<span><b>${esc(t.name)}</b><small>${esc([t.place, `${t.clients} ${t.clients === 1 ? 'клиент' : 'клиенти'}`, t.waits ? `${t.waits} за преглед` : ''].filter(Boolean).join(' · '))}</small></span>${t.active ? ic('chev') : '<em class="mn-st">Спрян</em>'}</button>`).join('')}<button class="btn sec" type="button" data-t="">Добави ${ROLE()[1]}</button>${solo() ? '<button class="btn quiet" type="button" data-all>Обща връзка и QR</button>' : ''}`; };
     const post = async (b, data) => {
       A.busy(b, '…');
       const r = await api('POST', 'admin/trainer', data).catch(() => ({ status: 0, d: {} }));
       A.unbusy(b);
-      if (r.status !== 200) { A.toast(r.d && r.d.error === 'name' ? 'Напишете име.' : 'Не се получи. Опитайте отново.'); return null; }
+      if (r.status !== 200) { A.toast(r.d && r.d.error === 'name' ? 'Напишете име.' : r.d && r.d.error === 'phone' ? 'Проверете телефона.' : 'Не се получи. Опитайте отново.'); return null; }
       list = r.d.trainers; draw(); return r.d;
     };
-    const showCode = (t, code) => A.sheet(`<h3>${esc(t.name)}</h3><p class="small muted">Кодът се показва само сега.</p><p class="mn-code">${code.slice(0, 3)} ${code.slice(3)}</p><button class="btn" data-c>Копирай за треньора</button>`, async (e) => {
+    const showCode = (t, code) => A.sheet(`<h3>${esc(t.name)}</h3><p class="small muted">Кодът се показва само сега.</p><p class="mn-code">${code.slice(0, 3)} ${code.slice(3)}</p><button class="btn" data-c>Копирай за ${ROLE()[1]}а</button>`, async (e) => {
       if (!e.target.closest('[data-c]')) return;
-      try { await navigator.clipboard.writeText(`Менюта на клиентите: ${link}\nКод: ${code}`); A.toast('Копирано'); } catch (_) { A.toast(`Адрес: ${link}`); }
+      try { await navigator.clipboard.writeText(`Вход: ${forSelf(t.id)}\nКод: ${code}${canLink() ? `\n\nВръзка за Вашите клиенти: ${forClients(t.id)}` : ''}`); A.toast('Копирано'); } catch (_) { A.toast(`Адрес: ${forSelf(t.id)}`); }
     });
-    const edit = (t) => A.sheet(`<h3>${t ? esc(t.name) : 'Нов треньор'}</h3><label class="f">Име<input id="mt-n" maxlength="60" value="${esc(t ? t.name : '')}" autocomplete="off"></label><label class="f">Студио<input id="mt-p" maxlength="60" value="${esc(t ? t.place : '')}" autocomplete="off"></label>
-      <button class="btn" data-k="save">${t ? 'Запази' : 'Създай код'}</button>${t ? `<div class="mn-nav"><button class="btn sec" data-k="code">Нов код</button><button class="btn sec" data-k="stop">${t.active ? 'Спри достъпа' : 'Пусни достъпа'}</button></div>` : ''}`, async (e) => {
+    const edit = (t) => A.sheet(`<h3>${t ? esc(t.name) : `Нов ${ROLE()[1]}`}</h3><label class="f">Име<input id="mt-n" maxlength="60" value="${esc(t ? t.name : '')}" autocomplete="off"></label><label class="f">${solo() ? 'Място (по желание)' : 'Студио'}<input id="mt-p" maxlength="60" value="${esc(t ? t.place : '')}" autocomplete="off"></label><label class="f">Телефон за клиентите (по желание)<input id="mt-f" type="tel" maxlength="20" value="${esc(t ? t.phone : '')}" autocomplete="off"></label>
+      <button class="btn" data-k="save">${t ? 'Запази' : 'Създай код'}</button>${t && t.active && canLink() ? `<button class="btn sec" data-k="qr">Връзка и QR за клиенти</button>` : ''}${t && t.clients && list.some((x) => x.active && x.id !== t.id) ? `<label class="f">Прехвърли клиентите на<select id="mt-m"><option value="">Остават тук</option>${list.filter((x) => x.active && x.id !== t.id).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>` : ''}${t ? `<div class="mn-nav"><button class="btn sec" data-k="code">Нов код</button><button class="btn sec" data-k="stop">${t.active ? 'Спри достъпа' : 'Пусни достъпа'}</button></div>` : ''}`, async (e) => {
       const b = e.target.closest('[data-k]'); if (!b) return;
-      const k = b.dataset.k, d = { ...(t ? { id: t.id } : {}), name: $('mt-n').value, place: $('mt-p').value };
+      const k = b.dataset.k, d = { ...(t ? { id: t.id } : {}), name: $('mt-n').value, place: $('mt-p').value, phone: $('mt-f').value, ...($('mt-m') && $('mt-m').value && k !== 'code' ? { move: $('mt-m').value } : {}) };
+      if (k === 'qr') { inviteQr(t); return; }
       if (k === 'code' && !confirm('Старият код ще спре да работи. Да продължа ли?')) return;
       const r = await post(b, { ...d, ...(k === 'code' ? { code: true } : k === 'stop' ? { active: !t.active } : {}) });
       if (!r) return;
       if (r.code) showCode(list.find((x) => x.id === r.id), r.code); else { A.closeSheet(); A.toast(k === 'stop' ? (t.active ? 'Достъпът е спрян' : 'Достъпът е пуснат') : 'Запазено'); }
     });
-    box.onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) edit(list.find((t) => t.id === b.dataset.t) || null); };
+    box.onclick = (e) => { if (e.target.closest('[data-all]')) { const n = A.cfg().brand.name; A.qr(n, forAll(), `Който се регистрира оттук, е при Вас и още няма ${ROLE()[1]}.`, `Регистрирайте се в ${n}:`); return; } const b = e.target.closest('[data-t]'); if (b) edit(list.find((t) => t.id === b.dataset.t) || null); };
     const r = await api('GET', 'admin/trainers').catch(() => ({ status: 0 }));
     if (r.status !== 200) { box.innerHTML = '<p class="err">Не успях да заредя.</p>'; return; }
     list = r.d.trainers; draw();
@@ -1182,6 +1227,7 @@
 
   const css = document.createElement('style');
   css.textContent = `
+.ml-wk { display: flex; align-items: center; gap: 12px; padding: 12px 14px !important; } .ml-wk > span:nth-child(2) { flex: 1; } .ml-wk b { display: block; margin-bottom: 7px; font-size: 18px; } .ml-wk small { font-size: 14px; font-weight: 400; color: var(--muted); } .ml-wk > .i { width: 20px; height: 20px; color: var(--food); } .mn-who { margin-left: auto; color: var(--brand); } .ml-tel { margin-left: auto; color: var(--food); } .mn-inv { margin-bottom: 14px; }
 .ml-bd { display: grid; grid-template-columns: minmax(0, 1fr) 132px minmax(0, 1fr); align-items: center !important; gap: 4px !important; margin: 4px -6px -4px; padding-bottom: 16px; border-bottom: 1px solid var(--line); } .ml-bd > div:not(.fig) { display: grid; gap: 14px; } .ml-bd > div:not(.fig) > div { display: grid; justify-items: center; text-align: center; color: var(--a); }
 .ml-bd .a1 { --a: #E39A12; } .ml-bd .a2 { --a: #EA6A2C; } .ml-bd .a0 { --a: #22A55E; } .ml-bd div > span { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 4px; border-radius: 50%; background: color-mix(in srgb, var(--a) 15%, transparent); } .ml-bd span .i { width: 18px; height: 18px; } .ml-ot .ml-bd b { font-size: 13.500px; color: var(--text); } .ml-ot .ml-h { margin: 0 0 -6px; } .ml-ot .ml-bd small { margin: 0; font-size: 12.500px; line-height: 1.2; color: var(--muted); }
 .ml-bd .fig { position: relative; display: block; width: 132px; height: 132px; } .ml-bd .fig > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .ml-bd .fig > svg:first-child { transform: rotate(-90deg); } .ml-bd circle[pathLength] { fill: none; stroke: var(--a); stroke-width: 6; stroke-linecap: round; } .ml-bd .fig .man { inset: 20px; width: 92px; height: 92px; }

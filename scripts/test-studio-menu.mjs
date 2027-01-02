@@ -336,12 +336,13 @@ await t('the trainers: only the own group, everything about it, no approval by t
   const ivan = await mk('Иван', 'Младост'), eva = await mk('Ева', 'Център');
   assert.match(ivan.code, /^\d{6}$/); assert.ok(!JSON.stringify(db.prepare('SELECT * FROM trainers').all()).includes(ivan.code));
   assert.equal((await own('trainer', { name: ' ' })).status, 400);
-  const login = async (pin) => { const r = await api('POST', 'admin/login', { studio: 'food', pin }); return { r, H: { Authorization: 'Bearer ' + r.d.token } }; };
-  const I = (await login(ivan.code)).H, E = (await login(eva.code)).H;
+  const login = async (pin, t) => { const r = await api('POST', 'admin/login', { studio: 'food', pin, t }); return { r, H: { Authorization: 'Bearer ' + r.d.token } }; };
+  const I = (await login(ivan.code, ivan.id)).H, E = (await login(eva.code, eva.id)).H;
+  assert.equal((await login(ivan.code)).r.status, 401); assert.equal((await login(ivan.code, eva.id)).r.status, 401);   // a code alone, or somebody else's: no
   const client = async (ph, nm, a, trainer) => { const me = { studio: 'food', phone: ph, token: (await hello(ph, nm)).d.token }; const r = await api('POST', 'menu/intake', { ...me, a, consent: true, trainer }); return { me, r }; };
   const plain = { ...base, cond: [], meds: '', note: '' };
   const c1 = await client('+359888000001', 'Ана', plain, ivan.id), c2 = await client('+359888000002', 'Петър', { ...plain, cond: ['bp'], meds: 'еналаприл', note: 'тайна' }, ivan.id), c3 = await client('+359888000003', 'Юлия', { ...plain, cond: ['pregnancy'] }, eva.id);
-  assert.equal(c1.r.status, 200); assert.equal((await api('POST', 'menu/intake', { ...c1.me, a: plain, consent: true, trainer: 'zzz' })).status, 400);
+  assert.equal(c1.r.status, 200); assert.equal((await client('+359888000009', 'Без', plain, 'zzz')).r.status, 400); await api('POST', 'forget', { studio: 'food', phone: '+359888000009', token: (await hello('+359888000009', 'Без')).d.token });
   const seen = (await api('POST', 'menu', c1.me)).d; assert.equal(seen.trainer, ivan.id); assert.deepEqual(Object.keys(seen.trainers[0]).sort(), ['id', 'n', 'p']);
   const li = (await api('GET', 'admin/menus?studio=food', null, I)).d; assert.deepEqual(li.menus.map((m) => m.name).sort(), ['Ана', 'Петър']); assert.deepEqual(li.trainers, []);
   assert.equal((await api('GET', 'admin/menus?studio=food', null, A)).d.menus.length, 3);
@@ -369,12 +370,40 @@ await t('the trainers: only the own group, everything about it, no approval by t
   // moved to another trainer
   await o('menu-trainer', c1.me.phone, { trainer: eva.id }); assert.equal((await one(c1.me.phone, I)).status, 404); assert.equal((await one(c1.me.phone, E)).status, 200);
   // a new code, a stopped one
-  const again = (await own('trainer', { id: ivan.id, code: true })).d; assert.equal((await one(c2.me.phone, I)).status, 401); assert.equal((await login(ivan.code)).r.status, 401);
-  const I2 = (await login(again.code)).H; assert.equal((await one(c2.me.phone, I2)).status, 200);
-  await own('trainer', { id: ivan.id, active: false }); assert.equal((await one(c2.me.phone, I2)).status, 401); assert.equal((await login(again.code)).r.status, 401);
+  const again = (await own('trainer', { id: ivan.id, code: true })).d; assert.equal((await one(c2.me.phone, I)).status, 401); assert.equal((await login(ivan.code, ivan.id)).r.status, 401);
+  const I2 = (await login(again.code, ivan.id)).H; assert.equal((await one(c2.me.phone, I2)).status, 200);
+  await own('trainer', { id: ivan.id, active: false }); assert.equal((await one(c2.me.phone, I2)).status, 401); assert.equal((await login(again.code, ivan.id)).r.status, 401);
   assert.equal((await api('POST', 'menu', c1.me)).d.trainers.length, 1);
-  for (let k = 0; k < 6; k++) await login('000000'); assert.equal((await login(eva.code)).r.status, 429); assert.equal((await login('12345')).r.status, 200);   // the owner is not locked by them
+  const mila = await mk('Мила', '');
+  for (let k = 0; k < 6; k++) await login('000000', eva.id); assert.equal((await login(eva.code, eva.id)).r.status, 429); assert.equal((await login(mila.code, mila.id)).r.status, 200);   // only that person waits
+  assert.equal((await login('12345')).r.status, 200);   // the owner is not locked by them
   await api('POST', 'forget', c2.me); assert.equal(db.prepare('SELECT COUNT(*) n FROM menu_group WHERE phone = ?').get(c2.me.phone).n, 0);
+});
+
+await t('a specialist\'s own link: who signs up from it is in that group at once, seen before the answers; nobody is taken over; call, PIN, leaving, moving', async () => {
+  const own = (sub, b = {}) => api('POST', 'admin/' + sub, { studio: 'food', ...b }, A), mk = async (b) => (await own('trainer', b)).d;
+  const lia = await mk({ name: 'Лия', phone: '0888 700 700' }), rad = await mk({ name: 'Радо' });
+  assert.equal((await own('trainer', { name: 'Х', phone: '12' })).status, 400);
+  const H = async (x) => ({ Authorization: 'Bearer ' + (await api('POST', 'admin/login', { studio: 'food', pin: x.code, t: x.id })).d.token }), L = await H(lia), R = await H(rad);
+  assert.deepEqual((await api('GET', 'trainer?studio=food&t=' + lia.id)).d, { n: 'Лия', p: '' }); assert.equal((await api('GET', 'trainer?studio=food&t=0000000000')).status, 404);
+  const reg = async (ph, nm, t) => ({ studio: 'food', phone: ph, token: (await api('POST', 'hello', { studio: 'food', phone: ph, name: nm, email: 'l@example.com', terms: true, pin: '2468', t })).d.token });
+  const me = await reg('+359888000071', 'Нина', lia.id), list = async (h) => (await api('GET', 'admin/menus?studio=food', null, h)).d;
+  assert.deepEqual((await list(L)).wait.map((x) => x.name), ['Нина']); assert.deepEqual((await list(R)).wait, []); assert.ok((await list(A)).wait.some((x) => x.trainer === lia.id));
+  let m = (await api('POST', 'menu', me)).d; assert.equal(m.trainer, lia.id); assert.deepEqual(m.trainers, [{ id: lia.id, n: 'Лия', p: '', tel: '0888 700 700' }]);   // only the own one
+  await api('POST', 'menu', { ...me, t: rad.id }); await api('POST', 'menu/intake', { ...me, a: { ...base }, consent: true, trainer: rad.id }); await api('POST', 'menu/intake', { ...me, a: { ...base }, consent: true, trainer: '' });
+  m = (await api('POST', 'menu', me)).d; assert.equal(m.trainer, lia.id);   // another link, another choice, an old page: still Лия's
+  let l = await list(L); assert.deepEqual([l.wait.length, l.menus.map((x) => x.name)], [0, ['Нина']]);
+  // somebody registered without a link opens one
+  const old = await reg('+359888000072', 'Оля'); assert.equal((await api('POST', 'menu', { ...old, t: rad.id })).d.trainer, rad.id);
+  // the PIN and leaving: the own clients only
+  const as = (h) => (sub, ph) => api('POST', 'admin/' + sub, { studio: 'food', phone: ph }, h);
+  assert.equal((await as(R)('pin-reset', me.phone)).status, 404); assert.notEqual((await as(L)('pin-reset', me.phone)).d.error, 'staff'); assert.equal((await as(R)('menu-release', me.phone)).status, 404); assert.equal((await as(R)('menu-trainer', old.phone)).status, 403);
+  assert.equal((await as(R)('menu-release', old.phone)).status, 200); assert.equal((await list(R)).wait.length, 0); assert.equal((await api('POST', 'menu', old)).d.trainer, undefined);
+  // the owner: a client without answers can be given to somebody; a stopped specialist's group moves in one step; the stopped link gives nobody
+  assert.equal((await own('menu-trainer', { phone: old.phone, trainer: lia.id })).status, 200);
+  const t2 = (await own('trainer', { id: lia.id, active: false, move: rad.id })).d.trainers; assert.equal(t2.find((x) => x.id === rad.id).clients, 2); assert.equal((await list(R)).menus[0].name, 'Нина');
+  assert.equal((await api('GET', 'trainer?studio=food&t=' + lia.id)).status, 404); const last = await reg('+359888000073', 'Ема', lia.id); assert.equal((await api('POST', 'menu', last)).d.trainer, undefined);
+  for (const c of [me, old, last]) await api('POST', 'forget', c);
 });
 await t('само меню: без часове, докато админът не ги отключи; анализ и съвети по човека', async () => {
   const { lifeOf } = await import('../studio-platform/menu-life.js');

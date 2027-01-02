@@ -9,7 +9,7 @@
  * Traffic: the app keeps the settings (version), the month's free hours are cached (studio:rev bumps on every
  * change, Google's busy times 5 min in KV), and only "Запази" checks Google and the database live.
  */
-import { TRAINER_MARK, TRAINER_ALLOWED, adminTrainers, trainerByCode, trainerOf } from './trainers.js';
+import { TRAINER_MARK, TRAINER_ALLOWED, adminTrainers, trainerLogin, trainerOf, trainerCard, joinTrainer, inGroup } from './trainers.js';
 import { forgetPhone } from './menu-phone.js';
 import { clientMenu, adminMenu, menuAtOf, forgetMenu } from './menu.js';
 import { hoursMode, hoursOpen, openFor, throughFood, adminHours, setHours, foodPhones, forClient, setNamed, namedPhones } from './menu-access.js';
@@ -1372,6 +1372,7 @@ async function handleHello(env, studio, b) {
   await upsertClient(env, studio.id, who.phone, who);
   if (!client && pinOn) await setPin(env, studio.id, who.phone, String(b.pin));
   if (!client && b.food === true && !['off', 'named'].includes(studio.settings.menu)) await setHours(env, studio.id, who.phone, false);   // came for the menu: no hours until the admin opens them
+  if (!client && b.t) await joinTrainer(env, studio, who.phone, b.t);   // signed up from a specialist's link
   if (b.terms && typeof b.termsText === 'string' && b.termsText.length > 20 && env.page_content) {
     const text = b.termsText.slice(0, 12000);
     const hash = String(await sha256(text)).slice(0, 16);
@@ -1387,6 +1388,7 @@ async function handleMenu(env, studio, path, b) {
   const client = await ownClient(env, studio, b);
   if (!client) return err('token', 401);
   if ((await forClient(env, studio, client.phone)).settings.menu === 'off') return err('not_found', 404);
+  if (path === 'menu' && b.t) await joinTrainer(env, studio, client.phone, b.t);   // the link, opened by somebody already registered
   const r = await clientMenu(env, studio, client.phone, path, b, client, aiHook);
   return json(r.data, r.status);
 }
@@ -1468,12 +1470,10 @@ async function adminStudio(env, request, studio) {
 
 async function handleLogin(env, studio, b) {
   const pin = String(b.pin || '');
-  if (/^\d{6}$/.test(pin) && studio.settings.menu !== 'off') {   // a trainer's code; the wrong ones are counted apart, so the owner is never locked by them
-    const key = `studio:pinfail:${studio.id}:t`, n = env.page_content ? Number((await env.page_content.get(key)) || 0) : 0;
-    if (n >= 5) return err('locked', 429);
-    const t = await trainerByCode(env, studio.id, pin);
-    if (!t) { if (env.page_content) await env.page_content.put(key, String(n + 1), { expirationTtl: 900 }); return err('pin', 401); }
-    if (env.page_content && n) await env.page_content.delete(key);
+  if (/^\d{6}$/.test(pin) && studio.settings.menu !== 'off') {   // a trainer's code, with whose it is (t, from the own address); the wrong ones are counted for that person only
+    const t = await trainerLogin(env, studio.id, b.t, pin);
+    if (t === 'locked') return err('locked', 429);
+    if (!t) return err('pin', 401);
     const token = randomToken(), expires = Date.now() + ADMIN_KEEP_MS;
     await env.STUDIO_DB.batch([
       env.STUDIO_DB.prepare('DELETE FROM admin_sessions WHERE expires_ms < ?').bind(Date.now()),
@@ -2071,6 +2071,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
     if (request.method === 'GET' && path === 'config') {
       return json({ ...publicSettings(studio.settings, studio.version, hasStripe(studio)), emailLogin: emailOn(env) }, 200, { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=86400' });   // shown at once from the browser, refreshed behind
     }
+    if (request.method === 'GET' && path === 'trainer') { const t = await trainerCard(env, studio, url.searchParams.get('t')); return t ? json(t) : err('not_found', 404); }
     if (request.method === 'GET' && path === 'availability') return await handleAvailability(env, ctx, studio, url);
     if (request.method === 'POST' && path === 'nutrition') return (await limit('STUDIO_MANAGE')) || (await handleNutrition(env, studio, body));
 
@@ -2087,7 +2088,8 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
         const t = await trainerOf(env, studio.id, role.split(TRAINER_MARK)[1]);
         if (!t || !t.active) return err('unauthorized', 401);
         if (!TRAINER_ALLOWED.has(`${request.method} ${sub}`)) return err('staff', 403);
-        if (sub === 'state') return json({ role: 'trainer', name: t.name, settings: { menu: studio.settings.menu }, version: studio.version });
+        if (sub === 'pin-reset') return (await inGroup(env, studio.id, normPhone(body && body.phone), t.id)) ? await handleAdmin(env, ctx, studio, request, sub, body, url) : err('not_found', 404);   // an own client forgot the PIN
+        if (sub === 'state') return json({ role: 'trainer', id: t.id, name: t.name, settings: { menu: studio.settings.menu }, version: studio.version });
         return await handleAdminMenu(env, studio, request, sub, body, url, t);
       }
       if (role === 'staff') {

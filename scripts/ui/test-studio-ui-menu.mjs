@@ -140,7 +140,7 @@ await ad.click('.adm [data-tab=clients]'); await ad.click('[data-clseg=menus]');
 await ad.selectOption('#ma-t', { index: 1 }); await ad.click('.sheet [data-go]'); await ad.waitForSelector('.mn-top >> text=Иван Петров'); await snap(ad, 'T2-owner');
 const tctx = await newCtx(); tctx.setDefaultTimeout(8000); await tctx.route('https://**/*', serve);
 const tr = await tctx.newPage(); tr.on('pageerror', (e) => errors.push('trainer: ' + e.message));
-await tr.goto(PAGE + '?s=food&trainer'); await tr.waitForSelector('.pin input'); assert.equal(await tr.locator('.pin input').count(), 6); await tr.screenshot({ path: join(OUT, `menu-T3-login-${TAG}.png`) });
+const tid = db.prepare('SELECT id FROM trainers').get().id; await tr.goto(PAGE + '?s=food&trainer'); await tr.waitForSelector('text=Отворете личния си адрес'); await tr.goto(PAGE + '?s=food&trainer=' + tid); await tr.waitForSelector('.pin input'); assert.equal(await tr.locator('.pin input').count(), 6); await tr.screenshot({ path: join(OUT, `menu-T3-login-${TAG}.png`) });
 await tr.keyboard.type(code); await tr.waitForSelector('[data-mc]'); assert.equal(await tr.isVisible('.adm .tabs'), false); await tr.screenshot({ path: join(OUT, `menu-T4-list-${TAG}.png`) });
 await tr.click('[data-mc]'); await tr.waitForSelector('.mn-send'); assert.match(await tr.textContent('.mn-chk'), /еналаприл/); await snap(tr, 'T5-menu');
 await tr.click('[data-ma=ans]'); await tr.waitForSelector('.mn-ans >> text=Високо кръвно'); await tr.click('.sheet [data-close], .sheet .x');   // everything, like the owner
@@ -153,7 +153,7 @@ assert.equal(await tr.evaluate(() => document.getElementById('adm').scrollWidth 
 // the owner still looks at the old one: no silent overwrite
 await ad.click('[data-ma=other]'); await ad.waitForSelector('text=Менюто вече е променено'); await ad.click('[data-ma=list]'); await ad.waitForSelector('.mn-3k'); await snap(ad, 'T8-list');
 await page.reload(); if (MODE === 'on') { await page.waitForSelector('#menu-entry >> text=·'); await page.click('#menu-entry'); } await page.waitForSelector('text=Браво!');
-await page.evaluate(() => StudioMenu.refresh()); await page.click('#menu-home [data-mn=ask]'); await page.waitForSelector('.sheet [data-f=coach]'); assert.match(await page.textContent('.sheet [data-f=coach] option:checked'), /Иван Петров/); await shot('T9-ask', false);
+await page.evaluate(() => StudioMenu.refresh()); await page.click('#menu-home [data-mn=ask]'); await page.waitForSelector('.sheet [data-f=by]'); assert.equal(await page.locator('.sheet [data-f=coach]').count(), 0); await shot('T9-ask', false);   // who has a trainer is not asked again
 await tr.reload(); await tr.waitForSelector('[data-mc]');   // stays signed in
 // the specialist opens it again: the note that was sent is still there, nothing to send
 await ad.click('[data-mc]'); await ad.waitForSelector('.mn-ok'); assert.ok(await ad.isVisible('.mn-nt.on'));
