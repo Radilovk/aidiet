@@ -365,6 +365,23 @@ CREATE TABLE IF NOT EXISTS menu_ai (   -- „Моето меню“, the adviser
   bad TEXT NOT NULL DEFAULT '',        -- JSON [{ at, t }]: answers the client has reported
   PRIMARY KEY (studio_id, phone)
 );
+-- who got a menu in a month (menu-bill.js): the specialist pays by these. No phone: only its HMAC, so it stays after „Изтрий данните ми“
+CREATE TABLE IF NOT EXISTS menu_active (
+  studio_id TEXT NOT NULL,
+  month TEXT NOT NULL,                 -- YYYY-MM
+  who TEXT NOT NULL,
+  trainer TEXT NOT NULL,               -- who led the client then
+  at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (studio_id, month, who)
+);
+CREATE TABLE IF NOT EXISTS trainer_paid (
+  studio_id TEXT NOT NULL,
+  id TEXT NOT NULL,                    -- trainers.id
+  month TEXT NOT NULL,                 -- YYYY-MM; '' = this one never pays
+  sum REAL NOT NULL DEFAULT 0,
+  at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (studio_id, id, month)
+);
 -- the client's questions to the specialist and the answers (menu-talk.js)
 CREATE TABLE IF NOT EXISTS menu_talk (
   studio_id TEXT NOT NULL,

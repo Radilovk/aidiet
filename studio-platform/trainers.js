@@ -12,14 +12,16 @@ const reply = (data, status = 200) => ({ status, data });
 export const TRAINER_MARK = ':t:';   // admin_sessions.studio_id = '<studio>:t:<trainer>'
 const session = (sid, id) => sid + TRAINER_MARK + id;
 /* what a trainer's session may call */
-export const TRAINER_ALLOWED = new Set(['GET state', 'GET menus', 'GET menu', 'POST menu-make', 'POST menu-swap', 'POST menu-dishes', 'POST menu-pick', 'POST menu-sup', 'POST menu-portion', 'POST menu-send', 'POST menu-release', 'POST menu-body', 'POST menu-talk', 'POST menu-client', 'POST pin-reset', 'GET spec-page', 'POST spec-page', 'POST spec-photo', 'POST spec-agree']);
+export const TRAINER_ALLOWED = new Set(['GET state', 'GET menus', 'GET menu', 'POST menu-make', 'POST menu-swap', 'POST menu-dishes', 'POST menu-pick', 'POST menu-sup', 'POST menu-portion', 'POST menu-send', 'POST menu-release', 'POST menu-body', 'POST menu-talk', 'GET menu-bill', 'POST menu-client', 'POST pin-reset', 'GET spec-page', 'POST spec-page', 'POST spec-photo', 'POST spec-agree']);
 
-async function codeHash(env, sid, code) {
+/** HMAC with the server's key; '' without one */
+export async function secretHash(env, text) {
   const secret = String(env.STUDIO_SECRET_KEY || '');
   if (secret.length < 32) return '';
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
-  return hex(await crypto.subtle.sign('HMAC', key, enc.encode(`trainer:${sid}:${code}`)));
+  return hex(await crypto.subtle.sign('HMAC', key, enc.encode(text)));
 }
+const codeHash = (env, sid, code) => secretHash(env, `trainer:${sid}:${code}`);
 const ID = /^[0-9a-f]{10}$/;
 /** { id, name } when this person's code is right, null when it is not; 'locked' after 5 wrong ones (15 min) or 30 a day */
 export async function trainerLogin(env, sid, id, code) {

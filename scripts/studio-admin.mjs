@@ -302,13 +302,13 @@ try {
     else sql(`UPDATE studios SET settings = ${q(JSON.stringify({ ...cur, services }))}, version = version + 1 WHERE id = ${q(id)}`);
   } else if (action === 'flag') {   // one switch (as admin → Настройки would set it); the rest of the settings stay as they are
     const id = String(a1 || '').toLowerCase();
-    const m = /^(guestBrowse|pinLogin|locked|nutrition|activity|menuAi|menuTalk|menuMove)=(on|off)$|^(menu)=(on|off|first|only|named)$|^(menuName)=(.{1,24})$|^(menuWeek)=(auto|off)$/.exec(String(a2 || '').trim());
-    if (!m) fail('Формат: <ключ>=on|off, ключ: guestBrowse, pinLogin, locked, nutrition, activity, menuAi, menuTalk, menuMove, menu (и menu=first, menu=only, menu=named); menuName=<име>, menuWeek=auto|off.');
+    const m = /^(guestBrowse|pinLogin|locked|nutrition|activity|menuAi|menuTalk|menuMove)=(on|off)$|^(menu)=(on|off|first|only|named)$|^(menuName)=(.{1,24})$|^(menuWeek)=(auto|off)$|^(menuFee)=(20\d\d-\d\d|off)$/.exec(String(a2 || '').trim());
+    if (!m) fail('Формат: <ключ>=on|off, ключ: guestBrowse, pinLogin, locked, nutrition, activity, menuAi, menuTalk, menuMove, menu (и menu=first, menu=only, menu=named); menuName=<име>, menuWeek=auto|off, menuFee=ГГГГ-ММ|off.');
     const row = sql(`SELECT settings FROM studios WHERE id = ${q(id)}`)[0];
     if (!row) fail(`Няма студио ${id}.`);
     const cur = JSON.parse(row.settings || '{}');
-    const [k, v] = m[1] ? [m[1], m[2]] : m[3] ? [m[3], m[4]] : m[5] ? [m[5], m[6].trim()] : [m[7], m[8] === 'auto' ? 'auto' : ''];
-    cur[k] = ['menu', 'menuName', 'menuWeek'].includes(k) ? v : v === 'on';
+    const [k, v] = m[1] ? [m[1], m[2]] : m[3] ? [m[3], m[4]] : m[5] ? [m[5], m[6].trim()] : m[7] ? [m[7], m[8] === 'auto' ? 'auto' : ''] : [m[9], m[10] === 'off' ? '' : m[10]];
+    cur[k] = ['menu', 'menuName', 'menuWeek', 'menuFee'].includes(k) ? v : v === 'on';
     sql(`UPDATE studios SET settings = ${q(JSON.stringify(cur))}, version = version + 1 WHERE id = ${q(id)}`);
     summary.push(`✓ ${id}: ${k} = ${v} (до минута се вижда в приложението)`);
   } else if (action === 'stripe-env') {

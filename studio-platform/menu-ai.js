@@ -9,7 +9,8 @@
 import { zonedParts } from './slots.js';
 import { guardClientText } from '../nutrition-engine/text-guard.js';
 
-export const ASKS = 20, PHOTOS = 8;      // a day, per client
+/* a day, per client: 3 questions and 1 photo. The photos are counted in tenths: a read plate is 10, an unclear picture 3 — it can be taken again */
+export const ASKS = 3, PHOTOS = 10, UNCLEAR = 3;
 const MAX_PIC = 1400000;                 // base64, ~1 MB: the phone sends about 200 KB
 const reply = (data, status = 200) => ({ status, data });
 const J = (v, d) => { try { return v ? JSON.parse(v) : d; } catch (_) { return d; } };
@@ -100,13 +101,14 @@ export async function menuAi(env, studio, client, sub, b, c, hook, now = Date.no
   /* counted before the call, in one step: two taps at once cannot pass the limit */
   const col = photo ? 'photos' : 'asks', max = photo ? PHOTOS : ASKS;
   const done = await db.prepare(`UPDATE menu_ai SET asks = CASE WHEN day = ?1 THEN asks ELSE 0 END + ?2, photos = CASE WHEN day = ?1 THEN photos ELSE 0 END + ?3, day = ?1
-    WHERE studio_id = ?4 AND phone = ?5 AND (day != ?1 OR ${col} < ?6)`).bind(p.ymd, photo ? 0 : 1, photo ? 1 : 0, sid, phone, max).run();
+    WHERE studio_id = ?4 AND phone = ?5 AND (day != ?1 OR ${col} < ?6)`).bind(p.ymd, photo ? 0 : 1, photo ? PHOTOS : 0, sid, phone, max).run();
   if (!done.meta.changes) return reply({ error: 'limit' }, 429);
+  const back = (n) => db.prepare(`UPDATE menu_ai SET ${col} = MAX(0, ${col} - ?) WHERE studio_id = ? AND phone = ? AND day = ?`).bind(n, sid, phone, p.ymd).run();
   const careful = c.a.cond.length > 0 || Boolean(c.a.meds);
   try {
     if (photo) {
       const x = readPlate(await hook(photoPrompt(c.a), 'plate', { mime: 'image/jpeg', data: img[1] }));
-      if (!x) return reply({ error: 'plate' }, 422);
+      if (!x) { await back(PHOTOS - UNCLEAR); return reply({ error: 'plate' }, 422); }
       return reply({ ok: true, meal: { n: x.n, d: x.d, k: x.k, m: x.m }, sure: x.sure, no: c.clean(x) ? '' : notEaten(c.a) });
     }
     const h = (Array.isArray(b.h) ? b.h : []).slice(-2).map((x) => ({ q: plainQuestion(x && x.q, client), t: clean(x && x.t, 250) })).filter((x) => x.q && x.t && !ownAnswer(x.q));
@@ -115,6 +117,7 @@ export async function menuAi(env, studio, client, sub, b, c, hook, now = Date.no
     return reply({ ok: true, t: t || SAY.none, m: t ? m : -1, ...(t ? {} : { none: 1 }) });
   } catch (e) {
     console.error('[studio] menu ai:', e.message);
+    await back(photo ? PHOTOS : 1).catch(() => {});   // no answer: not the person's fault
     return reply({ error: e.message === 'budget' ? 'limit' : 'ai' }, e.message === 'budget' ? 429 : 503);
   }
 }

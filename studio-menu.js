@@ -1107,6 +1107,29 @@
     draw();
   }
 
+  /* ── what the specialists pay (studio-platform/menu-bill.js): by active clients. Only in the browser — never in the phone app, never for a client ── */
+  const eur = (n) => `${Number.isInteger(n) ? n : n.toFixed(2).replace('.', ',')}\u00a0€`, MONL = ['януари', 'февруари', 'март', 'април', 'май', 'юни', 'юли', 'август', 'септември', 'октомври', 'ноември', 'декември'];
+  const monthN = (m) => { const s = MONL[Number(m.slice(5, 7)) - 1]; return `${s[0].toUpperCase()}${s.slice(1)} ${m.slice(0, 4)}`; }, actN = (n) => `${n} ${n === 1 ? 'активен клиент' : 'активни клиенти'}`;
+  async function billView(box, api, id) {   // `id`: the owner looks at this one and marks what is paid
+    box.innerHTML = '<p class="muted">Зареждане…</p>';
+    const q = (r) => { if (r.status !== 200) { box.innerHTML = '<p class="err">Не успях да заредя.</p>'; return; } draw(r.d); };
+    const post = async (b, x) => { A.busy(b, '…'); const r = await api('POST', 'admin/menu-bill', { t: id, ...x }).catch(() => ({ status: 0 })); A.unbusy(b); if (r.status === 200) draw(r.d); else A.toast('Не се получи. Опитайте отново.'); };
+    const draw = (d) => {
+      const n = d.now.n, soon = d.from > d.now.month, f = d.fee, due = (s) => `${Number(s.slice(8))} ${MONL[Number(s.slice(5, 7)) - 1]}`;
+      const tag = (x) => (x.paid ? 'Платено' : !x.sum ? 'Без такса' : x.late ? 'Просрочено' : `До ${due(x.due)}`);
+      box.innerHTML = `${d.late && !id ? `<div class="mn-note warn">${ic('info')}<span><b>Има неплатена сметка</b>Докато я платите, не може да добавяте клиенти и да изпращате менюта. Клиентите Ви виждат менютата си както досега.</span></div>` : ''}
+        <div class="card mn-card mn-bill"><small>${monthN(d.now.month)}</small><b>${eur(d.now.sum)}</b><span>${actN(n)}${d.free ? ' · без такса' : soon ? ` · такса има от ${MONL[Number(d.from.slice(5, 7)) - 1]}` : ''}</span><button type="button" class="ibtn" data-i aria-label="Подробно">${ic('info')}</button></div>
+        ${d.list.length ? `<div class="mn-bls">${d.list.map((x) => `<div class="xfood mn-line mn-adm${x.late ? ' warn' : ''}"><span><b>${monthN(x.month)}</b><small>${actN(x.n)} · ${eur(x.sum)}</small></span>${id && x.sum ? `<button type="button" class="btn mini${x.paid ? ' sec' : ''}" data-m="${x.month}" data-p="${x.paid ? '' : 1}">${x.paid ? 'Платено ✓' : 'Отбележи платено'}</button>` : `<em class="mn-st">${tag(x)}</em>`}</div>`).join('')}</div>` : ''}
+        ${!id && d.how && d.list.some((x) => x.due) ? `<div class="card mn-card"><b>Как се плаща</b><p class="sp-tx">${esc(d.how)}</p></div>` : ''}${id ? `<button type="button" class="btn quiet" data-f="${d.free ? '' : 1}">${d.free ? 'Върни таксата' : 'Без такса за този човек'}</button>` : ''}`;
+      box.onclick = (e) => {
+        if (e.target.closest('[data-i]')) { (id ? A.toast : (t) => note('Как се смята', `<p>${t}</p>`))(`${eur(f.base)} на месец с ${f.incl} клиента, после ${eur(f.each)} за всеки следващ. Активен е клиент, който през месеца е получил меню. Плаща се до ${f.day}-о число на следващия месец.`); return; }
+        const p = e.target.closest('[data-m]'), g = e.target.closest('[data-f]');
+        if (p) { if (p.dataset.p || confirm('Да върна ли месеца като неплатен?')) post(p, { month: p.dataset.m, paid: Boolean(p.dataset.p) }); } else if (g) post(g, { free: Boolean(g.dataset.f) });
+      };
+    };
+    q(await api('GET', `admin/menu-bill${id ? `?t=${id}` : ''}`).catch(() => ({ status: 0 })));
+  }
+
   /* ── the specialist: admin → Клиенти → Менюта ── */
   let adm = null;   // { box, api, list, cur, day }
   const solo = () => A.cfg().menu === 'only', ROLE = () => (solo() ? ['Специалист', 'специалист', 'Специалисти'] : ['Треньор', 'треньор', 'Треньори']);
@@ -1150,11 +1173,12 @@
       box.onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; A.busy(b, '…'); const r = await api('POST', 'admin/spec-agree', {}).catch(() => ({ status: 0 })); if (r.status !== 200) { A.unbusy(b); A.toast('Няма връзка. Опитайте отново.'); return; } trainer.agreed = true; admin(box, api, trainer); };
       return;
     }
-    box.innerHTML = `<div class="mn-seg" role="group">${[['list', 'Клиенти'], ['page', 'Моята страница']].map(([k, n]) => `<button type="button" data-k="${k}" aria-pressed="${k === 'list'}">${n}</button>`).join('')}</div><div></div>`;
+    box.innerHTML = `<div class="mn-seg" role="group">${[['list', 'Клиенти'], ['page', trainer.fee && !A.app ? 'Страница' : 'Моята страница'], ...(trainer.fee && !A.app ? [['bill', 'Сметка']] : [])].map(([k, n]) => `<button type="button" data-k="${k}" aria-pressed="${k === 'list'}">${n}</button>`).join('')}</div><div></div>`;
     const tabs = box.firstElementChild, open = async (k) => {
       tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === k));
       const el = document.createElement('div'); tabs.nextElementSibling.replaceWith(el);
       if (k === 'page') { adm.cur = null; await pageEd(el, api, ''); return; }
+      if (k === 'bill') { adm.cur = null; await billView(el, api, ''); return; }
       adm.box = el; el.innerHTML = '<p class="muted">Зареждане…</p>'; el.onclick = admClick; await admList();
     };
     box.onclick = (e) => { const b = e.target.closest('.mn-seg [data-k]'); if (b && tabs.contains(b) && b.getAttribute('aria-pressed') !== 'true') open(b.dataset.k); };
@@ -1267,7 +1291,7 @@
       A.busy(go, 'Запазва се…');
       const r = await adm.api('POST', 'admin/menu-client', { name: n, phone: $('nc-p').value, base: { sex, by: y, h }, x, ok: true }).catch(() => ({ status: 0, d: {} }));
       A.unbusy(go);
-      if (r.status !== 200) { const k = r.d && r.d.error; err.textContent = k === 'measure' ? bodyBad(r.d.bad) : k === 'phone' ? 'Проверете телефона.' : k === 'known' ? (adm.trainer ? 'Този телефон вече има профил. Изпратете на клиента връзката си.' : 'Този телефон вече има профил. Намерете клиента в списъка.') : 'Не се получи. Опитайте отново.'; return; }
+      if (r.status !== 200) { const k = r.d && r.d.error; err.textContent = k === 'measure' ? bodyBad(r.d.bad) : k === 'phone' ? 'Проверете телефона.' : k === 'fee' ? 'Има неплатена сметка. Вижте я в „Сметка“.' : k === 'known' ? (adm.trainer ? 'Този телефон вече има профил. Изпратете на клиента връзката си.' : 'Този телефон вече има профил. Намерете клиента в списъка.') : 'Не се получи. Опитайте отново.'; return; }
       admList();
       const url = adm.self && adm.self.id ? forClients(adm.self) : forAll(), text = `Здравейте! Профилът Ви в ${A.cfg().menuName || A.cfg().brand.name} е готов.\n\nОтворете: ${url}\nТелефон: ${r.d.phone}${r.d.pin ? `\nПИН: ${r.d.pin}` : ''}\n\nОтговорете на няколко въпроса и ще получите менюто си.`;
       A.sheet(`<h3>${esc(n)}</h3><p class="small muted">${r.d.pin ? 'Това е ПИН кодът за първия вход. Показва се само сега.' : 'Профилът е готов. Изпратете връзката на клиента.'}</p>${r.d.pin ? `<p class="mn-code">${r.d.pin}</p>` : ''}<button class="btn" data-c>Копирай съобщението</button><a class="btn sec" href="viber://chat?number=${encodeURIComponent(r.d.phone)}">${ic('chat')}Отвори Viber</a>`, async (ev) => {
@@ -1414,6 +1438,7 @@
       if (x.status === 200) { A.closeSheet(); adm.cur = x.d; admDraw(); }
       A.toast('Менюто вече е променено. Показана е последната версия.'); return false;
     }
+    if (r.status === 402) { A.closeSheet(); A.toast('Има неплатена сметка. Вижте я в „Сметка“.'); return false; }
     if (r.status === 404) { A.closeSheet(); admList(); A.toast('Клиентът вече не е във Вашата група.'); return false; }
     if (r.status === 409 && (r.d.error === 'changed' || r.d.error === 'stop')) { A.closeSheet(); A.toast(r.d.error === 'stop' ? 'Клиентът отбеляза състояние, при което меню не се съставя.' : 'Има нови отговори. Менюто е съставено наново.'); await admOpen(at.phone); return false; }
     if (r.status === 409 && r.d.error === 'range') { A.toast(`Денят трябва да остане между ${thou(r.d.lo)} и ${thou(r.d.hi)} kcal.`); return false; }
@@ -1490,8 +1515,8 @@
 
   /* ── the trainers (Настройки → Треньори, or Специалисти in a place for menus only): the name, the place, the phone, the code — shown once —, the link and the QR for clients ── */
   async function trainers(box, api) {
-    let list = [], wants = [];
-    const draw = () => { box.innerHTML = `${applyRows(wants)}${list.map((t) => `<button type="button" class="xfood mn-line mn-adm" data-t="${esc(t.id)}">${face(t.name, t)}<span><b>${esc(t.name)}</b><small>${esc([t.place, `${t.clients} ${t.clients === 1 ? 'клиент' : 'клиенти'}`, t.waits ? `${t.waits} за преглед` : ''].filter(Boolean).join(' · '))}</small></span>${t.active ? ic('chev') : '<em class="mn-st">Спрян</em>'}</button>`).join('')}<button class="btn sec" type="button" data-t="">Добави ${ROLE()[1]}</button>${solo() ? '<button class="btn quiet" type="button" data-all>Обща връзка и QR</button>' : ''}`; };
+    let list = [], wants = [], bills = null;
+    const draw = () => { box.innerHTML = `${applyRows(wants)}${list.map((t) => `<button type="button" class="xfood mn-line mn-adm" data-t="${esc(t.id)}">${face(t.name, t)}<span><b>${esc(t.name)}</b><small>${esc([t.place, `${t.clients} ${t.clients === 1 ? 'клиент' : 'клиенти'}`, t.waits ? `${t.waits} за преглед` : '', bills && bills[t.id] && bills[t.id].owes ? `дължи ${eur(bills[t.id].owes)}` : ''].filter(Boolean).join(' · '))}</small></span>${t.active ? ic('chev') : '<em class="mn-st">Спрян</em>'}</button>`).join('')}<button class="btn sec" type="button" data-t="">Добави ${ROLE()[1]}</button>${solo() ? '<button class="btn quiet" type="button" data-all>Обща връзка и QR</button>' : ''}`; };
     const post = async (b, data) => {
       A.busy(b, '…');
       const r = await api('POST', 'admin/trainer', data).catch(() => ({ status: 0, d: {} }));
@@ -1500,10 +1525,11 @@
       list = r.d.trainers; draw(); return r.d;
     };
     const edit = (t) => A.sheet(`<h3>${t ? esc(t.name) : `Нов ${ROLE()[1]}`}</h3><label class="f">Име<input id="mt-n" maxlength="60" value="${esc(t ? t.name : '')}" autocomplete="off"></label><label class="f">${solo() ? 'Място (по желание)' : 'Студио'}<input id="mt-p" maxlength="60" value="${esc(t ? t.place : '')}" autocomplete="off"></label><label class="f">Телефон за клиентите (по желание)<input id="mt-f" type="tel" maxlength="20" value="${esc(t ? t.phone : '')}" autocomplete="off"></label>
-      <button class="btn" data-k="save">${t ? 'Запази' : 'Създай код'}</button>${t && t.active && canLink() ? `<div class="mn-nav"><button class="btn sec" data-k="page">Страница</button><button class="btn sec" data-k="qr">Връзка и QR</button></div>` : ''}${t && t.clients && list.some((x) => x.active && x.id !== t.id) ? `<label class="f">Прехвърли клиентите на<select id="mt-m"><option value="">Остават тук</option>${list.filter((x) => x.active && x.id !== t.id).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>` : ''}${t ? `<div class="mn-nav"><button class="btn sec" data-k="code">Нов код</button><button class="btn sec" data-k="stop">${t.active ? 'Спри достъпа' : 'Пусни достъпа'}</button></div>` : ''}`, async (e) => {
+      <button class="btn" data-k="save">${t ? 'Запази' : 'Създай код'}</button>${t && t.active && canLink() ? `<div class="mn-nav"><button class="btn sec" data-k="page">Страница</button><button class="btn sec" data-k="qr">Връзка и QR</button></div>` : ''}${t && bills ? '<button class="btn sec" data-k="bill">Сметка</button>' : ''}${t && t.clients && list.some((x) => x.active && x.id !== t.id) ? `<label class="f">Прехвърли клиентите на<select id="mt-m"><option value="">Остават тук</option>${list.filter((x) => x.active && x.id !== t.id).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>` : ''}${t ? `<div class="mn-nav"><button class="btn sec" data-k="code">Нов код</button><button class="btn sec" data-k="stop">${t.active ? 'Спри достъпа' : 'Пусни достъпа'}</button></div>` : ''}`, async (e) => {
       const b = e.target.closest('[data-k]'); if (!b) return;
       const k = b.dataset.k, d = { ...(t ? { id: t.id } : {}), name: $('mt-n').value, place: $('mt-p').value, phone: $('mt-f').value, ...($('mt-m') && $('mt-m').value && k !== 'code' ? { move: $('mt-m').value } : {}) };
       if (k === 'qr') { inviteQr(t); return; }
+      if (k === 'bill') { A.sheet(`<h3>${esc(t.name)}</h3><div data-bill></div>`); billView(document.querySelector('.sheet [data-bill]'), api, t.id); return; }
       if (k === 'page') { A.closeSheet(); pageEd(box, api, t.id, () => trainers(box, api)); return; }
       if (k === 'code' && !confirm('Старият код ще спре да работи. Да продължа ли?')) return;
       const r = await post(b, { ...d, ...(k === 'code' ? { code: true } : k === 'stop' ? { active: !t.active } : {}) });
@@ -1515,6 +1541,9 @@
     const r = await api('GET', 'admin/trainers').catch(() => ({ status: 0 }));
     if (r.status !== 200) { box.innerHTML = '<p class="err">Не успях да заредя.</p>'; return; }
     list = r.d.trainers; wants = r.d.apply || []; draw();
+    if (A.app) return;
+    const m = await api('GET', 'admin/menu-bill').catch(() => ({ status: 0 }));   // 404: no fees here
+    if (m.status === 200) { bills = m.d.all; draw(); }
   }
 
   const css = document.createElement('style');
@@ -1540,6 +1569,8 @@
 .mk-e { display: contents; text-align: center; } .mk-e .btn { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 14px); flex: none; } .mk-e p { margin: 0; padding: 16px 0 14px; text-align: center; font-size: 15.500px; line-height: 1.4; color: var(--muted); } .mk-e .btn { animation: mkRow .45s ease-out both; }
 .mk-orb { position: relative; width: 148px; height: 148px; --q: var(--p); } .mk-orb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } .mk-orb .base { opacity: .13; } .mk-orb .fill { position: absolute; inset: 0; clip-path: inset(calc((1 - var(--q)) * 100%) 0 0 0); transition: clip-path .9s ease-out; } .mk-orb .gl { position: absolute; inset: -22%; border-radius: 50%; background: radial-gradient(closest-side, rgba(19, 145, 95, .28), rgba(10, 107, 102, .12) 55%, transparent); animation: mkGlow 5s ease-in-out infinite; } .mk-orb > u { position: absolute; left: 8%; right: 8%; bottom: calc(var(--q) * 100%); height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #fff, transparent); box-shadow: 0 0 14px 3px rgba(78, 217, 135, .55); transition: bottom .9s ease-out, opacity .4s; }
 .mk .mk-orb { width: 122px; height: 122px; margin-top: 4px; } .mk-orb.pl .mn-pl { position: absolute; inset: 0; } .mk.ok .mk-orb { animation: mkDone .8s ease-out; } .mk.ok .mk-orb > u { opacity: 0; } .mk-orb.wait { --q: .62; margin: 6px 0 4px; } .mk-orb.wait .fill { animation: mkTide 6s ease-in-out infinite; } .mk-orb.wait > u { display: none; } .mk-orb.up { --q: 1; width: 104px; height: 104px; margin: 6px auto 14px; } .mk-orb.up .fill { animation: mkUp 1.6s ease-out; } .mk-orb.up > u { opacity: 0; animation: mkLine 1.6s ease-out; } .mk-orb .dk { display: none; } @media (prefers-color-scheme: dark) { .mk-orb .lt { display: none; } .mk-orb .dk { display: block; } .mk-orb .base { opacity: .2; } }
+.mn-bls { display: grid; gap: 10px; margin: 12px 0; } .mn-bls > .xfood { margin: 0; cursor: default; } .mn-bls > .xfood > span { flex: 1; } .mn-bls .mn-st { margin-left: auto; }
+.mn-bill { position: relative; display: grid; gap: 2px; } .mn-bill > b { font-size: 34px; letter-spacing: -.02em; line-height: 1.15; } .mn-bill > small, .mn-bill > span { color: var(--muted); font-size: 14px; } .mn-bill > .ibtn { position: absolute; top: 12px; right: 12px; } .mn-adm > .btn.mini { flex: none; width: auto; margin: 0; }
 @keyframes mkUp { from { clip-path: inset(100% 0 0 0); } } @keyframes mkLine { from { opacity: 1; bottom: 0; } 90% { opacity: 1; } } @keyframes mkIn { from { opacity: 0; } } @keyframes mkRow { from { opacity: 0; transform: translateY(12px); } } @keyframes mkSpin { to { transform: rotate(360deg); } } @keyframes mkGlow { 0%, 100% { transform: scale(.94); opacity: .7; } 50% { transform: scale(1.06); opacity: 1; } } @keyframes mkDone { 45% { transform: scale(1.09); } } @keyframes mkPulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 22%, transparent); } } @keyframes mkTide { 0%, 100% { clip-path: inset(58% 0 0 0); } 50% { clip-path: inset(18% 0 0 0); } }
 @media (prefers-reduced-motion: reduce) { .mk, .mk * { animation: none !important; transition: none !important; } .mk-orb.wait .fill, .mk-orb .gl { animation: none; } }
 .mn-seg { display: flex; gap: 2px; margin: 0 0 12px; padding: 3px; border-radius: 16px; background: var(--soft); } .mn-seg button { flex: 1; min-height: 44px; border: 0; border-radius: 13px; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; } .mn-seg [aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, .1); }

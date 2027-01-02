@@ -318,11 +318,14 @@ await t('the adviser and the photo: only with consent, nothing about the person 
   const a1 = (await ask('С какво да заменя обяда? Мила', { h: [{ q: 'имам диабет', t: 'x' }, { q: 'супа?', t: 'да' }] })).d; assert.match(a1.t, /150 г/); assert.equal(a1.m, 1);
   const out = sent[0].prompt; assert.ok(!/Мила|77[.,]7|диабет|diabet|метформин|тайна|888333|weight of/i.test(out), 'nothing about the person'); assert.match(out, /яйца; гъби/); assert.match(out, /specialist can change it/);
   assert.equal((await ask('Имам диабет, може ли банан?')).d.own, 'health'); assert.equal(sent.length, 1);   // did not leave
+  const row = () => db.prepare('SELECT * FROM menu_ai WHERE phone = ?').get(p); db.prepare('UPDATE menu_ai SET asks = 0 WHERE phone = ?').run(p);
   say = '{"t":"","m":-1}'; assert.match((await ask('кой спечели мача')).d.t, /не мога да отговоря/); say = 'счупено'; assert.equal((await ask('супа?')).status, 200);
   const ph = (await api('POST', 'menu/photo', { ...me, img })).d; assert.equal(ph.meal.k, 475); assert.match(ph.no, /яйца/); assert.equal(sent.at(-1).pic.data.length, 300004);
   assert.equal((await api('POST', 'menu/photo', { ...me, img: 'data:image/svg+xml;base64,AAAA' })).status, 400);
   AI.fn = async () => { throw new Error('budget'); }; assert.equal((await ask('супа?')).status, 429); AI.fn = async () => { throw new Error('x'); }; assert.equal((await ask('супа?')).status, 503);
-  const row = () => db.prepare('SELECT * FROM menu_ai WHERE phone = ?').get(p); assert.equal(row().photos, 1); assert.ok(row().asks >= 4);
+  assert.equal(row().photos, PHOTOS); assert.equal(row().asks, 2);   // what failed is not counted
+  db.prepare('UPDATE menu_ai SET photos = 0 WHERE phone = ?').run(p); AI.fn = async () => '{"food":false}'; const shots = []; for (let i = 0; i < 5; i++) shots.push((await api('POST', 'menu/photo', { ...me, img })).status);
+  assert.deepEqual(shots, [422, 422, 422, 422, 429]); assert.deepEqual([ASKS, PHOTOS], [3, 10]);   // an unclear picture can be taken again, not without end
   db.prepare('UPDATE menu_ai SET asks = ?, photos = ? WHERE phone = ?').run(ASKS, PHOTOS, p); assert.equal((await ask('супа?')).status, 429); assert.equal((await api('POST', 'menu/photo', { ...me, img })).status, 429);
   db.prepare("UPDATE menu_ai SET day = '2020-01-01' WHERE phone = ?").run(p); AI.fn = async () => '{"t":"Да.","m":9}'; assert.equal((await ask('супа?')).d.m, -1); assert.equal(row().asks, 1); assert.equal(row().photos, 0);   // a new day
   await api('POST', 'menu/ai', { ...me, bad: 'грешен отговор' }); assert.equal((await api('GET', 'admin/menu?studio=food&phone=' + encodeURIComponent(p), null, A)).d.bad[0].t, 'грешен отговор');
@@ -668,6 +671,42 @@ await t('moving to the app Nutriin: its own questionnaire is filled, the scale a
   // only when it is on, only the client's own
   const me = { studio: 'food', phone: '+359888800009', token: (await api('POST', 'hello', { studio: 'food', phone: '+359888800009', name: 'Ани', terms: true, pin: '4321' })).d.token };
   await api('POST', 'menu/intake', { ...me, a: base, consent: true }); assert.equal((await api('POST', 'menu/move', me)).status, 404);
+});
+
+await t('what the specialists pay: active clients counted once a month, the bill, late = no new menus, only the owner marks it', async () => {
+  const { feeOf, nextMonth, billOf } = await import('../studio-platform/menu-bill.js'), sid = 'fee';
+  assert.deepEqual([0, 1, 3, 4, 10, 30, 100].map(feeOf), [0, 9, 9, 10.5, 19.5, 49.5, 154.5]); assert.equal(nextMonth('2026-12'), '2027-01'); assert.equal(normalizeSettings({ menuFee: '2027-13' }).menuFee, '');
+  await api('POST', 'master/studio', { id: sid, name: 'Nutriin', pin: '12345' }, { 'X-Master-Key': 'm'.repeat(20) });
+  const login = async (pin, t) => ({ Authorization: 'Bearer ' + (await api('POST', 'admin/login', { studio: sid, pin, ...(t ? { t } : {}) })).d.token }), O = await login('12345');
+  const set = (x) => api('POST', 'admin/settings', { studio: sid, settings: { menu: 'only', pinLogin: true, menuWeek: 'auto', ...x } }, O), adm = (sub, b, H) => api('POST', 'admin/' + sub, { studio: sid, ...b }, H), bill = (H, q = '') => api('GET', `admin/menu-bill?studio=${sid}${q}`, null, H);
+  const mk = async (name) => { const x = (await adm('trainer', { name, code: true }, O)).d; return { id: x.id, H: await login(x.code, x.id) }; };
+  await set({}); const one = await mk('Ива Диет'), two = await mk('Друг Човек'), cur = new Date().toISOString().slice(0, 7), back = (k) => { const d = new Date(Date.UTC(Number(cur.slice(0, 4)), Number(cur.slice(5)) - 1 - k, 15)); return d.toISOString().slice(0, 7); };
+  assert.equal((await bill(one.H)).status, 404); assert.equal((await api('GET', `admin/state?studio=${sid}`, null, one.H)).d.fee, '');   // off: nothing is counted
+  await set({ menuFee: back(3), menuFeeHow: 'IBAN BG00' }); const pub = JSON.stringify((await api('GET', `config?studio=${sid}`)).d); assert.ok(!/menuFee|IBAN/.test(pub), 'the clients know nothing');
+  const join = async (ph, t) => { const me = { studio: sid, phone: ph, token: (await api('POST', 'hello', { studio: sid, phone: ph, name: 'Клиент', terms: true, pin: '4321', ...(t ? { t } : {}) })).d.token }; await api('POST', 'menu/intake', { ...me, a: base, consent: true }); return me; };
+  const a = await join('+359888700001', one.id), b = await join('+359888700002'), open = async (c, H) => (await api('GET', `admin/menu?studio=${sid}&phone=${encodeURIComponent(c.phone)}`, null, H)).d, send = async (c, H) => adm('menu-send', { phone: c.phone, v: (await open(c, H)).draftAt }, H);
+  assert.equal((await send(a, one.H)).status, 200); assert.equal((await send(a, one.H)).status, 200); assert.equal((await send(b, O)).status, 200);   // twice is one; the owner's own client is nobody's bill
+  let d = (await bill(one.H)).d; assert.deepEqual([d.now.n, d.now.sum, d.late, d.how], [1, 9, false, 'IBAN BG00']); assert.equal((await bill(two.H)).d.now.sum, 0);
+  assert.ok(!JSON.stringify(db.prepare('SELECT * FROM menu_active').all()).includes('888700001')); await adm('menu-release', { phone: a.phone }, one.H); assert.equal((await bill(one.H)).d.now.n, 1);   // leaving the group does not make it cheaper
+  await adm('menu-trainer', { phone: a.phone, trainer: two.id }, O); await send(a, two.H); assert.equal((await bill(two.H)).d.now.n, 0); await adm('menu-trainer', { phone: a.phone, trainer: one.id }, O);
+  // last month: to be paid by the 10th; the month before it is late
+  const put = (m, n) => { for (let i = 0; i < n; i++) db.prepare('INSERT INTO menu_active VALUES (?, ?, ?, ?, 1)').run(sid, m, 'x' + i, one.id); }, studio = { id: sid, settings: normalizeSettings({ menuFee: back(3) }) };
+  put(back(1), 5); const at = (day) => billOf(env, studio, one.id, Date.parse(`${cur}-${day}T12:00:00Z`));
+  assert.deepEqual([(await at('10')).late, (await at('11')).late, (await at('05')).list[0].sum], [false, true, 12]); assert.equal((await at('05')).list[0].due, `${cur}-10`);
+  put(back(4), 9); assert.equal((await at('05')).late, false);   // before the fee began
+  put(back(2), 1); d = (await bill(one.H)).d; assert.equal(d.late, true); assert.equal((await api('GET', `admin/state?studio=${sid}`, null, one.H)).d.fee, 'late');
+  assert.equal((await send(a, one.H)).status, 402); assert.equal((await adm('menu-client', { name: 'Нова', phone: '0888700009', ok: true }, one.H)).status, 402);
+  assert.ok((await api('POST', 'menu', a)).d.menu, 'the client keeps the menu'); assert.equal((await send(a, O)).status, 200); await join('+359888700003', one.id);   // the owner can; a client from the link is not turned away
+  // a week that goes by itself waits as well
+  db.prepare('UPDATE menus SET menu_at = menu_at - 800000000, draft_at = draft_at - 800000000, intake_at = intake_at - 800000000 WHERE studio_id = ?').run(sid); const wk = (me) => api('POST', 'menu/week', { ...me, a: { adh: 'all', hunger: 1, energy: 1, hard: 'none' } });
+  for (const r of db.prepare('SELECT phone, menu FROM menus WHERE studio_id = ? AND menu_at > 0').all(sid)) { const m = JSON.parse(r.menu); if (m.week) { m.week.at -= 800000000; db.prepare('UPDATE menus SET menu = ? WHERE studio_id = ? AND phone = ?').run(JSON.stringify(m), sid, r.phone); } }
+  const w1 = await wk(a), w2 = await wk(b); assert.deepEqual([w1.status, w2.status], [200, 200], JSON.stringify([w1.d, w2.d])); assert.deepEqual([w1.d.next, w2.d.next], [true, false]);
+  // who marks it
+  assert.equal((await adm('menu-bill', { t: one.id, month: back(2), paid: true }, one.H)).status, 403); assert.equal((await adm('menu-bill', { t: one.id, month: cur, paid: true }, O)).status, 400);
+  const all = (await bill(O)).d.all; assert.deepEqual([all[one.id].owes, all[one.id].late, all[two.id].owes], [21, true, 0]);
+  for (const m of [back(1), back(2)]) d = (await adm('menu-bill', { t: one.id, month: m, paid: true }, O)).d; assert.equal(d.late, false); assert.ok(d.list[0].paid); assert.equal((await send(a, one.H)).status, 200);
+  put(back(2), 0); d = (await adm('menu-bill', { t: one.id, month: back(2), paid: false }, O)).d; assert.ok(!d.list[1].paid); d = (await adm('menu-bill', { t: one.id, free: true }, O)).d; assert.deepEqual([d.free, d.late, d.now.sum], [true, false, 0]);
+  assert.equal((await adm('menu-bill', { t: one.id, free: false }, O)).d.now.sum, 9);
 });
 
 console.log(`\nМоето меню: ${n} проверки`);

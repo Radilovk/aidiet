@@ -16,6 +16,7 @@ import { clientMenu, adminMenu, menuAtOf, forgetMenu } from './menu.js';
 import { talkAtOf, askOf } from './menu-talk.js';
 import { readMeasure, readBase, saveBase, saveMeasure } from './menu-body.js';
 import { hoursMode, hoursOpen, openFor, throughFood, adminHours, setHours, foodPhones, forClient, setNamed, namedPhones } from './menu-access.js';
+import { adminBill, unpaid } from './menu-bill.js';
 import { normalizeSettings, publicSettings } from './settings.js';
 import { AI_FIELDS, aiTextPrompt, cleanAiText, aiPagePrompt, cleanAiPage } from './ai-text.js';
 import { slotsForMonth, zonedMs, zonedParts, isOfferedStart, inWindow, isFree, tzOffset } from './slots.js';
@@ -1430,6 +1431,7 @@ async function handleMenu(env, studio, path, b, ctx) {
 async function newClient(env, studio, b, trainer) {
   const sid = studio.id, phone = normPhone(b.phone), name = String(b.name || '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60), { m, bad } = readMeasure(b.x || {});
   if (trainer && studio.settings.menu === 'named') return err('staff', 403);   // there the owner chooses who has the menu
+  if (trainer && (await unpaid(env, studio, trainer.id, Date.now()))) return err('fee', 402);
   if (name.length < 2 || !phone) return err(name.length < 2 ? 'name' : 'phone');
   if (bad) return json({ error: 'measure', bad }, 400);
   if (b.ok !== true) return err('consent', 403);
@@ -1446,6 +1448,7 @@ async function newClient(env, studio, b, trainer) {
 }
 async function handleAdminMenu(env, studio, request, sub, b, url, trainer) {   // the owner, or a trainer with the own group; the staff code never gets here
   if (studio.settings.menu === 'off') return err('not_found', 404);
+  if (sub === 'menu-bill') { const r = await adminBill(env, studio, request.method, request.method === 'GET' ? { t: url.searchParams.get('t') } : b, trainer); return json(r.data, r.status); }
   if (sub === 'menu-client' && request.method === 'POST') return newClient(env, studio, b, trainer);
   const phone = normPhone(request.method === 'GET' ? url.searchParams.get('phone') : b.phone);
   const client = phone ? await getClient(env, studio.id, phone) : null;
@@ -2154,7 +2157,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
         if (!t || !t.active) return err('unauthorized', 401);
         if (!TRAINER_ALLOWED.has(`${request.method} ${sub}`)) return err('staff', 403);
         if (sub === 'pin-reset') return (await inGroup(env, studio.id, normPhone(body && body.phone), t.id)) ? await handleAdmin(env, ctx, studio, request, sub, body, url) : err('not_found', 404);   // an own client forgot the PIN
-        if (sub === 'state') { const p = await pageRow(env, studio.id, t); return json({ role: 'trainer', id: t.id, name: t.name, slug: p.slug, agreed: p.agreed_at > 0, settings: { menu: studio.settings.menu }, version: studio.version }); }
+        if (sub === 'state') { const p = await pageRow(env, studio.id, t); return json({ role: 'trainer', id: t.id, name: t.name, slug: p.slug, agreed: p.agreed_at > 0, fee: studio.settings.menuFee ? ((await unpaid(env, studio, t.id, Date.now())) ? 'late' : 'on') : '', settings: { menu: studio.settings.menu }, version: studio.version }); }
         if (sub.startsWith('spec-')) { const r = await editPage(env, studio, sub, request.method, body, t, false, { bytesOf: pictureBytes }); return json(r.data, r.status); }
         return await handleAdminMenu(env, studio, request, sub, body, url, t);
       }

@@ -14,6 +14,7 @@ import { readPhone, readDaily, forgetPhone } from './menu-phone.js';
 import { menuAi, aiOf } from './menu-ai.js';
 import { clientTalk, adminTalk, waitingOf } from './menu-talk.js';
 import { parcelOf } from './menu-move.js';
+import { countActive, unpaid, unpaidFor } from './menu-bill.js';
 import { WEEK_DUE, normalizeWeek, trainingOf, weighIn, weekBefore, reviewWeek } from './menu-week.js';
 import { calculateBMR, calculateActivityTDEE, calculateSafeDeficit } from '../energy.js';
 import { interactionsFor } from '../drug-interactions.js';
@@ -325,6 +326,7 @@ async function byBody(env, studio, r, scale, now, force = false) {
       .bind(...Object.values(set), sid, phone, r.draft_at, r.menu_at, r.intake_at).run();
     if (!done.meta.changes) return '';   // somebody else was first
     Object.assign(r, set);
+    if (out === 'sent') await countActive(env, studio, phone, now);
     return out;
   };
   const opts = { ...o, looked: now };
@@ -347,7 +349,7 @@ async function byBody(env, studio, r, scale, now, force = false) {
   try { draft = makeMenu(a, { ...next, pref: { ...next.pref, ...now1 } }, now); } catch (e) { console.error('[studio] by body:', e.message); }
   if (!draft || !draft.days.length || draft.days.some((d) => !d.length)) return put({ ...cols, opts: JSON.stringify({ ...opts, nb: b.t }) }, 'ask');
   next.bm = saidBody(draft.kcal - menu.kcal, now);
-  const auto = studio.settings.menuWeek === 'auto' && ready(r), set = { ...cols, opts: JSON.stringify(auto ? { ...next, bm: undefined } : next), draft: JSON.stringify(draft), draft_at: now };
+  const auto = studio.settings.menuWeek === 'auto' && ready(r) && !(await unpaidFor(env, studio, phone, now)), set = { ...cols, opts: JSON.stringify(auto ? { ...next, bm: undefined } : next), draft: JSON.stringify(draft), draft_at: now };
   return put({ ...set, ...(auto ? { menu: JSON.stringify(sentMenu(draft, { ...r, ...set }, next, r.weeks, menu.note || '', now)), menu_at: now, seen_at: 0 } : {}) }, auto ? 'sent' : 'draft');
 }
 /* what the client reads beside the menu; in `opts.bm` until it is sent */
@@ -386,10 +388,11 @@ async function clientWeek(env, studio, client, b, now) {
     draft = null;
   }
   if (!draft) return reply({ error: 'engine' }, 422);
-  const rec = record(draft.kcal), auto = studio.settings.menuWeek === 'auto';
+  const rec = record(draft.kcal), auto = studio.settings.menuWeek === 'auto' && !(await unpaidFor(env, studio, phone, now));
   const cols = { ...(ph ? { intake: JSON.stringify({ ...a, ph }) } : {}), scale: JSON.stringify(scale), opts: JSON.stringify(set), draft: JSON.stringify(draft), draft_at: now, ...(auto ? { menu: JSON.stringify(sentMenu(draft, { ...r, scale: JSON.stringify(scale) }, set, [...weeks, rec], '', now)), menu_at: now, seen_at: 0 } : {}) };
   const done = await env.STUDIO_DB.prepare(`UPDATE menus SET ${Object.keys(cols).map((k) => k + ' = ?').join(', ')} WHERE studio_id = ? AND phone = ? AND draft_at = ? AND menu_at = ? AND intake_at = ?`).bind(...Object.values(cols), sid, phone, r.draft_at, r.menu_at, r.intake_at).run();
   if (!done.meta.changes) return reply({ error: 'stale' }, 409);
+  if (auto) await countActive(env, studio, phone, now);
   await env.STUDIO_DB.prepare('INSERT OR REPLACE INTO menu_weeks (studio_id, phone, n, at, data) VALUES (?, ?, ?, ?, ?)').bind(sid, phone, wk.n, now, JSON.stringify(rec)).run();
   return reply({ ok: true, next: !auto, menuAt: auto ? now : r.menu_at, rev: { h: rec.h, t: rec.t, c: rec.c } });
 }
@@ -597,9 +600,11 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
   if (sub === 'menu-send') {
     if (!a || stopsOf(a).length) return reply({ error: 'stop' }, 409);
     if (r.intake_at > r.draft_at) return reply({ error: 'changed' }, 409);   // new answers after this menu: it is made again first
+    if (trainer && (await unpaid(env, studio, trainer.id, now))) return reply({ error: 'fee' }, 402);
     const note = text(b.note, 400);
     const menu = sentMenu(draft, r, o, r.weeks, note, now);
     const out = await put({ menu: JSON.stringify(menu), menu_at: now, seen_at: 0, ...(o.bm ? { opts: JSON.stringify({ ...o, bm: undefined }) } : {}) });
+    if (out.status === 200) await countActive(env, studio, phone, now);
     if (out.status === 200) out.data.pushed = await push().catch(() => 0);
     return out;
   }
