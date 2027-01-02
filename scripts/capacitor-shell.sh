@@ -74,6 +74,7 @@ rsync -a ./ capacitor-shell/ \
   --exclude 'studio-privacy.html' \
   --exclude 'menu-lab.html' \
   --exclude 'menu-lab-privacy.html' \
+  --exclude 'nutriin-specialists.html' \
   --exclude 'xb-studio.html' \
   --exclude 'studio-app/' \
   --exclude 'studio-platform/' \

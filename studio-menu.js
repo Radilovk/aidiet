@@ -148,6 +148,15 @@
     return left.find((i) => h <= until(ms[i].s)) ?? left[left.length - 1] ?? -1;
   }
   const myCoach = () => (st && st.trainer && (st.trainers || []).find((x) => x.id === st.trainer)) || null;
+  /* who the client's specialist is: the same things as on the public page */
+  const spHead = (x) => `<div class="sp-cv">${x.pics[1] ? `<img src="${shot(x.id, 1, x.pics[1])}" alt="">` : ''}</div><div class="sp-hd">${face(x.n, { id: x.id, v: x.pics[0] })}<h3>${esc(x.n)}</h3><p>${esc(x.role)}</p>${x.city ? `<small>${esc(x.city)}</small>` : ''}</div>`;
+  async function openCoach() {
+    const t = myCoach(); if (!t) return;
+    const r = await A.api('GET', 'trainer?t=' + t.id).catch(() => null), x = r && r.status === 200 ? r.d : { id: t.id, n: t.n, role: '', pics: {} }, pics = [2, 3, 4, 5, 6, 7].filter((n) => x.pics[n]);
+    A.sheet(`<div class="sp">${spHead(x)}${t.tel || x.insta ? `<div class="mn-nav">${t.tel ? `<a class="btn sec" href="tel:${esc(t.tel.replace(/[^\d+]/g, ''))}">${ic('phone')}Обадете се</a>` : ''}${x.insta ? `<a class="btn sec" href="https://www.instagram.com/${esc(x.insta)}/" target="_blank" rel="noopener">Instagram</a>` : ''}</div>` : ''}
+      ${(x.focus || []).length ? `<div class="sp-ch">${x.focus.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}${x.about ? `<p class="sp-tx">${esc(x.about)}</p>` : ''}
+      ${(x.creds || []).length ? `<ul class="sp-cr">${x.creds.map((c) => `<li>${ic('check')}<span>${esc(c)}</span></li>`).join('')}</ul>` : ''}${pics.length ? `<div class="sp-ga">${pics.map((n) => `<img src="${shot(x.id, n, x.pics[n])}" alt="" loading="lazy">`).join('')}</div>` : ''}</div>`);
+  }
   /* today's steps (read from the phone again at most every 5 minutes, never sent) */
   let walkAt = 0;
   function stepsHtml() {
@@ -588,7 +597,7 @@
     const pills = a ? [...(a.diet !== 'omni' ? [`<span>${Art.art('Спанак')}${esc(name(DIET, a.diet))}</span>`] : []), ...no.map(([x, n]) => `<span><i class="no">${Art.art(x)}</i>${esc(n)}</span>`), ...a.cond.map((x) => `<span>${ic('heart')}${esc(name(COND, x))}</span>`)].join('') : '';
     return `${head2('Профил')}<div class="card mn-card ml-me"><div class="ml-who">${face(A.me().name)}<div><b>${esc(A.me().name || '')}</b>${a ? `<small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г. · ${esc(name(GOAL, a.goal))}</small>` : ''}</div></div>
       ${a ? `<div class="mn-3k wk"><div><b>${num(a.h)}</b><small>см</small></div><div><b>${num(last ? last.w : a.w)}</b><small>кг</small></div><div><b>${a.goal === 'loss' && a.tw ? num(a.tw) : esc(a.meals)}</b><small>${a.goal === 'loss' && a.tw ? 'кг цел' : 'хранения'}</small></div></div>${pills ? `<div class="ml-p">${pills}</div>` : ''}` : ''}</div>
-      ${line('ask', 'xf-goals', 'idcard', a ? 'Моите отговори' : 'Въпросник', a ? 'Промяна на храни, тегло и цел' : 'Първата стъпка към менюто')}${a && !st.stop.length ? extras() : ''}${t ? `<div class="xfood mn-line mn-w">${face(t.n)}<span><b>${esc(t.n)}</b><small>Вашият специалист</small></span>${t.tel ? `<a class="ibtn ml-tel" href="tel:${esc(t.tel.replace(/[^\d+]/g, ''))}" aria-label="Обадете се">${ic('phone')}</a>` : ''}</div>` : ''}
+      ${line('ask', 'xf-goals', 'idcard', a ? 'Моите отговори' : 'Въпросник', a ? 'Промяна на храни, тегло и цел' : 'Първата стъпка към менюто')}${a && !st.stop.length ? extras() : ''}${t ? `<div class="xfood mn-line mn-w"><button type="button" class="sp-in" data-mn="coach">${face(t.n, t)}<span><b>${esc(t.n)}</b><small>Вашият специалист</small></span></button>${t.tel ? `<a class="ibtn ml-tel" href="tel:${esc(t.tel.replace(/[^\d+]/g, ''))}" aria-label="Обадете се">${ic('phone')}</a>` : ''}</div>` : ''}
       ${A.getApp && A.getApp() ? line('app', 'mn-blu', 'bell', 'Приложението за телефон', 'С напомняния') : ''}${line('mine', 'mn-gry', 'user', 'Лични данни', '')}${line('about', 'mn-gry', 'info', 'Информация и помощ', '')}`;
   }
   /* the week's foods added up on the phone; what is ticked stays ticked until Monday */
@@ -662,7 +671,7 @@
   function onClick(e) {
     const q = (s) => e.target.closest(s);
     const go = q('[data-mn]'), d = q('[data-day]'), m = q('[data-meal]'), eat = q('[data-eat]');
-    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek, feet: openFeet, chat: openChat, photo: openPhoto, mine: A.openMe, about: A.info, app: A.getApp && A.getApp(), move: openMove, labs: openLabs, rem: openRem, else: openElse })[go.dataset.mn](); return; }
+    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek, feet: openFeet, chat: openChat, photo: openPhoto, mine: A.openMe, coach: openCoach, about: A.info, app: A.getApp && A.getApp(), move: openMove, labs: openLabs, rem: openRem, else: openElse })[go.dataset.mn](); return; }
     const p = q('[data-pg]'), why = q('[data-why]'), lv = q('[data-lv]'), q1 = q('[data-q1]');
     if (p) { show(p.dataset.pg); return; }
     if (why) { const [t, f] = WHY[why.dataset.why]; note(t, f()); return; }
@@ -944,30 +953,149 @@
     return at > now + 30e3 ? { at, title: 'Как мина седмицата?', body: 'Отговорете на няколко въпроса за новото меню.' } : null;
   }
 
+  /* ── „Станете специалист“: a short application, the owner answers it ── */
+  const KINDS = { food: 'Специалист по хранене', nutri: 'Нутриционист', diet: 'Диетолог', doctor: 'Лекар', trainer: 'Треньор', physio: 'Кинезитерапевт', coach: 'Здравен консултант' };   // the same as ROLES in specialist.js
+  function apply() {
+    const n = esc(A.cfg().brand.name), f = (id, t, more) => `<label class="f">${t}<input id="sa-${id}" ${more}></label>`;
+    A.sheet(`<h3>Станете специалист в ${n}</h3><div class="sp-why">${[['globe', 'Своя страница'], ['users', 'Своя група клиенти'], ['plate', 'Готови менюта за преглед']].map(([i, t]) => `<div><span>${ic(i)}</span>${t}</div>`).join('')}</div>
+      ${f('name', 'Име и фамилия', 'maxlength="60" autocomplete="name"')}${f('phone', 'Телефон', 'type="tel" maxlength="20" autocomplete="tel"')}${f('email', 'Имейл', 'type="email" maxlength="120" autocomplete="email"')}
+      <label class="f">Професия<select id="sa-role"><option value="">Изберете</option>${Object.entries(KINDS).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+      <label class="f">Образование и опит<textarea id="sa-about" maxlength="800" rows="4"></textarea></label>
+      <label class="tick"><input type="checkbox" id="sa-ok"><span>Приемам <a href="https://biocode.website/nutriin-specialists.html" target="_blank" rel="noopener">правилата за специалисти</a></span></label>
+      <p class="err" id="sa-err"></p><button class="btn" type="button" data-go>Изпрати</button>`, async (e) => {
+      const b = e.target.closest('[data-go]'); if (!b) return;
+      const v = (k) => $('sa-' + k).value.trim(), bad = (t) => { $('sa-err').textContent = t; };
+      bad(''); A.busy(b, 'Изпраща се…');
+      const r = await A.api('POST', 'apply', { name: v('name'), phone: v('phone'), email: v('email'), role: v('role'), about: v('about'), agree: $('sa-ok').checked }).catch(() => null);
+      A.unbusy(b);
+      if (r && r.status === 200) { A.sheet(`<div class="mn-none sp-done"><span class="xf-ic">${ic('check')}</span><h3>Кандидатурата е изпратена</h3><p>Ще се свържем с Вас по телефона или по имейл.</p></div>`); return; }
+      bad(!r || !r.status ? 'Няма връзка. Опитайте отново.' : r.status === 429 ? 'Твърде много опити. Опитайте по-късно.' : { name: 'Напишете име и фамилия.', phone: 'Проверете телефона.', email: 'Проверете имейла.', role: 'Изберете професия.', about: 'Напишете накратко образованието и опита си.', agree: 'Приемете правилата, за да продължите.' }[r.d.error] || 'Не се получи. Опитайте отново.');
+    });
+  }
+
+  /* ── the page of a specialist, edited by themselves (or by the owner: id) ── */
+  async function pageEd(box, api, id, back) {
+    const q = id ? { t: id } : {}, top = back ? `<div class="mn-top"><button type="button" class="ibtn mn-back" data-sp="back" aria-label="Назад">${ic('chev')}</button><div><b>Страница</b></div></div>` : '';
+    box.innerHTML = '<p class="muted">Зареждане…</p>';
+    const r0 = await api('GET', `admin/spec-page${id ? `?t=${id}` : ''}`).catch(() => ({ status: 0 }));
+    if (r0.status !== 200) { box.innerHTML = '<p class="empty">Няма връзка. Опитайте отново.</p>'; return; }
+    let d = r0.d, dirty = false;
+    const cam = (n, t) => `<label class="sp-cam" aria-label="${t}">${ic('camera')}<input type="file" accept="image/png,image/jpeg,image/webp" data-pic="${n}" hidden></label>`;
+    const tile = (n) => (d.pics[n] ? `<div class="sp-t"><img src="${shot(d.id, n, d.pics[n])}" alt=""><button type="button" data-rm="${n}" aria-label="Махни снимката">${ic('x')}</button></div>` : `<label class="sp-t add" aria-label="Добави снимка">${ic('plus')}<input type="file" accept="image/png,image/jpeg,image/webp" data-pic="${n}" hidden></label>`);
+    const pics = () => { box.querySelector('.sp-cv').innerHTML = (d.pics[1] ? `<img src="${shot(d.id, 1, d.pics[1])}" alt="">` : '') + cam(1, 'Снимка отгоре'); box.querySelector('.sp-av').innerHTML = face(d.name, { id: d.id, v: d.pics[0] }) + cam(0, 'Ваша снимка'); const has = [2, 3, 4, 5, 6, 7].filter((n) => d.pics[n]), free = [2, 3, 4, 5, 6, 7].find((n) => !d.pics[n]); box.querySelector('.sp-ga').innerHTML = has.map(tile).join('') + (free ? tile(free) : ''); };
+    const draw = () => {
+      box.innerHTML = `${top}<div class="sp sp-ed card"><div class="sp-cv"></div><div class="sp-hd"><div class="sp-av"></div><h3>${esc(d.name)}</h3>${id ? `<label class="f"><select data-v="role" aria-label="Професия">${Object.entries(d.roles).map(([k, t]) => `<option value="${k}"${k === d.role ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></label>` : `<p>${esc(d.roles[d.role] || '')}</p>`}</div>
+        <div class="mn-nav"><button type="button" class="btn sec" data-sp="see">${ic('eye')}Вижте я</button><button type="button" class="btn sec" data-sp="qr">${ic('share')}Покани</button></div></div>
+        <div class="card sp-f"><label class="f">Представяне<textarea data-v="about" rows="6" maxlength="800" placeholder="Кой сте и как помагате на клиентите си">${esc(d.about)}</textarea></label>
+        <p class="f">С какво помагате (до 5)</p><div class="xchips">${Object.entries(d.topics).map(([k, t]) => `<button type="button" class="xchip" data-fo="${k}" aria-pressed="${d.focus.includes(k)}">${esc(t)}</button>`).join('')}</div>
+        <label class="f">Образование и опит (по едно на ред)<textarea data-v="creds" rows="4" maxlength="700">${esc(d.creds.join('\n'))}</textarea></label></div>
+        <div class="card sp-f"><p class="f">Снимки</p><div class="sp-ga"></div><p class="small muted">Само Ваши снимки. Други хора — само с тяхно съгласие.</p></div>
+        <div class="card sp-f"><label class="f">Къде работите<input data-v="city" maxlength="60" value="${esc(d.city)}" placeholder="напр. Бургас и онлайн"></label>
+        <label class="f">Телефон за клиентите<input data-v="phone" type="tel" maxlength="20" value="${esc(d.phone)}"></label><label class="tick"><input type="checkbox" data-v="showTel"${d.showTel ? ' checked' : ''}><span>Да се вижда и на страницата</span></label>
+        <label class="f">Instagram<input data-v="insta" maxlength="120" value="${esc(d.insta)}" autocapitalize="none" placeholder="потребителско име"></label>
+        <label class="f">Имейл за нови въпросници (не се показва)<input data-v="email" type="email" maxlength="120" value="${esc(d.email)}" autocapitalize="none"></label>
+        ${id ? `<label class="tick"><input type="checkbox" data-v="hidden"${d.hidden ? ' checked' : ''}><span>Скрий съдържанието<small class="muted" style="display:block">Остават само името и бутонът за регистрация</small></span></label>` : ''}</div>
+        <p class="err" data-err></p><button type="button" class="btn sp-save" data-sp="save">Запази</button>`;
+      pics();
+    };
+    const el = (k) => box.querySelector(`[data-v="${k}"]`);
+    const save1 = async (b) => {
+      const body = { ...q, about: el('about').value, creds: el('creds').value.split('\n'), focus: [...box.querySelectorAll('[data-fo][aria-pressed=true]')].map((x) => x.dataset.fo), city: el('city').value, phone: el('phone').value, showTel: el('showTel').checked, insta: el('insta').value, email: el('email').value, ...(id ? { role: el('role').value, hidden: el('hidden').checked } : {}) };
+      A.busy(b, 'Запазва се…');
+      const r = await api('POST', 'admin/spec-page', body).catch(() => ({ status: 0, d: {} }));
+      A.unbusy(b);
+      if (r.status !== 200) { box.querySelector('[data-err]').textContent = { phone: 'Проверете телефона.', email: 'Проверете имейла.', insta: 'Напишете само потребителското име в Instagram.' }[r.d && r.d.error] || 'Не се получи. Опитайте отново.'; return false; }
+      d = { ...r.d, pics: d.pics }; dirty = false; draw(); return true;
+    };
+    box.oninput = (e) => { if (e.target.closest('[data-v]')) { dirty = true; e.stopPropagation(); } };
+    box.onchange = async (e) => {
+      const f = e.target.closest('[data-pic]'); if (!f || !f.files || !f.files[0]) return;
+      e.stopPropagation();
+      const n = Number(f.dataset.pic), file = f.files[0]; f.value = '';
+      const ed = await A.editImage({ src: file, ratio: n === 1 ? [2, 1] : [1, 1], out: n === 1 ? [1280, 640] : n ? [900, 900] : [600, 600] });
+      if (!ed) return;
+      A.toast('Качва се…');
+      const r = await api('POST', 'admin/spec-photo', { ...q, n, dataUrl: ed.dataUrl }).catch(() => ({ status: 0 }));
+      if (r.status !== 200) { A.toast('Снимката не се качи. Опитайте отново.'); return; }
+      d.pics = r.d.pics; pics(); A.toast('Качена');
+    };
+    box.onclick = async (e) => {
+      const fo = e.target.closest('[data-fo]'), rm = e.target.closest('[data-rm]'), b = e.target.closest('[data-sp]');
+      if (fo) { const on = fo.getAttribute('aria-pressed') !== 'true'; if (on && box.querySelectorAll('[data-fo][aria-pressed=true]').length >= 5) { A.toast('Изберете до 5.'); return; } fo.setAttribute('aria-pressed', on); dirty = true; return; }
+      if (rm) { if (!confirm('Да махна ли снимката?')) return; const r = await api('POST', 'admin/spec-photo', { ...q, n: Number(rm.dataset.rm), dataUrl: '' }).catch(() => ({ status: 0 })); if (r.status === 200) { d.pics = r.d.pics; pics(); } else A.toast('Не се получи. Опитайте отново.'); return; }
+      if (!b) return;
+      const k = b.dataset.sp;
+      if (k === 'save') { if (await save1(b)) A.toast('Запазено'); return; }
+      if (k === 'back') { if (!dirty || confirm('Има незапазени промени. Да изляза ли?')) back(); return; }
+      if (dirty && !(await save1(box.querySelector('[data-sp=save]')))) { box.querySelector('[data-err]').scrollIntoView({ block: 'center' }); return; }
+      if (k === 'qr') inviteQr(d);
+      if (k === 'see') { const u = home() ? forClients(d) : ''; if (u) { const w = window.open(u, '_blank', 'noopener'); void w; } else A.sheet(`<div class="sp">${spHead({ id: d.id, n: d.name, role: d.roles[d.role], city: d.city, pics: d.pics })}<p class="sp-tx">${esc(d.about)}</p></div>`); }
+    };
+    draw();
+  }
+
   /* ── the specialist: admin → Клиенти → Менюта ── */
   let adm = null;   // { box, api, list, cur, day }
   const solo = () => A.cfg().menu === 'only', ROLE = () => (solo() ? ['Специалист', 'специалист', 'Специалисти'] : ['Треньор', 'треньор', 'Треньори']);
   /* the two addresses of a specialist: for the clients (they go to that group) and for the own sign-in */
   const at0 = () => `${location.origin}${location.pathname.replace(/\/admin\/?$/, '/')}`, onPage = () => /studio\.html$/.test(location.pathname);
-  const forClients = (id) => (A.studio() === 'menulab' && !/^localhost|^127\./.test(location.hostname) ? `https://nutriin.xbody.online/?t=${id}` : `${at0()}?${onPage() ? `s=${encodeURIComponent(A.studio())}${solo() ? '' : '-menu'}&` : ''}t=${id}`);
+  /* the clients' link is the specialist's own page (<host>/<slug>, specialist.js); on the file itself (studio.html?s=…) — straight to the sign-up */
+  const home = () => (A.studio() === 'menulab' && !/^localhost|^127\./.test(location.hostname) ? 'https://nutriin.xbody.online/' : onPage() ? '' : `${location.origin}/`);
+  const forClients = (t) => (home() && t.slug ? home() + t.slug : home() ? `${home()}?t=${t.id}` : `${at0()}?s=${encodeURIComponent(A.studio())}${solo() ? '' : '-menu'}&t=${t.id}`);
   const forSelf = (id) => `${at0()}?${onPage() ? `s=${encodeURIComponent(A.studio())}&` : ''}trainer=${id}`;
-  const forAll = () => forClients('').replace(/[?&]t=$/, '');
+  const forAll = () => forClients({ id: '' }).replace(/[?&]t=$/, '');
   const canLink = () => !A.cfg().menuNamed;
-  const inviteQr = (t) => A.qr(t.name, forClients(t.id), 'Който се регистрира оттук, влиза направо в тази група.', `${t.name} Ви кани в ${A.cfg().menuName || A.cfg().brand.name}. Регистрирайте се оттук:`);
+  /* who wants to be a specialist: the owner reads and decides */
+  const applyRows = (l) => l.map((a) => `<button type="button" class="xfood mn-line mn-adm warn" data-ap="${esc(a.id)}">${face(a.name)}<span><b>${esc(a.name)}</b><small>${esc(a.role)}</small></span><em class="mn-st">Кандидат</em></button>`).join('');
+  function applySheet(a, api, done) {
+    const tel = a.phone.replace(/[^\d+]/g, '');
+    A.sheet(`<h3>${esc(a.name)}</h3><p class="sp-ro">${esc(a.role)}</p><p class="sp-tx">${esc(a.about)}</p><p class="small muted">${esc(a.phone)}<br>${esc(a.email)}</p><div class="mn-nav"><a class="btn sec" href="tel:${esc(tel)}">${ic('phone')}Обади се</a><a class="btn sec" href="mailto:${esc(a.email)}">${ic('mail')}Имейл</a></div>
+      <button class="btn" type="button" data-ok="1">Одобри</button><button class="btn quiet" type="button" data-ok="">Откажи</button>`, async (e) => {
+      const b = e.target.closest('[data-ok]'); if (!b) return;
+      const ok = Boolean(b.dataset.ok);
+      if (!ok && !confirm('Кандидатурата ще бъде изтрита. Да продължа ли?')) return;
+      A.busy(b, '…');
+      const r = await api('POST', 'admin/spec-apply', { id: a.id, ok }).catch(() => ({ status: 0 }));
+      A.unbusy(b);
+      if (r.status !== 200) { A.toast('Не се получи. Опитайте отново.'); return; }
+      if (ok) showCode(r.d.trainers.find((x) => x.id === r.d.id), r.d.code, a.phone); else { A.closeSheet(); A.toast('Изтрита'); }
+      done(r.d);
+    });
+  }
+  const showCode = (t, code, tel = t.phone) => A.sheet(`<h3>${esc(t.name)}</h3><p class="small muted">Кодът се показва само сега. Изпратете го на ${ROLE()[1]}а.</p><p class="mn-code">${code.slice(0, 3)} ${code.slice(3)}</p><button class="btn" data-c>Копирай съобщението</button>${tel ? `<a class="btn sec" href="viber://chat?number=${encodeURIComponent(tel.replace(/[^\d+]/g, ''))}">${ic('chat')}Отвори Viber</a>` : ''}`, async (e) => {
+    if (!e.target.closest('[data-c]')) return;
+    try { await navigator.clipboard.writeText(`Вход: ${forSelf(t.id)}\nКод: ${code}${canLink() ? `\n\nВашата страница за клиенти: ${forClients(t)}` : ''}`); A.toast('Копирано'); } catch (_) { A.toast(`Адрес: ${forSelf(t.id)}`); }
+  });
+  const inviteQr = (t) => A.qr(t.name, forClients(t), 'Който се регистрира оттук, влиза направо в тази група.', `${t.name} Ви кани в ${A.cfg().menuName || A.cfg().brand.name}. Регистрирайте се оттук:`);
   async function admin(box, api, trainer) {
     adm = { box, api, trainer: Boolean(trainer), self: trainer || null, wait: [], list: null, names: [], show: '', kind: '', cur: null, day: 0, note: '' };
     box.innerHTML = '<p class="muted">Зареждане…</p>';
     box.onclick = admClick;
-    await admList();
+    if (!trainer || !canLink()) { await admList(); return; }
+    if (solo() && !trainer.agreed) {   // the rules, once
+      box.innerHTML = `<div class="card mn-card sp-ok"><h3>Добре дошли, ${esc(trainer.name.split(' ')[0])}</h3><ul class="sp-cr">${['Данните на клиентите Ви са поверителни — ползвате ги само за менютата им.', 'Менютата са примерни, не лечение. При здравословен проблем насочвате към лекар.', 'На страницата си показвате верни данни и снимки, за които имате право.'].map((t) => `<li>${ic('check')}<span>${t}</span></li>`).join('')}</ul><a href="https://biocode.website/nutriin-specialists.html" target="_blank" rel="noopener">Пълните правила</a><button class="btn" type="button">Приемам</button></div>`;
+      box.onclick = async (e) => { const b = e.target.closest('button'); if (!b) return; A.busy(b, '…'); const r = await api('POST', 'admin/spec-agree', {}).catch(() => ({ status: 0 })); if (r.status !== 200) { A.unbusy(b); A.toast('Няма връзка. Опитайте отново.'); return; } trainer.agreed = true; admin(box, api, trainer); };
+      return;
+    }
+    box.innerHTML = `<div class="mn-seg" role="group">${[['list', 'Клиенти'], ['page', 'Моята страница']].map(([k, n]) => `<button type="button" data-k="${k}" aria-pressed="${k === 'list'}">${n}</button>`).join('')}</div><div></div>`;
+    const tabs = box.firstElementChild, open = async (k) => {
+      tabs.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.k === k));
+      const el = document.createElement('div'); tabs.nextElementSibling.replaceWith(el);
+      if (k === 'page') { adm.cur = null; await pageEd(el, api, ''); return; }
+      adm.box = el; el.innerHTML = '<p class="muted">Зареждане…</p>'; el.onclick = admClick; await admList();
+    };
+    box.onclick = (e) => { const b = e.target.closest('.mn-seg [data-k]'); if (b && tabs.contains(b) && b.getAttribute('aria-pressed') !== 'true') open(b.dataset.k); };
+    await open('list');
   }
   const ready = (m) => m.menuAt && m.at <= m.menuAt && m.draftAt <= m.menuAt;
   const status = (m) => (m.stop.length ? ['bad', 'Към лекар'] : ready(m) ? ['ok', m.seenAt ? 'Видяно' : 'Изпратено'] : ['warn', !m.menuAt ? 'Ново' : m.at > m.menuAt ? 'Нови отговори' : m.weekAt > m.menuAt ? 'Нова седмица' : 'Променено']);
-  const face = (n) => `<span class="mn-av">${esc(String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase())}</span>`;
+  const face = (n, t) => (t && t.v ? `<span class="mn-av"><img src="${shot(t.id, 0, t.v)}" alt=""></span>` : `<span class="mn-av">${esc(String(n || '?').trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join('').toUpperCase())}</span>`);
+  const shot = (id, n, v) => `${A.base}/api/s/image?studio=${encodeURIComponent(A.studio())}&kind=spec&id=${id}&n=${n}&v=${v}`;   // a picture of a specialist's page
   async function admList() {
     const r = await adm.api('GET', 'admin/menus').catch(() => ({ status: 0 }));
     if (!adm || !adm.box.isConnected) return;
     if (r.status !== 200) { adm.box.innerHTML = '<p class="empty">Няма връзка. Опитайте отново.</p>'; return; }
-    adm.list = r.d.menus; adm.wait = r.d.wait || []; adm.names = r.d.trainers || []; adm.cur = null;
+    adm.list = r.d.menus; adm.wait = r.d.wait || []; adm.names = r.d.trainers || []; adm.apply = r.d.apply || []; adm.cur = null;
     admListDraw();
   }
   const coachOf = (id) => adm.names.find((t) => t.id === id);
@@ -979,7 +1107,7 @@
     const of = (k) => mine.filter((m) => status(m)[0] === k), list = adm.kind ? of(adm.kind) : ['warn', 'ok', 'bad'].flatMap(of);
     const now1 = list.filter((m) => (m.need || []).length), rest = list.filter((m) => !(m.need || []).length);
     const row = (m) => { const [c, t] = status(m), gone = coachOf(m.trainer) && !coachOf(m.trainer).active, why = [...(gone ? [`${coachOf(m.trainer).name}: спрян достъп`] : []), ...(m.need || [])].join(' · '); return `<button type="button" class="xfood mn-line mn-adm ${c}" data-mc="${esc(m.phone)}">${face(m.name)}<span><b>${esc(m.name || m.phone)}</b><small${why ? ' class="ml-nd"' : ''}>${esc(why || [name(GOAL, m.goal), coachOf(m.trainer) ? coachOf(m.trainer).name : ''].filter(Boolean).join(' · '))}</small></span><em class="mn-st">${esc(t)}</em></button>`; };
-    adm.box.innerHTML = `${adm.self && adm.self.id && canLink() ? `<button type="button" class="xfood mn-line mn-inv" data-ma="invite"><span class="xf-ic">${ic('plus')}</span><span><b>Покани клиент</b><small>Вашата връзка и QR код</small></span>${ic('chev')}</button>` : ''}<div class="mn-3k">${[['warn', 'За изпращане'], ['ok', 'Изпратени'], ['bad', 'Към лекар']].map(([k, t]) => `<button type="button" class="${k}" data-kind="${k}" aria-pressed="${adm.kind === k}"><b>${of(k).length}</b><small>${t}</small></button>`).join('')}</div>
+    adm.box.innerHTML = `${applyRows(adm.apply || [])}${adm.self && adm.self.id && canLink() ? `<button type="button" class="xfood mn-line mn-inv" data-ma="invite"><span class="xf-ic">${ic('plus')}</span><span><b>Покани клиент</b><small>Вашата връзка и QR код</small></span>${ic('chev')}</button>` : ''}<div class="mn-3k">${[['warn', 'За изпращане'], ['ok', 'Изпратени'], ['bad', 'Към лекар']].map(([k, t]) => `<button type="button" class="${k}" data-kind="${k}" aria-pressed="${adm.kind === k}"><b>${of(k).length}</b><small>${t}</small></button>`).join('')}</div>
       ${adm.names.length ? `<label class="f mn-flt"><select id="ma-f" aria-label="Покажи">${opt('', 'Всички клиенти')}${places.length ? `<optgroup label="${solo() ? 'Място' : 'Студио'}">${places.map((p) => opt('p' + p, p)).join('')}</optgroup>` : ''}<optgroup label="${ROLE()[0]}">${adm.names.map((t) => opt('t' + t.id, t.name)).join('')}${opt('-', `Без ${ROLE()[1]}`)}</optgroup></select></label>` : ''}
       ${list.length ? (now1.length ? `<p class="sec-title">Имат нужда от внимание</p>${now1.map(row).join('')}${rest.length ? '<p class="sec-title">Останалите</p>' : ''}` : '') + rest.map(row).join('')
       : wait.length ? '' : `<div class="mn-none">${plate(SHOW, 'big')}<p>${adm.self && canLink() && !adm.list.length && !adm.wait.length ? 'Изпратете връзката си. Който се регистрира от нея, се появява тук.' : adm.list.length ? 'Няма клиенти тук.' : A.cfg().menuNamed ? 'Включете менюто за клиент от „Списък“. Тук се появява, след като попълни въпросника.' : 'Клиентите се появяват тук, след като попълнят въпросника.'}</p></div>`}${wait.length ? `<p class="sec-title">Без попълнен въпросник</p>${wait.map((m) => `<button type="button" class="xfood mn-line mn-adm" data-mw="${esc(m.phone)}">${face(m.name)}<span><b>${esc(m.name || m.phone)}</b><small>${esc((coachOf(m.trainer) || {}).name || 'Само с регистрация')}</small></span>${ic('chev')}</button>`).join('')}` : ''}`;
@@ -1138,6 +1266,7 @@
     adm.cur = r.d; adm.day = 0; adm.note = r.d.note || ''; admDraw(); const s = adm.box.closest('.adm'); if (s) s.scrollTop = 0;
   }
   async function admClick(e) {
+    const ap = e.target.closest('[data-ap]'); if (ap) { applySheet(adm.apply.find((a) => a.id === ap.dataset.ap), adm.api, () => admList()); return; }
     const q1 = (s) => e.target.closest(s), c = q1('[data-mc]'), a = q1('[data-ma]'), d = q1('[data-md]'), m = q1('[data-mm]'), kd = q1('[data-kind]');
     if (kd) { adm.kind = adm.kind === kd.dataset.kind ? '' : kd.dataset.kind; admListDraw(); return; }
     const w = q1('[data-mw]'); if (w) { admWho(adm.wait.find((x) => x.phone === w.dataset.mw)); return; }
@@ -1193,8 +1322,8 @@
 
   /* ── the trainers (Настройки → Треньори, or Специалисти in a place for menus only): the name, the place, the phone, the code — shown once —, the link and the QR for clients ── */
   async function trainers(box, api) {
-    let list = [];
-    const draw = () => { box.innerHTML = `${list.map((t) => `<button type="button" class="xfood mn-line mn-adm" data-t="${esc(t.id)}">${face(t.name)}<span><b>${esc(t.name)}</b><small>${esc([t.place, `${t.clients} ${t.clients === 1 ? 'клиент' : 'клиенти'}`, t.waits ? `${t.waits} за преглед` : ''].filter(Boolean).join(' · '))}</small></span>${t.active ? ic('chev') : '<em class="mn-st">Спрян</em>'}</button>`).join('')}<button class="btn sec" type="button" data-t="">Добави ${ROLE()[1]}</button>${solo() ? '<button class="btn quiet" type="button" data-all>Обща връзка и QR</button>' : ''}`; };
+    let list = [], wants = [];
+    const draw = () => { box.innerHTML = `${applyRows(wants)}${list.map((t) => `<button type="button" class="xfood mn-line mn-adm" data-t="${esc(t.id)}">${face(t.name, t)}<span><b>${esc(t.name)}</b><small>${esc([t.place, `${t.clients} ${t.clients === 1 ? 'клиент' : 'клиенти'}`, t.waits ? `${t.waits} за преглед` : ''].filter(Boolean).join(' · '))}</small></span>${t.active ? ic('chev') : '<em class="mn-st">Спрян</em>'}</button>`).join('')}<button class="btn sec" type="button" data-t="">Добави ${ROLE()[1]}</button>${solo() ? '<button class="btn quiet" type="button" data-all>Обща връзка и QR</button>' : ''}`; };
     const post = async (b, data) => {
       A.busy(b, '…');
       const r = await api('POST', 'admin/trainer', data).catch(() => ({ status: 0, d: {} }));
@@ -1202,28 +1331,34 @@
       if (r.status !== 200) { A.toast(r.d && r.d.error === 'name' ? 'Напишете име.' : r.d && r.d.error === 'phone' ? 'Проверете телефона.' : 'Не се получи. Опитайте отново.'); return null; }
       list = r.d.trainers; draw(); return r.d;
     };
-    const showCode = (t, code) => A.sheet(`<h3>${esc(t.name)}</h3><p class="small muted">Кодът се показва само сега.</p><p class="mn-code">${code.slice(0, 3)} ${code.slice(3)}</p><button class="btn" data-c>Копирай за ${ROLE()[1]}а</button>`, async (e) => {
-      if (!e.target.closest('[data-c]')) return;
-      try { await navigator.clipboard.writeText(`Вход: ${forSelf(t.id)}\nКод: ${code}${canLink() ? `\n\nВръзка за Вашите клиенти: ${forClients(t.id)}` : ''}`); A.toast('Копирано'); } catch (_) { A.toast(`Адрес: ${forSelf(t.id)}`); }
-    });
     const edit = (t) => A.sheet(`<h3>${t ? esc(t.name) : `Нов ${ROLE()[1]}`}</h3><label class="f">Име<input id="mt-n" maxlength="60" value="${esc(t ? t.name : '')}" autocomplete="off"></label><label class="f">${solo() ? 'Място (по желание)' : 'Студио'}<input id="mt-p" maxlength="60" value="${esc(t ? t.place : '')}" autocomplete="off"></label><label class="f">Телефон за клиентите (по желание)<input id="mt-f" type="tel" maxlength="20" value="${esc(t ? t.phone : '')}" autocomplete="off"></label>
-      <button class="btn" data-k="save">${t ? 'Запази' : 'Създай код'}</button>${t && t.active && canLink() ? `<button class="btn sec" data-k="qr">Връзка и QR за клиенти</button>` : ''}${t && t.clients && list.some((x) => x.active && x.id !== t.id) ? `<label class="f">Прехвърли клиентите на<select id="mt-m"><option value="">Остават тук</option>${list.filter((x) => x.active && x.id !== t.id).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>` : ''}${t ? `<div class="mn-nav"><button class="btn sec" data-k="code">Нов код</button><button class="btn sec" data-k="stop">${t.active ? 'Спри достъпа' : 'Пусни достъпа'}</button></div>` : ''}`, async (e) => {
+      <button class="btn" data-k="save">${t ? 'Запази' : 'Създай код'}</button>${t && t.active && canLink() ? `<div class="mn-nav"><button class="btn sec" data-k="page">Страница</button><button class="btn sec" data-k="qr">Връзка и QR</button></div>` : ''}${t && t.clients && list.some((x) => x.active && x.id !== t.id) ? `<label class="f">Прехвърли клиентите на<select id="mt-m"><option value="">Остават тук</option>${list.filter((x) => x.active && x.id !== t.id).map((x) => `<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('')}</select></label>` : ''}${t ? `<div class="mn-nav"><button class="btn sec" data-k="code">Нов код</button><button class="btn sec" data-k="stop">${t.active ? 'Спри достъпа' : 'Пусни достъпа'}</button></div>` : ''}`, async (e) => {
       const b = e.target.closest('[data-k]'); if (!b) return;
       const k = b.dataset.k, d = { ...(t ? { id: t.id } : {}), name: $('mt-n').value, place: $('mt-p').value, phone: $('mt-f').value, ...($('mt-m') && $('mt-m').value && k !== 'code' ? { move: $('mt-m').value } : {}) };
       if (k === 'qr') { inviteQr(t); return; }
+      if (k === 'page') { A.closeSheet(); pageEd(box, api, t.id, () => trainers(box, api)); return; }
       if (k === 'code' && !confirm('Старият код ще спре да работи. Да продължа ли?')) return;
       const r = await post(b, { ...d, ...(k === 'code' ? { code: true } : k === 'stop' ? { active: !t.active } : {}) });
       if (!r) return;
       if (r.code) showCode(list.find((x) => x.id === r.id), r.code); else { A.closeSheet(); A.toast(k === 'stop' ? (t.active ? 'Достъпът е спрян' : 'Достъпът е пуснат') : 'Запазено'); }
     });
-    box.onclick = (e) => { if (e.target.closest('[data-all]')) { const n = A.cfg().brand.name; A.qr(n, forAll(), `Който се регистрира оттук, е при Вас и още няма ${ROLE()[1]}.`, `Регистрирайте се в ${n}:`); return; } const b = e.target.closest('[data-t]'); if (b) edit(list.find((t) => t.id === b.dataset.t) || null); };
+    box.oninput = box.onchange = null;
+    box.onclick = (e) => { const ap = e.target.closest('[data-ap]'); if (ap) { applySheet(wants.find((a) => a.id === ap.dataset.ap), api, (d) => { wants = d.apply || []; if (d.trainers) list = d.trainers; draw(); }); return; } if (e.target.closest('[data-all]')) { const n = A.cfg().brand.name; A.qr(n, forAll(), `Който се регистрира оттук, е при Вас и още няма ${ROLE()[1]}.`, `Регистрирайте се в ${n}:`); return; } const b = e.target.closest('[data-t]'); if (b) edit(list.find((t) => t.id === b.dataset.t) || null); };
     const r = await api('GET', 'admin/trainers').catch(() => ({ status: 0 }));
     if (r.status !== 200) { box.innerHTML = '<p class="err">Не успях да заредя.</p>'; return; }
-    list = r.d.trainers; draw();
+    list = r.d.trainers; wants = r.d.apply || []; draw();
   }
 
   const css = document.createElement('style');
   css.textContent = `
+.mn-av { overflow: hidden; } .mn-av img { width: 100%; height: 100%; object-fit: cover; } .sp-in { display: flex; flex: 1; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sp-cv { position: relative; aspect-ratio: 2 / 1; margin: -4px -4px 0; border-radius: 22px; background: radial-gradient(80% 90% at 15% 0, #4DB848, transparent 60%), linear-gradient(135deg, #0A6B66, #13915F); } .sp-cv img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.sp-hd { display: grid; justify-items: center; margin-top: -52px; text-align: center; } .sp-hd .mn-av { position: relative; width: 104px; height: 104px; border: 4px solid var(--card); background: color-mix(in srgb, #13915F 16%, var(--card)); color: #13915F; font-size: 34px; } .sp-hd h3 { margin: 10px 0 2px; font-size: 22px; } .sp-hd p { margin: 0; font-weight: 600; color: var(--food); } .sp-hd small { color: var(--muted); font-size: 14px; } .sp-hd .f { margin: 4px 0 0; } .sp .mn-nav { margin-top: 14px; } .sp-ro { margin: -4px 0 8px; font-weight: 600; color: var(--food); }
+.sp-ch { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin: 16px 0 0; } .sp-ch span { padding: 6px 12px; border-radius: 999px; background: color-mix(in srgb, var(--food) 13%, transparent); color: var(--food); font-size: 14px; font-weight: 600; } .sp-tx { margin: 16px 0 12px; white-space: pre-line; line-height: 1.5; overflow-wrap: anywhere; } .sp-cr { display: grid; gap: 10px; margin: 14px 0; padding: 0; list-style: none; } .sp-cr li { display: flex; gap: 10px; line-height: 1.4; } .sp-cr .i { flex: none; width: 20px; height: 20px; margin-top: 2px; color: var(--food); }
+.sp-ga { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; } .sp-ga img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 16px; } .sp-t { position: relative; } .sp-t.add { display: grid; place-items: center; aspect-ratio: 1; border-radius: 16px; background: var(--soft); color: var(--muted); cursor: pointer; } .sp-t button { position: absolute; top: 0; right: 0; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; } .sp-t button .i { width: 26px; height: 26px; padding: 5px; border-radius: 50%; background: rgba(0, 0, 0, .55); }
+.sp-av { position: relative; } .sp-cam { position: absolute; right: 8px; bottom: 8px; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(0, 0, 0, .5); color: #fff; cursor: pointer; } .sp-av .sp-cam { right: -12px; bottom: -6px; border: 3px solid var(--card); background: #13915F; } .sp-cam .i { width: 21px; height: 21px; }
+.sp-ed, .sp-f { margin-bottom: 12px !important; } .sp-f p.f { margin: 14px 0 8px; } .sp-f > :first-child { margin-top: 0; } .sp-save { position: sticky; z-index: 3; bottom: calc(env(safe-area-inset-bottom) + 12px); } .sp-ok .btn { margin-top: 16px; } .sp-ok a { color: var(--food); font-size: 15px; }
+.sp-why { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 14px 0 6px; text-align: center; font-size: 14px; font-weight: 600; line-height: 1.25; } .sp-why span { display: grid; place-items: center; width: 50px; height: 50px; margin: 0 auto 7px; border-radius: 50%; background: color-mix(in srgb, var(--food) 14%, transparent); color: var(--food); } .sp-why .i { width: 24px; height: 24px; } .sp-done h3 { margin: 0; } .sp-done .xf-ic { width: 64px; height: 64px; } .sp-done { padding: 26px 12px; }
 .ml-wk { display: flex; align-items: center; gap: 12px; padding: 12px 14px !important; } .ml-wk > span:nth-child(2) { flex: 1; } .ml-wk b { display: block; margin-bottom: 7px; font-size: 18px; } .ml-wk small { font-size: 14px; font-weight: 400; color: var(--muted); } .ml-wk > .i { width: 20px; height: 20px; color: var(--food); } .mn-who { margin-left: auto; color: var(--brand); } .ml-tel { margin-left: auto; color: var(--food); } .mn-inv { margin-bottom: 14px; }
 .ml-bd { display: grid; grid-template-columns: minmax(0, 1fr) 132px minmax(0, 1fr); align-items: center !important; gap: 4px !important; margin: 4px -6px -4px; padding-bottom: 16px; border-bottom: 1px solid var(--line); } .ml-bd > div:not(.fig) { display: grid; gap: 14px; } .ml-bd > div:not(.fig) > div { display: grid; justify-items: center; text-align: center; color: var(--a); }
 .ml-bd .a1 { --a: #E39A12; } .ml-bd .a2 { --a: #EA6A2C; } .ml-bd .a0 { --a: #22A55E; } .ml-bd div > span { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 4px; border-radius: 50%; background: color-mix(in srgb, var(--a) 15%, transparent); } .ml-bd span .i { width: 18px; height: 18px; } .ml-ot .ml-bd b { font-size: 13.500px; color: var(--text); } .ml-ot .ml-h { margin: 0 0 -6px; } .ml-ot .ml-bd small { margin: 0; font-size: 12.500px; line-height: 1.2; color: var(--muted); }
@@ -1365,7 +1500,7 @@ body.menu-wait #cal-card { visibility: hidden; }
   setInterval(() => { if (!mounted || !isOpen() || !waits() || document.visibilityState !== 'visible') { looks = 0; return; } if (looks++ < 20) refresh(); }, 30e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mounted) { draw(); refresh(); } });
 
-  window.StudioMenu = { page: () => (isOpen() ? pg : ''), daily: daily24, init, show, hide, draw, refresh: () => refresh(true), admin, trainers, APPLIES,
+  window.StudioMenu = { page: () => (isOpen() ? pg : ''), daily: daily24, init, show, hide, draw, refresh: () => refresh(true), admin, trainers, apply, APPLIES,
     reminder, feetOff, forget: () => { KEYS.forEach((k) => { try { localStorage.removeItem(key(k)); } catch (_) {} }); st = null; } };
   document.head.appendChild(css);   // the admin's part needs it too, when the menu is off for the client of this phone
   if (A.cfg() && A.cfg().menu && A.cfg().menu !== 'off') init();

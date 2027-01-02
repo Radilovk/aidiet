@@ -321,6 +321,29 @@ CREATE TABLE IF NOT EXISTS trainer_info (   -- the phone the own clients may cal
   phone TEXT NOT NULL DEFAULT '',
   PRIMARY KEY (studio_id, id)
 );
+CREATE TABLE IF NOT EXISTS trainer_page (   -- the specialist's own page (specialist.js)
+  studio_id TEXT NOT NULL,
+  id TEXT NOT NULL,                    -- trainers.id
+  slug TEXT NOT NULL,                  -- <host>/<slug>; never changed: it is on printed QR codes
+  data TEXT NOT NULL DEFAULT '{}',     -- { role, city, about, focus, creds, insta, showTel, pics }
+  email TEXT NOT NULL DEFAULT '',      -- for „имате клиент за преглед“; never public
+  hidden INTEGER NOT NULL DEFAULT 0,   -- by the owner
+  agreed_at INTEGER NOT NULL DEFAULT 0,-- the rules for specialists
+  updated_at INTEGER NOT NULL DEFAULT 0,
+  PRIMARY KEY (studio_id, id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS trainer_page_slug ON trainer_page (studio_id, slug);
+CREATE TABLE IF NOT EXISTS trainer_apply (   -- who wants to be a specialist; deleted with the owner's answer
+  studio_id TEXT NOT NULL,
+  id TEXT NOT NULL,                    -- the last 9 digits of the phone
+  name TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  email TEXT NOT NULL,
+  role TEXT NOT NULL,
+  about TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (studio_id, id)
+);
 CREATE TABLE IF NOT EXISTS menu_group (
   studio_id TEXT NOT NULL,
   phone TEXT NOT NULL,

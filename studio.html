@@ -624,7 +624,7 @@ body.nu .top .logo { width: 48px; height: 48px; border-radius: 14px; } body.nu .
 body.nu::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 42% at 0 0, rgba(31, 168, 102, .17), transparent 72%), radial-gradient(62% 38% at 100% 12%, rgba(3, 144, 156, .14), transparent 72%), radial-gradient(80% 36% at 60% 100%, rgba(140, 203, 58, .13), transparent 74%); }
 @media (prefers-color-scheme: dark) { body.nu .top h1, body.nu .onb-card h1 { background-image: url(https://biocode.website/brand/nutriin-wordmark-dark.svg); } body.nu::before { background: radial-gradient(70% 42% at 0 0, rgba(19, 145, 95, .26), transparent 72%), radial-gradient(62% 38% at 100% 12%, rgba(3, 144, 156, .2), transparent 72%), radial-gradient(80% 36% at 60% 100%, rgba(77, 184, 72, .12), transparent 74%); } }
 .adm.solo .tabs button:not([data-tab=clients]):not([data-tab=settings]), .adm.solo .tabs .tab-h, .adm.solo [data-cpos], .adm.solo .no-solo { display: none; }
-.onb-who { display: flex; align-items: center; gap: 12px; margin: 12px 0 2px !important; padding: 11px 14px; border-radius: 16px; background: color-mix(in srgb, var(--brand) 10%, transparent); } .onb-who.hidden { display: none; } .onb-who .i { flex: none; width: 24px; height: 24px; color: var(--brand); } .onb-who small, .onb-who b { display: block; line-height: 1.3; } .onb-who small { color: var(--muted); } .onb-who b { color: var(--text); font-size: 16.5px; }
+.onb-who { display: flex; align-items: center; gap: 12px; margin: 12px 0 2px !important; padding: 11px 14px; border-radius: 16px; background: color-mix(in srgb, var(--brand) 10%, transparent); } .onb-who.hidden { display: none; } .onb-who .i { flex: none; width: 24px; height: 24px; color: var(--brand); } .onb-who img { flex: none; width: 52px; height: 52px; border-radius: 50%; object-fit: cover; } .onb-who small, .onb-who b { display: block; line-height: 1.3; } .onb-who small { color: var(--muted); } .onb-who b { color: var(--text); font-size: 16.5px; }
 .fd-4 { text-align: center; font-size: 26px !important; letter-spacing: .5em; text-indent: .5em; font-weight: 700; }
 .sfa-s { margin: 14px 0 10px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; } .sfa-s li { counter-increment: s; display: flex; align-items: center; gap: 12px; font-size: 15px; line-height: 1.35; }
 .sfa-s li::before { content: counter(s); flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13.5px; font-weight: 700; color: var(--brand); background: var(--soft); }
@@ -1530,6 +1530,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   <button class="btn" id="onb-go" type="button">Продължи</button>
   <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="onb-login" type="button">Вече имам профил — влез с код</button></p>
   <p class="small hidden onb-app" id="onb-app"></p>
+  <p class="small hidden" style="text-align:center;margin-top:4px"><button class="link" id="onb-spec" type="button" style="color:var(--muted)">Станете специалист в Nutriin</button></p>
   <p class="small hidden" style="text-align:center;margin-top:4px"><button class="link" id="onb-skip" type="button" style="color:var(--muted)">Не сега — само разглеждам</button></p>
 </div></section>
 <div class="ptr" id="ptr" aria-hidden="true"></div>
@@ -1628,6 +1629,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     pill: '<g transform="rotate(-45 12 12)"><rect x="3" y="8.5" width="18" height="7" rx="3.5"/><path d="M12 8.5h5.5a3.5 3.5 0 0 1 0 7H12z" fill="currentColor"/></g>',
     cart: '<path d="M3 4h2.5l2.2 11h10.6l2-8H7"/><circle cx="9.5" cy="19.5" r="1.3"/><circle cx="17" cy="19.5" r="1.3"/>',
     book: '<path d="M5 4.5h10a3 3 0 0 1 3 3V20H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h10"/>',
+    globe: '<circle cx="12" cy="12" r="8.500"/><path d="M3.500 12h17M12 3.500c5 5 5 12 0 17M12 3.500c-5 5-5 12 0 17"/>', mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 6 8-6"/>', share: '<circle cx="6" cy="12" r="2.6"/><circle cx="17.500" cy="5.500" r="2.6"/><circle cx="17.500" cy="18.500" r="2.6"/><path d="m8.400 10.800 6.800-4M8.400 13.200l6.800 4"/>', eye: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>',
     camera: '<rect x="3" y="7" width="18" height="13" rx="3"/><path d="M8.5 7l1.5-2.5h4L15.5 7"/><circle cx="12" cy="13.5" r="3.5"/>',
     chat: '<path d="M4 5.5h16v11H9.5L5 20v-3.5H4z"/>',
     pen: '<path d="M4 20l1-4.5L15.5 5a2.1 2.1 0 0 1 3 3L8 18.5z"/><path d="M13.5 7l3 3"/>',
@@ -3681,7 +3683,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     brandLogo($('onb-logo'));
     if (REF && !$('onb-who').textContent) api('GET', 'trainer?t=' + REF).then((r) => {   // whose link it is
       if (r.status !== 200 || !r.d.n) return;
-      $('onb-who').innerHTML = `${ic('user')}<span><small>Вашият специалист</small><b>${esc(r.d.n)}</b></span>`; $('onb-who').classList.remove('hidden');
+      $('onb-who').innerHTML = `${r.d.pics && r.d.pics[0] ? `<img alt="" src="${esc(API)}/api/s/image?studio=${encodeURIComponent(STUDIO)}&kind=spec&id=${REF}&n=0&v=${r.d.pics[0]}">` : ic('user')}<span><small>${esc(r.d.role || 'Вашият специалист')}</small><b>${esc(r.d.n)}</b></span>`; $('onb-who').classList.remove('hidden');
     }).catch(() => {});
     $('onb-name').value = me.name || ''; $('onb-phone').value = me.phone || ''; $('onb-email').value = me.email || '';
     $('onb-terms').checked = false;
@@ -3690,6 +3692,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('onb-email').parentNode.firstChild.textContent = cfg.pinLogin && !cfg.acuity ? 'Имейл (по желание)' : 'Имейл';   // Acuity: the hours there are found by it
     $('onb-login').textContent = cfg.pinLogin ? 'Вече имам профил — вход с ПИН' : 'Вече имам профил — влез с код';
     $('onb-login').parentNode.classList.toggle('hidden', !(cfg.pinLogin || loginOn()));
+    $('onb-spec').textContent = `Станете специалист в ${cfg.brand.name}`; $('onb-spec').parentNode.classList.toggle('hidden', APP || !alone() || Boolean(REF));   // only in a browser, never on a specialist's own link
+    if (!APP && alone() && !applyAsked && /[?&]apply\b/.test(location.search)) { applyAsked = true; applySpec(); }
     $('onb').classList.remove('hidden');
   }
   $('onb-logo').onclick = () => $('logo').click();   // the studio's admin is entered from here too (7 taps)
@@ -3714,6 +3718,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     hello(true);
   };
   $('onb-login').onclick = () => openLogin({});
+  $('onb-spec').onclick = () => applySpec();
   $('onb-skip').onclick = () => $('onb').classList.add('hidden');
 
   /* ── the rules (Правила и условия): built from the studio's own settings, so what the client accepts is exactly what applies.
@@ -4408,6 +4413,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     renderAdmin();
   }
   /* studio-menu.js comes after the page: a trainer's screen waits for it */
+  let applyAsked = false;
+  const applySpec = async () => { await menuReady(); if (window.StudioMenu) StudioMenu.apply(); };
   const menuReady = async () => { loadMenu(true); for (let i = 0; i < 60 && !window.StudioMenu; i++) await new Promise((ok) => setTimeout(ok, 100)); };
   /* the admin's own color (this device): calm, not the studio's brand by default — the clients' page keeps the brand */
   const TINTS = [['sky', 'Небесно синьо', '#1677b8'], ['teal', 'Морско синьо', '#0e7f80'], ['sage', 'Зелено', '#2f7d52'], ['graphite', 'Графит', '#475569'], ['brand', 'Цветът на студиото', '']];
@@ -6616,7 +6623,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   window.StudioApp = {
     menuAt: () => menuAt, haptic, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     signIn: () => { if (me.name && me.phone && me.termsV === termsVer() && !me.token) hello(true); else maybeOnboard(true); },
-    health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, today: stepsToday, name: healthName }, ref: () => REF, refDone: () => { REF = ''; try { localStorage.removeItem(REF_KEY); } catch (_) {} }, qr: qrSheet, food: foodApp, nutriin: () => /^nutriin$/i.test((cfg && cfg.menuName) || ''), canBook, tabs: () => renderTabs(), info: () => openInfo(), getApp: () => (!APP && alone() ? openApp : null),
+    base: API, editImage, health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, today: stepsToday, name: healthName }, ref: () => REF, refDone: () => { REF = ''; try { localStorage.removeItem(REF_KEY); } catch (_) {} }, qr: qrSheet, food: foodApp, nutriin: () => /^nutriin$/i.test((cfg && cfg.menuName) || ''), canBook, tabs: () => renderTabs(), info: () => openInfo(), getApp: () => (!APP && alone() ? openApp : null),
     notify: askNotify, phone: () => Boolean(nativeLN()),
     openProfile, openMe, showTerms, activityForFood, activityKnown, healthName, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {

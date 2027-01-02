@@ -28,6 +28,7 @@ on:
       - '!xb-studio.html'
       - '!menu-lab.html'
       - '!menu-lab-privacy.html'
+      - '!nutriin-specialists.html'
       - '!studio-app/**'
       - '!studio-platform/**'
       - '**.json'

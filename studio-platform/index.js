@@ -9,7 +9,8 @@
  * Traffic: the app keeps the settings (version), the month's free hours are cached (studio:rev bumps on every
  * change, Google's busy times 5 min in KV), and only "Запази" checks Google and the database live.
  */
-import { TRAINER_MARK, TRAINER_ALLOWED, adminTrainers, trainerLogin, trainerOf, trainerCard, joinTrainer, inGroup } from './trainers.js';
+import { TRAINER_MARK, TRAINER_ALLOWED, adminTrainers, trainerLogin, trainerOf, joinTrainer, inGroup } from './trainers.js';
+import { publicCard, editPage, apply, applicants, decide, tellSpecialist, specialistPage, pageRow, SHOTS } from './specialist.js';
 import { forgetPhone } from './menu-phone.js';
 import { clientMenu, adminMenu, menuAtOf, forgetMenu } from './menu.js';
 import { hoursMode, hoursOpen, openFor, throughFood, adminHours, setHours, foodPhones, forClient, setNamed, namedPhones } from './menu-access.js';
@@ -680,6 +681,13 @@ function hourLabel(st, ms) {
    New uploads are kept in KV as raw bytes (no base64 decoding when served); older ones (JSON with base64) are still read. ── */
 const b64bytes = (b64) => { const t = atob(b64), u = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) u[i] = t.charCodeAt(i); return u; };
 const sniffType = (u) => (u[0] === 0x89 && u[1] === 0x50 ? 'image/png' : u[0] === 0xff && u[1] === 0xd8 ? 'image/jpeg' : u[0] === 0x52 && u[1] === 0x49 && u[8] === 0x57 ? 'image/webp' : '');
+/** a picture from a data URL: its bytes, or null when it is not one (or is too big) */
+const pictureBytes = (v) => {
+  const m = /^data:(image\/(?:png|jpeg|webp));base64,([A-Za-z0-9+/=]+)$/.exec(String(v || ''));
+  if (!m || m[2].length > 760000) return null;
+  const u = b64bytes(m[2]);
+  return sniffType(u) === m[1] ? u : null;
+};
 async function readPicture(env, key) {
   if (!env.page_content) return null;
   const raw = await env.page_content.get(key, 'arrayBuffer');
@@ -696,6 +704,7 @@ async function servePicture(env, ctx, request, url, path, id) {
   if (path === 'logo') key = `studio:logo:${id}`;
   else if (path === 'card-photo') { if (/^[a-z0-9-]{1,24}$/.test(q('card'))) key = `studio:cardimg:${id}:${q('card')}`; }
   else if (['banner', 'svc'].includes(q('kind')) && /^[a-z0-9-]{1,24}$/.test(q('id')) && /^[0-3]$/.test(q('n') || '0')) key = `studio:img:${id}:${q('kind')}:${q('id')}:${q('n') || '0'}`;   // svc n=3: its icon
+  else if (q('kind') === 'spec' && /^[0-9a-f]{10}$/.test(q('id')) && /^\d$/.test(q('n')) && Number(q('n')) < SHOTS) key = `studio:img:${id}:spec:${q('id')}:${q('n')}`;   // the specialist's page
   if (!key) return new Response('', { status: 404, headers: CORS });
   if (path === 'image' && q('o') === '1') {   // the original + its framing, as JSON (the admin's editor; rare, never cached)
     const v = await readPicture(env, key + ':o');
@@ -1320,7 +1329,7 @@ async function sendCodeEmail(env, studio, to, pin) {
     method: 'POST',
     headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
     body: JSON.stringify({
-      from: studio.settings.menu === 'only' ? `${String(name).replace(/[<>"\r\n,;]/g, '')} <${(/<([^>]+)>/.exec(env.STUDIO_MAIL_FROM || '') || [])[1] || 'info@biocode.online'}>` : env.STUDIO_MAIL_FROM || 'XB-Studio <info@biocode.online>',   // a place only for menus signs with its own name
+      from: mailFrom(env, studio),   // a place only for menus signs with its own name
       to: [to],
       subject: `Код за вход в ${name}: ${pin}`,
       html: `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5"><p>Код за вход в <b>${esc(name)}</b>:</p>
@@ -1328,6 +1337,15 @@ async function sendCodeEmail(env, studio, to, pin) {
         <p style="color:#666">Важи 15 минути. Ако не сте го поискали, не правете нищо.</p></div>`,
     }),
   });
+  if (!r.ok) throw new Error(`resend ${r.status}`);
+}
+
+const mailFrom = (env, studio) => (studio.settings.menu === 'only' ? `${String(studio.settings.brand.name).replace(/[<>"\r\n,;]/g, '')} <${(/<([^>]+)>/.exec(env.STUDIO_MAIL_FROM || '') || [])[1] || 'info@biocode.online'}>` : env.STUDIO_MAIL_FROM || 'XB-Studio <info@biocode.online>');
+async function sendWaitEmail(env, studio, to, id) {   // no name, nothing about the client
+  const at = studio.id === 'menulab' ? 'https://nutriin.xbody.online/?' : `https://biocode.website/studio.html?s=${studio.id}&`, name = studio.settings.menuName || studio.settings.brand.name;
+  const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ from: mailFrom(env, studio), to: [to], subject: `${String(name).replace(/[<>\r\n]/g, '')}: имате клиент за преглед`,
+      html: `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5"><p>Имате попълнен въпросник за преглед.</p><p><a href="${at}trainer=${id}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#13915F;color:#fff;font-weight:700;text-decoration:none">Отворете клиентите си</a></p><p style="color:#666;font-size:14px">Ако не искате тези писма, изтрийте имейла от „Моята страница“.</p></div>` }) });
   if (!r.ok) throw new Error(`resend ${r.status}`);
 }
 
@@ -1383,13 +1401,17 @@ async function handleHello(env, studio, b) {
 }
 
 /** POST /api/s/menu { v }, menu/intake { a, consent }, menu/week { look | a, swaps } — „Моето меню“ (menu.js), the client's own device only */
-async function handleMenu(env, studio, path, b) {
+async function handleMenu(env, studio, path, b, ctx) {
   if (studio.settings.menu === 'off') return err('not_found', 404);
   const client = await ownClient(env, studio, b);
   if (!client) return err('token', 401);
   if ((await forClient(env, studio, client.phone)).settings.menu === 'off') return err('not_found', 404);
   if (path === 'menu' && b.t) await joinTrainer(env, studio, client.phone, b.t);   // the link, opened by somebody already registered
   const r = await clientMenu(env, studio, client.phone, path, b, client, aiHook);
+  if (path === 'menu/intake' && r.status === 200 && emailOn(env)) {   // the specialist learns that somebody waits
+    const tell = tellSpecialist(env, studio, client.phone, (to, id) => sendWaitEmail(env, studio, to, id)).catch((e) => console.error('[studio] tell:', e.message));
+    if (ctx && ctx.waitUntil) ctx.waitUntil(tell); else await tell;
+  }
   return json(r.data, r.status);
 }
 async function handleAdminMenu(env, studio, request, sub, b, url, trainer) {   // the owner, or a trainer with the own group; the staff code never gets here
@@ -1400,6 +1422,7 @@ async function handleAdminMenu(env, studio, request, sub, b, url, trainer) {   /
   const r = await adminMenu(env, studio, sub, request.method, b, phone, { client, trainer,
     push: () => pushTo(env, studio, [phone], { body: 'Менюто Ви е готово.', extra: { kind: 'menu' } }) });
   if (!trainer && phone && r.status === 200 && r.data.phone) r.data.hours = await hoursOpen(env, studio, phone);
+  if (!trainer && sub === 'menus' && r.status === 200 && studio.settings.menu === 'only') r.data.apply = await applicants(env, studio.id);
   return json(r.data, r.status);
 }
 
@@ -2026,6 +2049,14 @@ export async function handleStudioSite(request, env) {
     return new Response(js.body, { status: js.status, headers: { 'Content-Type': 'text/javascript; charset=utf-8',
       'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
   }
+  const slug = /^\/([a-z0-9][a-z0-9-]{1,39})\/?$/.exec(url.pathname.toLowerCase());
+  if (slug && slug[1] === 'specialist') return Response.redirect(`https://${host}/?apply`, 302);
+  if (slug && slug[1] !== 'admin' && env.STUDIO_DB && request.method === 'GET') {   // a specialist's own page
+    const sub = host.slice(0, -(root.length + 1)), studio = await loadStudio(env, root === 'xbody.online' ? { burgas: 'xbody', nutriin: 'menulab' }[sub] || sub : sub).catch(() => null);
+    const p = studio && (await specialistPage(env, studio, slug[1], { host, site: ORIGIN }).catch((e) => { console.error('[studio] specialist:', e.message); return null; }));
+    if (p) return new Response(p.html, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=60', 'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': `default-src 'none'; style-src 'unsafe-inline'; img-src 'self' ${ORIGIN}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'` } });
+  }
   const page = env.STUDIO_PAGE_URL || 'https://biocode.website/studio.html';
   const resp = await fetch(page, { cf: { cacheTtl: 300, cacheEverything: true } });
   if (/^(menulab|nutriin)\./.test(host) && resp.ok && !url.pathname.startsWith('/admin')) {   // its own name and picture where the link is shared (Viber, Messenger)
@@ -2052,7 +2083,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
   if (path === 'google-hook') return request.method === 'POST' ? handleGoogleHook(env, request).catch((e) => { console.error('[studio] google hook:', e.message); return err('server', 500); }) : err('not_found', 404);
   const limit = (name) => (opts.rateLimit ? opts.rateLimit(name) : null);
   try {
-    const body = request.method === 'GET' ? {} : await readBody(request, path === 'admin/image' || path === 'menu/photo' ? 1800000 : path === 'menu/week' || path === 'menu/intake' || path === 'menu/phone' ? 40000 : path === 'admin/logo' || path === 'admin/card-photo' ? 800000 : path === 'admin/settings' ? 160000 : path === 'book' || path === 'admin/pos/sale' ? 20000 : 8192);   // settings: the services' own pages
+    const body = request.method === 'GET' ? {} : await readBody(request, path === 'admin/image' || path === 'admin/spec-photo' || path === 'menu/photo' ? 1800000 : path === 'menu/week' || path === 'menu/intake' || path === 'menu/phone' ? 40000 : path === 'admin/logo' || path === 'admin/card-photo' ? 800000 : path === 'admin/settings' ? 160000 : path === 'book' || path === 'admin/pos/sale' ? 20000 : 8192);   // settings: the services' own pages
     if (!body) return err('body');
     if (path === 'master/studio' && request.method === 'POST') return await handleMaster(env, request, body);
 
@@ -2071,7 +2102,8 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
     if (request.method === 'GET' && path === 'config') {
       return json({ ...publicSettings(studio.settings, studio.version, hasStripe(studio)), emailLogin: emailOn(env) }, 200, { 'Cache-Control': 'public, max-age=60, stale-while-revalidate=86400' });   // shown at once from the browser, refreshed behind
     }
-    if (request.method === 'GET' && path === 'trainer') { const t = await trainerCard(env, studio, url.searchParams.get('t')); return t ? json(t) : err('not_found', 404); }
+    if (request.method === 'GET' && path === 'trainer') { const t = await publicCard(env, studio, url.searchParams.get('t')); return t ? json(t) : err('not_found', 404); }
+    if (request.method === 'POST' && path === 'apply') { const rl = await limit('STUDIO_VERIFY'); if (rl) return rl; const r = await apply(env, studio, body); return json(r.data, r.status); }
     if (request.method === 'GET' && path === 'availability') return await handleAvailability(env, ctx, studio, url);
     if (request.method === 'POST' && path === 'nutrition') return (await limit('STUDIO_MANAGE')) || (await handleNutrition(env, studio, body));
 
@@ -2089,7 +2121,8 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
         if (!t || !t.active) return err('unauthorized', 401);
         if (!TRAINER_ALLOWED.has(`${request.method} ${sub}`)) return err('staff', 403);
         if (sub === 'pin-reset') return (await inGroup(env, studio.id, normPhone(body && body.phone), t.id)) ? await handleAdmin(env, ctx, studio, request, sub, body, url) : err('not_found', 404);   // an own client forgot the PIN
-        if (sub === 'state') return json({ role: 'trainer', id: t.id, name: t.name, settings: { menu: studio.settings.menu }, version: studio.version });
+        if (sub === 'state') { const p = await pageRow(env, studio.id, t); return json({ role: 'trainer', id: t.id, name: t.name, slug: p.slug, agreed: p.agreed_at > 0, settings: { menu: studio.settings.menu }, version: studio.version }); }
+        if (sub.startsWith('spec-')) { const r = await editPage(env, studio, sub, request.method, body, t, false, { bytesOf: pictureBytes }); return json(r.data, r.status); }
         return await handleAdminMenu(env, studio, request, sub, body, url, t);
       }
       if (role === 'staff') {
@@ -2099,7 +2132,15 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       if (sub === 'growth' && request.method === 'GET') return json(await adminGrowth(env, studio));
       if (sub === 'usage' && request.method === 'GET') return json(await adminUsage(env, studio, url));
       if (sub === 'ai-text' && request.method === 'POST') return (await limit('STUDIO_AI')) || (await handleAiText(studio, body));
-      if (/^trainers?$/.test(sub)) { const r = await adminTrainers(env, studio, sub, request.method, body || {}); return json(r.data, r.status); }
+      if (sub === 'spec-apply' && request.method === 'POST') { const r = await decide(env, studio, body); for (const t of r.data.trainers || []) if (!t.slug) t.slug = (await pageRow(env, studio.id, t)).slug; return json({ ...r.data, apply: await applicants(env, studio.id) }, r.status); }
+      if (sub.startsWith('spec-')) {
+        const t = await trainerOf(env, studio.id, String((request.method === 'GET' ? url.searchParams.get('t') : body.t) || ''));
+        if (!t) return err('not_found', 404);
+        const r = await editPage(env, studio, sub, request.method, body, t, true, { bytesOf: pictureBytes }); return json(r.data, r.status);
+      }
+      if (/^trainers?$/.test(sub)) { const r = await adminTrainers(env, studio, sub, request.method, body || {});
+        if (r.data.trainers) for (const t of r.data.trainers) if (!t.slug) t.slug = (await pageRow(env, studio.id, t)).slug;   // the address is there before the QR is printed
+        return json(sub === 'trainers' && r.status === 200 ? { ...r.data, apply: await applicants(env, studio.id) } : r.data, r.status); }
       if (/^menus?(-|$)/.test(sub)) return await handleAdminMenu(env, studio, request, sub, body, url);
       return await handleAdmin(env, ctx, studio, request, sub, body, url);
     }
@@ -2120,8 +2161,8 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       case 'card-request': case 'card-guarantee': case 'card-cancel': case 'card-skip': return await handleClientCard(env, studio, path, body);
       case 'activity': case 'activity-off': return await handleActivity(env, studio, path, body, ctx);
       case 'hello': return await handleHello(env, studio, body);
-      case 'menu': case 'menu/intake': case 'menu/week': case 'menu/phone': case 'menu/known': case 'menu/ai': return await handleMenu(env, studio, path, body);
-      case 'menu/ask': case 'menu/photo': return (await limit('STUDIO_AI')) || (await handleMenu(env, studio, path, body));
+      case 'menu': case 'menu/intake': case 'menu/week': case 'menu/phone': case 'menu/known': case 'menu/ai': return await handleMenu(env, studio, path, body, ctx);
+      case 'menu/ask': case 'menu/photo': return (await limit('STUDIO_AI')) || (await handleMenu(env, studio, path, body, ctx));
       case 'pin': return await handlePinSet(env, studio, body);
       case 'profile': return await handleProfile(env, studio, body);
       case 'verify/start': return await handleVerifyStart(env, studio, body);

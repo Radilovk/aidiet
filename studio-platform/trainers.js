@@ -12,7 +12,7 @@ const reply = (data, status = 200) => ({ status, data });
 export const TRAINER_MARK = ':t:';   // admin_sessions.studio_id = '<studio>:t:<trainer>'
 const session = (sid, id) => sid + TRAINER_MARK + id;
 /* what a trainer's session may call */
-export const TRAINER_ALLOWED = new Set(['GET state', 'GET menus', 'GET menu', 'POST menu-make', 'POST menu-swap', 'POST menu-dishes', 'POST menu-pick', 'POST menu-sup', 'POST menu-portion', 'POST menu-send', 'POST menu-release', 'POST pin-reset']);
+export const TRAINER_ALLOWED = new Set(['GET state', 'GET menus', 'GET menu', 'POST menu-make', 'POST menu-swap', 'POST menu-dishes', 'POST menu-pick', 'POST menu-sup', 'POST menu-portion', 'POST menu-send', 'POST menu-release', 'POST pin-reset', 'GET spec-page', 'POST spec-page', 'POST spec-photo', 'POST spec-agree']);
 
 async function codeHash(env, sid, code) {
   const secret = String(env.STUDIO_SECRET_KEY || '');
@@ -33,19 +33,19 @@ export async function trainerLogin(env, sid, id, code) {
   return null;
 }
 export const trainerOf = (env, sid, id) => env.STUDIO_DB.prepare('SELECT id, name, place, active FROM trainers WHERE studio_id = ? AND id = ?').bind(sid, id).first();
-const brief = (t) => ({ id: t.id, n: t.name, p: t.place, ...(t.phone ? { tel: t.phone } : {}) });
+const brief = (t) => ({ id: t.id, n: t.name, p: t.place, ...(t.phone ? { tel: t.phone } : {}), ...(t.pic ? { v: t.pic } : {}) });
 /** the client's own one (working), with the phone to call */
 export async function trainerFor(env, sid, phone) {
-  const t = await env.STUDIO_DB.prepare(`SELECT t.id, t.name, t.place, i.phone FROM menu_group g JOIN trainers t ON t.studio_id = g.studio_id AND t.id = g.trainer AND t.active = 1
-    LEFT JOIN trainer_info i ON i.studio_id = t.studio_id AND i.id = t.id WHERE g.studio_id = ? AND g.phone = ?`).bind(sid, phone).first();
+  const t = await env.STUDIO_DB.prepare(`SELECT t.id, t.name, t.place, i.phone, json_extract(p.data, '$.pics.0') AS pic FROM menu_group g JOIN trainers t ON t.studio_id = g.studio_id AND t.id = g.trainer AND t.active = 1
+    LEFT JOIN trainer_info i ON i.studio_id = t.studio_id AND i.id = t.id LEFT JOIN trainer_page p ON p.studio_id = t.studio_id AND p.id = t.id AND p.hidden = 0 WHERE g.studio_id = ? AND g.phone = ?`).bind(sid, phone).first();
   return t ? brief(t) : null;
 }
 /** does anybody work here besides the owner */
 export const anyTrainer = async (env, sid) => Boolean(await env.STUDIO_DB.prepare('SELECT 1 AS x FROM trainers WHERE studio_id = ? AND active = 1 LIMIT 1').bind(sid).first());
-const links = (studio) => ['on', 'first', 'only'].includes(studio.settings.menu);   // „named“: who has the menu is the owner's choice, one by one
-/** GET trainer?t= — whose link this is (the name on the sign-up) */
-export async function trainerCard(env, studio, id) {
-  const t = links(studio) && ID.test(String(id || '')) ? await trainerOf(env, studio.id, id) : null;
+export const trainerLinks = (studio) => ['on', 'first', 'only'].includes(studio.settings.menu);   // „named“: who has the menu is the owner's choice, one by one
+/** whose link this is (what the page and the sign-up show — specialist.js) */
+async function trainerCard(env, studio, id) {
+  const t = trainerLinks(studio) && ID.test(String(id || '')) ? await trainerOf(env, studio.id, id) : null;
   return t && t.active ? { n: t.name, p: t.place } : null;
 }
 /** the client came from a link: in that group, if nobody working has them already — a link never takes another one's client */
@@ -60,10 +60,10 @@ export const inGroup = async (env, sid, phone, id) => Boolean(await env.STUDIO_D
 /** the owner: GET trainers · POST trainer { id?, name, place, phone, active, code: true → a new one, move: the group goes to this one } */
 export async function adminTrainers(env, studio, sub, method, b) {
   const db = env.STUDIO_DB, sid = studio.id;
-  const list = async () => ((await db.prepare(`SELECT t.id, t.name, t.place, t.active, i.phone, (SELECT COUNT(*) FROM menu_group g JOIN clients c ON c.studio_id = g.studio_id AND c.phone = g.phone
+  const list = async () => ((await db.prepare(`SELECT t.id, t.name, t.place, t.active, i.phone, p.slug, p.hidden, json_extract(p.data, '$.pics.0') AS pic, (SELECT COUNT(*) FROM menu_group g JOIN clients c ON c.studio_id = g.studio_id AND c.phone = g.phone
     WHERE g.studio_id = t.studio_id AND g.trainer = t.id) AS clients, (SELECT COUNT(*) FROM menu_group g JOIN menus m ON m.studio_id = g.studio_id AND m.phone = g.phone AND m.intake_at > m.menu_at
-    WHERE g.studio_id = t.studio_id AND g.trainer = t.id) AS waits FROM trainers t LEFT JOIN trainer_info i ON i.studio_id = t.studio_id AND i.id = t.id WHERE t.studio_id = ? ORDER BY t.active DESC, t.place, t.name`).bind(sid).all()).results || [])
-    .map((t) => ({ id: t.id, name: t.name, place: t.place, phone: t.phone || '', active: Boolean(t.active), clients: t.clients, waits: t.waits }));
+    WHERE g.studio_id = t.studio_id AND g.trainer = t.id) AS waits FROM trainers t LEFT JOIN trainer_info i ON i.studio_id = t.studio_id AND i.id = t.id LEFT JOIN trainer_page p ON p.studio_id = t.studio_id AND p.id = t.id WHERE t.studio_id = ? ORDER BY t.active DESC, t.place, t.name`).bind(sid).all()).results || [])
+    .map((t) => ({ id: t.id, name: t.name, place: t.place, phone: t.phone || '', active: Boolean(t.active), clients: t.clients, waits: t.waits, slug: t.slug || '', hidden: Boolean(t.hidden), v: t.pic || 0 }));
   if (sub === 'trainers' && method === 'GET') return reply({ trainers: await list() });
   if (sub !== 'trainer' || method !== 'POST') return reply({ error: 'not_found' }, 404);
   const was = b.id ? await trainerOf(env, sid, String(b.id)) : null;

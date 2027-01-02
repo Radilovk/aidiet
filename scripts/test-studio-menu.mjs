@@ -385,7 +385,7 @@ await t('a specialist\'s own link: who signs up from it is in that group at once
   const lia = await mk({ name: 'Лия', phone: '0888 700 700' }), rad = await mk({ name: 'Радо' });
   assert.equal((await own('trainer', { name: 'Х', phone: '12' })).status, 400);
   const H = async (x) => ({ Authorization: 'Bearer ' + (await api('POST', 'admin/login', { studio: 'food', pin: x.code, t: x.id })).d.token }), L = await H(lia), R = await H(rad);
-  assert.deepEqual((await api('GET', 'trainer?studio=food&t=' + lia.id)).d, { n: 'Лия', p: '' }); assert.equal((await api('GET', 'trainer?studio=food&t=0000000000')).status, 404);
+  assert.deepEqual((await api('GET', 'trainer?studio=food&t=' + lia.id)).d, { id: lia.id, n: 'Лия', p: '', slug: 'liya', role: 'Специалист по хранене', city: '', about: '', focus: [], creds: [], insta: '', pics: {} }); assert.equal((await api('GET', 'trainer?studio=food&t=0000000000')).status, 404);
   const reg = async (ph, nm, t) => ({ studio: 'food', phone: ph, token: (await api('POST', 'hello', { studio: 'food', phone: ph, name: nm, email: 'l@example.com', terms: true, pin: '2468', t })).d.token });
   const me = await reg('+359888000071', 'Нина', lia.id), list = async (h) => (await api('GET', 'admin/menus?studio=food', null, h)).d;
   assert.deepEqual((await list(L)).wait.map((x) => x.name), ['Нина']); assert.deepEqual((await list(R)).wait, []); assert.ok((await list(A)).wait.some((x) => x.trainer === lia.id));
@@ -404,6 +404,41 @@ await t('a specialist\'s own link: who signs up from it is in that group at once
   const t2 = (await own('trainer', { id: lia.id, active: false, move: rad.id })).d.trainers; assert.equal(t2.find((x) => x.id === rad.id).clients, 2); assert.equal((await list(R)).menus[0].name, 'Нина');
   assert.equal((await api('GET', 'trainer?studio=food&t=' + lia.id)).status, 404); const last = await reg('+359888000073', 'Ема', lia.id); assert.equal((await api('POST', 'menu', last)).d.trainer, undefined);
   for (const c of [me, old, last]) await api('POST', 'forget', c);
+});
+await t('a specialist\'s page: applying, the owner\'s yes, edited by themselves only, safe HTML on <host>/<slug>, the e-mail without a name', async () => {
+  const { handleStudioSite } = await import('../studio-platform/index.js'), { ROLES, FOCUS, slugOf } = await import('../studio-platform/specialist.js'), { readFileSync } = await import('node:fs');
+  const ui = readFileSync(new URL('../studio-menu.js', import.meta.url), 'utf8'); for (const [k, v] of Object.entries(ROLES)) assert.ok(ui.includes(`${k}: '${v}'`), k);   // the form's list is the server's
+  assert.ok(!/диабет|лечение|бъбре/i.test(Object.values(FOCUS).join())); assert.equal(slugOf('Иван Щерев-Йотов'), 'ivan-shterev-yotov');
+  const own = (sub, b = {}) => api('POST', 'admin/' + sub, { studio: 'food', ...b }, A), set = (menu) => own('settings', { settings: { menu } });
+  const form = { studio: 'food', name: 'Елена Петрова', phone: '0888 123 999', email: 'Elena@Example.com', role: 'nutri', about: 'Магистър по хранене, 8 години практика.', agree: true };
+  assert.equal((await api('POST', 'apply', form)).status, 404);   // only in a place for menus
+  await set('only');
+  for (const [k, v] of Object.entries({ name: 'Е', phone: '12', email: 'x', role: 'king', about: 'кратко', agree: false })) assert.equal((await api('POST', 'apply', { ...form, [k]: v })).d.error, k);
+  assert.equal((await api('POST', 'apply', form)).status, 200); assert.equal((await api('POST', 'apply', { ...form, about: 'Магистър по хранене, 9 години практика.' })).status, 200);   // again: the same one
+  const li = (await api('GET', 'admin/menus?studio=food', null, A)).d.apply; assert.equal(li.length, 1); assert.match(li[0].about, /9 години/); assert.equal(li[0].role, 'Нутриционист');
+  const yes = (await own('spec-apply', { id: li[0].id, ok: true })).d; assert.match(yes.code, /^\d{6}$/); assert.deepEqual(yes.apply, []); const el = yes.trainers.find((x) => x.id === yes.id); assert.equal(el.slug, 'elena-petrova');
+  const two = (await own('trainer', { name: 'Елена Петрова' })).d; assert.equal(two.trainers.find((x) => x.id === two.id).slug, 'elena-petrova-2');
+  const H = async (x) => ({ Authorization: 'Bearer ' + (await api('POST', 'admin/login', { studio: 'food', pin: x.code, t: x.id })).d.token }), E = await H(yes), F = await H(two), as = (h) => (sub, b = {}) => api('POST', 'admin/' + sub, { studio: 'food', ...b }, h);
+  assert.equal((await api('GET', 'admin/state?studio=food', null, E)).d.agreed, true); assert.equal((await api('GET', 'admin/state?studio=food', null, F)).d.agreed, false); await as(F)('spec-agree'); assert.equal((await api('GET', 'admin/state?studio=food', null, F)).d.agreed, true);
+  // the own page; role and hidden are the owner's; another one's id changes nothing
+  const body = { about: 'Помагам <script>alert(1)</script> "спокойно"\n\nбез диети', focus: ['loss', 'nope', 'veg'], creds: ['МУ Варна', '', '<b>8</b> години'], city: 'Бургас', insta: 'https://instagram.com/elena.p/?x=1', phone: '0888 123 999', showTel: true, email: 'elena@example.com' };
+  const sv = await as(E)('spec-page', { ...body, t: two.id, role: 'doctor', hidden: true }); assert.equal(sv.status, 200); assert.deepEqual([sv.d.id, sv.d.role, sv.d.hidden, sv.d.insta, sv.d.focus, sv.d.creds.length], [yes.id, 'nutri', false, 'elena.p', ['loss', 'veg'], 2]);
+  assert.equal((await api('GET', `admin/spec-page?studio=food&t=${two.id}`, null, E)).d.id, yes.id); assert.equal((await as(E)('spec-page', { ...body, insta: 'a b' })).d.error, 'insta'); assert.equal((await as(E)('spec-page', { ...body, email: 'zz' })).d.error, 'email'); assert.equal((await as(E)('spec-apply', { id: 'x', ok: true })).status, 403);
+  const png = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+  assert.equal((await as(E)('spec-photo', { n: 0, dataUrl: png })).status, 200); assert.equal((await as(E)('spec-photo', { n: 8, dataUrl: png })).status, 400); assert.equal((await as(E)('spec-photo', { n: 2, dataUrl: 'data:image/svg+xml;base64,PHN2Zz4=' })).status, 400);
+  const card = (await api('GET', 'trainer?studio=food&t=' + yes.id)).d; assert.ok(card.pics[0]); assert.equal(card.tel, '0888 123 999'); assert.ok(!JSON.stringify(card).includes('example.com'));   // the e-mail is not public
+  const site = (path) => handleStudioSite(new Request('https://food.xbody.online' + path), { ...env, STUDIO_ROOT_DOMAIN: 'xbody.online' });
+  const p = await site('/elena-petrova'), h = await p.text(); assert.equal(p.status, 200); assert.ok(!/<script|<b>8/.test(h)); assert.match(h, /Елена Петрова — Нутриционист/); assert.match(h, new RegExp(`href="/\\?t=${yes.id}"`)); assert.match(p.headers.get('Content-Security-Policy'), /default-src 'none'/); assert.ok(!h.includes('noindex'));
+  assert.match(await (await site('/elena-petrova-2')).text(), /noindex/); assert.equal((await site('/specialist')).status, 302);
+  // hidden: the name and the button stay; stopped: no page, no card
+  await own('spec-page', { ...body, t: yes.id, role: 'diet', hidden: true }); const hid = await (await site('/elena-petrova')).text(); assert.ok(!hid.includes('спокойно') && hid.includes('Диетолог') && hid.includes('?t=' + yes.id)); await own('spec-page', { ...body, t: yes.id, hidden: false });
+  // the e-mail: to the specialist, once in 2 hours, nothing about the client in it
+  const sent = [], real = globalThis.fetch; globalThis.fetch = async (u, o) => (String(u).includes('resend') ? (sent.push(JSON.parse(o.body)), Response.json({ id: '1' })) : real(u, o)); env.RESEND_API_KEY = 'k';
+  const me = { studio: 'food', phone: '+359888000081', token: (await api('POST', 'hello', { studio: 'food', phone: '+359888000081', name: 'Тайна Клиентка', email: 't@example.com', terms: true, pin: '2468', t: yes.id })).d.token };
+  for (let i = 0; i < 2; i++) assert.equal((await api('POST', 'menu/intake', { ...me, a: { ...base }, consent: true })).status, 200);
+  globalThis.fetch = real; delete env.RESEND_API_KEY; assert.equal(sent.length, 1); assert.deepEqual(sent[0].to, ['elena@example.com']); assert.ok(!/Тайна|359|t@example/.test(JSON.stringify(sent[0]))); assert.ok(sent[0].html.includes('trainer=' + yes.id));
+  await own('trainer', { id: yes.id, active: false }); assert.equal((await api('GET', 'trainer?studio=food&t=' + yes.id)).status, 404);
+  await api('POST', 'forget', me); await set('on');
 });
 await t('само меню: без часове, докато админът не ги отключи; анализ и съвети по човека', async () => {
   const { lifeOf } = await import('../studio-platform/menu-life.js');
