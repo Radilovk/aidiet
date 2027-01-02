@@ -451,7 +451,7 @@ await t('навици, добавки, движение, изследвания:
   // an intake from before these questions still works
   const old = normalizeIntake(base).a; assert.equal(lifeOf(old, menuUserData(old), { kcal: 1700, hasMenu: true }).top, undefined);
   // the picture of the person agrees with the words under it: nothing to change — all green; too thin or too heavy, little sleep and water — theirs are marked
-  const ar = (x) => make(x).l.ar; assert.deepEqual(ar({ sex: 'F', h: 170, w: 50, tw: undefined, goal: 'keep', sport: '3' }), { food: 0, sleep: 0, move: 0, water: 0, mind: 0, body: 2 });
+  const ar = (x) => make(x).l.ar; assert.deepEqual(ar({ sex: 'F', h: 170, w: 50, tw: undefined, goal: 'keep', sport: '3', water: '3' }), { food: 0, sleep: 0, move: 0, water: 0, mind: 0, body: 2 });
   const poor = ar({ sleep: '4', water: '0', stress: '3' }); assert.ok(poor.sleep === 2 && poor.water > 0 && poor.mind > 0);
   // every problem Nutriin can name has a short form here
   const all = { sleep: '4', wake: true, stress: '3', water: '0', want: H.MENU_WANT, trig: H.MENU_TRIG, hab: H.MENU_HAB, move: 'low', sport: '0', w: 90 };
