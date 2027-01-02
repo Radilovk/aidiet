@@ -40,10 +40,8 @@ export async function trainerFor(env, sid, phone) {
     LEFT JOIN trainer_info i ON i.studio_id = t.studio_id AND i.id = t.id WHERE g.studio_id = ? AND g.phone = ?`).bind(sid, phone).first();
   return t ? brief(t) : null;
 }
-/** the working ones, for the client's question */
-export async function trainerNames(env, sid) {
-  return ((await env.STUDIO_DB.prepare('SELECT id, name, place FROM trainers WHERE studio_id = ? AND active = 1 ORDER BY place, name').bind(sid).all()).results || []).map(brief);
-}
+/** does anybody work here besides the owner */
+export const anyTrainer = async (env, sid) => Boolean(await env.STUDIO_DB.prepare('SELECT 1 AS x FROM trainers WHERE studio_id = ? AND active = 1 LIMIT 1').bind(sid).first());
 const links = (studio) => ['on', 'first', 'only'].includes(studio.settings.menu);   // „named“: who has the menu is the owner's choice, one by one
 /** GET trainer?t= — whose link this is (the name on the sign-up) */
 export async function trainerCard(env, studio, id) {

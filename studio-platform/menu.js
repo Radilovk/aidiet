@@ -18,7 +18,7 @@ import { interactionsFor } from '../drug-interactions.js';
 import { XEMS_API, xemsKeys } from './activity.js';
 import { lifeOf, lifeKey } from './menu-life.js';
 import { readHabits, habitsTo, condsOf, labStops, supsOf } from './menu-habits.js';
-import { trainerOf, trainerNames, trainerFor, inGroup } from './trainers.js';
+import { trainerOf, anyTrainer, trainerFor, inGroup } from './trainers.js';
 
 const PICK = {
   goal: ['loss', 'keep', 'muscle', 'health'],
@@ -380,8 +380,7 @@ export async function clientMenu(env, studio, phone, sub, b, client = { phone },
     if (b.consent !== true) return reply({ error: 'consent' }, 403);
     const { a, error } = normalizeIntake(b.a, now);
     if (error) return reply({ error }, 400);
-    const own = await trainerFor(env, studio.id, phone);   // who has one stays there: another one is the owner's decision
-    if (!own && b.trainer) { const t = await trainerOf(env, studio.id, String(b.trainer)); if (!t || !t.active) return reply({ error: 'trainer' }, 400); }
+    const own = await trainerFor(env, studio.id, phone);   // never chosen here: a specialist's link or the owner puts the client in a group; without one — with the owner
     /* something new that is not eaten, or a reason to see a doctor: the menu the client has is no longer theirs */
     const old = await load(env, studio.id, phone), was = old ? J(old.intake, null) : null, ph = readPhone(b.health, now);
     if (ph) a.ph = ph;
@@ -390,12 +389,11 @@ export async function clientMenu(env, studio, phone, sub, b, client = { phone },
     await env.STUDIO_DB.batch([env.STUDIO_DB.prepare(`INSERT INTO menus (studio_id, phone, intake, intake_at, consent_at) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT (studio_id, phone) DO UPDATE SET intake = excluded.intake, intake_at = excluded.intake_at, consent_at = excluded.consent_at`)
       .bind(studio.id, phone, JSON.stringify(a), now, now),
-    ...(off ? [env.STUDIO_DB.prepare("UPDATE menus SET menu = '', menu_at = 0, seen_at = 0 WHERE studio_id = ? AND phone = ?").bind(studio.id, phone)] : []),
-    ...(!own && 'trainer' in b ? [setGroup(env, studio.id, phone, { trainer: String(b.trainer || '') })] : [])]);
-    return reply({ ok: true, a, at: now, stop: stopsOf(a), trainer: own ? own.id : String(b.trainer || ''), menuAt: off || !old ? 0 : old.menu_at || 0 });
+    ...(off ? [env.STUDIO_DB.prepare("UPDATE menus SET menu = '', menu_at = 0, seen_at = 0 WHERE studio_id = ? AND phone = ?").bind(studio.id, phone)] : [])]);
+    return reply({ ok: true, a, at: now, stop: stopsOf(a), trainer: own ? own.id : '', menuAt: off || !old ? 0 : old.menu_at || 0 });
   }
-  /* the client knows only the own one; the names of all are for a studio where the client chooses (never in a place for menus only) */
-  const own = await trainerFor(env, studio.id, phone), names = own ? [own] : studio.settings.menu === 'only' ? [] : await trainerNames(env, studio.id), list = { ...(names.length ? { trainers: names } : {}), ...(own ? { trainer: own.id } : {}) };
+  /* the client knows only the own one; `team`: somebody besides the owner may be given them (the words of the consent) */
+  const own = await trainerFor(env, studio.id, phone), list = { ...(own ? { trainers: [own], trainer: own.id } : {}), ...(own || await anyTrainer(env, studio.id) ? { team: true } : {}) };
   const r = await load(env, studio.id, phone);
   if (!r) return reply({ at: 0, ...list });
   const a = J(r.intake, null);

@@ -763,9 +763,8 @@
     try { if (st && Date.now() - st.got > 60e3) await refresh(false, 60e3); k = await knownOf(); } catch (_) { /* the questions are asked */ }   // the trainers as they are now, too
     opening = false;
     if (b && b.isConnected) { A.unbusy(b); b.innerHTML = t; }
-    const coach = (st && st.trainer) || '', had = (st && st.a) || null;
-    q = { intol: [], cond: [], ...k.a, ...(had || {}), coach, ...given(load('draft', {})) };
-    if (!((st && st.trainers) || []).some((x) => x.id === q.coach)) q.coach = '';
+    const had = (st && st.a) || null;
+    q = { intol: [], cond: [], ...k.a, ...(had || {}), ...given(load('draft', {})) };
     steps = !had && !aboutMiss() ? SHORT : FULL;
     src = Object.fromEntries(Object.entries(k.from).filter(([x]) => q[x] === k.a[x]));
     shut = steps === SHORT ? { about: true, w: true, goal: Boolean(q.goal), move: Boolean(q.move), sport: Boolean(q.sport), diet: Boolean(q.diet) } : {};
@@ -780,9 +779,8 @@
   const WANT_ART = { sweet: 'Десерт', dough: 'Хляб', burger: 'Бургер', salty: 'Чипс' };
   const INTOL_ART = { lactose: 'Мляко', gluten: 'Хляб', nuts: 'Орехи', eggs: 'Яйца', fish: 'Риба', soy: 'Тофу' };
   const field = (k, t, o = '') => `<label class="f">${t}<input data-f="${k}" value="${esc(typeof q[k] === 'number' ? num(q[k]) : q[k] || '')}" ${o}></label>`;
-  const coached = () => Boolean(st && (st.trainer || (st.trainers && st.trainers.length)));
+  const coached = () => Boolean(st && (st.trainer || st.team));
   const T = (t) => `<p class="mn-q">${t}</p>`;
-  const coachField = () => (st && !st.trainer && st.trainers && st.trainers.length ? `<label class="f">${food() ? 'Специалист' : 'Треньор'}<select data-f="coach"><option value="">${food() ? 'Без предпочитание' : 'Без треньор'}</option>${st.trainers.map((t) => `<option value="${esc(t.id)}"${q.coach === t.id ? ' selected' : ''}>${esc(t.n + (t.p ? ' · ' + t.p : ''))}</option>`).join('')}</select></label>` : '');
   const Q = {
     sex: () => `${T('Пол')}${chips('sex', [['F', 'Жена'], ['M', 'Мъж']])}`,
     by: () => field('by', 'Година на раждане', 'inputmode="numeric" maxlength="4" placeholder="1985"'), h: () => field('h', 'Ръст, см', 'inputmode="numeric" maxlength="3" placeholder="170"'),
@@ -798,11 +796,11 @@
     goal: [() => LOOK.goal[q.goal], '', () => name(GOAL, q.goal), () => 'Цел'], move: [() => LOOK.move[q.move], '', () => name(MOVE, q.move), () => 'Движение през деня'], sport: ['xf-train', 'cal', () => (food() ? { 0: 'Без спорт', 1: 'Спорт 1–2 пъти седмично', 3: 'Спорт 3–4 пъти седмично', 5: 'Спорт 5 и повече пъти седмично' } : SPORT_ROW)[q.sport], () => src.sport || 'От профила Ви'], diet: ['', 'plate', () => name(DIET, q.diet), () => 'Режим на хранене'] };
   const row = (k) => `<button type="button" class="xfood mn-line mn-kn" data-e="${k}" aria-label="Промени: ${esc(ROW[k][2]())}"><span class="xf-ic ${typeof ROW[k][0] === 'function' ? ROW[k][0]().join('">') : `${ROW[k][0]}">${ic(ROW[k][1])}`}</span><span><b>${esc(ROW[k][2]())}</b><small>${esc(ROW[k][3]())}</small></span>${ic('pen')}</button>`;
   const askHtml = () => ({
-    about: () => `${Q.sex()}<div class="mn-3">${Q.by()}${Q.h()}${Q.w()}</div>${coachField()}`,
+    about: () => `${Q.sex()}<div class="mn-3">${Q.by()}${Q.h()}${Q.w()}</div>`,
     goal: () => `${Q.goal()}${Q.tw()}${Q.move()}${Q.sport()}`,
     eat: () => Q.eat() + Q.diet(), avoid: Q.avoid,
     known: () => { const ask = { about: () => `${Q.sex()}<div class="mn-2f">${Q.by()}${Q.h()}</div>`, w: Q.w, goal: Q.goal, move: Q.move, sport: Q.sport, diet: Q.diet }, ks = Object.keys(ask);
-      return `<div class="mn-kns">${ks.filter((k) => shut[k]).map(row).join('')}</div>${ks.filter((k) => !shut[k] && k !== 'diet').map((k) => ask[k]()).join('')}${!shut.diet && shut.diet0 ? Q.diet() : ''}${Q.tw()}${coachField()}`; },
+      return `<div class="mn-kns">${ks.filter((k) => shut[k]).map(row).join('')}</div>${ks.filter((k) => !shut[k] && k !== 'diet').map((k) => ask[k]()).join('')}${!shut.diet && shut.diet0 ? Q.diet() : ''}${Q.tw()}`; },
     food: () => `${Q.eat()}${!shut.diet && !shut.diet0 ? Q.diet() : ''}${Q.avoid()}`,
     sleep: () => `${T('Колко спите?')}${chips('sleep', SLEEP)}${T('Будите ли се през нощта?')}${chips('wake', [['true', 'Да'], ['false', 'Не']])}${T('Напрежение в ежедневието')}${chips('stress', STRESS)}${T('Колко вода пиете на ден?')}${chips('water', WATER)}`,
     hab: () => `<p class="muted mn-sm">Отбележете само каквото важи за Вас.</p>${T('Какво Ви се яде най-често?')}${chips('want', WANT, true)}${T('Кога Ви се яде, без да сте гладни?')}${chips('trig', TRIG, true)}${T('Кое важи за Вас?')}${chips('hab', HAB, true)}`,
@@ -850,9 +848,8 @@
     if (step < steps.length - 1) { step++; drawAsk(); return; }
     A.busy(b, 'Изпращане…');
     const f = await readFeet(6 * 3600e3);
-    const r = await A.api('POST', 'menu/intake', { ...who(), ...(f ? { health: f } : {}), consent: true, a: q, ...(st && !st.trainer && st.trainers && st.trainers.length ? { trainer: q.coach || '' } : {}) }).catch(() => null);
+    const r = await A.api('POST', 'menu/intake', { ...who(), ...(f ? { health: f } : {}), consent: true, a: q }).catch(() => null);
     A.unbusy(b);
-    if (r && r.status === 400 && r.d && r.d.error === 'trainer') { await refresh(true); q.coach = ''; step = 0; drawAsk(); $('mn-err').textContent = food() ? 'Този специалист вече не е в списъка. Изберете друг.' : 'Този треньор вече не е в списъка. Изберете друг.'; return; }
     if (!r || r.status !== 200) { $('mn-err').textContent = r && r.status === 401 ? 'Влезте отново в профила си и опитайте пак.' : 'Няма връзка. Отговорите са запазени на телефона. Опитайте отново.'; return; }
     const keep = Boolean(st && st.menu && r.d.menuAt);   // something new that is not eaten: the menu the client had is taken back
     st = { ...(st || { who: A.me().phone }), ...(keep ? {} : { menu: null, menuAt: 0, known: Math.max(st ? known() : 0, A.menuAt()) }), at: r.d.at, a: r.d.a, stop: r.d.stop, trainer: r.d.trainer || '', got: Date.now() };
