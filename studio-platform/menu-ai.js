@@ -112,7 +112,7 @@ export async function menuAi(env, studio, client, sub, b, c, hook, now = Date.no
     const h = (Array.isArray(b.h) ? b.h : []).slice(-2).map((x) => ({ q: plainQuestion(x && x.q, client), t: clean(x && x.t, 250) })).filter((x) => x.q && x.t && !ownAnswer(x.q));
     const x = parse(await hook(askPrompt({ q, h, day, a: c.a, careful }), 'chat')) || {};
     const t = guardClientText(clean(x.t, 700), { fallback: '' }).text, m = Number.isInteger(x.m) && day[x.m] ? x.m : -1;
-    return reply({ ok: true, t: t || SAY.none, m: t ? m : -1 });
+    return reply({ ok: true, t: t || SAY.none, m: t ? m : -1, ...(t ? {} : { none: 1 }) });
   } catch (e) {
     console.error('[studio] menu ai:', e.message);
     return reply({ error: e.message === 'budget' ? 'limit' : 'ai' }, e.message === 'budget' ? 429 : 503);

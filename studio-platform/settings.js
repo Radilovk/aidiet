@@ -31,6 +31,9 @@ export const DEFAULT_SETTINGS = {
   xems: '',                                     // the studio's XEMS code (Моят прогрес, Хранене, Профил за тренировките); '' = off
   menuName: '',                                 // what the studio calls it, e.g. Menu Lab ('' = Моето меню)
   menuAi: false,                                // the adviser and the photo of a meal (menu-ai.js; Google Gemini, the client's separate consent)
+  menuTalk: false,                              // the client writes to the specialist / the owner (menu-talk.js)
+  menuMove: false,                              // „Продължете в Nutriin“: the client's answers go to the app Nutriin (menu-move.js); on when it is in the stores
+  noticeEmail: '',                              // the owner's e-mail: a client without a specialist waits; never sent to clients
   menuWeek: '',                                 // 'auto': the next week's menu goes to the client at once after the weekly review ('' = a specialist sends it)
   menu: 'off',                                  // „Моето меню“ (menu.js): off | named (on only for the clients the admin chose) | on (next to the hours) | first (the app opens on it) | only (no hours until the admin opens them for a client — menu-access.js)
   scales: [],                                   // more XEMS codes whose scales the clients are weighed on (menu.js); never sent to clients
@@ -216,6 +219,9 @@ export function normalizeSettings(raw) {
     menu: ['on', 'first', 'only', 'named'].includes(s.menu) ? s.menu : 'off',
     menuName: str(s.menuName, 24),
     menuAi: s.menuAi === true,
+    menuTalk: s.menuTalk === true,
+    menuMove: s.menuMove === true,
+    noticeEmail: /^[^@\s<>]+@[^@\s<>]+\.[^@\s<>]+$/.test(str(s.noticeEmail, 120)) ? str(s.noticeEmail, 120) : '',
     menuWeek: s.menuWeek === 'auto' ? 'auto' : '',
     scales: [...new Set((Array.isArray(s.scales) ? s.scales : []).map(String).filter((x) => /^[a-z0-9][a-z0-9-]{3,23}$/.test(x)))].slice(0, 6),
     xemsKey: /^[2-9A-HJ-NP-Z]{8}$/.test(String(s.xemsKey || '').trim().toUpperCase()) ? String(s.xemsKey).trim().toUpperCase() : '',
@@ -245,7 +251,7 @@ export function normalizeSettings(raw) {
 
 /** what the client's app may see (no calendar id) */
 export function publicSettings(st, version, hasStripe, now = Date.now()) {
-  const { google, notice, xemsKey, scales, ...rest } = st;   // the report code stays with the admin
+  const { google, notice, xemsKey, scales, noticeEmail, ...rest } = st;   // the report code stays with the admin
   const live = notice.text && (!notice.until || notice.until > now);   // an ended message is not sent
   if (st.menu === 'named') { rest.menu = 'off'; rest.menuNamed = true; }   // off for everybody until the server says otherwise for this client (POST mine → menuMine)
   rest.calendars = st.calendars.map(({ id, name }) => ({ id, name }));   // their Google ids stay with the studio

@@ -13,6 +13,7 @@ import { TRAINER_MARK, TRAINER_ALLOWED, adminTrainers, trainerLogin, trainerOf, 
 import { publicCard, editPage, apply, applicants, decide, tellSpecialist, specialistPage, pageRow, SHOTS } from './specialist.js';
 import { forgetPhone } from './menu-phone.js';
 import { clientMenu, adminMenu, menuAtOf, forgetMenu } from './menu.js';
+import { talkAtOf, askOf } from './menu-talk.js';
 import { readMeasure, readBase, saveBase, saveMeasure } from './menu-body.js';
 import { hoursMode, hoursOpen, openFor, throughFood, adminHours, setHours, foodPhones, forClient, setNamed, namedPhones } from './menu-access.js';
 import { normalizeSettings, publicSettings } from './settings.js';
@@ -500,6 +501,7 @@ const acuOf = (studio) => ({ calendar: studio.settings.acuityCalendar || '', typ
    { list(email, phone, acu) → [{ id, datetime, canceled, canCancel, canMove }] | null, cancel(email, phone, id, acu),
      move(email, phone, id, iso, acu) } — acu: acuOf(studio) */
 let acuityClient = null;
+let moveHook = null;     // set per request by the worker: a client's parcel → the one-time link of Nutriin (menu-move.js)
 let aiHook = null;       // set per request by the worker: prompt → the model's text (Gemini Flash, the daily budget checked)
 async function busyForMonth(env, studio, ym, cal = null) {
   const google = await googleBusy(env, studio, ym, gcalBusy(studio.settings, cal));
@@ -1057,7 +1059,7 @@ async function handleMine(env, studio, b) {
     code,
     hours,
     ...(byName ? { menuMine: st.menu !== 'off' } : {}),   // „named“: has the studio switched the menu on for this client
-    ...(st.menu !== 'off' ? { menuAt: await menuAtOf(env, studio.id, client.phone), access: openFor(studio, mode) ? (mode === 1 ? 1 : null) : 0 } : {}),   // 0: only the menu, no hours
+    ...(st.menu !== 'off' ? { menuAt: await menuAtOf(env, studio.id, client.phone), ...(st.menuTalk ? { talkAt: await talkAtOf(env, studio.id, client.phone) } : {}), access: openFor(studio, mode) ? (mode === 1 ? 1 : null) : 0 } : {}),   // 0: only the menu, no hours
     cards: await cardsOf(env, studio, client.phone),   // also when the studio no longer sells that card: it is still the client's
     noAsk: st.cards.length ? await cardSkips(env, studio, client.phone) : [],   // the services the client said "no card" for
     // the gifts and offers too, when asked: one request (one token check) on opening instead of two — `inbox` stays for the rest
@@ -1342,11 +1344,11 @@ async function sendCodeEmail(env, studio, to, pin) {
 }
 
 const mailFrom = (env, studio) => (studio.settings.menu === 'only' ? `${String(studio.settings.brand.name).replace(/[<>"\r\n,;]/g, '')} <${(/<([^>]+)>/.exec(env.STUDIO_MAIL_FROM || '') || [])[1] || 'info@biocode.online'}>` : env.STUDIO_MAIL_FROM || 'XB-Studio <info@biocode.online>');
-async function sendWaitEmail(env, studio, to, id) {   // no name, nothing about the client
+async function sendWaitEmail(env, studio, to, id, ask = false) {   // no name, nothing about the client
   const at = studio.id === 'menulab' ? 'https://nutriin.xbody.online/?' : `https://biocode.website/studio.html?s=${studio.id}&`, name = studio.settings.menuName || studio.settings.brand.name;
   const r = await fetch('https://api.resend.com/emails', { method: 'POST', headers: { Authorization: `Bearer ${env.RESEND_API_KEY}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ from: mailFrom(env, studio), to: [to], subject: `${String(name).replace(/[<>\r\n]/g, '')}: имате клиент за преглед`,
-      html: `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5"><p>Имате попълнен въпросник за преглед.</p><p><a href="${at}trainer=${id}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#13915F;color:#fff;font-weight:700;text-decoration:none">Отворете клиентите си</a></p><p style="color:#666;font-size:14px">Ако не искате тези писма, изтрийте имейла от „Моята страница“.</p></div>` }) });
+    body: JSON.stringify({ from: mailFrom(env, studio), to: [to], subject: `${String(name).replace(/[<>\r\n]/g, '')}: ${ask ? 'имате въпрос от клиент' : 'имате клиент за преглед'}`,
+      html: `<div style="font-family:system-ui,sans-serif;font-size:16px;line-height:1.5"><p>${ask ? 'Клиент Ви е писал и чака отговор.' : 'Имате попълнен въпросник за преглед.'}</p><p><a href="${at}${id ? `trainer=${id}` : 'admin=1'}" style="display:inline-block;padding:12px 20px;border-radius:12px;background:#13915F;color:#fff;font-weight:700;text-decoration:none">Отворете клиентите си</a></p><p style="color:#666;font-size:14px">Ако не искате тези писма, изтрийте имейла от „Моята страница“.</p></div>` }) });
   if (!r.ok) throw new Error(`resend ${r.status}`);
 }
 
@@ -1412,8 +1414,13 @@ async function handleMenu(env, studio, path, b, ctx) {
   if ((await forClient(env, studio, client.phone)).settings.menu === 'off') return err('not_found', 404);
   if (path === 'menu' && b.t) await joinTrainer(env, studio, client.phone, b.t);   // the link, opened by somebody already registered
   const r = await clientMenu(env, studio, client.phone, path, b, client, aiHook);
-  if (path === 'menu/intake' && r.status === 200 && emailOn(env)) {   // the specialist learns that somebody waits
-    const tell = tellSpecialist(env, studio, client.phone, (to, id) => sendWaitEmail(env, studio, to, id)).catch((e) => console.error('[studio] tell:', e.message));
+  if (path === 'menu/move') {
+    const url = r.status === 200 && moveHook ? await moveHook(r.data.parcel).catch(() => '') : '';
+    return r.status === 200 ? (url ? json({ ok: true, url }) : err('move', 503)) : json(r.data, r.status);
+  }
+  const ask = path === 'menu/talk' && r.data.sent ? r.data.l[r.data.l.length - 1].k === 'own' ? 'own' : 'ask' : '';
+  if ((path === 'menu/intake' || ask) && r.status === 200 && emailOn(env)) {   // the specialist learns that somebody waits
+    const tell = tellSpecialist(env, studio, client.phone, (to, id) => sendWaitEmail(env, studio, to, id, Boolean(ask)), ask).catch((e) => console.error('[studio] tell:', e.message));
     if (ctx && ctx.waitUntil) ctx.waitUntil(tell); else await tell;
   }
   return json(r.data, r.status);
@@ -1444,8 +1451,9 @@ async function handleAdminMenu(env, studio, request, sub, b, url, trainer) {   /
   const client = phone ? await getClient(env, studio.id, phone) : null;
   if (phone && (!client || (await forClient(env, studio, phone)).settings.menu === 'off')) return err('not_found', 404);
   const r = await adminMenu(env, studio, sub, request.method, b, phone, { client, trainer,
-    push: () => pushTo(env, studio, [phone], { body: 'Менюто Ви е готово.', extra: { kind: 'menu' } }) });
+    push: (talk) => pushTo(env, studio, [phone], { body: talk || 'Менюто Ви е готово.', extra: { kind: 'menu', ...(talk ? { to: 'talk' } : {}) } }) });
   if (!trainer && phone && r.status === 200 && r.data.phone) r.data.hours = await hoursOpen(env, studio, phone);
+  if (studio.settings.menuTalk && phone && r.status === 200 && r.data.phone) r.data.ask = await askOf(env, studio.id, phone, trainer);
   if (!trainer && sub === 'menus' && r.status === 200 && studio.settings.menu === 'only') r.data.apply = await applicants(env, studio.id);
   return json(r.data, r.status);
 }
@@ -2102,6 +2110,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
   if (!env.STUDIO_DB) return err('not_configured', 503);
   acuityFree = opts.acuityFree || null;
   aiHook = opts.ai || null;
+  moveHook = opts.move || null;
   acuityClient = opts.acuityClient || null;
   const path = url.pathname.slice('/api/s/'.length);
   if (path === 'google-hook') return request.method === 'POST' ? handleGoogleHook(env, request).catch((e) => { console.error('[studio] google hook:', e.message); return err('server', 500); }) : err('not_found', 404);
@@ -2185,7 +2194,7 @@ export async function handleStudioApi(request, env, ctx, opts = {}) {
       case 'card-request': case 'card-guarantee': case 'card-cancel': case 'card-skip': return await handleClientCard(env, studio, path, body);
       case 'activity': case 'activity-off': return await handleActivity(env, studio, path, body, ctx);
       case 'hello': return await handleHello(env, studio, body);
-      case 'menu': case 'menu/intake': case 'menu/week': case 'menu/phone': case 'menu/known': case 'menu/ai': return await handleMenu(env, studio, path, body, ctx);
+      case 'menu': case 'menu/intake': case 'menu/week': case 'menu/phone': case 'menu/known': case 'menu/talk': case 'menu/move': case 'menu/ai': return await handleMenu(env, studio, path, body, ctx);
       case 'menu/ask': case 'menu/photo': return (await limit('STUDIO_AI')) || (await handleMenu(env, studio, path, body, ctx));
       case 'pin': return await handlePinSet(env, studio, body);
       case 'profile': return await handleProfile(env, studio, body);

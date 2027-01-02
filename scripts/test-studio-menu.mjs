@@ -617,4 +617,57 @@ await t('measured in the studio first, the questionnaire later; a new measuremen
   await api('POST', 'forget', me); assert.equal(db.prepare('SELECT (SELECT COUNT(*) FROM client_body WHERE phone = ?1) + (SELECT COUNT(*) FROM client_base WHERE phone = ?1) AS n').get(ph).n, 0);
 });
 
+await t('a question to the specialist: who sees it, who is told, the answer, the limit, nothing left after „Изтрий данните ми“', async () => {
+  const { SENDS } = await import('../studio-platform/menu-talk.js'), sid = 'talk', login = async (pin, t) => ({ Authorization: 'Bearer ' + (await api('POST', 'admin/login', { studio: sid, pin, ...(t ? { t } : {}) })).d.token });
+  await api('POST', 'master/studio', { id: sid, name: 'Nutriin', pin: '12345' }, { 'X-Master-Key': 'm'.repeat(20) });
+  const O = await login('12345'), set = (x) => api('POST', 'admin/settings', { studio: sid, settings: { menu: 'only', pinLogin: true, ...x } }, O), adm = (b, H) => api('POST', 'admin/menu-talk', { studio: sid, ...b }, H);
+  const sent = [], real = globalThis.fetch; globalThis.fetch = async (u, o) => (String(u).includes('resend') ? (sent.push(JSON.parse(o.body)), Response.json({ id: '1' })) : real(u, o)); env.RESEND_API_KEY = 'x';
+  try {
+    await set({}); const mk = async (name) => { const x = (await api('POST', 'admin/trainer', { studio: sid, name, code: true }, O)).d; return { id: x.id, H: await login(x.code, x.id) }; }, one = await mk('Ива Диет'), two = await mk('Друг Човек');
+    db.prepare("INSERT OR REPLACE INTO trainer_page (studio_id, id, slug, data, email) VALUES (?, ?, 'iva', '{}', 'iva@example.com')").run(sid, one.id);
+    const join = async (ph, t) => ({ studio: sid, phone: ph, token: (await api('POST', 'hello', { studio: sid, phone: ph, name: 'Тайна Клиентка', terms: true, pin: '4321', ...(t ? { t } : {}) })).d.token });
+    const a = await join('+359888800001', one.id), b = await join('+359888800002'), say = (me, t, k) => api('POST', 'menu/talk', { ...me, ...(t === undefined ? {} : { t }), ...(k ? { k } : {}) });
+    assert.equal((await say(a, 'Здравейте')).status, 404);   // off by default
+    await set({ menuTalk: true, noticeEmail: 'owner@example.com' }); const pub = (await api('GET', `config?studio=${sid}`)).d; assert.equal(pub.menuTalk, true); assert.equal(pub.noticeEmail, undefined);
+    assert.equal((await say({ ...a, token: 'x' }, 'Здравейте')).status, 401); assert.equal((await say(a, ' ')).status, 400);
+    const r = (await say(a, 'Искам <b>друга</b> закуска')).d; assert.equal(r.l.length, 1); assert.ok(!/[<>]/.test(r.l[0].t)); assert.equal((await say(a, 'Мнение за специалиста', 'own')).d.l[1].k, 'own'); await say(b, 'Кога ще е готово?', 'own');
+    assert.deepEqual(sent.map((x) => x.to[0]), ['iva@example.com', 'owner@example.com']); assert.ok(sent.every((x) => x.subject.includes('имате въпрос от клиент') && !/закуска|Мнение|Тайна|359/.test(JSON.stringify(x)))); assert.ok(sent[1].html.includes('admin=1'));   // once in two hours; not a word of it
+    const list = async (H) => { const d = (await api('GET', `admin/menus?studio=${sid}`, null, H)).d; return Object.fromEntries([...d.menus, ...d.wait].map((x) => [x.phone, (x.need || [])[0] || ''])); };
+    assert.deepEqual(await list(one.H), { [a.phone]: 'Чака отговор' }); assert.deepEqual(await list(O), { [a.phone]: 'Чака отговор', [b.phone]: 'Чака отговор' }); assert.deepEqual(await list(two.H), {});
+    assert.equal((await adm({ phone: a.phone }, two.H)).status, 404); assert.equal((await adm({ phone: b.phone, t: 'Здравейте' }, one.H)).status, 404);
+    assert.deepEqual((await adm({ phone: a.phone, k: 'own' }, one.H)).d.l.map((x) => x.t), ['Искам b друга /b закуска']);   // what is written to the owner is not theirs to see
+    const ans = (await adm({ phone: a.phone, t: 'Ще го променя.', k: 'own' }, one.H)).d; assert.equal(ans.l.at(-1).by, 'Ива Диет'); assert.ok(!ans.l.some((x) => x.w)); assert.deepEqual(await list(one.H), { [a.phone]: '' }); assert.equal((await list(O))[a.phone], 'Чака отговор');
+    assert.equal((await adm({ phone: a.phone, done: true, k: 'own' }, O)).d.l.filter((x) => x.w).length, 0); assert.equal((await list(O))[a.phone], '');
+    assert.ok((await api('POST', 'mine', a)).d.talkAt > 0); assert.equal((await api('POST', 'mine', b)).d.talkAt, 0); assert.equal((await say(a)).d.l.length, 3);
+    // the owner is told when the specialist is silent for two days
+    await say(a, 'Още чакам'); assert.equal((await list(O))[a.phone], ''); db.prepare("UPDATE menu_talk SET at = at - 260000000 WHERE phone = ? AND done = 0").run(a.phone); assert.equal((await list(O))[a.phone], 'Без отговор от специалиста');
+    for (let i = 0; i < SENDS + 2; i++) await say(b, 'Въпрос ' + i); assert.equal((await say(b, 'още')).status, 429); assert.equal((await say(b)).d.l.length, SENDS); assert.equal((await adm({ phone: b.phone, t: 'Отговор' }, O)).status, 200);   // the limit is the client's
+    await api('POST', 'forget', a); assert.equal(db.prepare('SELECT COUNT(*) n FROM menu_talk WHERE phone = ?').get(a.phone).n, 0);
+  } finally { globalThis.fetch = real; delete env.RESEND_API_KEY; }
+});
+
+await t('moving to the app Nutriin: its own questionnaire is filled, the scale and the tests go along, nothing else', async () => {
+  const { parcelOf } = await import('../studio-platform/menu-move.js'), { normalizeHandoff, prefillFor, handoffToFacts, handoffPreview } = await import('../handoff.js'), { normalizeFact } = await import('../enrichment.js');
+  const html = readFileSync(new URL('../questionnaire2.html', import.meta.url), 'utf8'), groups = new Function('return ' + /const CONDITION_GROUPS = (\{[\s\S]*?\n {8}\});/.exec(html)[1])();
+  const Q = Object.fromEntries([...html.matchAll(/^\s*(\{ "id": ".*\}),?\s*$/gm)].map((m) => JSON.parse(m[1])).map((q) => [q.id, q.options]));
+  const all = { ...base, cond: ['diabetes', 'bp', 'cholesterol', 'gout', 'reflux', 'celiac', 'pcos', 'thyroid', 'anemia', 'menopause', 'liver', 'ibs'], intol: ['lactose', 'nuts'], meds: 'Метформин', note: 'Работя на смени', sleep: '6', wake: true, stress: 'high', water: '1', hab: ['over', 'drinks', 'alcohol'], labs: { ldl: { v: 4.1 }, vitd: { v: 18, u: 'ng/mL' } }, labAt: new Date().toISOString().slice(0, 10) };
+  for (const [who, x] of [['woman', all], ['man', { ...base, sex: 'M', by: 1996, h: 182, w: 90, goal: 'muscle' }], ['vegan', { ...base, diet: 'vegan', intol: [] }], ['woman 60', { ...base, by: 1966, cond: ['menopause'] }]]) {
+    const { a } = normalizeIntake({ ...base, ...x }); assert.ok(a, who);
+    const ph = { steps: 9000 }, h = normalizeHandoff(JSON.parse(JSON.stringify(parcelOf({ a: { ...a, ph }, scale: [{ t: Date.now() - 864e5, w: 71.3, fat: 31.2, mus: 27, visc: 8 }], weeks: [1, 2], client: { name: 'Ана', email: 'ana@example.com', phone: '+359888000111' }, w: 71.3 })))), p = prefillFor(h);
+    assert.equal(p.weight, '71.3'); assert.equal(p.name, 'Ана'); assert.ok(!/359888|9000|steps/.test(JSON.stringify(h)), who);
+    for (const [k, v] of Object.entries(p)) {
+      if (k === 'healthConditions_other' || k === 'medicationsDetails' || k.endsWith('непоносимост')) continue;
+      if (k.startsWith('healthConditions_')) { assert.ok(groups[k.slice(17)].includes(v), `${who}: ${k} = ${v}`); continue; }
+      assert.ok(Q[k], `${who}: no question ${k}`); for (const y of Q[k].length ? [].concat(v) : []) assert.ok(Q[k].includes(y), `${who}: ${k} = ${y}`);   // the exact words of an answer there
+    }
+    const facts = handoffToFacts(h).map(normalizeFact); assert.ok(facts.length >= 4 && facts.every(Boolean)); assert.equal(facts.filter((f) => f.kind === 'biomarker').length, who === 'woman' ? 2 : 0);
+    assert.ok(handoffPreview(h).lines.includes('1 измерване'));
+    if (who === 'woman') { assert.match(p.additionalNotes, /на смени/); assert.match(p.additionalNotes, /Подагра/); assert.equal(p.medicationsDetails, 'Метформин'); assert.match(p.dietDislike, /лактоза, ядки/); }
+  }
+  assert.equal(normalizeHandoff({ source: 'nutriin_menu', answers: { name: 'x' } }), null);
+  // only when it is on, only the client's own
+  const me = { studio: 'food', phone: '+359888800009', token: (await api('POST', 'hello', { studio: 'food', phone: '+359888800009', name: 'Ани', terms: true, pin: '4321' })).d.token };
+  await api('POST', 'menu/intake', { ...me, a: base, consent: true }); assert.equal((await api('POST', 'menu/move', me)).status, 404);
+});
+
 console.log(`\nМоето меню: ${n} проверки`);

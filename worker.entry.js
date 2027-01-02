@@ -18826,6 +18826,11 @@ export default {
         },
         // …and the client's own Acuity hours in "my hours" of the studio app (cancel / move through Acuity)
         acuityClient: xbodyStudioClient(env),
+        // „Продължете в Nutriin“ (studio-platform/menu-move.js): the client's parcel → the one-time link
+        move: async (parcel) => {
+          const r = await handleHandoffCreate(new Request('https://studio.local/api/handoff', { method: 'POST', body: JSON.stringify(parcel) }), env);
+          return r.status === 200 ? (await r.json()).url : '';
+        },
         // "Хранене за целите" (studio-platform/nutrition.js): client text in Bulgarian → the strongest Gemini Flash; JSON; the
         // daily budget. 'write' thinks (the foods, the day by the scale); 'proof' — a Bulgarian editor's pass over the same JSON.
         // The answer is cached for 30 days per kind of person, so the two calls are rare.

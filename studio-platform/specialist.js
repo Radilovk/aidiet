@@ -5,7 +5,7 @@
  * без скриптове, всичко е екранирано. Специалистът я подрежда сам; името, званието (носи отговорност пред закона) и
  * скриването са на собственика. Кандидатът става специалист само с негово „Одобри“.
  */
-import { trainerOf, adminTrainers, trainerLinks } from './trainers.js';
+import { trainerOf, trainerFor, adminTrainers, trainerLinks } from './trainers.js';
 
 const reply = (data, status = 200) => ({ status, data });
 const J = (s, d) => { try { return JSON.parse(s) || d; } catch (_) { return d; } };
@@ -122,13 +122,14 @@ export async function decide(env, studio, b) {
 }
 
 /* ── „имате клиент за преглед“: by e-mail to who gave one, without a name or a word about health; at most one in 2 hours ── */
-export async function tellSpecialist(env, studio, phone, send) {
-  const r = await env.STUDIO_DB.prepare(`SELECT p.id, p.email FROM menu_group g JOIN trainers t ON t.studio_id = g.studio_id AND t.id = g.trainer AND t.active = 1
+export async function tellSpecialist(env, studio, phone, send, what = '') {   // `what`: '' (answers to look at) | 'ask' (a question) | 'own' (a question to the owner)
+  const r = what === 'own' ? null : await env.STUDIO_DB.prepare(`SELECT p.id, p.email FROM menu_group g JOIN trainers t ON t.studio_id = g.studio_id AND t.id = g.trainer AND t.active = 1
     JOIN trainer_page p ON p.studio_id = t.studio_id AND p.id = t.id WHERE g.studio_id = ? AND g.phone = ? AND p.email != ''`).bind(studio.id, phone).first();
-  if (!r) return false;
-  const k = `studio:tell:${studio.id}:${r.id}`;
+  const to = r ? r.email : (what === 'own' || !(await trainerFor(env, studio.id, phone))) && studio.settings.noticeEmail;   // nobody leads this client: the owner
+  if (!to) return false;
+  const k = `studio:tell:${studio.id}:${r ? r.id : 'owner'}${what ? ':ask' : ''}`;
   if (env.page_content) { if (await env.page_content.get(k)) return false; await env.page_content.put(k, '1', { expirationTtl: 7200 }); }
-  await send(r.email, r.id);
+  await send(to, r ? r.id : '');
   return true;
 }
 

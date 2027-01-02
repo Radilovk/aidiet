@@ -11,7 +11,7 @@
   const key = (k) => `studio:${A.studio()}:menu:${k}`;
   const load = (k, d) => { try { const v = localStorage.getItem(key(k)); return v ? JSON.parse(v) : d; } catch (_) { return d; } };
   const save = (k, v) => { try { localStorage.setItem(key(k), JSON.stringify(v)); } catch (_) {} };
-  const KEYS = ['state', 'swap', 'eaten', 'cart', 'draft', 'log', 'days', 'own', 'talk', 'feet', 'feeton', 'plus', 'free', 'sos'];
+  const KEYS = ['state', 'swap', 'eaten', 'cart', 'draft', 'log', 'days', 'own', 'talk', 'feet', 'feeton', 'plus', 'free', 'sos', 'said'];
   const num = (v) => String(v).replace('.', ',');
   const thou = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, '\u00a0');
   const date = (ms) => new Date(ms).toLocaleDateString('bg-BG', { day: 'numeric', month: 'long' });
@@ -153,9 +153,9 @@
   async function openCoach() {
     const t = myCoach(); if (!t) return;
     const r = await A.api('GET', 'trainer?t=' + t.id).catch(() => null), x = r && r.status === 200 ? r.d : { id: t.id, n: t.n, role: '', pics: {} }, pics = [2, 3, 4, 5, 6, 7].filter((n) => x.pics[n]);
-    A.sheet(`<div class="sp">${spHead(x)}${t.tel || x.insta ? `<div class="mn-nav">${t.tel ? `<a class="btn sec" href="tel:${esc(t.tel.replace(/[^\d+]/g, ''))}">${ic('phone')}Обадете се</a>` : ''}${x.insta ? `<a class="btn sec" href="https://www.instagram.com/${esc(x.insta)}/" target="_blank" rel="noopener">Instagram</a>` : ''}</div>` : ''}
+    A.sheet(`<div class="sp">${spHead(x)}${t.tel || x.insta ? `<div class="mn-nav">${t.tel ? `<a class="btn sec" href="tel:${esc(t.tel.replace(/[^\d+]/g, ''))}">${ic('phone')}Обадете се</a>` : ''}${x.insta ? `<a class="btn sec" href="https://www.instagram.com/${esc(x.insta)}/" target="_blank" rel="noopener">Instagram</a>` : ''}</div>` : ''}${talks() ? `<button type="button" class="btn" data-ask>${ic('chat')}Въпрос</button>` : ''}
       ${(x.focus || []).length ? `<div class="sp-ch">${x.focus.map((f) => `<span>${esc(f)}</span>`).join('')}</div>` : ''}${x.about ? `<p class="sp-tx">${esc(x.about)}</p>` : ''}
-      ${(x.creds || []).length ? `<ul class="sp-cr">${x.creds.map((c) => `<li>${ic('check')}<span>${esc(c)}</span></li>`).join('')}</ul>` : ''}${pics.length ? `<div class="sp-ga">${pics.map((n) => `<img src="${shot(x.id, n, x.pics[n])}" alt="" loading="lazy">`).join('')}</div>` : ''}</div>`);
+      ${(x.creds || []).length ? `<ul class="sp-cr">${x.creds.map((c) => `<li>${ic('check')}<span>${esc(c)}</span></li>`).join('')}</ul>` : ''}${pics.length ? `<div class="sp-ga">${pics.map((n) => `<img src="${shot(x.id, n, x.pics[n])}" alt="" loading="lazy">`).join('')}</div>` : ''}</div>`, (e) => { if (e.target.closest('[data-ask]')) openTalk(); });
   }
   /* today's steps (read from the phone again at most every 5 minutes, never sent) */
   let walkAt = 0;
@@ -177,7 +177,7 @@
       ${today && st.menu.note ? `<div class="mn-note">${ic('chat')}<span>${esc(st.menu.note)}</span></div>` : ''}
       ${today ? dailyHtml() || sosHtml() : ''}
       <div class="mn-list">${ms.map((m, i) => meal(m, `data-meal="${d}.${i}"`, { now: i === at, free: freeIn(d, i) && !m.own, done: today && e.includes(i),
-        end: today ? `<button type="button" class="mn-ck" data-eat="${i}" aria-pressed="${e.includes(i)}" aria-label="Изядох го: ${esc(m.s)}"><i>${ic('check')}</i></button>` : `<span class="mn-go">${ic('chev')}</span>` })).join('')}</div>${today ? `${plus().map((x, i) => `<div class="mn-meal done ml-x"><span class="mn-open">${plate(x)}<span class="mn-t"><small>Допълнително</small><b>${esc(x.n)}</b><small class="mn-meta"><i>${ic('fire')}~${thou(x.k)}</i></small></span></span><button type="button" class="ibtn" data-px="${i}" aria-label="Изтрий: ${esc(x.n)}">${ic('x')}</button></div>`).join('')}<button type="button" class="ml-add" data-mn="else">${ic('pen')}Хапнах нещо друго</button>` : ''}${st.ai !== undefined ? `<div class="mn-two"><button type="button" data-mn="photo"><span class="xf-ic xf-goals">${ic('camera')}</span><b>Снимка на храна</b></button><button type="button" data-mn="chat"><span class="xf-ic mn-vio">${ic('chat')}</span><b>Съветник</b></button></div>` : ''}`;
+        end: today ? `<button type="button" class="mn-ck" data-eat="${i}" aria-pressed="${e.includes(i)}" aria-label="Изядох го: ${esc(m.s)}"><i>${ic('check')}</i></button>` : `<span class="mn-go">${ic('chev')}</span>` })).join('')}</div>${today ? `${plus().map((x, i) => `<div class="mn-meal done ml-x"><span class="mn-open">${plate(x)}<span class="mn-t"><small>Допълнително</small><b>${esc(x.n)}</b><small class="mn-meta"><i>${ic('fire')}~${thou(x.k)}</i></small></span></span><button type="button" class="ibtn" data-px="${i}" aria-label="Изтрий: ${esc(x.n)}">${ic('x')}</button></div>`).join('')}<button type="button" class="ml-add" data-mn="else">${ic('pen')}Хапнах нещо друго</button>` : ''}${st.ai !== undefined ? `<div class="mn-two"><button type="button" data-mn="photo"><span class="xf-ic xf-goals">${ic('camera')}</span><b>Снимка на храна</b></button><button type="button" data-mn="chat"><span class="xf-ic mn-vio">${ic('chat')}</span><b>${talks() ? 'Въпрос' : 'Съветник'}</b></button></div>` : ''}`;
   }
 
   /* ── the day's questions, as in Nutriin: one at a time, a tap each; what the phone or the booked hours know is not asked ── */
@@ -305,9 +305,50 @@
   const talk = () => load('talk', []);
   let asking = '';
   function openChat() { asking = ''; aiAsk(drawChat); }
+  /* ── the person behind the menu (studio-platform/menu-talk.js): the client writes, the specialist or the owner answers ── */
+  const talks = () => Boolean(A.cfg().menuTalk);
+  const answered = () => talks() && signed() && A.talkAt() > load('said', 0);
+  const whoAns = () => (myCoach() ? myCoach().n : 'Специалист');
+  const TEAM = () => (food() ? `Екипът на ${esc(A.cfg().menuName || A.cfg().brand.name)}` : esc(A.cfg().brand.name));
+  const stamp = (ms) => { const d = new Date(ms); return `${d.toDateString() === new Date().toDateString() ? 'днес' : date(ms)}, ${d.toLocaleTimeString('bg-BG', { hour: '2-digit', minute: '2-digit', hour12: false }).replace(/\s*ч\.?$/, '')}`; };
+  const talkSeg = (on) => (talks() && st && st.ai !== undefined ? `<div class="mn-seg" role="group">${[['ai', 'Съветник'], ['me', myCoach() ? esc(myCoach().n.split(' ')[0]) : 'Специалист']].map(([k, t]) => `<button type="button" data-tk="${k}" aria-pressed="${on === k}">${t}</button>`).join('')}</div>` : '');
+  const ASKME = ['Искам други закуски', 'Ще пътувам следващата седмица', 'Имам нови изследвания'];
+  let msgs = null, toOwn = false;   // the talk as last read; written to the owner, not to the specialist
+  const talkLine = () => (talks() && signed() ? line('talk', 'mn-vio', 'chat', answered() ? 'Имате отговор' : 'Въпрос към специалиста', answered() ? esc(whoAns()) : '') : '');
+  async function openTalk(text) {
+    toOwn = false; msgs = null; drawTalk('', typeof text === 'string' ? text : '');
+    const r = await A.api('POST', 'menu/talk', who()).catch(() => null);
+    if (!document.querySelector('.mn-me')) return;
+    const keep = $('mn-tx') ? $('mn-tx').value : '';
+    if (!r || r.status !== 200) { msgs = []; drawTalk('Няма връзка. Опитайте отново.', keep); return; }
+    msgs = r.d.l; save('said', Math.max(0, load('said', 0), ...msgs.filter((x) => !x.c).map((x) => x.at))); drawTalk('', keep); draw();
+  }
+  const bubbles = (l, other) => l.map((x) => `${(other ? !x.c : x.c) ? `<p class="me">${esc(x.t)}</p>` : `<div class="ai"><p>${esc(x.t)}</p></div>`}<small class="${(other ? !x.c : x.c) ? 'r' : ''}">${(other ? x.c : !x.c) ? esc(other || x.by || (myCoach() && !toOwn ? TEAM() : 'Специалист')) + ', ' : ''}${stamp(x.at)}</small>`).join('');
+  function drawTalk(err, keep) {
+    const c = myCoach(), l = (msgs || []).filter((x) => !c || Boolean(x.k) === toOwn);
+    A.sheet(`<h3>${toOwn ? TEAM() : 'Въпрос'}</h3>${toOwn ? '' : talkSeg('me')}<div class="mn-chat mn-me">${msgs ? bubbles(l, '') : '<div class="ai wait" role="status" aria-label="Зареждане"><i></i><i></i><i></i></div>'}</div>
+      ${msgs && !l.length && !toOwn ? `<div class="mn-try">${ASKME.map((t) => `<button type="button" data-fill>${t}</button>`).join('')}</div>` : ''}
+      <p class="err" id="mn-err">${err || ''}</p><div class="mn-say"><textarea id="mn-tx" rows="2" maxlength="600" placeholder="${toOwn ? 'Проблем, мнение или предложение' : 'Въпрос или молба'}" aria-label="Съобщение">${esc(keep || '')}</textarea><button type="button" data-send aria-label="Изпрати">${ic('chev')}</button></div>
+      <p class="mn-fine">${toOwn ? 'Специалистът Ви не вижда тези съобщения.' : c ? `Отговаря ${esc(c.n)}. При спешен здравен проблем се обадете на 112.` : 'Отговаря специалист. При спешен здравен проблем се обадете на 112.'}${c ? ` <button type="button" data-own>${toOwn ? `Към ${esc(c.n)}` : 'Пишете на екипа'}</button>` : ''}</p>`, talkClick);
+    const sh = document.querySelector('.sheet'); sh.classList.remove('swap'); sh.scrollTop = sh.scrollHeight;
+  }
+  async function talkClick(e) {
+    const at = (s) => e.target.closest(s);
+    if (at('[data-tk]')) { if (at('[data-tk]').dataset.tk === 'ai') openChat(); return; }
+    if (at('[data-fill]')) { $('mn-tx').value = at('[data-fill]').textContent; $('mn-tx').focus(); return; }
+    if (at('[data-own]')) { toOwn = !toOwn; drawTalk('', $('mn-tx').value); return; }
+    const b = at('[data-send]'); if (!b) return;
+    const t = $('mn-tx').value.trim(); if (t.length < 2) { $('mn-err').textContent = 'Напишете въпроса си.'; return; }
+    b.disabled = true;
+    const r = await A.api('POST', 'menu/talk', { ...who(), t, ...(toOwn ? { k: 'own' } : {}) }).catch(() => null);
+    if (!document.querySelector('.mn-me')) return;
+    if (r && r.status === 200) msgs = r.d.l;
+    drawTalk(!r ? 'Няма връзка. Опитайте отново.' : r.status === 429 ? 'Изпратихте 10 съобщения за днес. Продължете утре.' : r.status !== 200 ? 'Не се изпрати. Опитайте отново.' : '', r && r.status === 200 ? '' : t);
+    if (r && r.status === 200) A.toast('Изпратено ✓');
+  }
   function drawChat(err, keep) {
     const l = talk(), ms = dayMeals(todayIx());
-    A.sheet(`<h3>Съветник</h3><div class="mn-chat">${l.map((x, i) => `<p class="me">${esc(x.q)}</p><div class="ai"><p>${esc(x.t)}</p>${x.day === A.todayYmd() && ms[x.m] ? `<button type="button" data-go="${x.m}">${plate(ms[x.m])}<span>${esc(ms[x.m].n)}</span>${ic('chev')}</button>` : ''}${x.own ? '' : `<small>${x.bad ? 'Докладвано' : `<button type="button" data-bad="${i}">Докладвай</button>`}</small>`}</div>`).join('')}${asking ? `<p class="me">${esc(asking)}</p><div class="ai wait" role="status" aria-label="Отговаря"><i></i><i></i><i></i></div>` : ''}</div>
+    A.sheet(`<h3>${talks() ? 'Въпрос' : 'Съветник'}</h3>${talkSeg('ai')}<div class="mn-chat">${l.map((x, i) => `<p class="me">${esc(x.q)}</p><div class="ai"><p>${esc(x.t)}</p>${x.pass && talks() ? `<button type="button" data-pass="${i}"><span>Попитайте ${esc(myCoach() ? myCoach().n : 'специалист')}</span>${ic('chev')}</button>` : ''}${x.day === A.todayYmd() && ms[x.m] ? `<button type="button" data-go="${x.m}">${plate(ms[x.m])}<span>${esc(ms[x.m].n)}</span>${ic('chev')}</button>` : ''}${x.own ? '' : `<small>${x.bad ? 'Докладвано' : `<button type="button" data-bad="${i}">Докладвай</button>`}</small>`}</div>`).join('')}${asking ? `<p class="me">${esc(asking)}</p><div class="ai wait" role="status" aria-label="Отговаря"><i></i><i></i><i></i></div>` : ''}</div>
       ${!l.length && !asking ? `<div class="mn-try">${TRY.map((t) => `<button type="button" data-try>${t}</button>`).join('')}</div>` : ''}
       <p class="err" id="mn-err">${err || ''}</p><div class="mn-say"><input id="mn-in" maxlength="300" placeholder="За ястие, продукт или порция" aria-label="Въпрос" enterkeyhint="send" value="${esc(keep || '')}"><button type="button" data-say aria-label="Изпрати"${asking ? ' disabled' : ''}>${ic('chev')}</button></div>
       <p class="mn-fine">Отговаря изкуствен интелект, може да греши. <button type="button" data-stop>Изключи</button></p>`, chatClick);
@@ -322,7 +363,7 @@
     const r = await A.api('POST', 'menu/ask', { ...who(), q: text, h: talk().slice(-2).map(({ q: a, t: b }) => ({ q: a, t: b })) }).catch(() => null);
     asking = '';
     const ok = r && r.status === 200;
-    if (ok) save('talk', [...talk(), { q: text, t: r.d.t, m: r.d.m, day: A.todayYmd(), ...(r.d.own ? { own: 1 } : {}) }].slice(-8));
+    if (ok) save('talk', [...talk(), { q: text, t: r.d.t, m: r.d.m, day: A.todayYmd(), ...(r.d.own ? { own: 1 } : {}), ...(r.d.own === 'health' || r.d.none ? { pass: 1 } : {}) }].slice(-8));
     if (!document.querySelector('.mn-chat')) return;   // closed meanwhile: the answer waits there
     drawChat(ok ? '' : aiErr(r), ok ? '' : text);
   }
@@ -337,6 +378,8 @@
     if (at('[data-say]')) { ask($('mn-in').value); return; }
     if (at('[data-go]')) { openMeal(todayIx(), Number(at('[data-go]').dataset.go)); return; }
     if (at('[data-stop]')) { aiStop(); return; }
+    if (at('[data-tk]')) { if (at('[data-tk]').dataset.tk === 'me') openTalk(); return; }
+    if (at('[data-pass]')) { openTalk(talk()[Number(at('[data-pass]').dataset.pass)].q); return; }
     const b = at('[data-bad]');
     if (b) {
       const l = talk(), x = l[Number(b.dataset.bad)]; b.disabled = true;
@@ -612,8 +655,22 @@
     const pills = a ? [...(a.diet !== 'omni' ? [`<span>${Art.art('Спанак')}${esc(name(DIET, a.diet))}</span>`] : []), ...no.map(([x, n]) => `<span><i class="no">${Art.art(x)}</i>${esc(n)}</span>`), ...a.cond.map((x) => `<span>${ic('heart')}${esc(name(COND, x))}</span>`)].join('') : '';
     return `${head2('Профил')}<div class="card mn-card ml-me"><div class="ml-who">${face(A.me().name)}<div><b>${esc(A.me().name || '')}</b>${a ? `<small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г. · ${esc(name(GOAL, a.goal))}</small>` : ''}</div></div>
       ${a ? `<div class="mn-3k wk"><div><b>${num(a.h)}</b><small>см</small></div><div><b>${num(last ? last.w : a.w)}</b><small>кг</small></div><div><b>${a.goal === 'loss' && a.tw ? num(a.tw) : esc(a.meals)}</b><small>${a.goal === 'loss' && a.tw ? 'кг цел' : 'хранения'}</small></div></div>${pills ? `<div class="ml-p">${pills}</div>` : ''}` : ''}</div>
-      ${line('ask', 'xf-goals', 'idcard', a ? 'Моите отговори' : 'Въпросник', a ? 'Промяна на храни, тегло и цел' : 'Първата стъпка към менюто')}${a && !st.stop.length ? extras() : ''}${t ? `<div class="xfood mn-line mn-w"><button type="button" class="sp-in" data-mn="coach">${face(t.n, t)}<span><b>${esc(t.n)}</b><small>Вашият специалист</small></span></button>${t.tel ? `<a class="ibtn ml-tel" href="tel:${esc(t.tel.replace(/[^\d+]/g, ''))}" aria-label="Обадете се">${ic('phone')}</a>` : ''}</div>` : ''}
-      ${A.getApp && A.getApp() ? line('app', 'mn-blu', 'bell', 'Приложението за телефон', 'С напомняния') : ''}${line('mine', 'mn-gry', 'user', 'Лични данни', '')}${line('about', 'mn-gry', 'info', 'Информация и помощ', '')}`;
+      ${line('ask', 'xf-goals', 'idcard', a ? 'Моите отговори' : 'Въпросник', a ? 'Промяна на храни, тегло и цел' : 'Първата стъпка към менюто')}${a && !st.stop.length ? extras() : ''}${t ? `<div class="xfood mn-line mn-w"><button type="button" class="sp-in" data-mn="coach">${face(t.n, t)}<span><b>${esc(t.n)}</b><small>Вашият специалист</small></span></button>${t.tel ? `<a class="ibtn ml-tel" href="tel:${esc(t.tel.replace(/[^\d+]/g, ''))}" aria-label="Обадете се">${ic('phone')}</a>` : ''}</div>` : ''}${talkLine()}
+      ${a && A.cfg().menuMove ? line('move1', 'xf-goals', 'spark', 'Продължете в Nutriin', 'Новото приложение, с Вашите отговори') : ''}${A.getApp && A.getApp() ? line('app', 'mn-blu', 'bell', 'Приложението за телефон', 'С напомняния') : ''}${line('mine', 'mn-gry', 'user', 'Лични данни', '')}${line('about', 'mn-gry', 'info', 'Информация и помощ', '')}`;
+  }
+  /* the app Nutriin: what is answered here goes along (studio-platform/menu-move.js); on an iPhone — from the App Store, with the same phone and PIN */
+  function moveOn() {
+    const ios = A.app && /iPhone|iPad|iPod|Macintosh/.test(navigator.userAgent);
+    A.sheet(`<h3>Продължете в Nutriin</h3><p>Отговорите, измерванията и изследванията Ви се пренасят. Здравето и алергиите ще потвърдите отново.</p><p class="small muted">Телефонът, съобщенията и данните от здравното приложение на телефона не се пренасят.</p><p class="err" id="mn-err"></p>${ios ? '<div id="mn-st"></div>' : '<button class="btn" data-ok>Съгласие и продължаване</button>'}`, async (e) => {
+      const b = e.target.closest('[data-ok]'); if (!b) return;
+      const win = A.app ? null : window.open('', '_blank'); A.busy(b, '…');
+      const r = await A.api('POST', 'menu/move', who()).catch(() => null), url = r && r.status === 200 && /^https:\/\/nutriin\.app\//.test(r.d.url || '') ? r.d.url : '';
+      A.unbusy(b);
+      if (!url) { if (win) win.close(); $('mn-err').textContent = 'Не се получи. Опитайте отново.'; return; }
+      if (win) win.location.href = url; else location.href = url;
+      A.closeSheet();
+    });
+    if (ios) A.api('GET', 'nutriin').catch(() => null).then((r) => { const u = r && r.status === 200 && r.d && r.d.ios; if ($('mn-st')) $('mn-st').innerHTML = u ? `<a class="btn" href="${esc(u)}">Nutriin в App Store</a><p class="small muted">Влезте там със същия телефон и ПИН код.</p>` : '<p class="muted">Скоро в App Store.</p>'; });
   }
   /* the week's foods added up on the phone; what is ticked stays ticked until Monday */
   /* cooking for more people: the amounts only; the calories stay for one */
@@ -658,13 +715,13 @@
     if (!signed()) return head1(title()) + empty(0, '<button class="btn" data-mn="sign">Вход или регистрация</button>');
     if (!st) return head1(title()) + empty(0, '<p class="muted">Зареждане…</p>');
     if (!st.a) return head1(title()) + empty(0, `<button class="btn" data-mn="ask">${seems() ? 'Допълнете няколко отговора' : 'Попълнете въпросника'}</button>`);
-    if (st.stop.length) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя от лекар.</div></div>${st.a.labs ? labsLine() : ''}${again}`;
+    if (st.stop.length) return `${head1(title())}<div class="policy">${ic('heart')}<div>При ${esc(st.stop.join(', '))} храненето се определя от лекар.</div></div>${st.a.labs ? labsLine() : ''}${talkLine()}${again}`;
     if (pg === 'look') return lookHtml();
     if (pg === 'tips') return tipsHtml();
-    if (!st.menu) return head1('Менюто се подготвя') + seg() + empty(1, '', myCoach() ? `<p class="muted">Преглежда го ${esc(myCoach().n)}.</p>` : '') + (food() ? '' : feetHtml()) + again;
+    if (!st.menu) return head1('Менюто се подготвя') + seg() + empty(1, '', myCoach() ? `<p class="muted">Преглежда го ${esc(myCoach().n)}.</p>` : '') + talkLine() + (food() ? '' : feetHtml()) + again;
     const b = bought();
     const wk = weekIn(st.menu, st.menuAt).n;
-    return `${head1(title() + (wk > 1 ? `<small>Седмица ${wk}</small>` : ''))}${seg()}${due() ? line('week', 'mn-vio', 'spark', 'Как мина седмицата?', 'Кратък преглед и ново меню') : ''}${dayHtml()}${line('shop', '', 'cart', 'Пазаруване', b[0] ? `${b[0]} от ${b[1]}` : `${b[1]} продукта`, bar(b))}${food() ? '' : extras()}${again}`;
+    return `${head1(title() + (wk > 1 ? `<small>Седмица ${wk}</small>` : ''))}${seg()}${answered() ? talkLine() : ''}${due() ? line('week', 'mn-vio', 'spark', 'Как мина седмицата?', 'Кратък преглед и ново меню') : ''}${dayHtml()}${line('shop', '', 'cart', 'Пазаруване', b[0] ? `${b[0]} от ${b[1]}` : `${b[1]} продукта`, bar(b))}${!answered() && st.ai === undefined ? talkLine() : ''}${food() ? '' : extras()}${again}`;
   }
   const isOpen = () => document.body.classList.contains('menu-open');
   function draw() {
@@ -686,7 +743,7 @@
   function onClick(e) {
     const q = (s) => e.target.closest(s);
     const go = q('[data-mn]'), d = q('[data-day]'), m = q('[data-meal]'), eat = q('[data-eat]');
-    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek, feet: openFeet, chat: openChat, photo: openPhoto, mine: A.openMe, coach: openCoach, about: A.info, app: A.getApp && A.getApp(), move: openMove, labs: openLabs, rem: openRem, else: openElse })[go.dataset.mn](); return; }
+    if (go) { ({ ask: openAsk, sign: A.signIn, cal: hide, info: showInfo, shop: openShop, week: openWeek, feet: openFeet, chat: openChat, talk: openTalk, photo: openPhoto, mine: A.openMe, coach: openCoach, move1: moveOn, about: A.info, app: A.getApp && A.getApp(), move: openMove, labs: openLabs, rem: openRem, else: openElse })[go.dataset.mn](); return; }
     const p = q('[data-pg]'), why = q('[data-why]'), lv = q('[data-lv]'), q1 = q('[data-q1]');
     if (p) { show(p.dataset.pg); return; }
     if (why) { const [t, f] = WHY[why.dataset.why]; note(t, f()); return; }
@@ -1121,12 +1178,13 @@
     const mine = adm.list.filter(fits), wait = adm.kind ? [] : adm.wait.filter(fits);
     const opt = (v, t) => `<option value="${esc(v)}"${f === v ? ' selected' : ''}>${esc(t)}</option>`;
     const of = (k) => mine.filter((m) => status(m)[0] === k), list = adm.kind ? of(adm.kind) : ['warn', 'ok', 'bad'].flatMap(of);
-    const now1 = list.filter((m) => (m.need || []).length), rest = list.filter((m) => !(m.need || []).length);
+    const now0 = wait.filter((m) => m.need), now1 = list.filter((m) => (m.need || []).length), rest = list.filter((m) => !(m.need || []).length);
     const row = (m) => { const [c, t] = status(m), gone = coachOf(m.trainer) && !coachOf(m.trainer).active, why = [...(gone ? [`${coachOf(m.trainer).name}: спрян достъп`] : []), ...(m.need || [])].join(' · '); return `<button type="button" class="xfood mn-line mn-adm ${c}" data-mc="${esc(m.phone)}">${face(m.name)}<span><b>${esc(m.name || m.phone)}</b><small${why ? ' class="ml-nd"' : ''}>${esc(why || [name(GOAL, m.goal), coachOf(m.trainer) ? coachOf(m.trainer).name : ''].filter(Boolean).join(' · '))}</small></span><em class="mn-st">${esc(t)}</em></button>`; };
+    const row0 = (m) => `<button type="button" class="xfood mn-line mn-adm" data-mw="${esc(m.phone)}">${face(m.name)}<span><b>${esc(m.name || m.phone)}</b><small${m.need ? ' class="ml-nd"' : ''}>${esc(m.need ? m.need[0] : (coachOf(m.trainer) || {}).name || 'Само с регистрация')}</small></span>${ic('chev')}</button>`;
     adm.box.innerHTML = `${applyRows(adm.apply || [])}${adm.trainer && !canLink() ? '' : `<div class="mn-nav mn-inv"><button type="button" class="btn sec" data-ma="new">${ic('plus')}Нов клиент</button>${adm.self && adm.self.id && canLink() ? `<button type="button" class="btn sec" data-ma="invite">${ic('share')}Покани</button>` : ''}</div>`}<div class="mn-3k">${[['warn', 'За изпращане'], ['ok', 'Изпратени'], ['bad', 'Към лекар']].map(([k, t]) => `<button type="button" class="${k}" data-kind="${k}" aria-pressed="${adm.kind === k}"><b>${of(k).length}</b><small>${t}</small></button>`).join('')}</div>
       ${adm.names.length ? `<label class="f mn-flt"><select id="ma-f" aria-label="Покажи">${opt('', 'Всички клиенти')}${places.length ? `<optgroup label="${solo() ? 'Място' : 'Студио'}">${places.map((p) => opt('p' + p, p)).join('')}</optgroup>` : ''}<optgroup label="${ROLE()[0]}">${adm.names.map((t) => opt('t' + t.id, t.name)).join('')}${opt('-', `Без ${ROLE()[1]}`)}</optgroup></select></label>` : ''}
-      ${list.length ? (now1.length ? `<p class="sec-title">Имат нужда от внимание</p>${now1.map(row).join('')}${rest.length ? '<p class="sec-title">Останалите</p>' : ''}` : '') + rest.map(row).join('')
-      : wait.length ? '' : `<div class="mn-none">${plate(SHOW, 'big')}<p>${adm.self && canLink() && !adm.list.length && !adm.wait.length ? 'Изпратете връзката си. Който се регистрира от нея, се появява тук.' : adm.list.length ? 'Няма клиенти тук.' : A.cfg().menuNamed ? 'Включете менюто за клиент от „Списък“. Тук се появява, след като попълни въпросника.' : 'Клиентите се появяват тук, след като попълнят въпросника.'}</p></div>`}${wait.length ? `<p class="sec-title">Без попълнен въпросник</p>${wait.map((m) => `<button type="button" class="xfood mn-line mn-adm" data-mw="${esc(m.phone)}">${face(m.name)}<span><b>${esc(m.name || m.phone)}</b><small>${esc((coachOf(m.trainer) || {}).name || 'Само с регистрация')}</small></span>${ic('chev')}</button>`).join('')}` : ''}`;
+      ${now0.length && !now1.length ? `<p class="sec-title">Имат нужда от внимание</p>${now0.map(row0).join('')}` : ''}${list.length ? (now1.length ? `<p class="sec-title">Имат нужда от внимание</p>${now0.map(row0).join('')}${now1.map(row).join('')}${rest.length ? '<p class="sec-title">Останалите</p>' : ''}` : '') + rest.map(row).join('')
+      : wait.length ? '' : `<div class="mn-none">${plate(SHOW, 'big')}<p>${adm.self && canLink() && !adm.list.length && !adm.wait.length ? 'Изпратете връзката си. Който се регистрира от нея, се появява тук.' : adm.list.length ? 'Няма клиенти тук.' : A.cfg().menuNamed ? 'Включете менюто за клиент от „Списък“. Тук се появява, след като попълни въпросника.' : 'Клиентите се появяват тук, след като попълнят въпросника.'}</p></div>`}${wait.length > now0.length ? `<p class="sec-title">Без попълнен въпросник</p>${wait.filter((m) => !m.need).map(row0).join('')}` : ''}`;
     if ($('ma-f')) $('ma-f').onchange = (e) => { adm.show = e.target.value; admListDraw(); };
   }
   const split = (t) => String(t || '').split(/[,;]+/).map((x) => x.trim()).filter(Boolean);
@@ -1145,18 +1203,19 @@
     const pills = [...odd, pill(ic('scale'), `${num(w)} кг${scaled || o.w ? '' : ' по въпросника'}`), ...(a.diet !== 'omni' ? [pill(Art.art('Спанак'), name(DIET, a.diet))] : []), ...no.map(([x, t]) => pill(`<i class="no">${Art.art(x)}</i>`, t)),
       ...a.cond.map((x) => pill(ic('heart'), name(COND, x), true)), ...split(a.meds).map((x) => pill(ic('pill'), x, true)), ...(a.note ? [pill(ic('chat'), a.note.length > 60 ? a.note.slice(0, 58) + '…' : a.note, true)] : [])].join('');
     const top = `<div class="mn-top"><button type="button" class="ibtn mn-back" data-ma="list" aria-label="Всички">${ic('chev')}</button>${face(c.name)}<div><b>${esc(c.name || c.phone)}</b><small>${a.sex === 'F' ? 'Жена' : 'Мъж'}, ${y - a.by} г.${coach ? ` · ${esc(coach.name)}` : ''}</small></div><button type="button" class="ibtn mn-who" data-ma="who" aria-label="Връзка с клиента">${ic('phone')}</button></div>`;
+    const asks = c.ask ? `<div class="mn-note warn mn-ask">${ic('chat')}<span><b>${c.ask.k ? 'До екипа' : 'Въпрос от клиента'}</b>${esc(c.ask.t)}<button type="button" class="btn" data-ma="talk">Отговори</button></span></div>` : '', talkRow = A.cfg().menuTalk && !c.ask ? `<button type="button" class="xfood mn-line" data-ma="talk"><span class="xf-ic mn-vio">${ic('chat')}</span><span><b>Съобщения</b></span>${ic('chev')}</button>` : '';
     if (!(c.weeks || []).length) pillsAdd.push(...feetSaid(a.ph).filter(Boolean).map((t) => pill(ic('steps'), t)));
     if ((c.bad || []).length) pillsAdd.push(pill(ic('chat'), 'докладван отговор на съветника', true));
     const known = `<button type="button" class="mn-chk${look ? ' warn' : ''}" data-ma="ans"><b>${ic(look ? 'info' : 'shield')}${look || 'Съобразено в менюто'}${ic('chev')}</b><span>${pills}${pillsAdd.join('')}</span></button>`;
     if (c.stop.length || !d) {
-      adm.box.innerHTML = `${top}${c.stop.length ? `<div class="policy">${ic('heart')}<div><b>Насочете към лекар</b><br>При ${esc(c.stop.join(', '))} меню не се съставя.</div></div>` : `<div class="policy">${ic('info')}<div>С тези ограничения меню не може да се състави. Махнете някое от тях.</div></div><button class="btn" data-ma="set">Настройки</button>`}${bodyRow(c)}${known}${hoursRow(c)}`;
+      adm.box.innerHTML = `${top}${asks}${c.stop.length ? `<div class="policy">${ic('heart')}<div><b>Насочете към лекар</b><br>При ${esc(c.stop.join(', '))} меню не се съставя.</div></div>` : `<div class="policy">${ic('info')}<div>С тези ограничения меню не може да се състави. Махнете някое от тях.</div></div><button class="btn" data-ma="set">Настройки</button>`}${bodyRow(c)}${known}${talkRow}${hoursRow(c)}`;
       return;
     }
     const sent = ready(c) && adm.note === c.note;
-    adm.box.innerHTML = `${top}${o.nb ? `<div class="mn-note warn">${ic('scale')}<span><b>Има ново измерване</b>Менюто е променяно на ръка и не е преизчислено.<button type="button" class="btn sec" data-ma="reb">Преизчисли</button></span></div>` : ''}${weekCard(c)}${look ? known : ''}${strip(adm.day, 'data-md', -1, null, d.train)}<div class="card mn-card">${hero(d.days[adm.day], null)}</div>
+    adm.box.innerHTML = `${top}${asks}${o.nb ? `<div class="mn-note warn">${ic('scale')}<span><b>Има ново измерване</b>Менюто е променяно на ръка и не е преизчислено.<button type="button" class="btn sec" data-ma="reb">Преизчисли</button></span></div>` : ''}${weekCard(c)}${look ? known : ''}${strip(adm.day, 'data-md', -1, null, d.train)}<div class="card mn-card">${hero(d.days[adm.day], null)}</div>
       <div class="mn-list">${d.days[adm.day].map((m, i) => meal(m, `data-mm="${i}"`, { tag: d.free === `${adm.day}.${i}` ? 'свободно хранене' : '', end: `<span class="mn-go">${ic('pen')}</span>` })).join('')}</div>
       ${look ? '' : known}
-      ${(c.sups || []).length ? `<button type="button" class="xfood mn-line" data-ma="sups"><span class="xf-ic mn-vio">${ic('pill')}</span><span><b>Добавки</b><small>${esc(c.sups.filter((x) => !(o.nosup || []).includes(x.k)).map((x) => x.n).join(', ') || 'Няма')}</small></span>${ic('chev')}</button>` : ''}${bodyRow(c)}${hoursRow(c)}<div class="mn-nav"><button class="btn sec" data-ma="set">${ic('gear')}Настройки</button><button class="btn sec" data-ma="other">${ic('swap')}Друго меню</button></div>
+      ${(c.sups || []).length ? `<button type="button" class="xfood mn-line" data-ma="sups"><span class="xf-ic mn-vio">${ic('pill')}</span><span><b>Добавки</b><small>${esc(c.sups.filter((x) => !(o.nosup || []).includes(x.k)).map((x) => x.n).join(', ') || 'Няма')}</small></span>${ic('chev')}</button>` : ''}${bodyRow(c)}${talkRow}${hoursRow(c)}<div class="mn-nav"><button class="btn sec" data-ma="set">${ic('gear')}Настройки</button><button class="btn sec" data-ma="other">${ic('swap')}Друго меню</button></div>
       <div class="mn-send${adm.trainer ? ' low' : ''}"><button type="button" class="mn-nt${adm.note ? ' on' : ''}" data-ma="note" aria-label="Бележка към клиента">${ic('chat')}</button>${sent ? `<span class="mn-ok">${ic('check')}${c.seenAt ? 'Видяно' : 'Изпратено'} · ${date(c.menuAt)}</span>` : '<button class="btn" data-ma="send">Одобри и изпрати</button>'}</div>`;
   }
   /* ── measurements: the scales of the studios and what is typed here are one list (studio-platform/menu-body.js) ── */
@@ -1239,15 +1298,45 @@
       ${row('steps', 'Движение', name(MOVE, a.move))}${row('lift', 'Тренировки', name(SPORT, a.sport))}${row('plate', 'Хранене', `${a.meals} пъти, ${a.breakfast ? 'закусва' : 'не закусва'}`)}${row('apple', 'Режим', name(DIET, a.diet))}
       ${row('shield', 'Непоносимост или алергия', a.intol.map((x) => name(INTOL, x)).join(', '))}${row('x', 'Не яде', a.avoid)}${row('heart', 'Любими', a.loves)}${row('heart', 'Здраве', a.cond.map((x) => name(COND, x)).join(', '))}${row('moon', 'Сън', a.sleep ? name(SLEEP, a.sleep) + (a.wake ? ', с прекъсвания' : '') : '')}${row('bolt', 'Напрежение', name(STRESS, a.stress))}${row('drop', 'Вода', name(WATER, a.water))}${row('clock', 'Навици', [...(a.hab || []).map((x) => name(HAB, x)), ...(a.want || []).map((x) => name(WANT, x)), ...(a.trig || []).map((x) => name(TRIG, x))].join(', '))}${row('doc', 'Изследвания', a.labs ? `${date(Date.parse(a.labAt + 'T12:00:00Z'))}: ` + LABS.flatMap((x) => x[1]).filter((x) => a.labs[x[0]]).map((x) => `${x[1]} ${num(a.labs[x[0]].v)} ${a.labs[x[0]].u || x[2]}`).join(', ') : '')}${row('pill', 'Лекарства', a.meds)}${row('steps', 'От телефона', a.ph ? feetSaid(a.ph).filter(Boolean).join(' · ') : '')}${row('chat', 'Бележка', a.note)}</div>${(c.bad || []).length ? `<p class="sec-title">Докладвани отговори на съветника</p>${c.bad.map((x) => `<div class="mn-note warn">${ic('chat')}<span>${esc(x.t)}</span></div>`).join('')}` : ''}`);
   }
+  /* the client's questions: a specialist sees what is written to them, the owner — everything */
+  const SAYS = ['Ще го променя в менюто.', 'Ще Ви се обадя.', 'За това попитайте лекаря си.'];
+  async function admTalk(c) {
+    const r0 = await adm.api('POST', 'admin/menu-talk', { phone: c.phone }).catch(() => ({ status: 0 }));
+    if (r0.status !== 200) { A.toast('Няма връзка. Опитайте отново.'); return; }
+    let l = r0.d.l, k = (l.filter((x) => x.w).pop() || l[l.length - 1] || {}).k || '';
+    const both = () => !adm.trainer && coachOf(c.trainer) && l.some((x) => x.k);
+    const show = (keep = '') => {
+      const mine = l.filter((x) => !both() || (x.k || '') === k), w = mine.some((x) => x.w);
+      A.sheet(`<h3>${esc(c.name || c.phone)}</h3>${both() ? `<div class="mn-seg" role="group">${[['', coachOf(c.trainer).name.split(' ')[0]], ['own', 'До екипа']].map(([v, t]) => `<button type="button" data-k="${v}" aria-pressed="${k === v}">${esc(t)}</button>`).join('')}</div>` : ''}<div class="mn-chat">${bubbles(mine, c.name || c.phone) || '<p class="muted">Още няма съобщения.</p>'}</div>
+        ${w ? `<div class="xchips">${SAYS.map((x) => `<button type="button" class="xchip" data-l>${x}</button>`).join('')}</div>` : ''}<p class="err" id="mn-err"></p><div class="mn-say"><textarea id="mn-tx" rows="2" maxlength="600" placeholder="${w ? 'Вашият отговор' : 'Съобщение'}" aria-label="Съобщение">${esc(keep)}</textarea><button type="button" data-send aria-label="Изпрати">${ic('chev')}</button></div>${w ? '<button type="button" class="btn quiet" data-done>Без отговор</button>' : ''}`, tap);
+      const sh = document.querySelector('.sheet'); sh.classList.remove('swap'); sh.scrollTop = sh.scrollHeight;
+    };
+    const tap = async (e) => {
+      const at = (s) => e.target.closest(s), v = at('[data-k]'), done = at('[data-done]'), b = done || at('[data-send]');
+      if (v) { k = v.dataset.k; show($('mn-tx').value); return; }
+      if (at('[data-l]')) { $('mn-tx').value = at('[data-l]').textContent; $('mn-tx').focus(); return; }
+      if (!b) return;
+      const t = $('mn-tx').value.trim(); if (!done && t.length < 2) { $('mn-err').textContent = 'Напишете отговор.'; return; }
+      b.disabled = true;
+      const r = await adm.api('POST', 'admin/menu-talk', { phone: c.phone, ...(k ? { k } : {}), ...(done ? { done: true } : { t }) }).catch(() => ({ status: 0 }));
+      if (r.status !== 200) { b.disabled = false; $('mn-err').textContent = 'Не се изпрати. Опитайте отново.'; return; }
+      l = r.d.l; const left = l.filter((x) => x.w).pop();
+      if (adm.cur === c) { c.ask = left ? { t: left.t, k: left.k || '', n: 1 } : null; admDraw(); } else admList();
+      if (left && both()) { k = left.k || ''; show(); } else A.closeSheet();
+      A.toast(done ? 'Отбелязано' : r.d.pushed ? 'Изпратено. Клиентът получи известие.' : 'Изпратено ✓');
+    };
+    show();
+  }
   /* the person behind the menu: a call, a forgotten PIN, whose client it is */
   function admWho(c) {
     const tel = String(c.phone).replace(/[^\d+]/g, ''), own = coachOf(c.trainer);
     A.sheet(`<h3>${esc(c.name || c.phone)}</h3>${c.at ? '' : '<p class="muted">Има регистрация, но още не е попълнен въпросникът.</p>'}<div class="mn-nav"><a class="btn sec" href="tel:${esc(tel)}">${ic('phone')}Обади се</a><a class="btn sec" href="viber://chat?number=${encodeURIComponent(tel)}">${ic('chat')}Viber</a></div>
-      ${c.scale ? '' : `<button type="button" class="xfood mn-line" data-w="body"><span class="xf-ic xf-body">${ic('scale')}</span><span><b>Измерване</b><small>Менюто ще се състави по него</small></span>${ic('chev')}</button>`}${A.cfg().pinLogin ? `<button type="button" class="xfood mn-line" data-w="pin"><span class="xf-ic mn-gry">${ic('lock')}</span><span><b>Забравен ПИН</b><small>При следващия вход клиентът избира нов</small></span></button>` : ''}
+      ${c.scale ? '' : `<button type="button" class="xfood mn-line" data-w="body"><span class="xf-ic xf-body">${ic('scale')}</span><span><b>Измерване</b><small>Менюто ще се състави по него</small></span>${ic('chev')}</button>${A.cfg().menuTalk ? `<button type="button" class="xfood mn-line" data-w="talk"><span class="xf-ic mn-vio">${ic('chat')}</span><span><b>Съобщения</b>${c.need ? `<small class="ml-nd">${esc(c.need[0])}</small>` : ''}</span>${ic('chev')}</button>` : ''}`}${A.cfg().pinLogin ? `<button type="button" class="xfood mn-line" data-w="pin"><span class="xf-ic mn-gry">${ic('lock')}</span><span><b>Забравен ПИН</b><small>При следващия вход клиентът избира нов</small></span></button>` : ''}
       ${adm.trainer ? `<button type="button" class="xfood mn-line" data-w="off"><span class="xf-ic mn-gry">${ic('x')}</span><span><b>Премахни от групата ми</b><small>Клиентът остава при администратора</small></span></button>`
       : adm.names.length ? `<p class="sec-title">${ROLE()[0]}</p><label class="f"><select id="ma-t2" aria-label="${ROLE()[0]}"><option value="">Без ${ROLE()[1]}</option>${adm.names.filter((t) => t.active || t === own).map((t) => `<option value="${esc(t.id)}"${t === own ? ' selected' : ''}>${esc(t.name + (t.place ? ' · ' + t.place : ''))}</option>`).join('')}</select></label>` : ''}`, async (e) => {
       const b = e.target.closest('[data-w]'); if (!b) return;
       if (b.dataset.w === 'body') { admBody(c); return; }
+      if (b.dataset.w === 'talk') { admTalk(c); return; }
       const off = b.dataset.w === 'off';
       if (!confirm(off ? `${c.name || c.phone} ще излезе от групата Ви. Да продължа ли?` : 'Старият ПИН ще спре да работи. Да продължа ли?')) return;
       const r = await adm.api('POST', off ? 'admin/menu-release' : 'admin/pin-reset', { phone: c.phone }).catch(() => ({ status: 0 }));
@@ -1356,6 +1445,7 @@
     else if (k === 'body') admBody(adm.cur);
     else if (k === 'reb') { if (lose()) admDo(a, 'admin/menu-make', { scale: true }, () => 'Преизчислено. Прегледайте и изпратете.'); }
     else if (k === 'who') admWho(adm.cur);
+    else if (k === 'talk') admTalk(adm.cur);
     else if (k === 'ans') admAnswers();
     else if (k === 'weeks') admWeeks();
     else if (k === 'sups') admSups();
@@ -1559,6 +1649,7 @@ body.menu-wait #cal-card { visibility: hidden; }
 .mn-chat { display: grid; gap: 10px; } .mn-chat p { margin: 0; line-height: 1.45; } .mn-chat .me { justify-self: end; max-width: 84%; padding: 10px 14px; border-radius: 20px 20px 6px 20px; color: #fff; background: linear-gradient(145deg, #22a55f, #0f7a43); } .mn-chat .ai { justify-self: start; max-width: 90%; padding: 12px 14px; border-radius: 20px 20px 20px 6px; background: var(--soft); overflow-wrap: anywhere; } .mn-chat .ai > button { width: 100%; display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 8px 10px; border: 0; border-radius: 16px; background: var(--card); color: inherit; font: inherit; font-size: 14px; font-weight: 600; text-align: left; } .mn-chat .ai > button span:nth-child(2) { flex: 1; } .mn-chat .ai .mn-pl { width: 42px; height: 42px; } .mn-chat .ai > button .i { width: 16px; height: 16px; color: var(--faint); }
 .mn-chat small, .mn-fine { font-size: 12.500px; color: var(--muted); } .mn-chat small button, .mn-fine button { min-height: 32px; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; } .mn-fine { margin: 10px 0 0; text-align: center; }
 .mn-chat .wait { display: flex; gap: 5px; padding: 16px; } .mn-chat .wait i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); animation: mnDot 1.100s ease-in-out infinite; } .mn-chat .wait i:nth-child(2) { animation-delay: .15s; } .mn-chat .wait i:nth-child(3) { animation-delay: .3s; } @keyframes mnDot { 50% { opacity: .25; transform: translateY(-3px); } }
+.mn-chat > small { margin: -5px 6px 4px; } .mn-chat > small.r { justify-self: end; } .mn-chat .me, .mn-chat .ai > p { white-space: pre-line; overflow-wrap: anywhere; } .mn-say textarea { flex: 1; min-width: 0; min-height: 56px; margin: 0; padding: 13px 18px; border: 1px solid var(--slot-line); border-radius: 24px; background: var(--card); color: var(--text); font: inherit; font-size: 16px; line-height: 1.35; resize: none; } .mn-ask > span { flex: 1; overflow-wrap: anywhere; } .sheet .xchips { margin-top: 14px; }
 .mn-try { display: grid; gap: 8px; } .mn-try button { min-height: 48px; padding: 10px 16px; border: 0; border-radius: 18px; background: var(--soft); color: inherit; font: inherit; font-size: 15px; font-weight: 600; text-align: left; cursor: pointer; }
 .mn-say { display: flex; gap: 8px; align-items: center; } .mn-say input { flex: 1; min-width: 0; height: 48px; margin: 0; padding: 0 18px; border: 1px solid var(--slot-line); border-radius: 24px; background: var(--card); color: var(--text); font: inherit; font-size: 16px; } .mn-say button { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; display: grid; place-items: center; color: #fff; background: linear-gradient(145deg, #2fbf71, #118a4e); cursor: pointer; } .mn-say button:disabled { opacity: .5; } .mn-say .i { width: 20px; height: 20px; transform: rotate(-90deg); }
 .mn-cam { position: relative; display: grid; justify-items: center; gap: 4px; padding: 34px 16px; border-radius: 24px; background: color-mix(in srgb, var(--food) 9%, var(--soft)); cursor: pointer; } .mn-cam b { font-size: 18px; } .mn-cam small { color: var(--muted); font-size: 14px; } .mn-cam input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -1580,7 +1671,7 @@ body.menu-wait #cal-card { visibility: hidden; }
   setInterval(() => { if (!mounted || !isOpen() || !waits() || document.visibilityState !== 'visible') { looks = 0; return; } if (looks++ < 20) refresh(); }, 30e3);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && mounted) { draw(); refresh(); } });
 
-  window.StudioMenu = { body: () => ((st && st.menu && st.menu.body) || []).slice(-1)[0] || null, page: () => (isOpen() ? pg : ''), daily: daily24, init, show, hide, draw, refresh: () => refresh(true), admin, trainers, apply, APPLIES,
+  window.StudioMenu = { talk: () => { if (talks() && signed()) openTalk(); }, body: () => ((st && st.menu && st.menu.body) || []).slice(-1)[0] || null, page: () => (isOpen() ? pg : ''), daily: daily24, init, show, hide, draw, refresh: () => refresh(true), admin, trainers, apply, APPLIES,
     reminder, feetOff, forget: () => { KEYS.forEach((k) => { try { localStorage.removeItem(key(k)); } catch (_) {} }); st = null; } };
   document.head.appendChild(css);   // the admin's part needs it too, when the menu is off for the client of this phone
   if (A.cfg() && A.cfg().menu && A.cfg().menu !== 'off') init();

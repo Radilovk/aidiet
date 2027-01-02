@@ -365,6 +365,18 @@ CREATE TABLE IF NOT EXISTS menu_ai (   -- „Моето меню“, the adviser
   bad TEXT NOT NULL DEFAULT '',        -- JSON [{ at, t }]: answers the client has reported
   PRIMARY KEY (studio_id, phone)
 );
+-- the client's questions to the specialist and the answers (menu-talk.js)
+CREATE TABLE IF NOT EXISTS menu_talk (
+  studio_id TEXT NOT NULL,
+  phone TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  k TEXT NOT NULL DEFAULT '',          -- '' = to the specialist; 'own' = to the owner only
+  who TEXT NOT NULL,                   -- 'c' the client, 's' the specialist or the owner
+  by_name TEXT NOT NULL DEFAULT '',    -- '' = the owner
+  text TEXT NOT NULL,
+  done INTEGER NOT NULL DEFAULT 0,     -- the client's: answered or read
+  PRIMARY KEY (studio_id, phone, at)
+);
 CREATE TABLE IF NOT EXISTS menu_weeks (
   studio_id TEXT NOT NULL,
   phone TEXT NOT NULL,

@@ -164,6 +164,35 @@ function normalizeXbStudio(raw) {
   return { studio: str(raw.studio, 80), profile };
 }
 
+// „Моето меню“ в XB-Studio (Nutriin за специалисти): клиентът продължава в приложението със същите отговори (studio-platform/menu-move.js).
+const MENU_ONE = ['name', 'email', 'gender', 'age', 'height', 'weight', 'lossKg', 'sleepHours', 'sleepInterrupt', 'dailyActivityLevel', 'stressLevel', 'sportActivity', 'waterIntake', 'drinksSweet',
+  'drinksAlcohol', 'overeatingFrequency', 'dietDislike', 'dietLove', 'medications', 'medicationsDetails', 'additionalNotes', 'healthConditions_other', 'healthConditions_Алергии и хранителна непоносимост',
+  'healthConditions_Сърдечно-съдови заболявания', 'healthConditions_Метаболитни нарушения', 'healthConditions_Храносмилателни проблеми', 'healthConditions_Ендокринни заболявания', 'healthConditions_Автоимунни заболявания'];
+const MENU_MANY = ['goal', 'foodCravings', 'foodTriggers', 'eatingHabits', 'compensationMethods', 'dietPreference', 'healthConditions'];
+const MENU_LABS = ['glucose', 'hba1c', 'ldl', 'hdl', 'tchol', 'tg', 'uric', 'ferritin', 'hgb', 'vitd', 'b12', 'alt', 'ggt', 'tsh', 'egfr', 'potassium'];
+const MENU_BODY = { w: ['weight', 'kg', 30, 300], fat: ['body_fat', '%', 3, 70], mus: ['muscle_mass', 'kg', 10, 120], visc: ['visceral_fat', '', 1, 59], water: ['body_water', '%', 20, 80] };
+function normalizeMenu(raw) {
+  const a = raw.answers && typeof raw.answers === 'object' ? raw.answers : {}, answers = {};
+  for (const k of MENU_ONE) { const v = str(a[k], k === 'additionalNotes' ? 800 : 300); if (v) answers[k] = v; }
+  for (const k of MENU_MANY) { const v = list(a[k], 12, 80); if (v.length) answers[k] = v; }
+  if (answers.email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(answers.email)) delete answers.email;
+  if (!answers.gender || !answers.age || !answers.height || !answers.weight) return null;
+  const now = Date.now(), body = (Array.isArray(raw.body) ? raw.body : []).slice(-40).map((m) => {
+    const t = Number(m?.t), o = { t };
+    for (const [k, [, , lo, hi]] of Object.entries(MENU_BODY)) { const n = numIn(m?.[k], lo, hi); if (n) o[k] = n; }
+    return t > now - 400 * 864e5 && t < now + 864e5 && o.w ? o : null;
+  }).filter(Boolean);
+  const at = str(raw.labs?.at, 10), labs = /^\d{4}-\d\d-\d\d$/.test(at) ? (Array.isArray(raw.labs.list) ? raw.labs.list : []).filter((x) => MENU_LABS.includes(x?.k) && numIn(x.v, 0, 2000) != null).map((x) => ({ k: x.k, v: Number(x.v), u: str(x.u, 12) })) : [];
+  return { answers, body, labs: labs.length ? { at, list: labs } : null, weeks: numIn(raw.weeks, 0, 500) || 0 };
+}
+function menuFacts(h) {
+  const facts = [];
+  for (const m of h.body) for (const [k, [kind, unit]] of Object.entries(MENU_BODY)) if (m[k]) facts.push({ kind, value: m[k], unit, at: new Date(m.t).toISOString(), source: 'nutriin_menu', status: 'confirmed' });
+  if (!h.body.length) facts.push({ kind: 'weight', value: Number(h.answers.weight), unit: 'kg', at: h.at, source: 'nutriin_menu', status: 'confirmed' });
+  for (const x of h.labs ? h.labs.list : []) facts.push({ kind: 'biomarker', key: x.k, value: x.v, unit: x.u, at: h.labs.at + 'T12:00:00Z', source: 'nutriin_menu', status: 'confirmed' });
+  return facts;
+}
+
 /**
  * Пратката от модул → нормализирана (само позволените полета) или null.
  * @param {any} raw
@@ -188,6 +217,10 @@ export function normalizeHandoff(raw, now = new Date()) {
     const body = normalizeXbStudio(raw);
     return body ? { v: 1, source: 'xbstudio', at, ...body } : null;
   }
+  if (raw.source === 'nutriin_menu') {
+    const body = normalizeMenu(raw);
+    return body ? { v: 1, source: 'nutriin_menu', at, ...body } : null;
+  }
   return null;
 }
 
@@ -208,6 +241,7 @@ export function handoffToFacts(h) {
       at: h.at, source: 'airis', status: 'confirmed',
     }];
   }
+  if (h.source === 'nutriin_menu') return menuFacts(h);
   if (h.source === 'xbstudio') {
     const facts = [];
     if (h.profile?.w) facts.push({ kind: 'weight', value: h.profile.w, unit: 'kg', at: h.at, source: 'xbstudio', status: 'confirmed' });
@@ -469,6 +503,7 @@ function xbLines(h) {
 /** Попълване на въпросника според модула. */
 export function prefillFor(h) {
   if (h?.source === 'xbstudio') return xbPrefill(h);
+  if (h?.source === 'nutriin_menu') return { ...h.answers };
   if (h?.source === 'airis') return airisPrefill(h.questionnaire);
   if (SITE_SOURCES[h?.source]) return sitePrefill(h);
   return {};
@@ -483,6 +518,13 @@ export function handoffPreview(h) {
       title: 'Емоционален профил (EmoEat)',
       lines: [h.profile.archetype?.name ? `Архетип: ${h.profile.archetype.name}` : '', h.profile.intensity ? `Интензитет: ${h.profile.intensity}` : '', h.profile.drivers.length ? `Двигатели: ${h.profile.drivers.join(', ')}` : ''].filter(Boolean),
       at: h.at,
+    };
+  }
+  if (h.source === 'nutriin_menu') {
+    const n = h.body.length;
+    return {
+      source: 'nutriin_menu', title: 'Вашият профил в Nutriin', at: h.at,
+      lines: ['Отговорите от въпросника', n ? `${n} ${n === 1 ? 'измерване' : 'измервания'}` : '', h.labs ? 'Изследвания' : ''].filter(Boolean),
     };
   }
   if (h.source === 'xbstudio') {

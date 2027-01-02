@@ -12,6 +12,8 @@ import { FOODS, foodByCatalogName } from '../nutrition-engine/knowledge.js';
 import { exclusionsFromText } from '../profile-code.js';
 import { readPhone, readDaily, forgetPhone } from './menu-phone.js';
 import { menuAi, aiOf } from './menu-ai.js';
+import { clientTalk, adminTalk, waitingOf } from './menu-talk.js';
+import { parcelOf } from './menu-move.js';
 import { WEEK_DUE, normalizeWeek, trainingOf, weighIn, weekBefore, reviewWeek } from './menu-week.js';
 import { calculateBMR, calculateActivityTDEE, calculateSafeDeficit } from '../energy.js';
 import { interactionsFor } from '../drug-interactions.js';
@@ -393,6 +395,7 @@ async function clientWeek(env, studio, client, b, now) {
 }
 
 /** the client: POST menu { v } — what there is for me; POST menu/intake { a, consent, trainer }; POST menu/week */
+/** @param {any} client @param {any} hook */
 export async function clientMenu(env, studio, phone, sub, b, client = { phone }, hook = null) {
   const now = Date.now();
   if (sub === 'menu/phone') {   // „Движение и сън“: on (the days of the last 4 weeks → their averages) or off
@@ -409,10 +412,17 @@ export async function clientMenu(env, studio, phone, sub, b, client = { phone },
     const r = await load(env, studio.id, phone), a = r && J(r.intake, null), menu = a && !stopsOf(a).length && r.menu_at ? J(r.menu, null) : null, ok = menu ? cleanFor(a, J(r.opts, {})) : () => false;
     return menuAi(env, studio, client, sub, b, { a, menu, clean: (m) => ok({ n: m.n + '\n' + m.d.join('\n') }) }, hook, now);
   }
+  if (sub === 'menu/move') {   // „Продължете в Nutriin“ → what goes there (index.js makes the one-time link)
+    const r = studio.settings.menuMove ? await load(env, studio.id, phone) : null, a = r && J(r.intake, null);
+    if (!a) return reply({ error: studio.settings.menuMove ? 'none' : 'off' }, studio.settings.menuMove ? 409 : 404);
+    const scale = await bodyOf(env, studio, client);
+    return reply({ ok: true, parcel: parcelOf({ a, scale, weeks: await weeksOf(env, studio.id, phone), client, w: bodyNow(scale, now).w || 0 }, now) });
+  }
   if (sub === 'menu/known') {   // the newest weigh-in of this client, so the weight is not asked; nothing is kept
     const [scale, base] = await Promise.all([bodyOf(env, studio, client), baseOf(env, studio, client, now)]), { w, t } = bodyNow(scale, now);
     return reply({ ok: true, ...base, ...(w ? { w, t } : {}) });
   }
+  if (sub === 'menu/talk') return clientTalk(env, studio, phone, b, Boolean(await trainerFor(env, studio.id, phone)), now);
   if (sub === 'menu/week') return clientWeek(env, studio, client, b, now);
   if (sub === 'menu/intake') {
     if (b.consent !== true) return reply({ error: 'consent' }, 403);
@@ -489,12 +499,14 @@ export async function adminMenu(env, studio, sub, method, b, phone, { client, pu
     const wait = (await db.prepare(`SELECT c.phone, c.name, g.trainer FROM clients c LEFT JOIN menu_group g ON g.studio_id = c.studio_id AND g.phone = c.phone
       WHERE c.studio_id = ? AND NOT EXISTS (SELECT 1 FROM menus m WHERE m.studio_id = c.studio_id AND m.phone = c.phone) AND ${trainer ? 'g.trainer = ?' : studio.settings.menu === 'only' ? '1' : "g.trainer != ''"}${studio.settings.menu === 'named' ? ' AND EXISTS (SELECT 1 FROM menu_named x WHERE x.studio_id = c.studio_id AND x.phone = c.phone)' : ''} ORDER BY c.name LIMIT 300`)
       .bind(...[sid, ...(trainer ? [trainer.id] : [])]).all()).results || [];
+    const asks = await waitingOf(env, sid, trainer, now), ASKS = { ask: 'Чака отговор', late: 'Без отговор от специалиста' };
     const names = trainer ? [] : (await db.prepare('SELECT id, name, place, active FROM trainers WHERE studio_id = ? ORDER BY place, name').bind(sid).all()).results || [];
     return reply({ menus: rows.map((r) => { const a = J(r.intake, null), stop = a ? stopsOf(a) : []; return { phone: r.phone, name: r.name || '', at: r.intake_at, draftAt: r.draft_at || 0, menuAt: r.menu_at || 0,
-      seenAt: r.seen_at || 0, goal: a ? a.goal : '', stop, cond: Boolean(a && (a.cond.length || a.meds)), weekAt: r.week_at || 0, trainer: r.trainer || '', ...(r.bm && r.draft_at > r.menu_at ? { body: true } : {}), need: stop.length ? [] : [...(r.nb ? ['Ново измерване'] : []), ...needOf(a, r, J(r.week, null), now)].slice(0, 3) }; }), wait: wait.map((x) => ({ phone: x.phone, name: x.name || '', trainer: x.trainer || '' })), trainers: names });
+      seenAt: r.seen_at || 0, goal: a ? a.goal : '', stop, cond: Boolean(a && (a.cond.length || a.meds)), weekAt: r.week_at || 0, trainer: r.trainer || '', ...(r.bm && r.draft_at > r.menu_at ? { body: true } : {}), need: [...(asks.has(r.phone) ? [ASKS[asks.get(r.phone)]] : []), ...(stop.length ? [] : [...(r.nb ? ['Ново измерване'] : []), ...needOf(a, r, J(r.week, null), now)])].slice(0, 3) }; }), wait: wait.map((x) => ({ phone: x.phone, name: x.name || '', trainer: x.trainer || '', ...(asks.has(x.phone) ? { need: [ASKS[asks.get(x.phone)]] } : {}) })), trainers: names });
   }
   if (!phone) return reply({ error: 'phone' }, 400);
   if (sub === 'menu-trainer' && method === 'POST' && trainer) return reply({ error: 'staff' }, 403);
+  if (sub === 'menu-talk' && method === 'POST') return !client || (trainer && !(await inGroup(env, sid, phone, trainer.id))) ? reply({ error: 'not_found' }, 404) : adminTalk(env, studio, phone, b, trainer, push, now);
   const r = await load(env, sid, phone);
   if (['menu-trainer', 'menu-release'].includes(sub) && method === 'POST') {   // another group (the owner), or none: the trainer stops working with the own client, who goes back to the owner
     const to = sub === 'menu-release' ? '' : String(b.trainer || ''), own = trainer ? await inGroup(env, sid, phone, trainer.id) : true;
@@ -618,5 +630,5 @@ export async function menuAtOf(env, sid, phone) {
 }
 
 export async function forgetMenu(env, sid, phone) {
-  await env.STUDIO_DB.batch(['menus', 'menu_group', 'menu_weeks', 'menu_ai', 'menu_access', 'menu_named', 'client_body', 'client_base'].map((t) => env.STUDIO_DB.prepare(`DELETE FROM ${t} WHERE studio_id = ? AND phone = ?`).bind(sid, phone)));
+  await env.STUDIO_DB.batch(['menus', 'menu_group', 'menu_weeks', 'menu_ai', 'menu_talk', 'menu_access', 'menu_named', 'client_body', 'client_base'].map((t) => env.STUDIO_DB.prepare(`DELETE FROM ${t} WHERE studio_id = ? AND phone = ?`).bind(sid, phone)));
 }

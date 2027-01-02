@@ -302,8 +302,8 @@ try {
     else sql(`UPDATE studios SET settings = ${q(JSON.stringify({ ...cur, services }))}, version = version + 1 WHERE id = ${q(id)}`);
   } else if (action === 'flag') {   // one switch (as admin → Настройки would set it); the rest of the settings stay as they are
     const id = String(a1 || '').toLowerCase();
-    const m = /^(guestBrowse|pinLogin|locked|nutrition|activity|menuAi)=(on|off)$|^(menu)=(on|off|first|only|named)$|^(menuName)=(.{1,24})$|^(menuWeek)=(auto|off)$/.exec(String(a2 || '').trim());
-    if (!m) fail('Формат: <ключ>=on|off, ключ: guestBrowse, pinLogin, locked, nutrition, activity, menuAi, menu (и menu=first, menu=only, menu=named); menuName=<име>, menuWeek=auto|off.');
+    const m = /^(guestBrowse|pinLogin|locked|nutrition|activity|menuAi|menuTalk|menuMove)=(on|off)$|^(menu)=(on|off|first|only|named)$|^(menuName)=(.{1,24})$|^(menuWeek)=(auto|off)$/.exec(String(a2 || '').trim());
+    if (!m) fail('Формат: <ключ>=on|off, ключ: guestBrowse, pinLogin, locked, nutrition, activity, menuAi, menuTalk, menuMove, menu (и menu=first, menu=only, menu=named); menuName=<име>, menuWeek=auto|off.');
     const row = sql(`SELECT settings FROM studios WHERE id = ${q(id)}`)[0];
     if (!row) fail(`Няма студио ${id}.`);
     const cur = JSON.parse(row.settings || '{}');

@@ -35,6 +35,8 @@
         .status { min-height: 1.4em; margin-top: 12px; font-size: 0.9375rem; font-weight: 600; color: var(--ds-text-soft); }
         .status[data-tone="error"] { color: var(--ds-error-text); }
         .status[data-tone="ok"] { color: var(--ds-success-text); }
+        .fld { display: grid; gap: 6px; margin: 0 0 14px; font-size: 0.9375rem; font-weight: 600; }
+        .fld input { min-height: 52px; box-sizing: border-box; width: 100%; padding: 0 16px; border: 1px solid var(--ds-border-accent); border-radius: 14px; background: var(--ds-bg-primary); color: var(--ds-text-primary); font: inherit; font-size: 1.0625rem; font-weight: 400; }
         [hidden] { display: none !important; }
     </style>
 </head>
@@ -53,6 +55,15 @@
             <a class="btn btn-ghost" id="skipBtn" href="./index.html">Не, благодаря</a>
             <div class="status" id="status" role="status"></div>
         </div>
+        <form id="pin" hidden>
+            <h1>Имате меню от специалист?</h1>
+            <p class="lead">Влезте със същия телефон и ПИН код. Отговорите и измерванията ви се пренасят тук.</p>
+            <label class="fld">Телефон<input id="pinTel" type="tel" autocomplete="tel" maxlength="20" required></label>
+            <label class="fld">ПИН код<input id="pinCode" type="password" inputmode="numeric" autocomplete="current-password" maxlength="4" pattern="[0-9]{4}" required></label>
+            <button type="submit" class="btn btn-primary" id="pinBtn">Продължи</button>
+            <a class="btn btn-ghost" href="./questionnaire2.html">Започвам отначало</a>
+            <div class="status" id="pinStatus" role="status"></div>
+        </form>
         <div id="gone" hidden>
             <h1>Линкът е изтекъл</h1>
             <p class="lead">Линкът е валиден 30 дни и се използва веднъж. Можете да продължите и без него.</p>
@@ -71,18 +82,21 @@
     try { hasProfile = !!localStorage.getItem('userId'); } catch (_) {}
     var data = null;
 
-    function show(id) { ['loading', 'ready', 'gone'].forEach(function (x) { $(x).hidden = x !== id; }); }
+    function show(id) { ['loading', 'ready', 'pin', 'gone'].forEach(function (x) { $(x).hidden = x !== id; }); }
     function status(text, tone) { $('status').textContent = text || ''; $('status').dataset.tone = tone || ''; }
 
     // Линкът не остава в историята на браузъра.
+    var fromMenu = /[?&]from=menu/.test(location.search);
+    var place = (/[?&]s=([a-z0-9-]{2,40})(&|$)/.exec(location.search) || [])[1] || 'menulab';
     try { history.replaceState(null, '', location.pathname); } catch (_) {}
 
-    if (!token) { show('gone'); return; }
+    function load() {
     H.peek(token).then(function (res) {
         data = res;
         var p = res.preview || {};
         var FROM = {
             airis: ['fa-eye', 'От IrisMap — ирисов анализ'],
+            nutriin_menu: ['fa-utensils', 'От менюто ви при специалиста'],
             emoeat: ['fa-heart', 'От EmoEat — емоционално хранене'],
             daotslabna: ['fa-clipboard-check', 'От теста на daotslabna.com'],
             lifeprotocols: ['fa-clipboard-check', 'От теста на life-protocols.com']
@@ -95,6 +109,30 @@
         $('goBtn').innerHTML = hasProfile ? '<i class="fas fa-plus"></i> Добави към профила ми' : '<i class="fas fa-arrow-right"></i> Продължи към въпросника';
         show('ready');
     }).catch(function () { show('gone'); });
+    }
+
+    // Клиент на специалист (XB-Studio, „Моето меню“): телефон и ПИН → пратката му (studio-platform/menu-move.js)
+    function studio(path, body) {
+        return fetch('https://aidiet.radilov-k.workers.dev/api/s/' + path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) })
+            .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { status: r.status, d: d }; }); });
+    }
+    $('pin').addEventListener('submit', function (e) {
+        e.preventDefault();
+        var out = $('pinStatus'), btn = $('pinBtn');
+        function fail(t) { btn.disabled = false; out.textContent = t; out.dataset.tone = 'error'; }
+        btn.disabled = true; out.textContent = 'Проверяваме…'; out.dataset.tone = '';
+        studio('pin-login', { studio: place, phone: $('pinTel').value, pin: $('pinCode').value }).then(function (r) {
+            if (r.status === 429) { fail('Твърде много опити. Опитайте след 15 минути.'); return; }
+            if (r.status !== 200 || !r.d.token) { fail('Телефонът или ПИН кодът не съвпадат.'); return; }
+            return studio('menu/move', { studio: r.d.studio, phone: r.d.phone, token: r.d.token }).then(function (m) {
+                var t = /[?&]t=([A-Za-z0-9_-]+)/.exec((m.d && m.d.url) || '');
+                if (!t) { fail(m.status === 409 ? 'Още няма попълнен въпросник. Започнете отначало.' : 'Не се получи. Опитайте отново.'); return; }
+                token = t[1]; show('loading'); load();
+            });
+        }).catch(function () { fail('Няма връзка. Опитайте отново.'); });
+    });
+
+    if (token) load(); else show(fromMenu ? 'pin' : 'gone');
 
     $('goBtn').addEventListener('click', function () {
         if (!data) return;

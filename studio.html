@@ -3590,7 +3590,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
           const d = (ev && ev.notification && ev.notification.data) || {};
           await refreshMine();
           if (d.kind === 'promo' && d.id) { await loadPromos(true); const p = promos.find((x) => x.id === d.id); if (p) showPromo(p); return; }
-          if (d.kind === 'menu' && window.StudioMenu) { await StudioMenu.refresh(); StudioMenu.show(); return; }
+          if (d.kind === 'menu' && window.StudioMenu) { await StudioMenu.refresh(); StudioMenu.show(); if (d.to === 'talk') StudioMenu.talk(); return; }
           if (d.kind === 'booked' && d.id) showUpcoming(d.id, true);
           else if (d.kind === 'canceled' && canBook()) goCal();
         });
@@ -3997,6 +3997,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   }
 
   /* ── my hours: list, cancel, move ── */
+  let talkAt = 0;   // when the specialist last answered this client
   let menuAt = 0;   // when the studio last sent this client a menu (studio-menu.js takes it when it is newer)
   async function refreshMine(askNotify) {
     if (!me.token || !me.phone) { renderMine(); return; }
@@ -4006,7 +4007,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     if (withInbox) { if (r && r.status === 200 && r.d.inbox) promoTake({ status: 200, d: r.d.inbox }); else promoAt = 0; }
     if (r && r.status === 200) {
       mine = r.d.hours || [];
-      menuAt = r.d.menuAt || 0;
+      menuAt = r.d.menuAt || 0; if ((r.d.talkAt || 0) > talkAt) { talkAt = r.d.talkAt; if (window.StudioMenu) setTimeout(() => StudioMenu.draw()); }
       if ('menuMine' in r.d && r.d.menuMine !== menuMine) { menuMine = r.d.menuMine; save('menuMine', menuMine); setCfg(cfg); renderStudio(); }
       if ('access' in r.d && r.d.access !== access) { const was = foodApp(); access = r.d.access; save('access', access); renderStudio(); if (foodApp() && !was && window.StudioMenu) StudioMenu.show(); }
       me.card = r.d.card || null;
@@ -5950,6 +5951,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         <label class="f">Име на менюто<input id="s-menuname" maxlength="24" value="${esc(s.menuName || '')}" placeholder="Моето меню"></label>
         <label class="tick"><input type="checkbox" id="s-menuweek" ${s.menuWeek === 'auto' ? 'checked' : ''}><span>Следващите седмици без одобрение<small class="muted" style="display:block">Първото меню го изпраща специалист. После, след седмичния преглед, новото стига до клиента веднага.</small></span></label>
         <label class="tick"><input type="checkbox" id="s-menuai" ${s.menuAi ? 'checked' : ''}><span>Съветник и снимка на храна (AI)<small class="muted" style="display:block">Gemini на Google, с отделно съгласие на клиента. До 20 въпроса и 8 снимки на ден за човек. Не изпраща име, тегло и здравни данни.</small></span></label>
+        <label class="tick"><input type="checkbox" id="s-menutalk" ${s.menuTalk ? 'checked' : ''}><span>Въпроси към специалиста<small class="muted" style="display:block">Клиентът пише от менюто, отговорът стига до него с известие. Който няма специалист, пише на Вас.</small></span></label>
+        <label class="f">Имейл за известия от менюто<input id="s-nomail" type="email" maxlength="120" value="${esc(s.noticeEmail || '')}" autocapitalize="none" placeholder="Когато клиент без специалист чака"></label>
         <label class="f">Кантари за менюто (XEMS кодове)<input id="s-scales" value="${esc((s.scales || []).join(', '))}" autocapitalize="none" placeholder="напр. xbody, ergoline"></label>
         <label class="f">XEMS код (цели, план и хранене от XEMS; празно — изключено)<input id="t-xems" value="${esc(s.xems || '')}" autocapitalize="none" placeholder="напр. xbody"></label>
         <label class="f">Код за отчета (от XEMS — 8 знака; отваря раздел „Отчет“)<input id="t-xemskey" value="${esc(s.xemsKey || '')}" autocapitalize="characters" autocomplete="off" maxlength="8" placeholder="напр. K7P2M9XQ"></label>
@@ -6136,7 +6139,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
         xemsKey: $('t-xemskey').value.trim().toUpperCase(),
         links: [...body.querySelectorAll('#lk-list .lk-ed')].map((r) => ({ title: r.querySelector('[data-f=t]').value.trim(), url: socUrl(r.querySelector('[data-f=u]').value, '') })).filter((l) => l.title && l.url),
         google: { calendarId: $('g-id').value.trim() },
-        pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, menu: $('s-menu').value, menuName: $('s-menuname').value.trim(), menuAi: $('s-menuai').checked, menuWeek: $('s-menuweek').checked ? 'auto' : '', scales: $('s-scales').value.toLowerCase().split(/[\s,;]+/).filter(Boolean), activity: $('s-act').checked,
+        pinLogin: $('s-pin').checked, guestBrowse: $('s-guest').checked, locked: $('s-locked').checked, nutrition: $('s-nutri').checked, menu: $('s-menu').value, menuName: $('s-menuname').value.trim(), menuAi: $('s-menuai').checked, menuTalk: $('s-menutalk').checked, noticeEmail: $('s-nomail').value.trim(), menuWeek: $('s-menuweek').checked ? 'auto' : '', scales: $('s-scales').value.toLowerCase().split(/[\s,;]+/).filter(Boolean), activity: $('s-act').checked,
         calendars: edCals(),
         services: [...body.querySelectorAll('#svc-list .svc-ed')].map((r) => ({ id: r.dataset.id, name: r.querySelector('[data-f=name]').value,
           minutes: Number(r.querySelector('[data-f=min]').value), price: Number(String(r.querySelector('[data-f=price]').value).replace(',', '.')),
@@ -6621,7 +6624,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     });
   } catch (_) {}
   window.StudioApp = {
-    menuAt: () => menuAt, haptic, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
+    menuAt: () => menuAt, talkAt: () => talkAt, haptic, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     signIn: () => { if (me.name && me.phone && me.termsV === termsVer() && !me.token) hello(true); else maybeOnboard(true); },
     base: API, editImage, health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, today: stepsToday, name: healthName }, ref: () => REF, refDone: () => { REF = ''; try { localStorage.removeItem(REF_KEY); } catch (_) {} }, qr: qrSheet, food: foodApp, nutriin: () => /^nutriin$/i.test((cfg && cfg.menuName) || ''), canBook, tabs: () => renderTabs(), info: () => openInfo(), getApp: () => (!APP && alone() ? openApp : null),
     notify: askNotify, phone: () => Boolean(nativeLN()),

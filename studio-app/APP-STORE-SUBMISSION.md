@@ -167,5 +167,5 @@ Contact: radilov.k@gmail.com
 
 Кодът `demo` остава пълен (часове + меню) — по него е прегледът на Apple. Изолираният вид е само за клиент, влязъл с `demo-menu`; не сменяй демото на `menu: only`.
 
-**App Privacy** при включване на съветника (App Store Connect → App Privacy; сменя се без ново ревю): добави *User Content → Photos or Videos* и
+**App Privacy** при включване на съветника (`menuAi`) или на въпросите към специалиста (`menuTalk` — само *Other User Content*) (App Store Connect → App Privacy; сменя се без ново ревю): добави *User Content → Photos or Videos* и
 *User Content → Other User Content* — App Functionality, свързано с потребителя: Да, проследяване: Не. В Google Play → Data safety: същото.

@@ -2232,7 +2232,9 @@
         const HANDOFF_SKIP = ['name', 'email', 'gender', 'height', 'weight', 'sportActivity', 'stressLevel', 'sleepHours', 'waterIntake', 'dietPreference'];
         // XB-Studio (приложението на студиата): целите и възрастта са дадени там — само попълнени, ако клиентът ги смени, се питат.
         const handoffSkipKeys = (handoff) => HANDOFF_SKIP.concat(handoff && handoff.source === 'daotslabna' ? ['goal'] : [],
-            handoff && handoff.source === 'xbstudio' ? ['goal', 'age'] : []);
+            handoff && handoff.source === 'xbstudio' ? ['goal', 'age'] : [],
+            // Nutriin при специалист: почти целият въпросник е отговорен; здравето, алергиите и лекарствата се потвърждават
+            handoff && handoff.source === 'nutriin_menu' ? ['goal', 'age', 'lossKg', 'sleepInterrupt', 'dailyActivityLevel', 'drinksSweet', 'drinksAlcohol', 'overeatingFrequency', 'foodCravings', 'foodTriggers', 'eatingHabits', 'compensationMethods', 'dietLove', 'additionalNotes'] : []);
 
         // Попълване: празните отговори — от пратката. Отговорите, които няма да се питат,
         // се заменят с тези от пратката (по-новите), иначе стар отговор би останал скрит.
