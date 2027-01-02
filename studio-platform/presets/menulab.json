@@ -1,11 +1,11 @@
 {
-  "_note": "Menu Lab on its own: only menus and nutrition, no hours, no trainings, no studio (menu: only). Link: https://menulab.xbody.online (biocode.website/menu-lab.html leads there). Created by scripts/studio-admin.mjs create menulab.",
-  "brand": { "name": "Menu Lab", "tagline": "Меню по Вашите цели", "color": "#1F8A53" },
+  "_note": "Nutriin in XB-Studio (the first name was Menu Lab; the id stays): only menus and nutrition, no hours, no trainings, no studio (menu: only). Link: https://nutriin.xbody.online (menulab.xbody.online is the same place; biocode.website/menu-lab.html leads there). Created by scripts/studio-admin.mjs create menulab.",
+  "brand": { "name": "Nutriin", "tagline": "Меню по Вашите цели", "color": "#13915F" },
   "texts": {
     "hero": "Седмично меню, съобразено с целите, вкуса и здравето Ви.",
     "message": "",
     "terms": "",
-    "about": "Menu Lab съставя седмично меню по Вашите отговори. Специалист го преглежда, преди да го получите. Всяка седмица менюто се променя според резултата."
+    "about": "Nutriin съставя седмично меню по Вашите отговори. Специалист го преглежда, преди да го получите. Всяка седмица менюто се променя според резултата."
   },
   "currency": "EUR",
   "timezone": "Europe/Sofia",
@@ -13,5 +13,5 @@
   "pinLogin": true,
   "xems": "",
   "menu": "only",
-  "menuName": "Menu Lab"
+  "menuName": "Nutriin"
 }

@@ -64,7 +64,7 @@ const has = (list, code) => Array.isArray(list) && list.includes(code);
  * Каталог на проблемите — всяко правило чете кодове, не текст.
  * Тежестта следва скалата на анализа: Borderline 45–59, Risky 60–79, Critical 80–95.
  */
-function detectProblems(profile) {
+export function detectProblems(profile) {
   const out = [];
   const b = profile.behaviors || [];
   const c = profile.clinical || [];

@@ -37,8 +37,8 @@ const call = async (method, path, b, h) => (await raw(method, path, JSON.stringi
 await call('POST', 'master/studio', { id: 'food', name: 'Център за хранене', pin: '12345' }, { 'X-Master-Key': 'm'.repeat(20) });
 const A = { Authorization: 'Bearer ' + (await call('POST', 'admin/login', { studio: 'food', pin: '12345' })).token };
 const h = [['08:00', '20:00']];
-const MODE = process.env.MENU_MODE || 'on';
-await call('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Център за хранене', color: '#2E8B57' }, address: 'ул. Примерна 1', slot: { minutes: 30 }, pinLogin: true, xems: MODE === 'only' ? '' : 'xbody', menu: MODE, menuAi: true, menuName: 'Menu Lab',
+const MODE = process.env.MENU_MODE || 'on', NAME = MODE === 'only' ? 'Nutriin' : 'Menu Lab';
+await call('POST', 'admin/settings', { studio: 'food', settings: { brand: { name: 'Център за хранене', color: '#2E8B57' }, address: 'ул. Примерна 1', slot: { minutes: 30 }, pinLogin: true, xems: MODE === 'only' ? '' : 'xbody', menu: MODE, menuAi: true, menuName: MODE === 'only' ? 'Nutriin' : 'Menu Lab',
   hours: { mon: h, tue: h, wed: h, thu: h, fri: h, sat: h, sun: h } } }, A);
 
 const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM || undefined });
@@ -46,6 +46,7 @@ const newCtx = () => browser.newContext({ reducedMotion: 'reduce', colorScheme: 
 const hits = [];
 const serve = async (route) => {
   const u = new URL(route.request().url());
+  if (u.pathname.startsWith('/brand/')) { await route.fulfill({ contentType: 'image/svg+xml', body: readFileSync(join(ROOT, u.pathname.slice(1))) }); return; }
   if (!u.pathname.startsWith('/api/s/')) { await route.fulfill({ status: 404, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '{}' }); return; }
   const m = route.request().method();
   hits.push(u.pathname.slice(7));
@@ -64,13 +65,13 @@ const pic = (t) => page.locator('.sheet .mn-opt button', { hasText: new RegExp(`
 const next = () => page.click('.sheet [data-q=next]');
 
 
-// nothing about hours, services, trainings or offers on any screen; MENU_MODE=only — a place only for menus (Menu Lab): not a word of a studio, trainings, the scale or the app
+// nothing about hours, services, trainings or offers on any screen; MENU_MODE=only — a place only for menus (Nutriin): not a word of a studio, trainings, the scale or the app
 const NOISE = MODE === 'only' ? /тренир|треньор|трениров|студио|кантар(?!ион)|XBody|XB-|XEMS|EMS|запаз(и|ете|ване) (на )?час|записан(ия)? час|часовете (?!Ви за хранене)|услуг|процедур|биометри|абонамент|промоци|приложението за телефона|смени студио/i : /запаз(и|ете|ване) (на )?(час|консултация)|записан(ия)? час|часовете|свободни часове|услуг|процедур|биометри|карта(та)? (ви|за)|абонамент|промоци|XBody|тренировка при/i;
 const noisy = [];
 const clean = async (w) => { const t = await page.evaluate(() => document.body.innerText); const m = NOISE.exec(t); if (m) noisy.push(w + ': …' + t.slice(Math.max(0, m.index - 50), m.index + 50).replace(/\s+/g, ' ')); await noSideScroll(w);
   for (const q of ['#cal-card', '#bnr', '#menu-entry', '#notice', '#next-btn', '#s-links']) assert.equal(await page.isVisible(q), false, w + ' ' + q); };
 const tab = (k) => page.click(`#tbar [data-tab=${k}]`), close = () => page.click('.sheet .x, .sheet [data-close], .sheet [data-ix]');
-await page.goto(PAGE + '?s=food-menu'); await page.waitForSelector('#onb-name'); assert.equal(await page.textContent('#onb-h'), 'Menu Lab'); assert.equal(await page.title(), 'Menu Lab'); await shot('0-signup', false); await clean('signup');
+await page.goto(PAGE + '?s=food-menu'); await page.waitForSelector('#onb-name'); assert.equal(await page.textContent('#onb-h'), NAME); assert.equal(await page.title(), NAME); await shot('0-signup', false); await clean('signup');
 await page.click('#onb-rules'); await page.waitForSelector('.viewer'); await shot('0-terms', false); await clean('terms'); await page.keyboard.press('Escape'); if (await page.isVisible('.viewer')) await page.click('.viewer button >> nth=0'); await page.waitForSelector('.viewer', { state: 'detached' });
 await page.click('#onb-login'); await page.waitForSelector('.sheet #v-pin'); await shot('0-pin', false); await clean('pin login'); await page.fill('#v-phone', '0888999000'); await page.fill('#v-pin', '1111'); await page.click('.sheet [data-go=pin]'); await page.waitForFunction(() => /Грешен/.test(document.querySelector('#v-err').textContent)); await clean('wrong pin'); await close(); await page.waitForSelector('.sheet', { state: 'detached' });
 await page.fill('#onb-name', 'Мария Иванова'); await page.fill('#onb-phone', '0888111222'); await page.fill('#onb-pin', '4321'); await page.check('#onb-terms'); await page.click('#onb-go');
@@ -87,7 +88,9 @@ await chip('Лактоза'); await page.fill('[data-f=avoid]', 'гъби'); awa
 await next(); assert.match(await page.textContent('.sheet .err'), /колко спите/); await chip('5–6 ч'); await chip('Да'); await chip('Високо'); await chip('Под 1 л'); await shot('1-sleep', false); await clean('q sleep'); await next();
 await chip('Сладко'); await chip('Тестено'); await chip('При напрежение'); await chip('Храня се предимно вечер'); await chip('Често преяждам'); await shot('1-habits', false); await clean('q habits'); await next();
 await chip('Високо кръвно налягане'); await page.check('#mn-ok'); await clean('q5'); await next();
-await page.waitForSelector('text=Менюто се подготвя'); await clean('wait');
+// while it is made: each line is a number from the calculation; the end leads to the analysis
+await page.waitForSelector('.mk.ok'); assert.equal(await page.locator('.mk-l > div').count(), 6); assert.match(await page.textContent('.mk-l'), /kcal.*65 кг.*кръвно налягане.*лактоза и гъби.*4 хранения.*На първо място/s); assert.ok(!/undefined|NaN|null/.test(await page.textContent('.mk'))); await shot('1-making', false); await clean('making');
+await page.click('.mk [data-k=look]'); await page.waitForSelector('.ml-bd .man'); assert.equal(await page.locator('.ml-bd small').count(), 6); await page.waitForSelector('.ml-way polyline'); await tab('day'); await page.waitForSelector('text=Менюто се подготвя'); await shot('1-wait', false); await clean('wait');
 await tab('look'); await page.waitForSelector('.ml-w'); assert.equal(await page.locator('.ml-g').count(), 0); await clean('look before'); await shot('2-look-before');   // already useful before the approval
 
 const ad = await actx.newPage(); ad.on('pageerror', (e) => errors.push('admin: ' + e.message));
@@ -98,7 +101,7 @@ await ad.click('[data-clseg=menus]'); await ad.click('[data-mc]'); await ad.wait
 await page.reload(); await page.waitForSelector('.mn-ring'); await shot('3-day'); await clean('day');
 await page.click('[data-eat="0"]');
 await tab('look'); await page.waitForSelector('.ml-g'); await shot('4-look'); await clean('look');
-assert.equal(await page.locator('.ml-ot > div').count(), 3); assert.doesNotMatch(await page.textContent('#menu-home'), /от 100|оценка/i); for (const k of ['top', 'weight', 'week', 'energy', 'gives']) { await page.click(`[data-why=${k}]`); await page.waitForSelector('.ibox, .sheet, [data-ix]'); if (k === 'week') await shot('4-why', false); await page.click('[data-ix]'); }
+assert.equal(await page.locator('.ml-ot > div:not(.ml-bd)').count(), 3); assert.doesNotMatch(await page.textContent('#menu-home'), /от 100|оценка/i); for (const k of ['top', 'weight', 'week', 'energy', 'gives']) { await page.click(`[data-why=${k}]`); await page.waitForSelector('.ibox, .sheet, [data-ix]'); if (k === 'week') await shot('4-why', false); await page.click('[data-ix]'); }
 if (await page.locator('[data-q1]').count()) { await page.click('[data-q1] >> nth=0'); await shot('4-low', false); await page.click('[data-ix]'); }
 await tab('tips'); await page.waitForSelector('.ml-l'); await shot('5-tips'); await clean('tips');
 for (const k of ['free', 'moderate', 'rare', 'no']) { await page.click(`[data-lv=${k}]`); await page.waitForSelector('.ml-v'); await shot('5-' + k, false); await clean(k); assert.equal(/гъби/i.test(await page.textContent('.ml-v')), k === 'no'); await close(); }
@@ -153,7 +156,7 @@ await p2.waitForSelector('#cal-card'); if (MODE === 'on') assert.equal(await p2.
 // a code typed in the app: demo-menu
 const c3 = await newCtx(); c3.setDefaultTimeout(8000); await c3.route('https://**/*', serve); const p3 = await c3.newPage(); p3.on('pageerror', (e) => errors.push('picker: ' + e.message));
 await p3.goto(PAGE); await p3.waitForTimeout(500); await p3.screenshot({ path: join(OUT, `food-8-picker-${TAG}.png`) });
-if (await p3.locator('#pick-code').count()) { if (!(await p3.isVisible('#pick-code'))) await p3.evaluate(() => document.getElementById('pick-code').closest('.hidden,details')?.classList.remove('hidden')); await p3.fill('#pick-code', 'food-menu'); await p3.click('#pick-go'); await p3.waitForFunction(() => document.title === 'Menu Lab'); }
+if (await p3.locator('#pick-code').count()) { if (!(await p3.isVisible('#pick-code'))) await p3.evaluate(() => document.getElementById('pick-code').closest('.hidden,details')?.classList.remove('hidden')); await p3.fill('#pick-code', 'food-menu'); await p3.click('#pick-go'); await p3.waitForFunction((n) => document.title === n, NAME); }
 assert.deepEqual(noisy, []); assert.deepEqual(errors, []);
 console.log('✓ Само меню на екрана', TAG, MODE, '→', OUT);
 await browser.close(); server.close();

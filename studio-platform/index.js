@@ -376,14 +376,20 @@ async function handlePinLogin(env, b) {
     `SELECT c.studio_id FROM clients c WHERE c.phone = ? ${only ? 'AND c.studio_id = ?' : ''}
      ORDER BY (SELECT MAX(start_ms) FROM bookings x WHERE x.studio_id = c.studio_id AND x.phone = c.phone) DESC, c.created_at DESC LIMIT 20`,
   ).bind(...(only ? [phone, only] : [phone])).all()).results || [];
-  const settable = [];
+  const settable = [], ok = [], other = [];
   for (const r of rows) {
     const studio = await loadStudio(env, r.studio_id);
-    if (!studio || !studio.settings.pinLogin) continue;
+    if (!studio) continue;
     const client = await getClient(env, studio.id, phone);
+    if (!studio.settings.pinLogin) { other.push({ studio, client }); continue; }
     const v = await pinCheck(env, studio.id, client, pin);
-    if (v === 'ok') return pinSignedIn(env, studio, client);
+    if (v === 'ok') { if (b.many !== true || only) return pinSignedIn(env, studio, client); ok.push({ studio, client }); }
     if (v === 'set') settable.push({ studio, client });
+  }
+  if (ok.length) {   // the app's first screen (many): the phone and the PIN are theirs — straight in, or the choice when they are in more places
+    if (ok.length + other.length === 1) return pinSignedIn(env, ok[0].studio, ok[0].client);
+    const place = async (x, p) => ({ ...(await placeOf(env, x.studio, x.client)), pin: p });
+    return json({ ok: true, name: ok[0].client.name, places: await Promise.all([...ok.map((x) => place(x, true)), ...other.map((x) => place(x, false))]) });
   }
   if (settable.length === 1) {   // the first sign-in after a reset (or of a client the studio wrote in): this PIN becomes theirs
     await setPin(env, settable[0].studio.id, phone, pin);
@@ -1248,8 +1254,21 @@ async function handleByXems(env, url) {
   200, { 'Cache-Control': 'public, max-age=300' });
 }
 
+/** a place in the answer of the app's first screen: food — only the menu there; mail — a code can go to the client's e-mail (they
+ *  have a device already; without one the studio's own first screen lets them in at once) */
+async function placeOf(env, studio, client) {
+  const st = studio.settings;
+  return { id: studio.id, ...(await hoursOpen(env, studio, client.phone) ? {} : { food: true }), name: st.brand.name, color: st.brand.color, logo: st.brand.logo || 0,
+    ...(client.email && emailOn(env) && !viberOn(env, studio) && JSON.parse(client.token_hash || '[]').length ? { mail: true } : {}) };
+}
+/** POST /api/s/find { phone } → { pin }: is a PIN asked next, nothing else; { phone, name, email? } → { found } */
 async function handleFind(env, b) {
   const phone = normPhone(b.phone);
+  if (phone && b.name === undefined) {
+    const rows = (await env.STUDIO_DB.prepare("SELECT studio_id FROM client_pins WHERE phone = ? AND pin_hash <> '' LIMIT 20").bind(phone).all()).results || [];
+    for (const r of rows) { const studio = await loadStudio(env, r.studio_id); if (studio && studio.settings.pinLogin && (await getClient(env, studio.id, phone))) return json({ pin: true }); }
+    return json({ pin: false });
+  }
   const email = String(b.email || '').trim().toLowerCase().slice(0, 120);
   const name = String(b.name || '').trim().toLowerCase().slice(0, 80);
   if (!phone || name.length < 2) return err('who');
@@ -1264,7 +1283,9 @@ async function handleFind(env, b) {
     const studio = await loadStudio(env, r.studio_id);
     if (!studio) continue;
     const pin = Boolean(studio.settings.pinLogin && (await getPin(env, studio.id, r.phone).catch(() => null) || {}).pin_hash);
-    found.set(studio.id, { id: studio.id, ...(await hoursOpen(env, studio, r.phone) ? {} : { food: true }), name: studio.settings.brand.name, color: studio.settings.brand.color, logo: studio.settings.brand.logo || 0, pin, phone: r.phone });
+    const place = await placeOf(env, studio, (await getClient(env, studio.id, r.phone)) || { phone: r.phone });
+    if (r.phone !== phone || (studio.settings.pinLogin && !pin)) delete place.mail;   // found by the e-mail: the code is asked there by the e-mail
+    found.set(studio.id, { ...place, pin, phone: r.phone });
   }
   if (!found.size && acuityClient) {   // known to the studio only from its Acuity calendar (booked on the site)
     const all = (await env.STUDIO_DB.prepare('SELECT id FROM studios ORDER BY created_at LIMIT 500').all()).results || [];
@@ -1993,7 +2014,7 @@ export async function handleStudioSite(request, env) {
   if (!/^[a-z0-9-]{2,40}$/.test(host.slice(0, -(root.length + 1))) || host.startsWith('www.')) return null;
   if (url.pathname === '/admin.webmanifest') {   // the admin as an app of its own on the phone's home screen (studio.html, /admin)
     const slug = host.slice(0, -(root.length + 1));
-    const studio = env.STUDIO_DB ? await loadStudio(env, slug === 'burgas' && root === 'xbody.online' ? 'xbody' : slug).catch(() => null) : null;
+    const studio = env.STUDIO_DB ? await loadStudio(env, root === 'xbody.online' ? { burgas: 'xbody', nutriin: 'menulab' }[slug] || slug : slug).catch(() => null) : null;
     const icon = (n, purpose) => ({ src: `${ORIGIN}/studio-app/landing/admin-${n}.png`, sizes: `${n}x${n}`, type: 'image/png', purpose });
     return new Response(JSON.stringify({ id: '/admin', name: `Админ · ${studio ? studio.settings.brand.name : 'XB-Studio'}`, short_name: 'Студио Админ', lang: 'bg',
       start_url: '/admin', scope: '/admin', display: 'standalone', background_color: '#f2f2f7', theme_color: '#334155',
@@ -2007,8 +2028,8 @@ export async function handleStudioSite(request, env) {
   }
   const page = env.STUDIO_PAGE_URL || 'https://biocode.website/studio.html';
   const resp = await fetch(page, { cf: { cacheTtl: 300, cacheEverything: true } });
-  if (host.startsWith('menulab.') && resp.ok && !url.pathname.startsWith('/admin')) {   // its own name and picture where the link is shared (Viber, Messenger)
-    const t = 'Menu Lab — меню по Вашите цели', d = 'Седмично меню, съобразено с целите, вкуса и здравето Ви.', pic = `${ORIGIN}/studio-app/landing/menu-lab-og.png`;
+  if (/^(menulab|nutriin)\./.test(host) && resp.ok && !url.pathname.startsWith('/admin')) {   // its own name and picture where the link is shared (Viber, Messenger)
+    const t = 'Nutriin — меню по Вашите цели', d = 'Седмично меню, съобразено с целите, вкуса и здравето Ви.', pic = `${ORIGIN}/studio-app/landing/nutriin-menu-og.png`;
     return new Response((await resp.text()).replace('<title>Записване</title>', () => `<title>${t}</title>\n<meta name="description" content="${d}">\n<meta property="og:type" content="website">\n<meta property="og:title" content="${t}">\n<meta property="og:description" content="${d}">\n<meta property="og:url" content="https://${host}/">\n<meta property="og:image" content="${pic}">\n<meta name="twitter:card" content="summary_large_image">`),
       { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'X-Content-Type-Options': 'nosniff' } });
   }

@@ -7,10 +7,10 @@
 import { buildNutritionPlan } from '../nutrition-engine/index.js';
 import { buildFoodGuide } from '../nutrition-engine/food-guide.js';
 import { waterNeedLiters } from '../analysis-deterministic.js';
-import { condsOf, medsOf, mindOf, moveOf, supsOf, topOf, hardHour, labRows } from './menu-habits.js';
+import { condsOf, medsOf, mindOf, moveOf, supsOf, topOf, areasOf, hardHour, labRows } from './menu-habits.js';
 import { calculateBMR, calculateActivityTDEE } from '../energy.js';
 
-const LIFE = 3;   // друга версия: телефоните го вземат наново
+const LIFE = 4;   // друга версия: телефоните го вземат наново
 export const lifeKey = (r) => `${LIFE}.${r.intake_at || 0}.${r.menu_at || 0}.${(/"supAt":(\d+)/.exec(r.opts || '') || [0, 0])[1]}`;
 
 /* какво прави менюто за всяко състояние — по правилата и източниците в nutrition-engine/knowledge.js */
@@ -91,7 +91,7 @@ export function lifeOf(own, d, { kcal, opts = {}, hasMenu, weeks = [], scale = [
     water: waterNeedLiters(plan.profile),
     ...(a.goal === 'loss' && a.tw && a.tw < w && gap >= 100 ? { go: { w: a.tw, m: Math.max(1, Math.round(((w - a.tw) * 7700) / gap / 30.4)) } } : {}),   // 7700 kcal в килограм мазнини
     ...(hasMenu ? { q: q.filter((x) => SHOW[x.code] && x.target).map((x) => ({ c: x.code, n: SHOW[x.code], p: Math.round((100 * x.value) / x.target), ...(x.advice ? { t: source(x.advice) } : {}) })) } : {}),
-    ...(a.sleep ? { top: topOf(plan.profile, { tdee, Final_Calories: kcal }), sos: hardHour(a) } : {}),
+    ...(a.sleep ? { top: topOf(plan.profile, { tdee, Final_Calories: kcal }), ar: areasOf(plan.profile), sos: hardHour(a) } : {}),
     ...(hasMenu ? { sup: supsOf(a, d, { off: opts.nosup || [], now }) } : {}), ...(a.meds ? { meds: 1 } : {}),
     hard: hardOf(mindOf(a, plan.profile), a), move: moveOf(a, d), ...(a.labs ? { labs: labRows(a, now) } : {}), prog: progOf(weeks, scale),
     care: [...a.cond.filter((c) => CARE[c]).map((c) => CARE[c]), ...medsOf(a)],

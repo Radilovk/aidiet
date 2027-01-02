@@ -9,7 +9,7 @@ import { compileProfile } from '../profile-code.js';
 import { supplementsFor, supplementKey } from '../supplement-rules.js';
 import { interactionsFor, applySupplementInteractions } from '../drug-interactions.js';
 import { deriveLabs, labRange, LAB_MARKERS } from '../enrichment-labs.js';
-import { analyzeProfile } from '../analysis-deterministic.js';
+import { analyzeProfile, detectProblems } from '../analysis-deterministic.js';
 import ActivityGuide from '../activity-guide.js';
 
 /* ── въпросите: нашите кодове → отговорите на Nutriin ── */
@@ -169,6 +169,17 @@ export const TOP = [
 ];
 export function topOf(p, energy) {
   return analyzeProfile({ ...p, clinical: [] }, energy).keyProblems.map((x) => { const r = TOP.find(([re]) => re.test(x.title)); return r ? { i: r[1], t: r[2], x: r[3], s: x.preventive ? 0 : x.severityValue >= 66 ? 2 : 1 } : null; }).filter(Boolean).slice(0, 3);
+}
+
+/** картината на профила в „Анализ“: шестте области и колко спешни са (0 — добре, 1 — може по-добре, 2 — най-важно), по същите правила като topOf */
+const AREA = /** @type {[string, RegExp][]} */ ([['body', /^Тегло/], ['sleep', /сън$/], ['mind', /настроение|напрежение/], ['move', /движение/], ['water', /вода$/], ['food', /./]]);
+export function areasOf(p) {
+  const s = { food: 0, sleep: 0, move: 0, water: 0, mind: 0, body: 0 };
+  for (const x of detectProblems({ ...p, clinical: [] })) {
+    const r = TOP.find(([re]) => re.test(x.title)); if (!r) continue;
+    const k = AREA.find(([, re]) => re.test(r[2]))[0]; s[k] = Math.max(s[k], x.severityValue >= 66 ? 2 : 1);
+  }
+  return s;
 }
 
 /* ── трудният час: кога да се появят трите кратки стъпки. Без тях, когато чакането с храната е рисковано (лекарство, поднормено тегло) ── */

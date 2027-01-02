@@ -417,9 +417,9 @@ await t('xbody.online: / is the landing, the studio page and its files come from
     r = await go('https://www.xbody.online/studio.html?s=x'); assert.equal(r.status, 301); assert.equal(r.headers.get('Location'), 'https://xbody.online/studio.html?s=x');
     assert.equal(await go('https://xbody.online/api/s/list'), null);   // the API on the domain is the API
     r = await go('https://burgas.xbody.online/'); assert.equal(r.status, 200); assert.equal(asked.pop(), 'https://biocode.website/studio.html');
-    assert.ok(!(await r.text()).includes('Menu Lab'));
+    assert.ok(!(await r.text()).includes('Nutriin'));
     globalThis.fetch = async () => new Response('<head><title>Записване</title></head>', { status: 200 });
-    const ml = await (await go('https://menulab.xbody.online/')).text(); assert.ok(ml.includes('<title>Menu Lab') && ml.includes('og:image') && !ml.includes('Записване'));   // the link shared in Viber carries its own name
+    const ml = await (await go('https://menulab.xbody.online/')).text(); assert.ok(ml.includes('<title>Nutriin') && ml.includes('og:image') && !ml.includes('Записване'));   // the link shared in Viber carries its own name
     assert.ok((await (await go('https://menulab.xbody.online/admin')).text()).includes('Записване'));
     assert.equal(await go('https://www.biocode-bg.com/'), null);
     assert.equal(await go('https://aidiet.radilov-k.workers.dev/'), null);
@@ -1541,6 +1541,15 @@ await t('the app\'s first screen (find): no list; two of name / phone / e-mail; 
   // the list of studios is not part of the app any more; the page never asks for it
   assert.ok(!readFileSync(new URL('../studio.html', import.meta.url), 'utf8').includes("api('GET', 'list')"));
   assert.ok(!readFileSync(new URL('../xb-studio.html', import.meta.url), 'utf8').includes('/api/s/list'));   // nor the public page
+  // the phone alone: only whether a PIN is asked next, nothing about places
+  assert.deepEqual((await F({ phone: '0877 600 002' })).d, { pin: true }); assert.deepEqual((await F({ phone: '0877 800 001' })).d, { pin: false });
+  // the PIN of a client of one place goes straight in; with a second place (a studio without a PIN) — the choice; the old request stays as it was
+  assert.ok((await api('POST', 'pin-login', { phone: '0877 600 002', pin: '2468', many: true })).d.token);
+  await api('POST', 'hello', { studio: 'kasa', phone: '0877 600 002', name: 'Нова Клиентка', terms: true });
+  const two = (await api('POST', 'pin-login', { phone: '0877 600 002', pin: '2468', many: true })).d;
+  assert.equal(two.token, undefined); assert.deepEqual(two.places.map((x) => [x.id, x.pin]), [['pinold', true], ['kasa', false]]);
+  assert.equal((await api('POST', 'pin-login', { phone: '0877 600 002', pin: '2468' })).d.studio, 'pinold');
+  assert.equal((await api('POST', 'pin-login', { phone: '0877 600 002', pin: '9999', many: true })).status, 401);
 });
 
 await t('the staff\'s code (4 digits, set by the owner): only the schedule; no code set → no staff login; a new code signs the staff out; the owner unchanged', async () => {

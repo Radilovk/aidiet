@@ -17,10 +17,10 @@ if (/^\/admin\/?$/.test(location.pathname) && !window.Capacitor) {
   addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__admInstall = e; });
   addEventListener('appinstalled', () => { window.__admInstall = null; const c = document.querySelector('.adm-inst'); if (c) c.remove(); });
 }
-if ((/[?&]s=menulab\b/.test(location.search) || /^menulab\./.test(location.hostname)) && !/^\/admin/.test(location.pathname) && !/[?&]admin\b/.test(location.search)) {   // its own name and icon from the first moment
-  document.title = 'Menu Lab';
-  for (const rel of ['icon', 'apple-touch-icon']) document.head.appendChild(Object.assign(document.createElement('link'), { rel, href: 'https://biocode.website/studio-app/landing/menu-lab-icon.png' }));
-  document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'apple-mobile-web-app-title', content: 'Menu Lab' }));
+if ((/[?&]s=menulab\b/.test(location.search) || /^(menulab|nutriin)\./.test(location.hostname)) && !/^\/admin/.test(location.pathname) && !/[?&]admin\b/.test(location.search)) {   // its own name and icon from the first moment
+  document.title = 'Nutriin';
+  for (const rel of ['icon', 'apple-touch-icon']) document.head.appendChild(Object.assign(document.createElement('link'), { rel, href: 'https://biocode.website/icon-192.png' }));
+  document.head.appendChild(Object.assign(document.createElement('meta'), { name: 'apple-mobile-web-app-title', content: 'Nutriin' }));
 }
 </script>
 <style>
@@ -617,6 +617,13 @@ label.f input, label.f select, label.f textarea { background: var(--soft); borde
 .sfa-btn span { display: flex; flex-direction: column; align-items: flex-start; line-height: 1.1; } .sfa-btn small { font-size: 11px; font-weight: 500; opacity: .85; }
 .sfa-code { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 12px 0 10px; padding: 12px 14px; border-radius: 14px; background: var(--soft); }
 .sfa-code small { font-size: 13.5px; color: var(--muted); } .sfa-code b { font-size: 17px; letter-spacing: .02em; }
+/* Nutriin: its letters in place of the name, its light behind the cards */
+.logo.nu-l { background: #06262B; } .logo.nu-l img { object-fit: cover; background: none; }
+body.nu .top h1, body.nu .onb-card h1 { width: 150px; height: 38px; font-size: 0; background: url(https://biocode.website/brand/nutriin-wordmark.svg) left center / contain no-repeat; }
+body.nu .top .logo { width: 48px; height: 48px; border-radius: 14px; } body.nu .top h1 { width: 132px; height: 32px; }
+body.nu::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none; background: radial-gradient(70% 42% at 0 0, rgba(31, 168, 102, .17), transparent 72%), radial-gradient(62% 38% at 100% 12%, rgba(3, 144, 156, .14), transparent 72%), radial-gradient(80% 36% at 60% 100%, rgba(140, 203, 58, .13), transparent 74%); }
+@media (prefers-color-scheme: dark) { body.nu .top h1, body.nu .onb-card h1 { background-image: url(https://biocode.website/brand/nutriin-wordmark-dark.svg); } body.nu::before { background: radial-gradient(70% 42% at 0 0, rgba(19, 145, 95, .26), transparent 72%), radial-gradient(62% 38% at 100% 12%, rgba(3, 144, 156, .2), transparent 72%), radial-gradient(80% 36% at 60% 100%, rgba(77, 184, 72, .12), transparent 74%); } }
+.fd-4 { text-align: center; font-size: 26px !important; letter-spacing: .5em; text-indent: .5em; font-weight: 700; }
 .sfa-s { margin: 14px 0 10px; padding: 0; list-style: none; counter-reset: s; display: grid; gap: 10px; } .sfa-s li { counter-increment: s; display: flex; align-items: center; gap: 12px; font-size: 15px; line-height: 1.35; }
 .sfa-s li::before { content: counter(s); flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13.5px; font-weight: 700; color: var(--brand); background: var(--soft); }
 .sfa-how { margin-bottom: 10px; } .sfa-how p { margin: 0; padding: 0 14px 12px; }
@@ -1434,20 +1441,20 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   <section class="card hidden" id="pick-card">
     <div id="fd-form">
       <p class="sec-title">Вход</p>
-      <p class="small muted" style="margin:0 0 4px">Въведете името и телефона, с които сте се регистрирали.</p>
-      <label class="f">Име и фамилия<input id="fd-name" autocomplete="name"></label>
+      <p class="small muted" style="margin:0 0 4px" id="fd-hint">Въведете телефона, с който сте се регистрирали.</p>
       <label class="f">Телефон<input id="fd-phone" type="tel" autocomplete="tel" placeholder="0888 123 456"></label>
+      <label class="f hidden" id="fd-who">Име и фамилия<input id="fd-name" autocomplete="name"></label>
       <label class="f hidden" id="fd-mail">Имейл<input id="fd-email" type="email" autocomplete="email"></label>
       <p class="err" id="fd-err"></p>
       <button class="btn" id="fd-go" type="button">Продължи</button>
     </div>
     <div id="fd-pin" class="hidden">
-      <p class="sec-title" id="fd-pin-t">Клиентски код</p>
-      <p class="small muted" style="margin:0 0 4px">ПИН-ът от 4 цифри, който избрахте при регистрацията.</p>
-      <label class="f">ПИН<input id="fd-pin-v" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password"></label>
+      <p class="sec-title" id="fd-pin-t">Вашият ПИН</p>
+      <p class="small muted" style="margin:0 0 4px" id="fd-pin-s"></p>
+      <label class="f"><input id="fd-pin-v" type="password" inputmode="numeric" maxlength="4" autocomplete="current-password" class="fd-4" aria-label="4 цифри"></label>
       <p class="err" id="fd-pin-err"></p>
       <button class="btn" id="fd-pin-go" type="button">Влез</button>
-      <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="fd-pin-code" type="button">Не помня ПИН-а — вход с код на имейла</button></p>
+      <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="fd-pin-code" type="button">Не помня ПИН-а</button></p>
       <p class="small" style="text-align:center;margin-top:4px"><button class="link" id="fd-back" type="button" style="color:var(--muted)">Назад</button></p>
     </div>
     <div id="fd-many" class="hidden"><p class="sec-title">Къде искате да влезете?</p><p class="small muted" style="margin:0 0 8px">Имате повече от една регистрация.</p><div id="fd-list"></div></div>
@@ -1456,6 +1463,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
       <h3 style="text-align:center;margin:6px 0 6px">Няма регистрация с тези данни</h3>
       <p class="small" style="text-align:center;margin:0 0 12px">Моля, създайте регистрацията си в уебсайта на вашето студио, от връзката, която сте получили, или като сканирате QR кода в студиото с камерата на телефона.</p>
       <button class="btn sec" id="fd-again" type="button">Опитай с други данни</button>
+      <p class="small" style="text-align:center;margin-top:10px"><button class="link" id="fd-by-mail" type="button">Търсене по имейл</button></p>
     </div>
     <div id="fd-code">   <!-- always in sight: a studio's code (and the App Review demo, "demo") opens it straight away -->
       <p class="fd-or"><span>или</span></p>
@@ -1533,7 +1541,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const host = location.hostname.toLowerCase();
   const ROOT = ['biocode-bg.com', 'xbody.online'].find((r) => host.endsWith('.' + r)) || '';
   // a city name on the app's own domain points to the studio's id (burgas.xbody.online → xbody)
-  const ALIAS = ROOT === 'xbody.online' ? { burgas: 'xbody' } : {};
+  const ALIAS = ROOT === 'xbody.online' ? { burgas: 'xbody', nutriin: 'menulab' } : {};
   const SUB0 = ROOT ? host.slice(0, -(ROOT.length + 1)) : '';
   const SUB = ALIAS[SUB0] || SUB0;
   /* in the phone app (Capacitor) there is no studio in the address: the one chosen last is kept */
@@ -1630,6 +1638,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   const foodApp = () => Boolean(cfg && cfg.menu && cfg.menu !== 'off' && (access === 0 || (DOOR && !cfg.menuNamed) || cfg.menu === 'only'));
   const alone = () => Boolean(cfg && cfg.menu === 'only');   // a place only for menus (Menu Lab): nothing of the studios, the app or the trainings is said
   const canBook = () => !foodApp() || access === 1;
+  const nutriin = () => Boolean(cfg && foodApp() && /^nutriin$/i.test(cfg.menuName || ''));   // the menus under the name Nutriin: its sign, its letters, its colours
+  const BRAND = 'https://biocode.website/brand/nutriin-';
   const appName = () => (foodApp() && cfg.menuName) || cfg.brand.name;
   let picked = load('picked', []);       // ['YYYY-MM-DD HH:MM']
   let mine = [];                         // my hours (from the server)
@@ -1695,6 +1705,8 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     try { return new Intl.NumberFormat('bg-BG', { style: 'currency', currency: (cfg && cfg.currency) || 'EUR' }).format(n); } catch (_) { return `${n} ${cfg.currency}`; }
   }
   function brandLogo(el) {
+    el.classList.toggle('nu-l', nutriin());
+    if (nutriin()) { el.innerHTML = `<img alt="" src="${BRAND}icon-ios.svg">`; el.firstChild.onerror = () => { document.body.classList.remove('nu'); el.classList.remove('nu-l'); el.textContent = 'N'; }; return; }   // no picture (offline): the name in plain letters
     el.innerHTML = cfg && cfg.brand.logo ? `<img alt="" src="${API}/api/s/logo?studio=${encodeURIComponent(STUDIO)}&v=${cfg.brand.logo}">`
       : esc(((cfg && cfg.brand.name) || '?').trim().charAt(0).toUpperCase());
   }
@@ -1712,6 +1724,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     document.title = foodApp() ? appName() : `${b.name} — записване`;
     $('s-name').textContent = appName();
     document.body.classList.toggle('food', foodApp());
+    document.body.classList.toggle('nu', nutriin());
     document.body.classList.toggle('nobook', !canBook());
     if (!canBook()) $('offline').textContent = 'Няма връзка.';
     brandLogo($('logo'));
@@ -1819,7 +1832,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     const apk = `<a class="btn sfa-btn${os === 'desktop' ? ' sec' : ''}" href="${STORE_APK}" download><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17.6 9.5l1.7-3a.4.4 0 00-.7-.4l-1.8 3A10.6 10.6 0 0012 8c-1.7 0-3.3.4-4.8 1.1l-1.8-3a.4.4 0 00-.7.4l1.7 3A9.8 9.8 0 002 17.5h20a9.8 9.8 0 00-4.4-8zM7 14.8a1 1 0 110-2 1 1 0 010 2zm10 0a1 1 0 110-2 1 1 0 010 2z"/></svg><span><small>Изтегли за</small>Android</span></a>`;
     const how = os === 'ios' ? '' : `<details class="xadv sfa-how"><summary>${ic('info')}<span>Как се инсталира на Android</span>${ic('chev')}</summary><p class="small muted">Отворете изтегления файл XB-Studio.apk. Ако телефонът попита — разрешете инсталиране от браузъра (еднократно).</p></details>`;
     if (alone()) {   // Menu Lab: offered once after the sign-up, then from Профил; the same name, phone and PIN open the same profile there
-      sheet(`<div class="sfa-h"><img src="https://biocode.website/studio-app/landing/menu-lab-icon.png" alt="" width="52" height="52"><div><h3>${esc(appName())} на телефона</h3><small>С напомняния за хранене, вода и сън</small></div></div>
+      sheet(`<div class="sfa-h"><img src="${BRAND}icon-ios.svg" alt="" width="52" height="52"><div><h3>${esc(appName())} на телефона</h3><small>С напомняния за хранене, вода и сън</small></div></div>
         <div class="sfa-b">${os === 'ios' ? ios : os === 'android' ? apk : ios + apk}</div>
         <ol class="sfa-s"><li>Изтеглете приложението XB-Studio.</li><li>Въведете името и телефона си.</li><li>Въведете ПИН-а, който избрахте тук.</li></ol>
         ${how}<button class="btn sec" data-close>Продължете тук</button>`);
@@ -1914,47 +1927,77 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
     $('pick-card').classList.remove('hidden');
     $('switch-wrap').classList.add('hidden');
     const part = (id) => { ['fd-form', 'fd-pin', 'fd-many', 'fd-none'].forEach((x) => $(x).classList.toggle('hidden', x !== id)); $('fd-code').classList.toggle('hidden', id === 'fd-pin' || id === 'fd-many'); };
-    let who = null, hit = null;
+    const shown = (id, on) => $(id).classList.toggle('hidden', !on), LINE = 'Няма връзка.', SLOW = 'Твърде много опити. Опитайте след 15 минути.';
+    let who = { name: '', phone: '', email: '' }, mode = '', hit = null, forgot = false;   // mode of the 4 digits: pin | code (sent to the e-mail)
+    const keep = (id, d) => { try { localStorage.setItem(`st:${id}:me`, JSON.stringify(d)); } catch (_) {} };
     const open = (st) => {   // their studio's own first screen, the data filled in (as if typed there) — the sign-in stays the studio's
-      try { localStorage.setItem(`st:${st.id}:me`, JSON.stringify({ name: who.name, phone: who.phone, email: who.email })); } catch (_) {}
-      chooseStudio(st.food ? st.id + '-menu' : st.id);
+      keep(st.id, { name: who.name, phone: who.phone, email: who.email }); chooseStudio(st.food ? st.id + '-menu' : st.id);
     };
-    const pick = (st) => { hit = st; if (st.pin) { part('fd-pin'); $('fd-pin-t').textContent = `Клиентски код · ${st.name}`; $('fd-pin-v').value = ''; $('fd-pin-err').textContent = ''; setTimeout(() => $('fd-pin-v').focus(), 50); } else open(st); };
-    $('fd-go').onclick = async () => {
-      const name = $('fd-name').value.trim(), phone = $('fd-phone').value.trim(), email = $('fd-email').value.trim();
-      const er = (m) => { $('fd-err').textContent = m; };
-      if (name.length < 2) return er('Въведете име и фамилия.');
-      if (phone.replace(/\D/g, '').length < 9) return er('Въведете телефон.');
-      const mail = !$('fd-mail').classList.contains('hidden');   // asked only when the name and the phone found nobody
-      if (mail && email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return er('Проверете имейла.');
-      er(''); busy($('fd-go'), '…');
-      const r = await api('POST', 'find', { name, phone, email }).catch(() => ({ status: 0 }));
-      unbusy($('fd-go'));
-      if (r.status !== 200) return er(r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Твърде много опити — опитайте след малко.' : 'Проверете данните.');
-      who = { name, phone, email };
-      const f = r.d.found || [];
-      if (!f.length && !mail) { $('fd-mail').classList.remove('hidden'); $('fd-email').focus(); return er('Не намерихме профил. Добавете имейла, с който сте се регистрирали.'); }
-      if (!f.length) { part('fd-none'); return; }
-      if (f.length === 1) { pick(f[0]); return; }
-      $('fd-list').innerHTML = f.map((x, i) => `<button class="btn sec" data-fd="${i}" style="justify-content:flex-start;text-align:left"><span class="logo" style="width:38px;height:38px;border-radius:10px;font-size:16px;background:${esc(x.color)}">${esc((x.name || '?').trim().charAt(0).toUpperCase())}</span><span><b>${esc(x.name)}</b></span></button>`).join('');
-      $('fd-list').onclick = (e) => { const b = e.target.closest('[data-fd]'); if (b) pick(f[Number(b.dataset.fd)]); };
+    const inside = (d, st) => { keep(d.studio || st.id, { phone: d.phone, name: d.name, email: d.email, token: d.token, pinIn: true }); chooseStudio(st && st.food ? st.id + '-menu' : d.studio || st.id); };
+    const four = (m, text) => { mode = m; part('fd-pin'); $('fd-pin-t').textContent = m === 'pin' ? 'Вашият ПИН' : 'Код от имейла'; $('fd-pin-s').textContent = text; $('fd-pin-code').textContent = m === 'pin' ? 'Не помня ПИН-а' : 'Не получавам код';
+      $('fd-pin-v').value = ''; $('fd-pin-v').type = m === 'pin' ? 'password' : 'text'; $('fd-pin-v').autocomplete = m === 'pin' ? 'current-password' : 'one-time-code'; $('fd-pin-err').textContent = ''; setTimeout(() => $('fd-pin-v').focus(), 50); };
+    const askPin = () => four('pin', 'Четирите цифри, които избрахте при регистрацията.');
+    const pick = async (st) => {
+      hit = st;
+      if (st.pin && !forgot) { askPin(); return; }
+      if (st.mail) {   // a client with a device already: the code goes to their e-mail, nothing to fill in again
+        const r = await api('POST', 'verify/start', { studio: st.id, phone: who.phone }).catch(() => ({ status: 0 }));
+        if (r.status === 429 || (r.status === 200 && (r.d.via || []).includes('email'))) { four('code', `Изпратихме 4 цифри на имейла Ви за ${st.name}.`); return; }
+      }
+      open(st);
+    };
+    const choose = (l) => {
+      if (l.length === 1) return pick(l[0]);
+      $('fd-list').innerHTML = l.map((x, i) => `<button class="btn sec" data-fd="${i}" style="justify-content:flex-start;text-align:left"><span class="logo" style="width:38px;height:38px;border-radius:10px;font-size:16px;background:${esc(x.color)}">${x.name === 'Nutriin' ? `<img alt="" src="${BRAND}icon-ios.svg">` : esc((x.name || '?').trim().charAt(0).toUpperCase())}</span><span><b>${esc(x.name)}</b></span></button>`).join('');
       part('fd-many');
+      $('fd-list').onclick = async (e) => {
+        const b = e.target.closest('[data-fd]'); if (!b) return;
+        const st = l[Number(b.dataset.fd)]; busy(b, '…');
+        if (st.ok) { const r = await api('POST', 'pin-login', { phone: who.phone, pin: st.ok, studio: st.id }).catch(() => ({ status: 0 })); unbusy(b); if (r.status === 200) inside(r.d, st); else toast(LINE); return; }   // the PIN was right a moment ago
+        await pick(st); unbusy(b);
+      };
     };
+    $('fd-go').onclick = async () => {
+      const er = (m) => { $('fd-err').textContent = m; }, named = !$('fd-who').classList.contains('hidden'), mail = !$('fd-mail').classList.contains('hidden');
+      const name = $('fd-name').value.trim(), phone = $('fd-phone').value.trim(), email = mail ? $('fd-email').value.trim() : '';
+      if (phone.replace(/\D/g, '').length < 9) return er('Въведете телефон.');
+      if (named && name.length < 2) return er('Въведете име и фамилия.');
+      if (mail && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return er('Проверете имейла.');
+      er(''); busy($('fd-go'), '…');
+      const r = await api('POST', 'find', named ? { name, phone, email } : { phone }).catch(() => ({ status: 0 }));
+      if (r.status !== 200) { unbusy($('fd-go')); return er(r.status === 0 ? LINE : r.status === 429 ? SLOW : 'Проверете телефона.'); }
+      who = { name, phone, email };
+      if (!named) {   // a PIN somewhere: it opens the right place by itself; else the name as well
+        unbusy($('fd-go'));
+        if (r.d.pin) { hit = null; askPin(); return; }
+        shown('fd-who', true); $('fd-hint').textContent = 'Добавете и името си.'; $('fd-name').focus(); return;
+      }
+      const f = r.d.found || [];
+      if (f.length) await choose(f); else part('fd-none');
+      unbusy($('fd-go'));
+    };
+    $('fd-phone').oninput = () => { if (forgot || $('fd-who').classList.contains('hidden')) return; shown('fd-who', false); shown('fd-mail', false); $('fd-hint').textContent = 'Въведете телефона, с който сте се регистрирали.'; };   // another phone: from the beginning
     ['fd-name', 'fd-phone', 'fd-email'].forEach((x) => { $(x).onkeydown = (e) => { if (e.key === 'Enter') $('fd-go').click(); }; });
     $('fd-pin-go').onclick = async () => {
-      const pin = $('fd-pin-v').value.trim();
-      if (!/^\d{4}$/.test(pin)) { $('fd-pin-err').textContent = 'ПИН-ът е 4 цифри.'; return; }
+      const pin = $('fd-pin-v').value.trim(), er = (m) => { $('fd-pin-err').textContent = m; };
+      if (!/^\d{4}$/.test(pin)) return er('Въведете 4 цифри.');
       busy($('fd-pin-go'), '…');
-      const r = await api('POST', 'pin-login', { phone: who.phone, pin, studio: hit.id }).catch(() => ({ status: 0 }));
+      const r = await (mode === 'code' ? api('POST', 'verify/finish', { studio: hit.id, phone: who.phone, pin }) : api('POST', 'pin-login', { phone: who.phone, pin, ...(hit ? { studio: hit.id } : { many: true }) })).catch(() => ({ status: 0 }));
       unbusy($('fd-pin-go'));
-      if (r.status !== 200 || !r.d.studio) { $('fd-pin-err').textContent = r.status === 0 ? 'Няма връзка.' : r.status === 429 ? 'Твърде много опити — опитайте след 15 минути.' : 'Грешен ПИН.'; return; }
-      try { localStorage.setItem(`st:${r.d.studio}:me`, JSON.stringify({ phone: r.d.phone, name: r.d.name, email: r.d.email, token: r.d.token, pinIn: true })); } catch (_) {}
-      chooseStudio(hit.food ? r.d.studio + '-menu' : r.d.studio);
+      if (r.status !== 200) { er(r.status === 0 ? LINE : r.status === 429 ? SLOW : mode === 'code' ? 'Грешен или изтекъл код.' : 'Грешен ПИН.'); $('fd-pin-v').value = ''; return; }
+      if (r.d.places) { who.name = r.d.name || who.name; choose(r.d.places.map((x) => (x.pin ? { ...x, ok: pin } : x))); return; }
+      inside(r.d, hit);
     };
-    $('fd-pin-v').onkeydown = (e) => { if (e.key === 'Enter') $('fd-pin-go').click(); };
-    $('fd-pin-code').onclick = () => open(hit);   // the studio's own way back in: a code by e-mail
-    $('fd-back').onclick = () => part('fd-form');
-    $('fd-again').onclick = () => part('fd-form');
+    $('fd-pin-v').oninput = () => { $('fd-pin-err').textContent = ''; if (/^\d{4}$/.test($('fd-pin-v').value)) $('fd-pin-go').click(); };   // the fourth digit is the button
+    $('fd-pin-code').onclick = () => {
+      if (mode === 'code') { open(hit); return; }
+      forgot = true;   // who they are → a code by e-mail, or the studio's own way back in
+      if (hit) { pick(hit); return; }
+      part('fd-form'); shown('fd-who', true); $('fd-hint').textContent = 'Добавете и името си.'; $('fd-name').focus();
+    };
+    const again = () => { forgot = false; hit = null; shown('fd-who', false); shown('fd-mail', false); $('fd-hint').textContent = 'Въведете телефона, с който сте се регистрирали.'; $('fd-err').textContent = ''; part('fd-form'); };
+    $('fd-back').onclick = again; $('fd-again').onclick = again;
+    $('fd-by-mail').onclick = () => { part('fd-form'); shown('fd-who', true); shown('fd-mail', true); $('fd-hint').textContent = 'Въведете имейла, с който сте се регистрирали.'; $('fd-email').focus(); };
     // a code the studio gave (a message, a QR): opens that studio — nothing else is shown
     $('pick-go').onclick = async () => {
       const id = $('pick-code').value.trim().toLowerCase();
@@ -6538,7 +6581,7 @@ body:has(#onb:not(.hidden)) .back, body:has(.adm:not(.hidden)) .back { bottom: 0
   window.StudioApp = {
     menuAt: () => menuAt, haptic, cfg: () => cfg, me: () => me, mine: () => mine, studio: () => STUDIO, api, app: APP, sheet, morph, closeSheet, ic, esc, toast, busy, unbusy, openPage,
     signIn: () => { if (me.name && me.phone && me.termsV === termsVer() && !me.token) hello(true); else maybeOnboard(true); },
-    health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, name: healthName }, food: foodApp, canBook, tabs: () => renderTabs(), info: () => openInfo(), getApp: () => (!APP && alone() ? openApp : null),
+    health: { offered: actOffered, allow: allowHealth, weeks: readWeeks, name: healthName }, food: foodApp, nutriin: () => /^nutriin$/i.test((cfg && cfg.menuName) || ''), canBook, tabs: () => renderTabs(), info: () => openInfo(), getApp: () => (!APP && alone() ? openApp : null),
     notify: askNotify, phone: () => Boolean(nativeLN()),
     openProfile, openMe, showTerms, activityForFood, activityKnown, healthName, timeLabel, todayYmd, tz: () => tz(), zonedMs, zonedParts, mondayMs, syncReminders: () => syncReminders(false), remOn: () => remPrefs().weekly,
     book: () => { closeSheet(); setTimeout(() => goCal(), 260); }, perWeek: () => {

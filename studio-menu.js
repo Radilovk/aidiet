@@ -393,13 +393,30 @@
     labs: ['Изследвания', () => '<p>Границите са общоприетите за възрастни. Вашата лаборатория може да ползва малко по-различни.</p><p>Това не е диагноза. Стойност извън границата се обсъжда с лекар.</p>'],
     habits: ['Всеки ден', () => '<p>Количеството вода се изчислява по теглото и движението Ви. При сърдечно или бъбречно заболяване количеството се определя от лекар.</p><p class="small muted">Източници: <a href="https://www.who.int/news-room/fact-sheets/detail/healthy-diet" target="_blank" rel="noopener">СЗО</a> · <a href="https://pubmed.ncbi.nlm.nih.gov/26039963/" target="_blank" rel="noopener">AASM, 2015</a></p>'],
   };
+  /* the person in six parts, by the engine's own rules (menu-habits.js → areasOf): the ring and the words have the same colours */
+  const AREAS = [['food', 'plate', 'Хранене'], ['sleep', 'moon', 'Сън'], ['mind', 'heart', 'Напрежение'], ['move', 'steps', 'Движение'], ['water', 'drop', 'Вода'], ['body', 'scale', 'Тегло']], FINE = ['добре', 'почти добре', 'за промяна'];
+  function bodyPic(ar) {
+    const at = (i) => `<div class="a${ar[AREAS[i][0]]}"><span>${ic(AREAS[i][1])}</span><b>${AREAS[i][2]}</b><small>${FINE[ar[AREAS[i][0]]]}</small></div>`;
+    const say = AREAS.map(([k, , t]) => `${t}: ${FINE[ar[k]]}`).join(', ');   // the right side goes down 0–2, the left side goes up 3–5: as the ring turns
+    return `<div class="ml-bd" role="img" aria-label="${say}"><div>${at(5)}${at(4)}${at(3)}</div><div class="fig"><svg viewBox="0 0 100 100" aria-hidden="true">${AREAS.map(([k], i) => `<circle class="a${ar[k]}" cx="50" cy="50" r="46" pathLength="360" stroke-dasharray="50 310" stroke-dashoffset="${-(60 * i + 5)}"/>`).join('')}</svg><svg class="man" viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="mlb" x1="0" y1="1" x2="0" y2="0"><stop offset="0" stop-color="#0A6B66"/><stop offset=".55" stop-color="#13915F"/><stop offset="1" stop-color="#5CC46A"/></linearGradient></defs><g fill="url(#mlb)"><circle cx="256" cy="56" r="40"/><path d="M199.3,295.62h0l-30.4,172.2a24,24,0,0,0,19.5,27.8,23.76,23.76,0,0,0,27.6-19.5l21-119.9v.2s5.2-32.5,17.5-32.5h3.1c12.5,0,17.5,32.5,17.5,32.5v-.1l21,119.9a23.92,23.92,0,1,0,47.1-8.4l-30.4-172.2-4.9-29.7c-2.9-18.1-4.2-47.6.5-59.7,4-10.4,14.13-14.2,23.2-14.2H424a24,24,0,0,0,0-48H88a24,24,0,0,0,0,48h92.5c9.23,0,19.2,3.8,23.2,14.2,4.7,12.1,3.4,41.6.5,59.7Z"/></g></svg></div><div>${at(0)}${at(1)}${at(2)}</div></div>`;
+  }
+  /* the way to the goal: from today to the month of the goal, the healthy weight on the way */
+  const MON = ['януари', 'февруари', 'март', 'април', 'май', 'юни', 'юли', 'август', 'септември', 'октомври', 'ноември', 'декември'];
+  function wayChart(L, w) {
+    const { w: to, m } = L.go, when = (k) => { const d = new Date(A.todayYmd().slice(0, 7) + '-15T12:00:00Z'); d.setUTCMonth(d.getUTCMonth() + Math.round(k)); return MON[d.getUTCMonth()] + (d.getUTCFullYear() > Number(A.todayYmd().slice(0, 4)) ? ` ${d.getUTCFullYear()}` : ''); };
+    const X = (p) => 12 + 296 * p, Y = (p) => 24 + 62 * (1 - (1 - p) ** 1.35), P = Array.from({ length: 25 }, (_, i) => `${X(i / 24).toFixed(1)},${Y(i / 24).toFixed(1)}`);   // a little faster in the beginning, as it is
+    const part = w > L.hi && to < L.hi ? 1 - (1 - (w - L.hi) / (w - to)) ** (1 / 1.35) : 0;
+    return `<div class="ml-way"><svg viewBox="0 0 320 104" role="img" aria-label="От ${num(w)} кг до ${num(to)} кг, ориентировъчно ${when(m)}"><defs><linearGradient id="mlw" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1FA866" stop-opacity=".32"/><stop offset="1" stop-color="#1FA866" stop-opacity="0"/></linearGradient><linearGradient id="mls" x1="0" x2="1"><stop offset="0" stop-color="#0A6B66"/><stop offset="1" stop-color="#4DB848"/></linearGradient></defs>
+      <path d="M12,104 L${P.join(' ')} L308,104 Z" fill="url(#mlw)"/><polyline points="${P.join(' ')}" fill="none" stroke="url(#mls)" stroke-width="4" stroke-linecap="round"/><circle class="s" cx="${X(0)}" cy="${Y(0)}" r="6"/>${part > 0.12 && part < 0.85 ? `<circle class="h" cx="${X(part).toFixed(1)}" cy="${Y(part).toFixed(1)}" r="5"/>` : ''}<circle class="e" cx="${X(1)}" cy="${Y(1)}" r="7"/></svg>
+      <div><span><small>Днес</small><b>${num(w)} кг</b></span>${part > 0.12 && part < 0.85 ? `<span><small>Здравословно</small><b>${when(m * part)}</b></span>` : ''}<span><small>${when(m)}</small><b>${num(to)} кг</b></span></div></div>`;
+  }
   function weightCard(L) {
     const b = (st.menu && st.menu.body) || [], last = b[b.length - 1], w = last ? last.w : L.w, tw = L.go ? L.go.w : 0;
     const all = [L.lo, L.hi, w, tw || w], a = Math.min(...all) - 4, z = Math.max(...all) + 4, x = (v) => Math.round((1000 * (v - a)) / (z - a)) / 10;
     const lo = Math.min(...b.map((y) => y.w)), hi = Math.max(...b.map((y) => y.w)), pt = b.map((y, i) => [4 + (i * 72) / Math.max(1, b.length - 1), 6 + (24 * (hi - y.w)) / (hi - lo || 1)]);
     return `<div class="card mn-card ml-w"><div class="ml-top"><div><small>${last ? date(last.t) : 'Тегло'}</small><b>${num(w)}<i> кг</i></b></div>${b.length > 1 ? `<span class="mn-sp"><svg viewBox="0 0 80 36" aria-hidden="true"><polyline points="${pt.map((y) => y.map((v) => v.toFixed(1)).join(',')).join(' ')}"/><circle cx="${pt[pt.length - 1][0].toFixed(1)}" cy="${pt[pt.length - 1][1].toFixed(1)}" r="3.500"/></svg><b>${delta(last.w - b[0].w)} кг</b></span>` : ''}<button type="button" class="ibtn" data-why="weight" aria-label="Повече">${ic('info')}</button></div>
       <div class="ml-bar" role="img" aria-label="Тегло ${num(w)} кг, здравословно от ${L.lo} до ${L.hi} кг"><i style="left:${x(L.lo)}%;width:${x(L.hi) - x(L.lo)}%"></i>${tw ? `<u style="left:${x(tw)}%"></u>` : ''}<em style="left:${x(w)}%"></em></div>
-      <div class="ml-key"><span><i class="ok"></i>Здравословно ${L.lo}–${L.hi} кг</span>${tw ? `<span><i class="go"></i>Цел ${num(tw)} кг${L.go.m ? ` · около ${L.go.m} ${L.go.m === 1 ? 'месец' : 'месеца'}` : ''}</span>` : ''}</div></div>`;
+      <div class="ml-key"><span><i class="ok"></i>Здравословно ${L.lo}–${L.hi} кг</span>${tw ? `<span><i class="go"></i>Цел ${num(tw)} кг</span>` : ''}</div>${L.go && L.go.m && w > tw ? wayChart(L, w) : ''}</div>`;
   }
   /* the last seven days on this phone; null: nothing is known yet */
   function lastWeek() {
@@ -419,7 +436,7 @@
   const careList = (L) => `<div class="ml-c">${L.care.map(([i, t, x]) => `<div><span class="xf-ic">${ic(i)}</span><span><b>${esc(t)}</b><small>${esc(x)}</small></span></div>`).join('')}</div>`;
   const soon = (t) => `${head2(t)}${seg()}${empty(st.menu ? 3 : 1, '', '<p class="muted">Зареждане…</p>')}`;
   const head2 = (t) => `<h2 class="mn-h"><span>${t}</span></h2>`;
-  const topCard = (l) => `<div class="card mn-card ml-ot">${l.map((x) => `<div class="s${x.s}"><span>${ic(x.i)}</span><div><b>${esc(x.t)}</b><small>${esc(x.x)}</small></div></div>`).join('')}</div>`;
+  const topCard = (l, ar) => `<div class="card mn-card ml-ot">${ar ? `${bodyPic(ar)}<h3 class="ml-h">Какво да подобрим<button type="button" class="ibtn" data-why="top" aria-label="Повече">${ic('info')}</button></h3>` : ''}${l.map((x) => `<div class="s${x.s}"><span>${ic(x.i)}</span><div><b>${esc(x.t)}</b><small>${esc(x.x)}</small></div></div>`).join('')}</div>`;
   /* one value on its norm: the green part is the norm, the dot is the person */
   const labRow = (x) => {
     const lo = x.lo === null ? 0 : x.lo, hi = x.hi === null ? Math.max(lo * 2.5, x.v * 1.15) : x.hi, a = x.lo === null ? 0 : Math.min(lo * 0.4, x.v * 0.8), z = x.hi === null ? hi : Math.max(hi * 1.6, x.v * 1.15), at = (v) => Math.round((1000 * (v - a)) / (z - a)) / 10;
@@ -432,7 +449,45 @@
   const progCard = (l) => `<div class="ml-n ml-pg n${Math.min(4, l.length)}">${l.slice(0, 4).map((x) => { const [i, t, u] = PROG[x.k], up = x.was ? x.v < x.was : 0; return `<div><span class="xf-ic ${x.k === 'energy' ? 'xf-goals' : 'mn-blu'}">${ic(i)}</span><b>${typeof u === 'string' ? delta(x.d) + u : u[x.v]}${up ? `<em>${ic('check')}</em>` : ''}</b><small>${t}</small></div>`; }).join('')}</div>`;
   function lookHtml() {
     const L = life(); if (!L) return soon('Анализ');
-    return `${head2('Анализ')}${seg()}${weightCard(L)}${L.top && L.top.length ? sec('Какво да подобрим', 'top') + topCard(L.top) : ''}${L.prog && L.prog.length ? sec('От началото') + progCard(L.prog) : ''}${sec('Последните 7 дни', 'week')}${weekRings()}${sec('Енергия на ден', 'energy')}${energyCard(L)}${L.q && L.q.length ? sec('Какво дава менюто', 'gives') + givesCard(L) : ''}${L.labs ? sec('Изследвания', 'labs') + labsCard(L.labs) : ''}${L.care.length ? sec('Съобразено с Вашето здраве') + careList(L) : ''}`;
+    return `${head2('Анализ')}${seg()}${L.ar && L.top && L.top.length ? topCard(L.top, L.ar) : ''}${weightCard(L)}${!L.ar && L.top && L.top.length ? sec('Какво да подобрим', 'top') + topCard(L.top) : ''}${L.prog && L.prog.length ? sec('От началото') + progCard(L.prog) : ''}${sec('Последните 7 дни', 'week')}${weekRings()}${sec('Енергия на ден', 'energy')}${energyCard(L)}${L.q && L.q.length ? sec('Какво дава менюто', 'gives') + givesCard(L) : ''}${L.labs ? sec('Изследвания', 'labs') + labsCard(L.labs) : ''}${L.care.length ? sec('Съобразено с Вашето здраве') + careList(L) : ''}`;
+  }
+
+  /* ── while the answers become a menu (as „Изготвяне на плана“ in Nutriin): the sign fills up, each line is something that was really calculated ── */
+  const nut = () => Boolean(A.nutriin && A.nutriin()), SIGN = (c, d) => `<img class="${c}" alt="" src="https://biocode.website/brand/nutriin-mark${d}.svg">`;
+  const orb = (c) => (nut() ? `<div class="mk-orb ${c}"><i class="gl"></i>${SIGN('base lt', '')}${SIGN('base dk', '-dark')}<div class="fill">${SIGN('lt', '')}${SIGN('dk', '-dark')}</div><u></u></div>` : `<div class="mk-orb pl ${c}"><i class="gl"></i>${plate(SHOW, 'big')}</div>`);
+  function making() {
+    const a = st.a, kg = (x) => num(x) + ' кг', L = () => life(), no = [...a.intol.map((k) => ({ lactose: 'лактоза', gluten: 'глутен', nuts: 'ядки', eggs: 'яйца', fish: 'риба', soy: 'соя' }[k])), ...split(a.avoid).map((x) => x.toLowerCase())].filter(Boolean), list = (l) => (l.length > 1 ? `${l.slice(0, -1).join(', ')} и ${l[l.length - 1]}` : l[0]);
+    const rows = [
+      [0, 'Енергия', () => `Изразходвате около <b>${thou(L().need)} kcal</b> на ден.`],
+      [0, 'Цел', () => `Менюто ще е около <b>${thou(L().kcal)} kcal</b>${L().go ? ` за плавно отслабване до <b>${kg(L().go.w)}</b>` : ''}.`],
+      [1, 'Здраве', () => (L().care.length ? `Съобразено: <b>${esc(list(L().care.map((x) => x[1].charAt(0).toLowerCase() + x[1].slice(1))))}</b>.` : 'Няма ограничения заради здравето.')],
+      [1, 'Храни', () => `${a.diet !== 'omni' ? `${esc(name(DIET, a.diet))}. ` : ''}${no.length ? `Без <b>${esc(list(no.slice(0, 5)))}</b>.` : 'Няма храни, които да отпаднат.'}`],
+      [2, 'Хранения', () => `<b>${esc(a.meals)}</b> хранения на ден${a.breakfast ? ', със закуска' : ', без закуска'}.`],
+      [3, 'Навици', () => (L().top && L().top.length ? `На първо място: <b>${esc(list(L().top.slice(0, 2).map((x) => x.t.toLowerCase())))}</b>.` : 'Навиците Ви са добра основа.')],
+    ];
+    const el = document.createElement('div'), still = matchMedia('(prefers-reduced-motion: reduce)').matches, T1 = ['Изчисляваме нуждите Ви', 'Съобразяваме здравето', 'Подреждаме храненията', 'Отчитаме навиците'];
+    el.className = 'mk'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Изготвяне на менюто');
+    el.innerHTML = `<button type="button" class="ibtn mk-x" aria-label="Затвори">${ic('x')}</button><div class="mk-in">${orb('')}<h2>${T1[0]}</h2><div class="mk-m"><i><em></em></i><b>0%</b></div><ol class="mk-s">${['Нужди', 'Здраве', 'Хранения', 'Навици'].map((t) => `<li><i></i>${t}</li>`).join('')}</ol><div class="mk-l" aria-live="polite"></div><div class="mk-e"></div></div>`;
+    document.body.appendChild(el); document.body.classList.add('mk-on');
+    const $1 = (s) => el.querySelector(s), set = (p) => { el.style.setProperty('--p', p); $1('.mk-m b').textContent = Math.round(100 * p) + '%'; }, close = () => { clearTimeout(tm); el.remove(); document.body.classList.remove('mk-on'); };
+    let i = 0, tm = 0, wait = 0;
+    const done = () => {
+      set(1); el.classList.add('ok'); $1('h2').textContent = 'Готово'; el.querySelectorAll('.mk-s li').forEach((x) => { x.className = 'ok'; }); el.querySelectorAll('.mk-l > div').forEach((x) => x.classList.add('ok')); el.scrollTo({ top: 0, behavior: still ? 'auto' : 'smooth' });
+      $1('.mk-e').innerHTML = `<p>Щом специалистът одобри менюто, ще го видите тук.</p><button class="btn" data-k="look">Вижте анализа си</button>`; if (A.haptic) A.haptic();
+    };
+    const next = () => {
+      if (!el.isConnected) return;
+      if (!life() && wait < 14) { wait++; tm = setTimeout(next, 500); return; }   // the calculation is on its way
+      if (!life()) { close(); return; }
+      if (i >= rows.length) { done(); return; }
+      const [s, t, f] = rows[i]; $1('h2').textContent = T1[s];
+      el.querySelectorAll('.mk-s li').forEach((x, k) => { x.className = k < s ? 'ok' : k === s ? 'on' : ''; });
+      el.querySelectorAll('.mk-l > div').forEach((x) => x.classList.add('ok'));
+      const d = document.createElement('div'); d.innerHTML = `<i></i><small>${t}</small><span>${f()}</span>`; $1('.mk-l').appendChild(d); if (!still && d.getBoundingClientRect().bottom > innerHeight - 12) el.scrollTo({ top: el.scrollHeight, behavior: 'smooth' });
+      i++; set((i - (still ? 0 : 0.4)) / rows.length); if (still) next(); else tm = setTimeout(next, 1150);
+    };
+    el.onclick = (e) => { if (e.target.closest('.mk-x')) close(); else if (e.target.closest('[data-k=look]')) { close(); show('look'); } };
+    set(0); next();
   }
 
   /* ── „Съвети“: the foods by how freely, what instead of what, what to do when, the habits ── */
@@ -558,7 +613,7 @@
   const head1 = (t) => `<h2 class="mn-h"><span>${t}</span><button type="button" class="ibtn" data-mn="info" aria-label="Как работи">${ic('info')}</button></h2>`;
   const SHOW = { d: ['Сьомга 150g', 'Броколи 150g', 'Картофи 140g'] };   // the picture while there is no menu yet
   function empty(n, btn, text) {
-    return `<div class="card mn-card mn-empty">${plate(SHOW, `big${n === 1 ? ' wait' : ''}`)}<ol class="mn-steps">${[['doc', 'Въпросник'], food() && !A.cfg().xems ? ['check', 'Преглед'] : ['scale', 'Кантар'], ['plate', 'Меню']].map(([i, t], k) => `<li class="${k < n ? 'done' : k === n ? 'on' : ''}"><i>${ic(k < n ? 'check' : i)}</i>${t}</li>`).join('')}</ol>${text || ''}${btn || ''}</div>`;
+    return `<div class="card mn-card mn-empty">${n === 1 && nut() ? orb('wait') : plate(SHOW, `big${n === 1 ? ' wait' : ''}`)}<ol class="mn-steps">${[['doc', 'Въпросник'], food() && !A.cfg().xems ? ['check', 'Преглед'] : ['scale', 'Кантар'], ['plate', 'Меню']].map(([i, t], k) => `<li class="${k < n ? 'done' : k === n ? 'on' : ''}"><i>${ic(k < n ? 'check' : i)}</i>${t}</li>`).join('')}</ol>${text || ''}${btn || ''}</div>`;
   }
   function body() {
     const again = food() ? '' : line('ask', 'xf-goals', 'idcard', 'Моите отговори', '');
@@ -790,7 +845,8 @@
     st = { ...(st || { who: A.me().phone }), ...(keep ? {} : { menu: null, menuAt: 0, known: Math.max(st ? known() : 0, A.menuAt()) }), at: r.d.at, a: r.d.a, stop: r.d.stop, trainer: r.d.trainer || '', got: Date.now() };
     delete st.life;   // „Анализ“ and „Съвети“ are made again from the new answers
     save('state', st); save('draft', {});
-    A.closeSheet(); if (pg !== 'day') show('day'); else draw(); A.toast(st.stop.length ? 'Отговорите са запазени' : 'Изпратено');
+    A.closeSheet(); if (pg !== 'day') show('day'); else draw();
+    if (st.stop.length || keep) A.toast(st.stop.length ? 'Отговорите са запазени' : 'Изпратено'); else making();
     if (!st.stop.length) { refresh(true); if (A.notify) A.notify(); }
   }
   function collectKeep() {   // the same step again, without jumping to its top
@@ -868,7 +924,7 @@
     const v = r.d.rev;
     if (r.d.next) { st.next = true; save('state', st); }
     await refresh(true); draw();
-    if (v) A.sheet(`<div class="mn-dish mn-done"><span class="mn-okb">${ic('check')}</span><h3>${esc(v.h)}</h3><p>${esc(v.t)}</p>${v.c.length ? `<span class="mn-tags">${v.c.map((x) => `<em>${esc(x)}</em>`).join('')}</span>` : ''}</div>${r.d.next ? '<p class="muted mn-ctr">Ще получите известие, когато менюто е готово.</p>' : ''}<button class="btn" data-go>${r.d.next ? 'Готово' : 'Вижте менюто'}</button>`, (x) => { if (x.target.closest('[data-go]')) { A.closeSheet(); window.scrollTo(0, 0); } });
+    if (v) A.sheet(`<div class="mn-dish mn-done">${nut() ? orb('up') : `<span class="mn-okb">${ic('check')}</span>`}<h3>${esc(v.h)}</h3><p>${esc(v.t)}</p>${v.c.length ? `<span class="mn-tags">${v.c.map((x) => `<em>${esc(x)}</em>`).join('')}</span>` : ''}</div>${r.d.next ? '<p class="muted mn-ctr">Ще получите известие, когато менюто е готово.</p>' : ''}<button class="btn" data-go>${r.d.next ? 'Готово' : 'Вижте менюто'}</button>`, (x) => { if (x.target.closest('[data-go]')) { A.closeSheet(); window.scrollTo(0, 0); } });
     else A.closeSheet();
   }
   /* the phone's own reminder, seven days after the menu began (studio.html sets it with the others) */
@@ -1126,6 +1182,20 @@
 
   const css = document.createElement('style');
   css.textContent = `
+.ml-bd { display: grid; grid-template-columns: minmax(0, 1fr) 132px minmax(0, 1fr); align-items: center !important; gap: 4px !important; margin: 4px -6px -4px; padding-bottom: 16px; border-bottom: 1px solid var(--line); } .ml-bd > div:not(.fig) { display: grid; gap: 14px; } .ml-bd > div:not(.fig) > div { display: grid; justify-items: center; text-align: center; color: var(--a); }
+.ml-bd .a1 { --a: #E39A12; } .ml-bd .a2 { --a: #EA6A2C; } .ml-bd .a0 { --a: #22A55E; } .ml-bd div > span { display: grid; place-items: center; width: 36px; height: 36px; margin-bottom: 4px; border-radius: 50%; background: color-mix(in srgb, var(--a) 15%, transparent); } .ml-bd span .i { width: 18px; height: 18px; } .ml-ot .ml-bd b { font-size: 13.500px; color: var(--text); } .ml-ot .ml-h { margin: 0 0 -6px; } .ml-ot .ml-bd small { margin: 0; font-size: 12.500px; line-height: 1.2; color: var(--muted); }
+.ml-bd .fig { position: relative; display: block; width: 132px; height: 132px; } .ml-bd .fig > svg { position: absolute; inset: 0; width: 100%; height: 100%; } .ml-bd .fig > svg:first-child { transform: rotate(-90deg); } .ml-bd circle[pathLength] { fill: none; stroke: var(--a); stroke-width: 6; stroke-linecap: round; } .ml-bd .fig .man { inset: 20px; width: 92px; height: 92px; }
+.ml-way { margin: 16px 0 0; padding-top: 14px; border-top: 1px solid var(--line); } .ml-way svg { display: block; width: 100%; height: auto; overflow: visible; } .ml-way circle { stroke: var(--card); stroke-width: 3; } .ml-way .s { fill: #0A6B66; } .ml-way .h { fill: #1FA866; } .ml-way .e { fill: #F59E0B; } .ml-way > div { display: flex; justify-content: space-between; gap: 8px; margin-top: 6px; } .ml-way span { display: grid; text-align: center; } .ml-way span:first-child { text-align: left; } .ml-way span:last-child { text-align: right; } .ml-way small { font-size: 13px; color: var(--muted); } .ml-way b { font-size: 15px; }
+.mk { position: fixed; inset: 0; z-index: 58; overflow-y: auto; background: var(--bg); animation: mkIn .4s ease-out; --p: 0; } .mk::before { content: ""; position: fixed; inset: 0; pointer-events: none; background: radial-gradient(80% 46% at 50% 8%, rgba(31, 168, 102, .2), transparent 72%), radial-gradient(70% 40% at 100% 100%, rgba(3, 144, 156, .15), transparent 72%); } .mk-on { overflow: hidden; }
+.mk-in { position: relative; display: flex; flex-direction: column; align-items: center; max-width: 460px; min-height: 100%; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 44px) 20px calc(env(safe-area-inset-bottom) + 24px); } .mk-x { position: fixed; z-index: 1; top: calc(env(safe-area-inset-top) + 10px); right: 12px; }
+.mk h2 { margin: 20px 0 14px; font-size: 23px; letter-spacing: -.02em; text-align: center; } .mk-m { display: flex; align-items: center; gap: 12px; width: min(100%, 320px); } .mk-m > i { flex: 1; height: 7px; border-radius: 9px; overflow: hidden; background: var(--slot-line, var(--soft)); } .mk-m em { display: block; height: 100%; width: calc(var(--p) * 100%); border-radius: 9px; background: linear-gradient(90deg, #0A6B66, #13915F 60%, #4DB848); transition: width .9s ease-out; } .mk-m b { min-width: 42px; text-align: right; font-size: 15px; font-variant-numeric: tabular-nums; }
+.mk-s { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 15px; margin: 15px 0 18px; padding: 0; list-style: none; } .mk-s li { display: inline-flex; align-items: center; gap: 6px; font-size: 13.500px; font-weight: 600; color: var(--muted); } .mk-s i { width: 13px; height: 13px; border-radius: 50%; border: 2px solid currentColor; opacity: .55; } .mk-s .on { color: var(--food); } .mk-s .on i { opacity: 1; animation: mkPulse 1.6s ease-in-out infinite; } .mk-s .ok { color: var(--food); } .mk-s .ok i { opacity: 1; background: currentColor; }
+.mk-l { display: grid; width: 100%; padding: 4px 16px; border-radius: 24px; background: var(--card); box-shadow: 0 10px 30px rgba(6, 40, 38, .08); } .mk-l:empty { display: none; } .mk-l > div { display: grid; grid-template-columns: 18px 1fr; column-gap: 12px; padding: 11px 0; animation: mkRow .45s ease-out both; } .mk-l > div + div { border-top: 1px solid var(--line); } .mk-l > div > i { grid-row: 1 / span 2; width: 17px; height: 17px; margin-top: 2px; border-radius: 50%; border: 2px solid var(--food); border-right-color: transparent; animation: mkSpin .8s linear infinite; } .mk-l .ok > i { border-color: var(--food); background: var(--food) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M4.500 8.200l2.400 2.400 4.600-4.900' fill='none' stroke='%23fff' stroke-width='2.200' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center / 15px no-repeat; animation: none; } .mk-l small { font-size: 13px; font-weight: 600; color: var(--food); } .mk-l span { font-size: 15.500px; line-height: 1.35; }
+.mk-e { display: contents; text-align: center; } .mk-e .btn { position: sticky; bottom: calc(env(safe-area-inset-bottom) + 14px); flex: none; } .mk-e p { margin: 0; padding: 16px 0 14px; text-align: center; font-size: 15.500px; line-height: 1.4; color: var(--muted); } .mk-e .btn { animation: mkRow .45s ease-out both; }
+.mk-orb { position: relative; width: 148px; height: 148px; --q: var(--p); } .mk-orb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; } .mk-orb .base { opacity: .13; } .mk-orb .fill { position: absolute; inset: 0; clip-path: inset(calc((1 - var(--q)) * 100%) 0 0 0); transition: clip-path .9s ease-out; } .mk-orb .gl { position: absolute; inset: -22%; border-radius: 50%; background: radial-gradient(closest-side, rgba(19, 145, 95, .28), rgba(10, 107, 102, .12) 55%, transparent); animation: mkGlow 5s ease-in-out infinite; } .mk-orb > u { position: absolute; left: 8%; right: 8%; bottom: calc(var(--q) * 100%); height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #fff, transparent); box-shadow: 0 0 14px 3px rgba(78, 217, 135, .55); transition: bottom .9s ease-out, opacity .4s; }
+.mk .mk-orb { width: 122px; height: 122px; margin-top: 4px; } .mk-orb.pl .mn-pl { position: absolute; inset: 0; } .mk.ok .mk-orb { animation: mkDone .8s ease-out; } .mk.ok .mk-orb > u { opacity: 0; } .mk-orb.wait { --q: .62; margin: 6px 0 4px; } .mk-orb.wait .fill { animation: mkTide 6s ease-in-out infinite; } .mk-orb.wait > u { display: none; } .mk-orb.up { --q: 1; width: 104px; height: 104px; margin: 6px auto 14px; } .mk-orb.up .fill { animation: mkUp 1.6s ease-out; } .mk-orb.up > u { opacity: 0; animation: mkLine 1.6s ease-out; } .mk-orb .dk { display: none; } @media (prefers-color-scheme: dark) { .mk-orb .lt { display: none; } .mk-orb .dk { display: block; } .mk-orb .base { opacity: .2; } }
+@keyframes mkUp { from { clip-path: inset(100% 0 0 0); } } @keyframes mkLine { from { opacity: 1; bottom: 0; } 90% { opacity: 1; } } @keyframes mkIn { from { opacity: 0; } } @keyframes mkRow { from { opacity: 0; transform: translateY(12px); } } @keyframes mkSpin { to { transform: rotate(360deg); } } @keyframes mkGlow { 0%, 100% { transform: scale(.94); opacity: .7; } 50% { transform: scale(1.06); opacity: 1; } } @keyframes mkDone { 45% { transform: scale(1.09); } } @keyframes mkPulse { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, currentColor 22%, transparent); } } @keyframes mkTide { 0%, 100% { clip-path: inset(58% 0 0 0); } 50% { clip-path: inset(18% 0 0 0); } }
+@media (prefers-reduced-motion: reduce) { .mk, .mk * { animation: none !important; transition: none !important; } .mk-orb.wait .fill, .mk-orb .gl { animation: none; } }
 .mn-seg { display: flex; gap: 2px; margin: 0 0 12px; padding: 3px; border-radius: 16px; background: var(--soft); } .mn-seg button { flex: 1; min-height: 44px; border: 0; border-radius: 13px; background: none; color: var(--muted); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; } .mn-seg [aria-pressed="true"] { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0, 0, 0, .1); }
 .ml-h { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin: 8px 4px -4px; font-size: 18px; letter-spacing: -.01em; }
 .ml-top { display: flex; align-items: center; gap: 12px; } .ml-top > div { flex: 1; } .ml-top small { color: var(--muted); font-size: 13px; } .ml-top > div b { display: block; font-size: 34px; font-weight: 800; letter-spacing: -.03em; line-height: 1.1; } .ml-top b i { font-style: normal; font-size: 17px; font-weight: 600; color: var(--muted); }

@@ -97,7 +97,7 @@ assert.equal(await page.locator('.sheet [data-k=move][aria-pressed=true]').count
 await page.fill('[data-f=w]', '48'); await next(); await page.waitForSelector('.sheet [data-k=goal]'); assert.equal(await page.locator('.sheet [data-k=goal][data-v=loss]').count(), 0); assert.match(await err(), /цел/);   // 48 kg at 168 cm: no weight loss
 await page.fill('[data-f=w]', '70,9'); await pic('Предимно седя'); await pic('Отслабване'); await page.fill('[data-f=tw]', '64'); await shot('5-edit', false); await side('edit'); await next();
 await chip('4'); await chip('Да'); await pic('Ям всичко'); await shot('5-food', false); await side('food'); await next();
-await chip('7–8 ч'); await chip('Не'); await chip('Средно'); await chip('1,5–2 л'); await next(); await next(); await page.check('#mn-ok'); await next(); await page.waitForSelector('text=Менюто се подготвя');
+await chip('7–8 ч'); await chip('Не'); await chip('Средно'); await chip('1,5–2 л'); await next(); await next(); await page.check('#mn-ok'); await next(); await page.click('.mk .mk-x'); await page.waitForSelector('text=Менюто се подготвя');
 const got = JSON.parse(db.prepare('SELECT intake FROM menus').get().intake); assert.deepEqual([got.sex, got.h, got.w, got.goal, got.tw, got.sport, got.move, got.diet], ['F', 168, 70.9, 'loss', 64, '3', 'low', 'omni']);
 // the second time: the full list with the answers, as before
 await page.click('#menu-home [data-mn=ask]'); await page.waitForSelector('.sheet [data-f=by]'); assert.equal(await page.locator('.mn-prog i').count(), 7); await page.click('.sheet .x, .sheet [data-close]');
